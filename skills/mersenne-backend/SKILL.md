@@ -47,6 +47,8 @@ esterne non necessarie.
   partecipare a più gare e ogni gara può avere più inseritori.
 - Gli endpoint operativi dell'inseritore devono limitare i dati alle gare
   assegnate, mentre l'amministratore può operare su tutte le gare.
+- Non introdurre un ruolo separato di consegnatore: un inseritore può operare
+  per una o più squadre e può essere associato a più gare.
 - La logica di dominio oggi presente in `turing-dmf` nel frontend, in
   particolare il calcolo della classifica in `client.js`, deve essere
   trasferita nel backend come calcolo deterministico su dati persistiti ed

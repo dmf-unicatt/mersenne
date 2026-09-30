@@ -61,11 +61,11 @@ di Django.
 | Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Parziale: Turing dispone di login, logout e gestione password Django; Mersenne ha per ora soltanto il login dell'utente amministratore | `POST /api/autenticazione/login` |
 | Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Parziale: Turing implementa permessi per gara e squadra con `User.can_insert_*` e `User.can_administrate`; Mersenne protegge per ora solo la creazione delle gare | `GET /api/gare`, `POST /api/gare` |
 | Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Parziale: Turing ha `is_inseritore`, `is_consegnatore` e permessi per gara; Mersenne distingue per ora amministratore e inseritore senza assegnazioni operative | `GET /api/gare`, `POST /api/gare` |
-| Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Parziale: corrisponde alla gestione utenti e ai permessi Turing, ma Mersenne non ha ancora assegnazioni a gare o gestione completa dei consegnatori | `POST /api/utenti` |
+| Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Parziale: corrisponde alla gestione utenti e ai permessi Turing; Mersenne userà l'inseritore direttamente per operare su una o più squadre, senza un ruolo separato di consegnatore | `POST /api/utenti` |
 | Associazione molti-a-molti tra inseritori e gare | Campo `Gara.inseritori`, funzioni `assegna_inseritore` e `rimuovi_inseritore` in `backend/main.py` | Parziale: corrisponde a `Gara.inseritori` e `Gara.get_squadre_inseribili` in Turing, ma Mersenne non ha ancora le azioni operative degli inseritori | `PUT /api/gare/{id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/inseritori/{nome_utente}` |
 | Elenco delle gare assegnate all'utente | Funzione `elenca_gare_assegnate` in `backend/main.py` | Parziale: prepara il flusso dell'inseritore di Turing, ma non consente ancora di inserire consegne o risposte | `GET /api/gare/assegnate` |
 | Definizione e lettura dei problemi | Modello `persistenza.problema.Problema`, funzioni `crea_problema` ed `elenca_problemi` | Parziale: corrisponde a `Soluzione` e `Gara.get_problemi` di Turing; la risposta ufficiale è ancora gestita solo nella creazione amministrativa | `GET /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi` |
-| Definizione e lettura delle squadre | Modello `persistenza.squadra.Squadra`, funzioni `crea_squadra` ed `elenca_squadre` | Parziale: corrisponde al modello `Squadra` Turing con numero, nome e ospite; mancano ancora consegnatore, eventi e vincoli operativi | `GET /api/gare/{id}/squadre`, `POST /api/gare/{id}/squadre` |
+| Definizione e lettura delle squadre | Modello `persistenza.squadra.Squadra`, funzioni `crea_squadra` ed `elenca_squadre` | Parziale: corrisponde al modello `Squadra` Turing con numero, nome e ospite; manca ancora l'associazione operativa tra inseritori e squadre | `GET /api/gare/{id}/squadre`, `POST /api/gare/{id}/squadre` |
 
 L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un
@@ -127,7 +127,7 @@ di calcolo e non viene usata da un endpoint.
 | Numero univoco della squadra nella gara | `Squadra.num`, vincolo `unique_together` | Non migrata | Nessuno |
 | Nome della squadra | `Squadra.nome`, `Squadra.get_id_nome`, `Squadra.to_dict` | Non migrata | Nessuno |
 | Squadre ospiti | `Squadra.ospite`, filtri e classifica | Non migrata | Nessuno |
-| Assegnazione del consegnatore | `Squadra.consegnatore`, `GaraSquadreView`, `SquadraForm` | Non migrata | Nessuno |
+| Associazione dell'inseritore alle squadre | In Turing è rappresentata da `Squadra.consegnatore`, `GaraSquadreView`, `SquadraForm`; in Mersenne sarà svolta direttamente dall'inseritore | Non migrata | Nessuno |
 | Inseritori associati alla gara | `Gara.inseritori`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
 | Definizione dei problemi | modello `Soluzione`, `Gara.get_problemi`, `GaraRisposteView` | Non migrata | Nessuno |
 | Nome del problema | `Soluzione.nome` | Non migrata | Nessuno |
@@ -192,7 +192,7 @@ Gli URL principali sono `classifica/<pk>/squadre`,
 | Superutente/amministratore | `createsu.Command`, permessi Django, `User.can_administrate` | Parziale: Mersenne crea l'utente `admin`, ma non ha ancora l'intero sistema di permessi Django | Nessuno |
 | Amministratore della singola gara | `Gara.admin`, `User.can_administrate` | Non migrata | Nessuno |
 | Inseritore | `Gara.inseritori`, `User.is_inseritore` | Parziale: Mersenne ha il ruolo, ma non ancora l'associazione alle gare e le azioni operative | Nessuno |
-| Consegnatore | `Squadra.consegnatore`, `User.is_consegnatore` | Non migrata | Nessuno |
+| Operatività dell'inseritore sulle squadre | In Turing è distribuita tra `Squadra.consegnatore`, `User.is_consegnatore` e i permessi di inserimento; in Mersenne il ruolo inseritore sostituirà il consegnatore | Non migrata | Nessuno |
 | Permesso di inserire per una gara | `User.can_insert_gara`, `CheckPermissionsMixin` | Non migrata | Nessuno |
 | Permesso di inserire per una squadra | `User.can_insert_squadra`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
 | Permesso di modificare/eliminare eventi | `User.can_edit_or_delete`, `ModificaEventoView`, `EliminaEventoView` | Non migrata | Nessuno |
@@ -344,7 +344,7 @@ successiva migrazione, ricavati dalle funzionalità sopra elencate.
 |---|---|
 | `/api/gare` | creazione, lettura, modifica dei parametri, avvio, pausa, ripresa, reset, cancellazione, import/export |
 | `/api/gare/{id}/problemi` | problemi, risposte ufficiali, punteggi iniziali e modifiche |
-| `/api/gare/{id}/squadre` | squadre, numeri, ospiti, consegnatori e inseritori |
+| `/api/gare/{id}/squadre` | squadre, numeri, ospiti e associazione degli inseritori alle squadre |
 | `/api/gare/{id}/consegne` | consegne, validazione, esito, protocollo e storico |
 | `/api/gare/{id}/jolly` | scelta, vincoli temporali, unicità e raddoppio |
 | `/api/gare/{id}/bonus` | bonus manuali e superbonus |
