@@ -535,6 +535,39 @@ async def test_revisione_parametro_aggiorna_i_contatori(
 
 
 @pytest.mark.anyio
+async def test_eliminazione_consegna_esclude_dai_contatori(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una consegna eliminata non contribuisce più ai contatori."""
+    gara = await client.post("/api/gare", json={"nome": "Gara eliminazione"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta": 42},
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "eliminazione"},
+    )
+    assert revisione.status_code == 201
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+    )
+
+    assert contatori.json()["risposte_corrette"] == 0
+    assert contatori.json()["risposte_errate"] == 0
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
