@@ -670,6 +670,16 @@ async def test_contatori_rifiutano_un_problema_non_della_gara(
 
 
 @pytest.mark.anyio
+async def test_contatori_rifiutano_una_gara_inesistente(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una gara inesistente produce una risposta 404."""
+    contatori = await client.get("/api/gare/999999/problemi/1/contatori")
+
+    assert contatori.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
