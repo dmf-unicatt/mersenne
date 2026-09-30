@@ -487,3 +487,8 @@ Quando una funzionalità viene migrata, aggiornare la riga corrispondente con:
 
 Una riga non deve essere marcata come migrata se esiste soltanto il modello
 del database o se l'endpoint non applica ancora tutte le regole indicate.
+- Il dominio Mersenne contiene ora il replay ordinato dei contatori di un
+  problema (`dominio/punteggio.py`): conta risposte corrette ed errori fino
+  alla prima soluzione di ciascuna squadra ed esclude le squadre ospiti. La
+  proiezione API precarica squadra e problema, ma il calcolo della classifica
+  completa non è ancora migrato.
