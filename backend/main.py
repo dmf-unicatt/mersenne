@@ -16,6 +16,7 @@ import pydantic
 import mersenne_backend.config
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.utente
 
 metadata = importlib.metadata.metadata("mersenne-backend")
@@ -116,6 +117,23 @@ class GaraRisposta(pydantic.BaseModel):
     nome: str
     durata_secondi: int
     secondi_crescita: int
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class ProblemaCreazione(pydantic.BaseModel):
+    """Dati necessari per creare un problema."""
+
+    nome: str = pydantic.Field(min_length=1, max_length=200)
+    risposta: int = pydantic.Field(ge=0, le=9999)
+
+
+class ProblemaRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di un problema."""
+
+    id: int
+    gara_id: int
+    nome: str
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -250,6 +268,45 @@ async def crea_gara(
     del utente
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome=dati.nome)
     return GaraRisposta.model_validate(gara)
+
+
+@app.get(
+    "/api/gare/{gara_id}/problemi",
+    response_model=list[ProblemaRisposta],
+)
+async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
+    """Elenca i problemi pubblici di una gara senza la risposta ufficiale."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id
+    ).order_by("id")
+    return [ProblemaRisposta.model_validate(problema) for problema in problemi]
+
+
+@app.post(
+    "/api/gare/{gara_id}/problemi",
+    response_model=ProblemaRisposta,
+    status_code=201,
+)
+async def crea_problema(
+    gara_id: int,
+    dati: ProblemaCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> ProblemaRisposta:
+    """Crea un problema con risposta ufficiale, solo per amministratori."""
+    del amministratore
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara_id=gara_id,
+        nome=dati.nome,
+        risposta=dati.risposta,
+    )
+    return ProblemaRisposta.model_validate(problema)
 
 
 @app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)

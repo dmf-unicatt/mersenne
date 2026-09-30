@@ -245,3 +245,29 @@ async def test_gare_assegnate_separate_per_ruolo(
         id_assegnata,
         id_non_assegnata,
     }
+
+
+@pytest.mark.anyio
+async def test_amministratore_crea_problema_e_lettura_pubblica(
+    client: httpx.AsyncClient,
+) -> None:
+    """Crea un problema e ne espone il testo senza la risposta ufficiale."""
+    creazione_gara = await client.post(
+        "/api/gare", json={"nome": "Gara con problemi"}
+    )
+    gara_id = creazione_gara.json()["id"]
+
+    creazione_problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 1234},
+    )
+
+    assert creazione_problema.status_code == 201
+    assert creazione_problema.json()["nome"] == "Problema 1"
+    assert "risposta" not in creazione_problema.json()
+
+    elenco = await client.get(f"/api/gare/{gara_id}/problemi")
+
+    assert elenco.status_code == 200
+    assert elenco.json()[0]["nome"] == "Problema 1"
+    assert "risposta" not in elenco.json()[0]

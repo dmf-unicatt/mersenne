@@ -25,6 +25,7 @@ def configurazione_database(url: str) -> dict[str, object]:
             "modelli": {
                 "models": [
                     "mersenne_backend.persistenza.gara",
+                    "mersenne_backend.persistenza.problema",
                     "mersenne_backend.persistenza.utente",
                 ],
                 "default_connection": "default",

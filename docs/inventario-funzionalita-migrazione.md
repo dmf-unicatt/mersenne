@@ -64,6 +64,7 @@ di Django.
 | Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Parziale: corrisponde alla gestione utenti e ai permessi Turing, ma Mersenne non ha ancora assegnazioni a gare o gestione completa dei consegnatori | `POST /api/utenti` |
 | Associazione molti-a-molti tra inseritori e gare | Campo `Gara.inseritori`, funzioni `assegna_inseritore` e `rimuovi_inseritore` in `backend/main.py` | Parziale: corrisponde a `Gara.inseritori` e `Gara.get_squadre_inseribili` in Turing, ma Mersenne non ha ancora le azioni operative degli inseritori | `PUT /api/gare/{id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/inseritori/{nome_utente}` |
 | Elenco delle gare assegnate all'utente | Funzione `elenca_gare_assegnate` in `backend/main.py` | Parziale: prepara il flusso dell'inseritore di Turing, ma non consente ancora di inserire consegne o risposte | `GET /api/gare/assegnate` |
+| Definizione e lettura dei problemi | Modello `persistenza.problema.Problema`, funzioni `crea_problema` ed `elenca_problemi` | Parziale: corrisponde a `Soluzione` e `Gara.get_problemi` di Turing; la risposta ufficiale è ancora gestita solo nella creazione amministrativa | `GET /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi` |
 
 L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un
