@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Verifica gli endpoint minimi di gestione delle gare."""
 
+import asyncio
 import datetime
 import importlib.util
 import pathlib
@@ -437,3 +438,33 @@ async def test_consegne_ricevono_una_sequenza_globale_per_gara(
     assert seconda.status_code == 201
     assert prima.json()["sequenza"] == 1
     assert seconda.json()["sequenza"] == 2
+
+
+@pytest.mark.anyio
+async def test_consegne_concorrenti_non_condividono_la_sequenza(
+    client: httpx.AsyncClient,
+) -> None:
+    """Richieste concorrenti ricevono sequenze diverse e consecutive."""
+    gara = await client.post("/api/gare", json={"nome": "Gara concorrente"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    url = f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne"
+    dati = {"problema_id": problema.json()["id"], "risposta": 42}
+
+    risposte = await asyncio.gather(
+        *(client.post(url, json=dati) for _ in range(3))
+    )
+
+    assert all(risposta.status_code == 201 for risposta in risposte)
+    assert sorted(risposta.json()["sequenza"] for risposta in risposte) == [
+        1,
+        2,
+        3,
+    ]
