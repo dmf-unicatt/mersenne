@@ -14,6 +14,7 @@ import fastapi.security
 import pydantic
 
 import mersenne_backend.config
+import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
@@ -154,6 +155,28 @@ class SquadraRisposta(pydantic.BaseModel):
     num: int
     nome: str
     ospite: bool
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class ConsegnaCreazione(pydantic.BaseModel):
+    """Dati necessari per registrare una risposta."""
+
+    problema_id: int = pydantic.Field(ge=1)
+    risposta: int = pydantic.Field(ge=0, le=9999)
+
+
+class ConsegnaRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una consegna."""
+
+    id: int
+    gara_id: int
+    squadra_id: int
+    problema_id: int
+    inseritore_id: int
+    risposta: int
+    giusta: bool
+    consegnata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -440,6 +463,79 @@ async def rimuovi_inseritore_squadra(
     )
     if inseritore is not None:
         await squadra.inseritori.remove(inseritore)
+
+
+async def inseritore_operativo(
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(utente_autenticato),
+    ],
+) -> mersenne_backend.persistenza.utente.Utente:
+    """Richiede un inseritore o un amministratore."""
+    if utente.ruolo not in (
+        mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+        mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    ):
+        raise fastapi.HTTPException(
+            status_code=403,
+            detail="Utente non autorizzato a inserire risposte",
+        )
+    return utente
+
+
+@app.post(
+    "/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+    response_model=ConsegnaRisposta,
+    status_code=201,
+)
+async def crea_consegna(
+    gara_id: int,
+    squadra_id: int,
+    dati: ConsegnaCreazione,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(inseritore_operativo),
+    ],
+) -> ConsegnaRisposta:
+    """Registra una risposta per una squadra autorizzata."""
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
+        id=squadra_id, gara_id=gara_id
+    )
+    if squadra is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Squadra non trovata",
+        )
+    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
+        id=dati.problema_id,
+        gara_id=gara_id,
+    )
+    if problema is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Problema non trovato",
+        )
+    if (
+        utente.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        and not await mersenne_backend.persistenza.squadra.Squadra.filter(
+            id=squadra_id,
+            inseritori=utente,
+        ).exists()
+    ):
+        raise fastapi.HTTPException(
+            status_code=403,
+            detail="Inseritore non assegnato alla squadra",
+        )
+    consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara_id=gara_id,
+        squadra_id=squadra_id,
+        problema_id=problema.id,
+        inseritore_id=utente.id,
+        risposta=dati.risposta,
+        giusta=dati.risposta == problema.risposta,
+    )
+    return ConsegnaRisposta.model_validate(consegna)
 
 
 @app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)

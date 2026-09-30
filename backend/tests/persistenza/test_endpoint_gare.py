@@ -349,3 +349,55 @@ async def test_squadra_puo_avere_piu_inseritori(
         "inseritore-a",
         "inseritore-b",
     }
+
+
+@pytest.mark.anyio
+async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
+    client: httpx.AsyncClient,
+) -> None:
+    """Registra una consegna e rifiuta un inseritore non assegnato."""
+    creazione_gara = await client.post(
+        "/api/gare", json={"nome": "Gara con consegne"}
+    )
+    gara_id = creazione_gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    squadra_id = squadra.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    problema_id = problema.json()["id"]
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-consegne",
+            password="password",
+        ),
+        amministratore,
+    )
+    await client.put(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/"
+        "inseritore-consegne"
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-consegne", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    inseritore_client = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    try:
+        consegna = await inseritore_client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={"problema_id": problema_id, "risposta": 42},
+        )
+        assert consegna.status_code == 201
+        assert consegna.json()["giusta"] is True
+    finally:
+        await inseritore_client.aclose()

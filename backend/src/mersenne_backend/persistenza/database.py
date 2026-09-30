@@ -24,6 +24,7 @@ def configurazione_database(url: str) -> dict[str, object]:
         "apps": {
             "modelli": {
                 "models": [
+                    "mersenne_backend.persistenza.consegna",
                     "mersenne_backend.persistenza.gara",
                     "mersenne_backend.persistenza.problema",
                     "mersenne_backend.persistenza.squadra",

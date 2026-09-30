@@ -1,0 +1,38 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Modello persistente delle consegne di una risposta."""
+
+import tortoise.fields
+import tortoise.models
+
+
+class Consegna(tortoise.models.Model):
+    """Risposta registrata per una squadra e un problema."""
+
+    id = tortoise.fields.IntField(primary_key=True)
+    gara = tortoise.fields.ForeignKeyField(
+        "modelli.Gara",
+        related_name="consegne",
+        on_delete=tortoise.fields.OnDelete.CASCADE,
+    )
+    squadra = tortoise.fields.ForeignKeyField(
+        "modelli.Squadra",
+        related_name="consegne",
+        on_delete=tortoise.fields.OnDelete.CASCADE,
+    )
+    problema = tortoise.fields.ForeignKeyField(
+        "modelli.Problema",
+        related_name="consegne",
+        on_delete=tortoise.fields.OnDelete.CASCADE,
+    )
+    inseritore = tortoise.fields.ForeignKeyField(
+        "modelli.Utente",
+        related_name="consegne_inserite",
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
+    risposta = tortoise.fields.IntField()
+    giusta = tortoise.fields.BooleanField()
+    consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)
