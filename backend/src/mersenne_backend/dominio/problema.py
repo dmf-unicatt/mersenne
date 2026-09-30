@@ -28,10 +28,12 @@ class ParametriProblema:
 class RevisioneParametri:
     """Modifica parziale e ordinata dei parametri."""
 
+    id: int
     nome: str | None
     risposta: int | None
     punteggio: int | None
     sequenza: int
+    sostituisce_id: int | None = None
 
 
 def proietta_parametri(
@@ -40,7 +42,33 @@ def proietta_parametri(
 ) -> ParametriProblema:
     """Applica le revisioni in ordine e restituisce i parametri effettivi."""
     risultato = parametri
+    attive: dict[int, RevisioneParametri] = {}
     for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+        if revisione.sostituisce_id is not None:
+            precedente = attive.pop(revisione.sostituisce_id, None)
+            if precedente is not None:
+                revisione = dataclasses.replace(
+                    revisione,
+                    nome=(
+                        precedente.nome
+                        if revisione.nome is None
+                        else revisione.nome
+                    ),
+                    risposta=(
+                        precedente.risposta
+                        if revisione.risposta is None
+                        else revisione.risposta
+                    ),
+                    punteggio=(
+                        precedente.punteggio
+                        if revisione.punteggio is None
+                        else revisione.punteggio
+                    ),
+                )
+        attive[revisione.id] = revisione
+    for revisione in sorted(
+        attive.values(), key=lambda evento: evento.sequenza
+    ):
         risultato = dataclasses.replace(
             risultato,
             nome=risultato.nome if revisione.nome is None else revisione.nome,
@@ -68,11 +96,7 @@ def ricalcola_correttezza(
     for consegna in sorted(consegne, key=lambda evento: evento.sequenza):
         parametri = proietta_parametri(
             parametri_iniziali[consegna.problema_id],
-            (
-                revisione
-                for revisione in revisioni.get(consegna.problema_id, ())
-                if revisione.sequenza < consegna.sequenza
-            ),
+            revisioni.get(consegna.problema_id, ()),
         )
         risultato.append(
             dataclasses.replace(

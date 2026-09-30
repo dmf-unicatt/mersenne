@@ -101,7 +101,9 @@ esterne non necessarie.
   i parametri di un problema (`nome`, `risposta` e `punteggio`), devono essere
   eventi storici separati assegnati nella sequenza globale della gara e
   autorizzati almeno dall'amministratore. Possono essere modifiche parziali,
-  ma non devono sovrascrivere il valore storico senza versione.
+  ma non devono sovrascrivere il valore storico senza versione: una revisione
+  deve riferire la versione precedente che sostituisce, così una correzione
+  può essere retroattiva senza introdurre una sequenza di efficacia separata.
 - La proiezione dei parametri storici deve essere una funzione pura di dominio,
   cumulativa e ordinata per sequenza, separata dall'accesso al database.
 - La correttezza di una consegna deve usare la versione dei parametri valida

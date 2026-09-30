@@ -69,7 +69,7 @@ di Django.
 | Associazione degli inseritori alle squadre | Campo `Squadra.inseritori`, funzioni `assegna_inseritore_squadra` e `rimuovi_inseritore_squadra` | Parziale: sostituisce concettualmente `Squadra.consegnatore` e permette più inseritori per squadra, ma non registra ancora consegne | `PUT /api/gare/{id}/squadre/{squadra_id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/squadre/{squadra_id}/inseritori/{nome_utente}` |
 | Registrazione e lettura delle consegne | Modello `persistenza.consegna.Consegna`, dipendenza `inseritore_operativo`, funzioni `crea_consegna` ed `elenca_consegne` | Parziale: corrisponde a `Consegna`, `InserimentoView` e al flusso eventi di Turing; registra e legge lo stato effettivo tramite la proiezione pura `dominio.consegna.proietta_consegne`, applicando l'ultima revisione, ma non ancora le regole temporali o il punteggio | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
 | Revisione di una consegna da parte degli inseritori | Modello `persistenza.revisione_consegna.RevisioneConsegna`, funzione `revisiona_consegna` | Parziale: un inseritore può modificare solo una propria consegna relativa a una squadra assegnata, mentre solo un amministratore può registrare un'eliminazione; entrambe sono eventi separati e non alterano la consegna originaria; il calcolo della classifica non considera ancora le revisioni | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni` |
-| Revisione dei parametri di un problema | Modello `persistenza.revisione_problema.RevisioneParametriProblema`, funzioni `revisiona_parametri_problema`, `dominio.problema.proietta_parametri` e `ricalcola_correttezza` | Parziale: l'amministratore registra modifiche parziali a nome, risposta e punteggio come eventi separati e non sovrascrive il valore storico; la lettura delle consegne applica già la versione valida alla sequenza dell'evento, ma il replay completo della classifica non è ancora migrato | `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
+| Revisione dei parametri di un problema | Modello `persistenza.revisione_problema.RevisioneParametriProblema`, funzioni `revisiona_parametri_problema`, `dominio.problema.proietta_parametri` e `ricalcola_correttezza` | Parziale: l'amministratore registra modifiche parziali a nome, risposta e punteggio come eventi separati, con riferimento alla versione sostituita, senza sovrascrivere il valore storico; la lettura delle consegne applica già la versione valida, ma il replay completo della classifica non è ancora migrato | `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
 
 L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un
@@ -413,6 +413,10 @@ Ne consegue che non tutti gli aggiornamenti devono avere lo stesso costo:
   consegne precedentemente errate in corrette, o viceversa, alterando blocchi,
   bonus, penalità e classifica. I parametri devono quindi essere storicizzati
   con una versione e una sequenza, non sovrascritti senza traccia;
+- una revisione dei parametri deve riferire la versione precedente che
+  sostituisce; in questo modo può essere registrata oggi ma correggere
+  retroattivamente lo stato storico senza introdurre una seconda sequenza
+  arbitraria;
 - il replay completo resta sempre il percorso autorevole per ricostruire o
   verificare uno snapshot, mentre l'aggiornamento incrementale è
   un'ottimizzazione derivata e sostituibile.

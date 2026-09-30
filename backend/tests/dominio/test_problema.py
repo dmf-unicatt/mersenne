@@ -19,16 +19,19 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
         ),
         [
             mersenne_backend.dominio.problema.RevisioneParametri(
+                id=1,
                 nome=None,
                 risposta=42,
                 punteggio=None,
                 sequenza=2,
             ),
             mersenne_backend.dominio.problema.RevisioneParametri(
+                id=2,
                 nome="Nuovo problema",
                 risposta=None,
                 punteggio=25,
                 sequenza=3,
+                sostituisce_id=1,
             ),
         ],
     )
@@ -40,8 +43,8 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
     )
 
 
-def test_correttezza_usa_versione_parametro_precedente_all_evento() -> None:
-    """Una revisione vale solo per le consegne successive alla sua sequenza."""
+def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
+    """Una revisione del parametro può correggere eventi precedenti."""
     consegne = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=1,
@@ -61,6 +64,7 @@ def test_correttezza_usa_versione_parametro_precedente_all_evento() -> None:
     revisioni = {
         1: [
             mersenne_backend.dominio.problema.RevisioneParametri(
+                id=1,
                 nome=None,
                 risposta=42,
                 punteggio=None,
@@ -75,4 +79,4 @@ def test_correttezza_usa_versione_parametro_precedente_all_evento() -> None:
         revisioni,
     )
 
-    assert [consegna.giusta for consegna in risultato] == [False, True]
+    assert [consegna.giusta for consegna in risultato] == [True, True]

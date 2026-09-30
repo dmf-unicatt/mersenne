@@ -158,6 +158,7 @@ class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
     )
     risposta: int | None = pydantic.Field(default=None, ge=0, le=9999)
     punteggio: int | None = pydantic.Field(default=None, ge=0)
+    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
 
 
 class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
@@ -171,6 +172,7 @@ class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
     risposta: int | None
     punteggio: int | None
     sequenza: int
+    sostituisce_id: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -452,6 +454,19 @@ async def revisiona_parametri_problema(
             status_code=404,
             detail="Problema non trovato",
         )
+    if dati.sostituisce_id is not None:
+        modulo_revisione = mersenne_backend.persistenza.revisione_problema
+        modello_revisione = modulo_revisione.RevisioneParametriProblema
+        precedente = await modello_revisione.get_or_none(
+            id=dati.sostituisce_id,
+            problema_id=problema_id,
+            gara_id=gara_id,
+        )
+        if precedente is None:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail="La revisione sostituita non appartiene al problema",
+            )
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -473,6 +488,7 @@ async def revisiona_parametri_problema(
             nome=dati.nome,
             risposta=dati.risposta,
             punteggio=dati.punteggio,
+            sostituisce_id=dati.sostituisce_id,
             sequenza=gara.ultima_sequenza_evento,
         )
     return RevisioneParametriProblemaRisposta.model_validate(revisione)
@@ -750,12 +766,20 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     ] = {}
     for revisione in revisioni_problemi:
         problema_revisionato = await revisione.problema
+        await revisione.fetch_related("sostituisce")
+        versione_sostituita = revisione.sostituisce
         revisioni_per_problema.setdefault(problema_revisionato.id, []).append(
             mersenne_backend.dominio.problema.RevisioneParametri(
+                id=revisione.id,
                 nome=revisione.nome,
                 risposta=revisione.risposta,
                 punteggio=revisione.punteggio,
                 sequenza=revisione.sequenza,
+                sostituisce_id=(
+                    None
+                    if versione_sostituita is None
+                    else versione_sostituita.id
+                ),
             )
         )
     eventi_effettivi = {
@@ -821,7 +845,7 @@ async def revisiona_consegna(
     ):
         raise fastapi.HTTPException(
             status_code=403,
-            detail="Inseritore non assegnato alla squadra",
+            detail="Inseritore non autorizzato a modificare questa consegna",
         )
     if (
         dati.tipo

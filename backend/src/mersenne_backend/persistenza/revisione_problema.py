@@ -35,6 +35,12 @@ class RevisioneParametriProblema(tortoise.models.Model):
     risposta = tortoise.fields.IntField(null=True)
     punteggio = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
+    sostituisce = tortoise.fields.ForeignKeyField(
+        "modelli.RevisioneParametriProblema",
+        related_name="sostituita_da",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
 
@@ -45,19 +51,25 @@ async def parametri_effettivi(
     revisioni = await RevisioneParametriProblema.filter(
         problema_id=problema.id
     ).order_by("sequenza")
+    revisioni_dominio = []
+    for revisione in revisioni:
+        await revisione.fetch_related("sostituisce")
+        sostituita = revisione.sostituisce
+        revisioni_dominio.append(
+            mersenne_backend.dominio.problema.RevisioneParametri(
+                nome=revisione.nome,
+                risposta=revisione.risposta,
+                punteggio=revisione.punteggio,
+                sequenza=revisione.sequenza,
+                id=revisione.id,
+                sostituisce_id=None if sostituita is None else sostituita.id,
+            )
+        )
     return mersenne_backend.dominio.problema.proietta_parametri(
         mersenne_backend.dominio.problema.ParametriProblema(
             nome=problema.nome,
             risposta=problema.risposta,
             punteggio=problema.punteggio,
         ),
-        [
-            mersenne_backend.dominio.problema.RevisioneParametri(
-                nome=revisione.nome,
-                risposta=revisione.risposta,
-                punteggio=revisione.punteggio,
-                sequenza=revisione.sequenza,
-            )
-            for revisione in revisioni
-        ],
+        revisioni_dominio,
     )
