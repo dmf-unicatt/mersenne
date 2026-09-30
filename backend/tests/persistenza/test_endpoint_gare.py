@@ -598,6 +598,37 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori(
 
 
 @pytest.mark.anyio
+async def test_contatori_si_fermano_alla_prima_risposta_corretta(
+    client: httpx.AsyncClient,
+) -> None:
+    """Le consegne successive alla prima corretta sono ignorate."""
+    gara = await client.post("/api/gare", json={"nome": "Gara successive"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    url = f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne"
+    for risposta in (41, 42, 41, 42):
+        consegna = await client.post(
+            url,
+            json={"problema_id": problema.json()["id"], "risposta": risposta},
+        )
+        assert consegna.status_code == 201
+
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+    )
+
+    assert contatori.json()["risposte_corrette"] == 1
+    assert contatori.json()["risposte_errate"] == 1
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
