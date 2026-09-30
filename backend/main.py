@@ -20,7 +20,8 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
-import mersenne_backend.persistenza.revisione
+import mersenne_backend.persistenza.revisione_consegna
+import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -144,6 +145,34 @@ class ProblemaRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
+    """Parametri da modificare in un problema."""
+
+    nome: str | None = pydantic.Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+    )
+    risposta: int | None = pydantic.Field(default=None, ge=0, le=9999)
+    punteggio: int | None = pydantic.Field(default=None, ge=0)
+
+
+class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione dei parametri del problema."""
+
+    id: int
+    gara_id: int
+    problema_id: int
+    inseritore_id: int
+    nome: str | None
+    risposta: int | None
+    punteggio: int | None
+    sequenza: int
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
 class SquadraCreazione(pydantic.BaseModel):
     """Dati necessari per creare una squadra."""
 
@@ -189,7 +218,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
 class RevisioneConsegnaCreazione(pydantic.BaseModel):
     """Dati necessari per registrare una revisione di una consegna."""
 
-    tipo: mersenne_backend.persistenza.revisione.TipoRevisione
+    tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
     risposta: int | None = pydantic.Field(default=None, ge=0, le=9999)
 
 
@@ -200,7 +229,7 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     gara_id: int
     consegna_id: int
     inseritore_id: int
-    tipo: mersenne_backend.persistenza.revisione.TipoRevisione
+    tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
     risposta: int | None
     giusta: bool | None
     sequenza: int
@@ -378,6 +407,56 @@ async def crea_problema(
         risposta=dati.risposta,
     )
     return ProblemaRisposta.model_validate(problema)
+
+
+@app.post(
+    "/api/gare/{gara_id}/problemi/{problema_id}/revisioni-parametri",
+    response_model=RevisioneParametriProblemaRisposta,
+    status_code=201,
+)
+async def revisiona_parametri_problema(
+    gara_id: int,
+    problema_id: int,
+    dati: RevisioneParametriProblemaCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> RevisioneParametriProblemaRisposta:
+    """Registra parametri nuovi senza sovrascrivere la storia."""
+    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
+        id=problema_id,
+        gara_id=gara_id,
+    )
+    if problema is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Problema non trovato",
+        )
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get(id=gara_id)
+        )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione,
+            update_fields=["ultima_sequenza_evento"],
+        )
+        modulo_revisione = mersenne_backend.persistenza.revisione_problema
+        modello_revisione = modulo_revisione.RevisioneParametriProblema
+        revisione = await modello_revisione.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            problema_id=problema_id,
+            inseritore_id=amministratore.id,
+            nome=dati.nome,
+            risposta=dati.risposta,
+            punteggio=dati.punteggio,
+            sequenza=gara.ultima_sequenza_evento,
+        )
+    return RevisioneParametriProblemaRisposta.model_validate(revisione)
 
 
 @app.get(
@@ -590,10 +669,11 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     consegne = await mersenne_backend.persistenza.consegna.Consegna.filter(
         gara_id=gara_id
     ).order_by("sequenza")
-    revisioni = await (
-        mersenne_backend.persistenza.revisione.RevisioneConsegna.filter(
-            gara_id=gara_id
-        ).order_by("sequenza")
+    modello_revisione = (
+        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+    )
+    revisioni = await modello_revisione.filter(gara_id=gara_id).order_by(
+        "sequenza"
     )
     eventi = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
@@ -610,7 +690,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         revisioni_eventi.append(
             mersenne_backend.dominio.consegna.RevisioneEvento(
                 consegna_id=consegna_revisionata.id,
-                tipo=mersenne_backend.dominio.consegna.TipoRevisione(
+                tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
                     revisione.tipo.value
                 ),
                 risposta=revisione.risposta,
@@ -684,7 +764,9 @@ async def revisiona_consegna(
         )
     if (
         dati.tipo
-        is mersenne_backend.persistenza.revisione.TipoRevisione.ELIMINAZIONE
+        is (
+            mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.ELIMINAZIONE
+        )
         and inseritore.ruolo
         != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
     ):
@@ -692,9 +774,8 @@ async def revisiona_consegna(
             status_code=403,
             detail="Solo un amministratore può eliminare una consegna",
         )
-    if (
-        dati.tipo
-        is mersenne_backend.persistenza.revisione.TipoRevisione.MODIFICA
+    if dati.tipo is (
+        mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.MODIFICA
     ):
         if dati.risposta is None:
             raise fastapi.HTTPException(
@@ -721,17 +802,18 @@ async def revisiona_consegna(
             using_db=connessione,
             update_fields=["ultima_sequenza_evento"],
         )
-        revisione = await (
-            mersenne_backend.persistenza.revisione.RevisioneConsegna.create(
-                using_db=connessione,
-                gara_id=gara_id,
-                consegna_id=consegna_id,
-                inseritore_id=inseritore.id,
-                tipo=dati.tipo,
-                risposta=dati.risposta,
-                giusta=giusta,
-                sequenza=gara.ultima_sequenza_evento,
-            )
+        modello_revisione = (
+            mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+        )
+        revisione = await modello_revisione.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            consegna_id=consegna_id,
+            inseritore_id=inseritore.id,
+            tipo=dati.tipo,
+            risposta=dati.risposta,
+            giusta=giusta,
+            sequenza=gara.ultima_sequenza_evento,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
 

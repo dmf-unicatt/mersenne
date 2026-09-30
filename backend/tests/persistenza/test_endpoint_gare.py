@@ -411,6 +411,30 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
 
 
 @pytest.mark.anyio
+async def test_amministratore_storicizza_i_parametri_del_problema(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una nuova risposta ufficiale è registrata con una sequenza propria."""
+    gara = await client.post("/api/gare", json={"nome": "Gara parametro"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 41},
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"risposta": 42, "punteggio": 25},
+    )
+
+    assert revisione.status_code == 201
+    assert revisione.json()["risposta"] == 42
+    assert revisione.json()["punteggio"] == 25
+    assert revisione.json()["sequenza"] == 1
+
+
+@pytest.mark.anyio
 async def test_consegne_ricevono_una_sequenza_globale_per_gara(
     client: httpx.AsyncClient,
 ) -> None:

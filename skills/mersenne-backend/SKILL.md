@@ -97,6 +97,11 @@ esterne non necessarie.
   confrontato con il replay completo della stessa cronologia; la cache deve
   conservare il punto di sequenza, la versione dei parametri e il punto di
   invalidazione, non soltanto il risultato finale.
+- Le modifiche ai parametri che cambiano l'interpretazione degli eventi, come
+  i parametri di un problema (`nome`, `risposta` e `punteggio`), devono essere
+  eventi storici separati assegnati nella sequenza globale della gara e
+  autorizzati almeno dall'amministratore. Possono essere modifiche parziali,
+  ma non devono sovrascrivere il valore storico senza versione.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

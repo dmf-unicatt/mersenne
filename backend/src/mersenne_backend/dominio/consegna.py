@@ -10,7 +10,7 @@ import enum
 import typing
 
 
-class TipoRevisione(enum.StrEnum):
+class TipoRevisioneConsegna(enum.StrEnum):
     """Tipo di revisione applicabile a una consegna."""
 
     MODIFICA = "modifica"
@@ -32,7 +32,7 @@ class RevisioneEvento:
     """Revisione ordinata di una consegna."""
 
     consegna_id: int
-    tipo: TipoRevisione
+    tipo: TipoRevisioneConsegna
     risposta: int | None
     giusta: bool | None
     sequenza: int
@@ -52,7 +52,7 @@ def proietta_consegne(
         revisione = ultime_revisioni.get(consegna.id)
         if revisione is None:
             risultato.append(consegna)
-        elif revisione.tipo is TipoRevisione.MODIFICA:
+        elif revisione.tipo is TipoRevisioneConsegna.MODIFICA:
             risultato.append(
                 dataclasses.replace(
                     consegna,
