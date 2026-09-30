@@ -76,6 +76,10 @@ esterne non necessarie.
   conservare l'evento originario senza modificarlo e usare la stessa sequenza
   globale della gara; il calcolo della classifica dovrà applicarla solo dopo
   aver ricostruito lo stato effettivo degli eventi.
+- Le letture delle consegne devono proiettare lo stato effettivo applicando le
+  revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
+  della consegna, mentre un'eliminazione la esclude logicamente. L'evento
+  originario deve comunque restare leggibile per il replay storico.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

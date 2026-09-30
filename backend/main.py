@@ -589,7 +589,41 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     consegne = await mersenne_backend.persistenza.consegna.Consegna.filter(
         gara_id=gara_id
     ).order_by("sequenza")
-    return [ConsegnaRisposta.model_validate(consegna) for consegna in consegne]
+    revisioni = await (
+        mersenne_backend.persistenza.revisione.RevisioneConsegna.filter(
+            gara_id=gara_id
+        ).order_by("sequenza")
+    )
+    ultima_revisione: dict[int, object] = {}
+    for revisione in revisioni:
+        consegna_revisionata = await revisione.consegna
+        ultima_revisione[consegna_revisionata.id] = revisione
+
+    risultato: list[ConsegnaRisposta] = []
+    for consegna in consegne:
+        risposta = ConsegnaRisposta.model_validate(consegna)
+        revisione = ultima_revisione.get(consegna.id)
+        if revisione is None:
+            risultato.append(risposta)
+            continue
+        revisione = typing.cast(
+            "mersenne_backend.persistenza.revisione.RevisioneConsegna",
+            revisione,
+        )
+        if (
+            revisione.tipo
+            is mersenne_backend.persistenza.revisione.TipoRevisione.ELIMINAZIONE
+        ):
+            continue
+        risultato.append(
+            risposta.model_copy(
+                update={
+                    "risposta": revisione.risposta,
+                    "giusta": revisione.giusta,
+                }
+            )
+        )
+    return risultato
 
 
 @app.post(

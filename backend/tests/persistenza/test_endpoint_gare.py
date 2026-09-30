@@ -558,3 +558,14 @@ async def test_inseritore_registra_una_revisione_separata(
 
     assert modifica_altrui.status_code == 403
     assert eliminazione.status_code == 403
+
+    lettura = await client.get(f"/api/gare/{gara_id}/consegne")
+    assert lettura.json()[0]["risposta"] == 42
+    assert lettura.json()[0]["giusta"] is True
+
+    eliminazione_amministratore = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "eliminazione"},
+    )
+    assert eliminazione_amministratore.status_code == 201
+    assert (await client.get(f"/api/gare/{gara_id}/consegne")).json() == []
