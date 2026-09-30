@@ -8,6 +8,9 @@
 import tortoise.fields
 import tortoise.models
 
+import mersenne_backend.dominio.problema
+import mersenne_backend.persistenza.problema
+
 
 class RevisioneParametriProblema(tortoise.models.Model):
     """Modifica storica, anche parziale, dei parametri di un problema."""
@@ -33,3 +36,28 @@ class RevisioneParametriProblema(tortoise.models.Model):
     punteggio = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+
+
+async def parametri_effettivi(
+    problema: mersenne_backend.persistenza.problema.Problema,
+) -> mersenne_backend.dominio.problema.ParametriProblema:
+    """Carica i parametri effettivi applicando le revisioni storiche."""
+    revisioni = await RevisioneParametriProblema.filter(
+        problema_id=problema.id
+    ).order_by("sequenza")
+    return mersenne_backend.dominio.problema.proietta_parametri(
+        mersenne_backend.dominio.problema.ParametriProblema(
+            nome=problema.nome,
+            risposta=problema.risposta,
+            punteggio=problema.punteggio,
+        ),
+        [
+            mersenne_backend.dominio.problema.RevisioneParametri(
+                nome=revisione.nome,
+                risposta=revisione.risposta,
+                punteggio=revisione.punteggio,
+                sequenza=revisione.sequenza,
+            )
+            for revisione in revisioni
+        ],
+    )

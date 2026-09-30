@@ -425,13 +425,16 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
     revisione = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
         "revisioni-parametri",
-        json={"risposta": 42, "punteggio": 25},
+        json={"nome": "Problema aggiornato", "risposta": 42, "punteggio": 25},
     )
 
     assert revisione.status_code == 201
     assert revisione.json()["risposta"] == 42
     assert revisione.json()["punteggio"] == 25
     assert revisione.json()["sequenza"] == 1
+    problemi = await client.get(f"/api/gare/{gara_id}/problemi")
+    assert problemi.json()[0]["nome"] == "Problema aggiornato"
+    assert problemi.json()[0]["punteggio"] == 25
 
 
 @pytest.mark.anyio

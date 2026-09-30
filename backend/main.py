@@ -133,6 +133,7 @@ class ProblemaCreazione(pydantic.BaseModel):
 
     nome: str = pydantic.Field(min_length=1, max_length=200)
     risposta: int = pydantic.Field(ge=0, le=9999)
+    punteggio: int = pydantic.Field(default=20, ge=0)
 
 
 class ProblemaRisposta(pydantic.BaseModel):
@@ -141,6 +142,7 @@ class ProblemaRisposta(pydantic.BaseModel):
     id: int
     gara_id: int
     nome: str
+    punteggio: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -381,7 +383,22 @@ async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     ).order_by("id")
-    return [ProblemaRisposta.model_validate(problema) for problema in problemi]
+    risultato: list[ProblemaRisposta] = []
+    for problema in problemi:
+        parametri = await (
+            mersenne_backend.persistenza.revisione_problema.parametri_effettivi(
+                problema
+            )
+        )
+        risultato.append(
+            ProblemaRisposta.model_validate(problema).model_copy(
+                update={
+                    "nome": parametri.nome,
+                    "punteggio": parametri.punteggio,
+                }
+            )
+        )
+    return risultato
 
 
 @app.post(
@@ -405,6 +422,7 @@ async def crea_problema(
         gara_id=gara_id,
         nome=dati.nome,
         risposta=dati.risposta,
+        punteggio=dati.punteggio,
     )
     return ProblemaRisposta.model_validate(problema)
 
@@ -645,6 +663,11 @@ async def crea_consegna(
             using_db=connessione,
             update_fields=["ultima_sequenza_evento"],
         )
+        parametri = await (
+            mersenne_backend.persistenza.revisione_problema.parametri_effettivi(
+                problema
+            )
+        )
         consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
             using_db=connessione,
             gara_id=gara_id,
@@ -652,7 +675,7 @@ async def crea_consegna(
             problema_id=problema.id,
             inseritore_id=utente.id,
             risposta=dati.risposta,
-            giusta=dati.risposta == problema.risposta,
+            giusta=dati.risposta == parametri.risposta,
             sequenza=gara.ultima_sequenza_evento,
         )
     return ConsegnaRisposta.model_validate(consegna)

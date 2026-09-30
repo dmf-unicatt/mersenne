@@ -20,3 +20,4 @@ class Problema(tortoise.models.Model):
     )
     nome = tortoise.fields.CharField(max_length=200)
     risposta = tortoise.fields.IntField()
+    punteggio = tortoise.fields.IntField(default=20)
