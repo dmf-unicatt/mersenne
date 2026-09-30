@@ -111,14 +111,14 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
-| Parametro `deriva` per il blocco della crescita | parametro della gara, `Gara.get_ora_blocco`, logica in `views.py` e nei calcoli di classifica | Non migrata | Nessuno |
-| Parametro `deriva_errate` per gli errori che aumentano il problema | parametro della gara, `Consegna`, calcolo nelle viste/classifiche | Non migrata | Nessuno |
+| Parametro `deriva` per il blocco della crescita | `Gara.n_blocco`, `Gara.get_ora_blocco`, logica in `views.py` e nei calcoli di classifica | Non migrata | In Mersenne sarà `deriva`; nessuno |
+| Parametro `deriva_errate` per gli errori che aumentano il problema | `Gara.k_blocco`, `Consegna`, calcolo nelle viste/classifiche | Non migrata | In Mersenne sarà `deriva_errate`; nessuno |
 | Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Non migrata | Nessuno |
 | Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Non migrata | Nessuno |
 | Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Non migrata | Nessuno |
 | Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Non migrata | Nessuno |
-| Crescita per risposta errata | calcolo in `views.py`, test della `deriva_errate` e varianti | Non migrata | Nessuno |
-| Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test della `deriva` e varianti | Non migrata | Nessuno |
+| Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Non migrata | In Mersenne sarà regolata da `deriva_errate`; nessuno |
+| Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Non migrata | In Mersenne sarà regolato da `deriva`; nessuno |
 | Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Non migrata | Nessuno |
 | Superbonus per soluzione completa | `Gara.super_mega_bonus`, proprietà `super_mega_bonus_array`, classifica | Non migrata | Nessuno |
 | Moltiplicazione del punteggio del jolly | `Jolly.get_valore`, classifica e test `test_jolly_doppio` | Non migrata | Nessuno |
@@ -289,8 +289,8 @@ database.
 | Avanzamento e riavvolgimento temporale degli eventi | `Gara.time`, `Gara.progress`, `Gara.update_events` | Non migrata | Il calcolo deve usare un istante server e una sequenza deterministica; letture concorrenti non devono osservare metà del ricalcolo |
 | Aggiornamento incrementale della gara | `ClassificaClient.init`, `ClassificaClient.update`; parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` e `last_update` | Non migrata | Servono cursori/eventi consistenti e una strategia asincrona per evitare duplicati o buchi durante aggiornamenti concorrenti |
 | Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Non migrata | L'istante di calcolo e il blocco della crescita devono essere calcolati dal backend, non dal tempo del browser |
-| Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `deriva` | Non migrata | L'aggiornamento del contatore e l'eventuale `lock_time` richiedono atomicità rispetto alla registrazione della consegna |
-| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `deriva_errate` | Parziale | Mersenne persiste l'incremento e lo usa nel valore statico, ma deve ancora distinguere le risposte errate che aumentano il valore da quelle che applicano soltanto la penalità; il conteggio deve essere consistente e non duplicato da richieste ritentate |
+| Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Non migrata | In Mersenne sarà regolato da `deriva`; l'aggiornamento del contatore e l'eventuale `lock_time` richiedono atomicità rispetto alla registrazione della consegna |
+| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Parziale | In Mersenne sarà regolato da `deriva_errate`; il valore statico attuale usa l'incremento, ma deve ancora distinguere le risposte errate che aumentano il valore da quelle che applicano soltanto la penalità |
 | Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Non migrata | Il bonus deve dipendere dalla sequenza di consegne accettate, non dall'ordine di elaborazione delle richieste asincrone |
 | Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Non migrata | Il backend deve conservare risposta dichiarata, esito, istante e riferimento al problema per poter ricalcolare il risultato |
 | Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Non migrata | La penalità deve essere applicata una sola volta per consegna valida e rimanere ricostruibile dagli eventi |
@@ -305,7 +305,8 @@ Il regolamento non tratta tutte le risposte errate nello stesso modo. La
 penalità della squadra deve essere applicata a ogni risposta errata valida,
 anche quando la squadra aveva già fornito una risposta corretta. L'aumento del
 valore del problema è invece regolato da un parametro separato: nel progetto
-storico questo parametro è rappresentato in Mersenne da `deriva_errate`. I valori nullo e zero hanno una
+storico questo parametro è `Gara.k_blocco`; in Mersenne sarà `deriva_errate`.
+I valori nullo e zero hanno una
 semantica propria e non devono essere sostituiti automaticamente da un semplice
 contatore di tutte le risposte errate.
 
