@@ -500,6 +500,41 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
 
 
 @pytest.mark.anyio
+async def test_revisione_parametro_aggiorna_i_contatori(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una risposta ufficiale modificata ricalcola i contatori storici."""
+    gara = await client.post("/api/gare", json={"nome": "Gara ricalcolo"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 41},
+    )
+    problema_id = problema.json()["id"]
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema_id, "risposta": 42},
+    )
+    assert consegna.json()["corretta"] is False
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema_id}/revisioni-parametri",
+        json={"risposta": 42},
+    )
+    assert revisione.status_code == 201
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema_id}/contatori"
+    )
+
+    assert contatori.json()["risposte_corrette"] == 1
+    assert contatori.json()["risposte_errate"] == 0
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
