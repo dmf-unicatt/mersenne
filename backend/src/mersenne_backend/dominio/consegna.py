@@ -45,7 +45,7 @@ def proietta_consegne(
     """Restituisce le consegne attive dopo aver applicato le revisioni."""
     eventi = {consegna.id: consegna for consegna in consegne}
     ultime_revisioni: dict[int, RevisioneEvento] = {}
-    for revisione in revisioni:
+    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
         ultime_revisioni[revisione.consegna_id] = revisione
     risultato: list[ConsegnaEvento] = []
     for consegna in eventi.values():

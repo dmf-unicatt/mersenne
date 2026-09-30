@@ -20,16 +20,16 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
         mersenne_backend.dominio.consegna.RevisioneEvento(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisione.MODIFICA,
-            risposta=42,
-            giusta=True,
-            sequenza=2,
+            risposta=43,
+            giusta=False,
+            sequenza=3,
         ),
         mersenne_backend.dominio.consegna.RevisioneEvento(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisione.MODIFICA,
-            risposta=43,
-            giusta=False,
-            sequenza=3,
+            risposta=42,
+            giusta=True,
+            sequenza=2,
         ),
     ]
 
