@@ -130,6 +130,9 @@ esterne non necessarie.
   successivi bonus legati all'ordine.
 - L'endpoint dei contatori deve limitarsi a proiettare consegne effettive e
   passare il calcolo al dominio; non deve reimplementare la logica del replay.
+- Il valore statico di un problema può essere calcolato separatamente dai
+  contatori come punteggio iniziale più incremento per le risposte errate. La
+  crescita temporale e i blocchi devono restare passaggi successivi distinti.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.

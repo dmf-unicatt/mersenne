@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import mersenne_backend.dominio.consegna
+    import mersenne_backend.dominio.gara
 
 
 @dataclasses.dataclass(frozen=True)
@@ -32,6 +33,17 @@ class ContatoriProblema:
     risposte_corrette: int = 0
     risposte_errate: int = 0
     sequenza_prima_risposta_corretta: int | None = None
+
+
+def calcola_valore_statico_problema(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    contatori: ContatoriProblema,
+) -> int:
+    """Calcola il valore senza tempo, crescita o blocchi."""
+    return (
+        configurazione.punti_iniziali_problema
+        + configurazione.incremento_risposta_errata * contatori.risposte_errate
+    )
 
 
 def calcola_contatori_problema(

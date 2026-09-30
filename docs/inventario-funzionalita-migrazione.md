@@ -180,6 +180,7 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 | Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Non migrata | Nessuno |
 | Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Non migrata | Nessuno |
 | Contatori di risposte corrette ed errate per problema | calcolo nella classifica e stato dei problemi | Parziale: replay puro in `dominio.punteggio`, con contatori aggregati e per squadra; test in `tests/dominio/test_problema.py` e `tests/persistenza/test_endpoint_gare.py`; mancano ancora valore temporale, blocchi e punteggio | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
+| Valore statico del problema in base agli errori | `Problema.punti_base` e aggiornamento per errori | Parziale: `calcola_valore_statico_problema` applica punteggio iniziale e incremento per errori; mancano crescita temporale e blocchi | Nessuno |
 | Vista unificata | `UnicaView`, template `classifiche/unica.html` | Non migrata | Nessuno |
 | Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Non migrata | Nessuno |
 | Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
