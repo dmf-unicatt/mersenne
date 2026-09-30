@@ -53,26 +53,28 @@ class Impostazioni(pydantic_settings.BaseSettings):
         extra="forbid",
     )
 
-    # Configurazione del database PostgreSQL
-    UTENTE_POSTGRES: typing.Annotated[
+    POSTGRES_USER: str = pydantic.Field(default=...)
+    POSTGRES_PASSWORD: str = pydantic.Field(default=...)
+    POSTGRES_DB: str = pydantic.Field(default=...)
+    REDIS_URL: typing.Annotated[
         str,
         pydantic.StringConstraints(min_length=1),
-        pydantic.Field(description="Nome utente per il database PostgreSQL."),
+        pydantic.Field(description="URL di Redis per funzionalità future."),
     ] = pydantic.Field(default=...)
-    PASSWORD_POSTGRES: typing.Annotated[
-        str,
-        pydantic.StringConstraints(min_length=1),
-        pydantic.Field(description="Password per il database PostgreSQL."),
-    ] = pydantic.Field(default=...)
-    DATABASE_POSTGRES: typing.Annotated[
-        str,
-        pydantic.StringConstraints(min_length=1),
-        pydantic.Field(description="Nome del database PostgreSQL."),
-    ] = pydantic.Field(default=...)
+    REDIS_PASSWORD: str = pydantic.Field(default=...)
 
-    # Configurazione di Redis
-    PASSWORD_REDIS: typing.Annotated[
-        str,
-        pydantic.StringConstraints(min_length=1),
-        pydantic.Field(description="Password per Redis."),
-    ] = pydantic.Field(default=...)
+    @property
+    def url_database(self) -> str:
+        """Restituisce l'URL configurato, costruendo quello PostgreSQL."""
+        variabili_postgres = (
+            self.POSTGRES_USER,
+            self.POSTGRES_PASSWORD,
+            self.POSTGRES_DB,
+        )
+        if all(variabili_postgres):
+            return (
+                "postgres://"
+                f"{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
+                f"@postgres:5432/{self.POSTGRES_DB}"
+            )
+        raise ValueError("Configurazione del database mancante")

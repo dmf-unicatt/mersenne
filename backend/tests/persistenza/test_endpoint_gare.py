@@ -1,0 +1,129 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Verifica gli endpoint minimi di gestione delle gare."""
+
+import datetime
+import importlib.util
+import pathlib
+import typing
+import urllib.parse
+
+import asyncpg
+import httpx
+import pytest
+
+import mersenne_backend.persistenza.database
+
+percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
+spec = importlib.util.spec_from_file_location("main", percorso_main)
+if spec is None or spec.loader is None:
+    raise ImportError("Impossibile caricare il modulo principale")
+main = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(main)
+
+
+def _url_database_di_test() -> list[str]:
+    """Restituisce i database disponibili per i test di persistenza."""
+    impostazioni = main.impostazioni
+    if not all(
+        (
+            impostazioni.POSTGRES_USER,
+            impostazioni.POSTGRES_PASSWORD,
+            impostazioni.POSTGRES_DB,
+        )
+    ):
+        return ["sqlite://:memory:"]
+    url = impostazioni.url_database
+    if url.startswith("sqlite://"):
+        return ["sqlite://:memory:"]
+    if url.startswith(("postgres://", "postgresql://")):
+        parti = urllib.parse.urlsplit(url)
+        nome = parti.path.lstrip("/")
+        suffisso = datetime.datetime.now(datetime.UTC).strftime(
+            "%Y%m%d%H%M%S%f"
+        )
+        url_test = parti._replace(path=f"/{nome}_test_{suffisso}")
+        return [urllib.parse.urlunsplit(url_test)]
+    raise ValueError("Il database dei test deve usare SQLite o PostgreSQL")
+
+
+async def _crea_database_postgres(url: str) -> str:
+    """Crea il database temporaneo e restituisce il suo nome."""
+    parti = urllib.parse.urlsplit(url)
+    nome = parti.path.lstrip("/")
+    amministrazione = await asyncpg.connect(
+        urllib.parse.urlunsplit(parti._replace(path="/postgres"))
+    )
+    try:
+        await amministrazione.execute(f'CREATE DATABASE "{nome}"')
+    finally:
+        await amministrazione.close()
+    return nome
+
+
+async def _elimina_database_postgres(url: str) -> None:
+    """Elimina il database temporaneo dopo il test."""
+    parti = urllib.parse.urlsplit(url)
+    nome = parti.path.lstrip("/")
+    amministrazione = await asyncpg.connect(
+        urllib.parse.urlunsplit(parti._replace(path="/postgres"))
+    )
+    try:
+        await amministrazione.execute(f'DROP DATABASE "{nome}"')
+    finally:
+        await amministrazione.close()
+
+
+@pytest.fixture
+async def client() -> typing.AsyncGenerator[httpx.AsyncClient]:
+    """Restituisce un client HTTP per l'applicazione."""
+    transport = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as c:
+        yield c
+
+
+@pytest.fixture(autouse=True, params=_url_database_di_test())
+async def database(
+    request: pytest.FixtureRequest,
+) -> typing.AsyncGenerator[None]:
+    """Inizializza ciascun database configurato per il test."""
+    database_postgres = request.param.startswith(
+        ("postgres://", "postgresql://")
+    )
+    try:
+        if database_postgres:
+            await _crea_database_postgres(request.param)
+        await mersenne_backend.persistenza.database.inizializza_database(
+            request.param
+        )
+    except (OSError, asyncpg.PostgresError) as errore:
+        if request.param.startswith(("postgres://", "postgresql://")):
+            pytest.skip(f"PostgreSQL non disponibile: {errore}")
+        raise
+    try:
+        yield
+    finally:
+        await mersenne_backend.persistenza.database.chiudi_database()
+        if database_postgres:
+            await _elimina_database_postgres(request.param)
+
+
+@pytest.mark.anyio
+async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
+    """Una gara creata compare nell'elenco delle gare."""
+    creazione = await client.post("/api/gare", json={"nome": "Finale"})
+
+    assert creazione.status_code == 201
+    gara = creazione.json()
+    assert gara["nome"] == "Finale"
+    assert gara["durata_secondi"] == 7200
+
+    elenco = await client.get("/api/gare")
+
+    assert elenco.status_code == 200
+    assert elenco.json()[0]["id"] == gara["id"]

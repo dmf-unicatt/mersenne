@@ -1,0 +1,19 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Modello persistente minimo di una gara."""
+
+import tortoise.fields
+import tortoise.models
+
+
+class Gara(tortoise.models.Model):
+    """Gara con i soli parametri necessari al primo endpoint."""
+
+    id = tortoise.fields.IntField(primary_key=True)
+    nome = tortoise.fields.CharField(max_length=200)
+    durata_secondi = tortoise.fields.IntField(default=120 * 60)
+    secondi_crescita = tortoise.fields.IntField(default=100 * 60)
+    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)

@@ -30,7 +30,7 @@ non come funzionalità autonome.
 
 | Area | Funzionalità Turing individuate | Migrata | Parziale | Non migrata |
 |---|---:|---:|---:|---:|
-| Gestione gare e parametri | 13 | 0 | 0 | 13 |
+| Gestione gare e parametri | 13 | 2 | 0 | 11 |
 | Modelli e calcolo del punteggio | 14 | 0 | 0 | 14 |
 | Squadre, soluzioni e consegne | 10 | 0 | 0 | 10 |
 | Eventi, correzioni e audit | 20 | 0 | 0 | 20 |
@@ -50,6 +50,9 @@ In `mersenne` sono presenti soltanto:
 | Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in Mersenne |
 | Lettura delle impostazioni da ambiente e `.env` | `backend/src/mersenne_backend/config/impostazioni.py`, funzione privata `_determina_env_file` e classe `Impostazioni` | Solo in Mersenne |
 | Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `ConfigurazioneGara` | Solo in Mersenne |
+| Elenco delle gare | `backend/main.py`, funzione `elenca_gare`, endpoint `GET /api/gare` | Parzialmente migrata: manca la gestione completa del modello Django `Gara` | `GET /api/gare` |
+| Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti solo nome, durata e finestra di crescita | `POST /api/gare` |
+| Persistenza asincrona SQLite/PostgreSQL delle gare | `persistenza.database`, configurazione Tortoise e variabili `POSTGRES_*`; SQLite in memoria è usato direttamente dai test e Compose configura PostgreSQL | Parziale: schema minimo senza tutti i campi della gara Django | Nessun endpoint aggiuntivo |
 
 Queste funzionalità non hanno un corrispondente da cercare in `turing-dmf`.
 In particolare, `ConfigurazioneGara` non è ancora la migrazione del modello
@@ -60,7 +63,7 @@ punteggio né endpoint.
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
-| Creazione di una gara | `engine.views.CreaGaraView`, `engine.forms.CreaGaraForm`, modello `engine.models.Gara` | Non migrata | Nessuno |
+| Creazione completa di una gara | `engine.views.CreaGaraView`, `engine.forms.CreaGaraForm`, modello `engine.models.Gara` | Parziale: esiste solo la creazione minima di nome e parametri temporali | `POST /api/gare` |
 | Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Non migrata | Nessuno |
 | Nome e identificazione della gara | `Gara.nome`, `Gara.__str__`, URL `gara/<int:pk>` | Non migrata | Nessuno |
 | Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Non migrata | Nessuno |
