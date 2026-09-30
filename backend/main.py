@@ -16,3 +16,9 @@ app = fastapi.FastAPI(
     description=metadata["Summary"],
     version=metadata["Version"],
 )
+
+
+@app.get("/api/health")
+async def health() -> dict[str, str]:
+    """Restituisce lo stato minimo del backend."""
+    return {"stato": "ok"}
