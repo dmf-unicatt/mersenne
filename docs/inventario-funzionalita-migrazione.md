@@ -68,6 +68,7 @@ di Django.
 | Definizione e lettura delle squadre | Modello `persistenza.squadra.Squadra`, funzioni `crea_squadra` ed `elenca_squadre` | Parziale: corrisponde al modello `Squadra` Turing con numero, nome e ospite; manca ancora l'associazione operativa tra inseritori e squadre | `GET /api/gare/{id}/squadre`, `POST /api/gare/{id}/squadre` |
 | Associazione degli inseritori alle squadre | Campo `Squadra.inseritori`, funzioni `assegna_inseritore_squadra` e `rimuovi_inseritore_squadra` | Parziale: sostituisce concettualmente `Squadra.consegnatore` e permette più inseritori per squadra, ma non registra ancora consegne | `PUT /api/gare/{id}/squadre/{squadra_id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/squadre/{squadra_id}/inseritori/{nome_utente}` |
 | Registrazione e lettura delle consegne | Modello `persistenza.consegna.Consegna`, dipendenza `inseritore_operativo`, funzioni `crea_consegna` ed `elenca_consegne` | Parziale: corrisponde a `Consegna`, `InserimentoView` e al flusso eventi di Turing; registra e legge risposta, esito, utente, istante e sequenza per gara, ma non applica ancora regole temporali o punteggio | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
+| Revisione di una consegna da parte degli inseritori | Modello `persistenza.revisione.RevisioneConsegna`, funzione `revisiona_consegna` | Parziale: un inseritore può registrare una modifica, mentre solo un amministratore può registrare un'eliminazione; entrambe sono eventi separati e non alterano la consegna originaria; il calcolo della classifica non considera ancora le revisioni | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni` |
 
 L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un
@@ -338,7 +339,7 @@ backend, separato dall'istante della gara:
   di gara, basato sulla sequenza, non tre ultimi ID separati per consegne,
   jolly e bonus;
 - il client non potrà imporre retroattivamente l'ordine dichiarando un proprio
-  timestamp. Eventuali correzioni della giuria dovranno essere nuovi eventi
+  timestamp. Eventuali correzioni degli inseritori dovranno essere nuovi eventi
   espliciti, con riferimento all'evento originario, e non modifiche silenziose
   della riga già registrata.
 
@@ -355,7 +356,7 @@ ordinamenti necessari.
 
 La classifica dovrà essere una funzione pura della configurazione della gara e
 della cronologia degli eventi. Gli eventi originari saranno immutabili; una
-modifica o un'eliminazione eseguita dalla giuria sarà memorizzata come un
+modifica o un'eliminazione eseguita dagli inseritori sarà memorizzata come un
 nuovo evento di revisione, con il riferimento all'evento originario, autore,
 istante e sequenza propri. Il replay dovrà quindi ricostruire prima l'effetto
 delle revisioni e poi applicare alla classifica soltanto lo stato effettivo
@@ -369,7 +370,8 @@ fisica dell'evento originario.
 
 Questa decisione non è ancora migrata nel codice: il modello `Consegna`
   attuale registra l'evento ma non possiede ancora una sequenza globale,
-  transazioni coordinate né il modello degli eventi di revisione della giuria.
+  transazioni coordinate né il modello degli eventi di revisione degli
+  inseritori.
 
 ## 11. Test che descrivono comportamento da migrare
 

@@ -494,3 +494,62 @@ async def test_lettura_consegne_usa_la_sequenza_della_gara(
 
     assert elenco.status_code == 200
     assert [consegna["sequenza"] for consegna in elenco.json()] == [1, 2]
+
+
+@pytest.mark.anyio
+async def test_inseritore_registra_una_revisione_separata(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una revisione non modifica la consegna originaria."""
+    gara = await client.post("/api/gare", json={"nome": "Gara revisionata"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta": 41},
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "modifica", "risposta": 42},
+    )
+
+    assert revisione.status_code == 201
+    assert revisione.json()["sequenza"] == 2
+    assert revisione.json()["giusta"] is True
+    assert consegna.json()["giusta"] is False
+
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-revisioni",
+            password="password",
+        ),
+        amministratore,
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-revisioni", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    inseritore_client = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    try:
+        eliminazione = await inseritore_client.post(
+            f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+            json={"tipo": "eliminazione"},
+        )
+    finally:
+        await inseritore_client.aclose()
+
+    assert eliminazione.status_code == 403

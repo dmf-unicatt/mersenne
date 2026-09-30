@@ -66,9 +66,15 @@ esterne non necessarie.
 - Prima di introdurre snapshot o cache, preferire il ricalcolo dalla
   cronologia completa dopo una lettura coerente. Gli eventi che modificano una
   classifica già registrata devono restare immutabili: ogni modifica o
-  eliminazione autorizzata dalla giuria deve diventare un nuovo evento di
+  eliminazione autorizzata dagli inseritori deve diventare un nuovo evento di
   revisione, con riferimento all'evento originario, autore, istante e
   sequenza propri. La cancellazione deve essere logica, mai fisica.
+- Usare sempre i termini inseritore/inseritori, evitando il termine giuria.
+  Un inseritore può registrare una modifica a una consegna, mentre solo un
+  amministratore può registrare la sua eliminazione. La revisione deve
+  conservare l'evento originario senza modificarlo e usare la stessa sequenza
+  globale della gara; il calcolo della classifica dovrà applicarla solo dopo
+  aver ricostruito lo stato effettivo degli eventi.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

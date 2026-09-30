@@ -19,6 +19,7 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.revisione
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -180,6 +181,29 @@ class ConsegnaRisposta(pydantic.BaseModel):
     giusta: bool
     sequenza: int
     consegnata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneConsegnaCreazione(pydantic.BaseModel):
+    """Dati necessari per registrare una revisione di una consegna."""
+
+    tipo: mersenne_backend.persistenza.revisione.TipoRevisione
+    risposta: int | None = pydantic.Field(default=None, ge=0, le=9999)
+
+
+class RevisioneConsegnaRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una revisione."""
+
+    id: int
+    gara_id: int
+    consegna_id: int
+    inseritore_id: int
+    tipo: mersenne_backend.persistenza.revisione.TipoRevisione
+    risposta: int | None
+    giusta: bool | None
+    sequenza: int
+    creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -566,6 +590,84 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         gara_id=gara_id
     ).order_by("sequenza")
     return [ConsegnaRisposta.model_validate(consegna) for consegna in consegne]
+
+
+@app.post(
+    "/api/gare/{gara_id}/consegne/{consegna_id}/revisioni",
+    response_model=RevisioneConsegnaRisposta,
+    status_code=201,
+)
+async def revisiona_consegna(
+    gara_id: int,
+    consegna_id: int,
+    dati: RevisioneConsegnaCreazione,
+    inseritore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(inseritore_operativo),
+    ],
+) -> RevisioneConsegnaRisposta:
+    """Registra una revisione senza modificare l'evento originario."""
+    consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
+        id=consegna_id,
+        gara_id=gara_id,
+    )
+    if consegna is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Consegna non trovata",
+        )
+    if (
+        dati.tipo
+        is mersenne_backend.persistenza.revisione.TipoRevisione.ELIMINAZIONE
+        and inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        raise fastapi.HTTPException(
+            status_code=403,
+            detail="Solo un amministratore può eliminare una consegna",
+        )
+    if (
+        dati.tipo
+        is mersenne_backend.persistenza.revisione.TipoRevisione.MODIFICA
+    ):
+        if dati.risposta is None:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail="Una modifica deve contenere una risposta",
+            )
+        problema = await consegna.problema
+        giusta = dati.risposta == problema.risposta
+    else:
+        if dati.risposta is not None:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail="Un'eliminazione non può contenere una risposta",
+            )
+        giusta = None
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get(id=gara_id)
+        )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione,
+            update_fields=["ultima_sequenza_evento"],
+        )
+        revisione = await (
+            mersenne_backend.persistenza.revisione.RevisioneConsegna.create(
+                using_db=connessione,
+                gara_id=gara_id,
+                consegna_id=consegna_id,
+                inseritore_id=inseritore.id,
+                tipo=dati.tipo,
+                risposta=dati.risposta,
+                giusta=giusta,
+                sequenza=gara.ultima_sequenza_evento,
+            )
+        )
+    return RevisioneConsegnaRisposta.model_validate(revisione)
 
 
 @app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
