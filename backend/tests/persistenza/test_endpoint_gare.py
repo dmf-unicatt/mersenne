@@ -655,6 +655,21 @@ async def test_contatori_problema_sono_pubblici(
 
 
 @pytest.mark.anyio
+async def test_contatori_rifiutano_un_problema_non_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Un problema inesistente nella gara produce una risposta 404."""
+    gara = await client.post("/api/gare", json={"nome": "Gara inesistente"})
+    gara_id = gara.json()["id"]
+
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/999999/contatori"
+    )
+
+    assert contatori.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
