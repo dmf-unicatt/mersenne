@@ -15,6 +15,7 @@ import pydantic
 import tortoise.transactions
 
 import mersenne_backend.config
+import mersenne_backend.dominio.consegna
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
@@ -594,32 +595,46 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             gara_id=gara_id
         ).order_by("sequenza")
     )
-    ultima_revisione: dict[int, object] = {}
+    eventi = [
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=consegna.id,
+            risposta=consegna.risposta,
+            giusta=consegna.giusta,
+            sequenza=consegna.sequenza,
+        )
+        for consegna in consegne
+    ]
+    revisioni_eventi = []
     for revisione in revisioni:
         consegna_revisionata = await revisione.consegna
-        ultima_revisione[consegna_revisionata.id] = revisione
+        revisioni_eventi.append(
+            mersenne_backend.dominio.consegna.RevisioneEvento(
+                consegna_id=consegna_revisionata.id,
+                tipo=mersenne_backend.dominio.consegna.TipoRevisione(
+                    revisione.tipo.value
+                ),
+                risposta=revisione.risposta,
+                giusta=revisione.giusta,
+                sequenza=revisione.sequenza,
+            )
+        )
 
+    eventi_effettivi = {
+        evento.id: evento
+        for evento in mersenne_backend.dominio.consegna.proietta_consegne(
+            eventi, revisioni_eventi
+        )
+    }
     risultato: list[ConsegnaRisposta] = []
     for consegna in consegne:
-        risposta = ConsegnaRisposta.model_validate(consegna)
-        revisione = ultima_revisione.get(consegna.id)
-        if revisione is None:
-            risultato.append(risposta)
-            continue
-        revisione = typing.cast(
-            "mersenne_backend.persistenza.revisione.RevisioneConsegna",
-            revisione,
-        )
-        if (
-            revisione.tipo
-            is mersenne_backend.persistenza.revisione.TipoRevisione.ELIMINAZIONE
-        ):
+        evento = eventi_effettivi.get(consegna.id)
+        if evento is None:
             continue
         risultato.append(
-            risposta.model_copy(
+            ConsegnaRisposta.model_validate(consegna).model_copy(
                 update={
-                    "risposta": revisione.risposta,
-                    "giusta": revisione.giusta,
+                    "risposta": evento.risposta,
+                    "giusta": evento.giusta,
                 }
             )
         )

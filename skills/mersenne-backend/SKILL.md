@@ -80,6 +80,9 @@ esterne non necessarie.
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento
   originario deve comunque restare leggibile per il replay storico.
+- La proiezione delle revisioni deve vivere in una funzione pura di dominio,
+  separata dall'endpoint e dal gestore async del database, così da poterla
+  riusare nel calcolo della classifica e testare senza connessioni.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

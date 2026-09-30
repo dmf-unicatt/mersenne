@@ -1,0 +1,71 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Test della proiezione pura delle consegne."""
+
+import mersenne_backend.dominio.consegna
+
+
+def test_ultima_revisione_modifica_lo_stato() -> None:
+    """Solo l'ultima modifica determina lo stato effettivo."""
+    consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
+        id=1,
+        risposta=41,
+        giusta=False,
+        sequenza=1,
+    )
+    revisioni = [
+        mersenne_backend.dominio.consegna.RevisioneEvento(
+            consegna_id=1,
+            tipo=mersenne_backend.dominio.consegna.TipoRevisione.MODIFICA,
+            risposta=42,
+            giusta=True,
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.consegna.RevisioneEvento(
+            consegna_id=1,
+            tipo=mersenne_backend.dominio.consegna.TipoRevisione.MODIFICA,
+            risposta=43,
+            giusta=False,
+            sequenza=3,
+        ),
+    ]
+
+    risultato = mersenne_backend.dominio.consegna.proietta_consegne(
+        [consegna], revisioni
+    )
+
+    assert risultato == [
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=1,
+            risposta=43,
+            giusta=False,
+            sequenza=1,
+        )
+    ]
+
+
+def test_eliminazione_esclude_la_consegna() -> None:
+    """Una eliminazione produce una consegna non attiva."""
+    consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
+        id=1,
+        risposta=42,
+        giusta=True,
+        sequenza=1,
+    )
+    revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
+        consegna_id=1,
+        tipo=mersenne_backend.dominio.consegna.TipoRevisione.ELIMINAZIONE,
+        risposta=None,
+        giusta=None,
+        sequenza=2,
+    )
+
+    assert (
+        mersenne_backend.dominio.consegna.proietta_consegne(
+            [consegna], [revisione]
+        )
+        == []
+    )
