@@ -15,6 +15,7 @@ import pydantic
 import mersenne_backend.config
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.utente
 
 metadata = importlib.metadata.metadata("mersenne-backend")
 impostazioni = mersenne_backend.config.Impostazioni()
@@ -28,6 +29,9 @@ async def ciclo_di_vita(
     del app
     await mersenne_backend.persistenza.database.inizializza_database(
         impostazioni.url_database
+    )
+    await mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
+        impostazioni.ADMIN_PASSWORD
     )
     try:
         yield

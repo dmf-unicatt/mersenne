@@ -43,3 +43,4 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:?Variabile non definita}
       - REDIS_PASSWORD=${REDIS_PASSWORD:?Variabile non definita}
       - REDIS_URL=redis://:${REDIS_PASSWORD:?Variabile non definita}@redis:6379/0
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Variabile non definita}

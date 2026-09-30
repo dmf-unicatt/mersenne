@@ -36,8 +36,11 @@ esterne non necessarie.
 - Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
   nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
   confronto con Turing.
-- Non introdurre autenticazione, cache, replica, code o interfacce real-time
-  prima che una funzionalità concreta le renda necessarie.
+- Non introdurre cache, replica, code o interfacce real-time prima che una
+  funzionalità concreta le renda necessarie. L'autenticazione è ora
+  necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in
+  modo idempotente all'avvio e la password deve essere sempre memorizzata solo
+  come hash con salt.
 
 ## Dominio da preservare
 

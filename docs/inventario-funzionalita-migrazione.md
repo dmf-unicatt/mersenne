@@ -53,6 +53,7 @@ In `mersenne` sono presenti soltanto:
 | Elenco delle gare | `backend/main.py`, funzione `elenca_gare`, endpoint `GET /api/gare` | Parzialmente migrata: manca la gestione completa del modello Django `Gara` | `GET /api/gare` |
 | Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti solo nome, durata e finestra di crescita | `POST /api/gare` |
 | Persistenza asincrona SQLite/PostgreSQL delle gare | `persistenza.database`, configurazione Tortoise e variabili `POSTGRES_*`; SQLite in memoria è usato direttamente dai test e Compose configura PostgreSQL | Parziale: schema minimo senza tutti i campi della gara Django | Nessun endpoint aggiuntivo |
+| Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | Solo in Mersenne: `ADMIN_PASSWORD` è obbligatorio e l'utente `admin` viene creato in modo idempotente all'avvio; il login non è ancora esposto | Nessuno |
 
 Queste funzionalità non hanno un corrispondente da cercare in `turing-dmf`.
 In particolare, `ConfigurazioneGara` non è ancora la migrazione del modello
