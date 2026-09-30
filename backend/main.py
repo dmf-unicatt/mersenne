@@ -892,7 +892,9 @@ async def elenca_contatori_problema(
         valore_statico=(
             mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
                 mersenne_backend.dominio.gara.ConfigurazioneGara(
-                    incremento_risposta_errata=(gara.incremento_risposta_errata)
+                    deriva=gara.deriva,
+                    deriva_errate=gara.deriva_errate,
+                    incremento_risposta_errata=gara.incremento_risposta_errata,
                 ),
                 contatori,
             )

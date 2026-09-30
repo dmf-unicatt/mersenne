@@ -697,8 +697,11 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     gara = await client.post("/api/gare", json={"nome": "Gara incremento"})
     gara_id = gara.json()["id"]
     modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    modello_gara.deriva_errate = 1
     modello_gara.incremento_risposta_errata = 5
-    await modello_gara.save(update_fields=["incremento_risposta_errata"])
+    await modello_gara.save(
+        update_fields=["deriva_errate", "incremento_risposta_errata"]
+    )
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},

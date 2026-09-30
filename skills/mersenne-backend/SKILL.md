@@ -168,6 +168,9 @@ esterne non necessarie.
   ridurre le penalità delle risposte oltre soglia.
 - Il valore statico deve usare quel numero filtrato, non il totale delle
   risposte errate; il totale resta disponibile per il calcolo delle penalità.
+- Gli endpoint che calcolano il valore devono costruire la configurazione del
+  dominio dai parametri persistiti della gara, inclusi `deriva` e
+  `deriva_errate`; non devono ricadere sui soli default del dominio.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
