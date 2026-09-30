@@ -8,7 +8,7 @@
 import dataclasses
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass
 class ConfigurazioneGara:
     """Parametri che distinguono una gara da un'altra."""
 

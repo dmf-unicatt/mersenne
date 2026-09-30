@@ -5,9 +5,6 @@
 # SPDX-License-Identifier: MIT
 """Verifica la configurazione del dominio della gara."""
 
-import dataclasses
-import typing
-
 import pytest
 
 import mersenne_backend.dominio.gara
@@ -23,12 +20,13 @@ def test_configurazione_predefinita_della_disfida() -> None:
     assert configurazione.deriva == 2
 
 
-def test_configurazione_immutabile() -> None:
-    """Una configurazione non può cambiare durante il calcolo della gara."""
+def test_configurazione_puo_cambiare() -> None:
+    """I parametri possono essere modificati in casi eccezionali."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
 
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        typing.cast("typing.Any", configurazione).deriva = 3
+    configurazione.deriva = 3
+
+    assert configurazione.deriva == 3
 
 
 @pytest.mark.parametrize(

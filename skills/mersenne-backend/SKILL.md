@@ -15,6 +15,12 @@ esterne non necessarie.
 
 - Procedere per incrementi piccoli e correlati: ogni modifica deve lasciare
   l'applicazione avviabile e verificabile.
+- Prima di effettuare un commit, mostrare il risultato e attendere
+  l'approvazione esplicita dell'utente. Il messaggio di commit deve contenere
+  una frase sintetica che descriva il lavoro svolto e concludersi con una
+  frase del tipo: "Questo commit è stato realizzato con l'assistenza del
+  modello GPT-5.6 Luna.". Sostituire modello, versione e variante con quelli
+  effettivamente utilizzati.
 - Concentrarsi prima sul backend; non introdurre un frontend complesso o un
   template full-stack.
 - Usare codice e commenti in italiano.
@@ -24,6 +30,9 @@ esterne non necessarie.
 - Preferire un gestore di database completamente asincrono. Incapsulare la
   persistenza in un modulo piccolo, così le operazioni di gara che richiedono
   coerenza possono essere gestite con transazioni esplicite.
+- I parametri della gara devono poter essere modificati durante la gara in
+  casi eccezionali, registrando in seguito la modifica quando sarà disponibile
+  il modello degli eventi.
 - Non introdurre autenticazione, cache, replica, code o interfacce real-time
   prima che una funzionalità concreta le renda necessarie.
 
