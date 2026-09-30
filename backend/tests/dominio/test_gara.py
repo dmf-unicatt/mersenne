@@ -18,6 +18,7 @@ def test_configurazione_predefinita_della_disfida() -> None:
     assert configurazione.secondi_crescita == 6000
     assert configurazione.punti_iniziali_problema == 20
     assert configurazione.deriva == 2
+    assert configurazione.deriva_errate == 0
 
 
 def test_configurazione_puo_cambiare() -> None:
@@ -27,6 +28,17 @@ def test_configurazione_puo_cambiare() -> None:
     configurazione.deriva = 3
 
     assert configurazione.deriva == 3
+
+
+def test_configurazione_ammette_deriva_senza_limite() -> None:
+    """Entrambe le derive possono non avere un limite."""
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        deriva=None,
+        deriva_errate=None,
+    )
+
+    assert configurazione.deriva is None
+    assert configurazione.deriva_errate is None
 
 
 @pytest.mark.parametrize(
@@ -45,3 +57,9 @@ def test_configurazione_rifiuta_valori_non_validi(
     """I parametri incompatibili con il dominio vengono rifiutati."""
     with pytest.raises(ValueError):
         mersenne_backend.dominio.gara.ConfigurazioneGara(**{campo: valore})
+
+
+def test_configurazione_rifiuta_deriva_errate_negativa() -> None:
+    """Una deriva delle risposte errate negativa non è ammissibile."""
+    with pytest.raises(ValueError, match="deriva delle risposte errate"):
+        mersenne_backend.dominio.gara.ConfigurazioneGara(deriva_errate=-1)

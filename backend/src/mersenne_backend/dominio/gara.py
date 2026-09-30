@@ -15,7 +15,8 @@ class ConfigurazioneGara:
     durata_secondi: int = 120 * 60
     secondi_crescita: int = 100 * 60
     punti_iniziali_problema: int = 20
-    deriva: int = 2
+    deriva: int | None = 2
+    deriva_errate: int | None = 0
     incremento_risposta_errata: int = 2
     penalita_risposta_errata: int = 10
     moltiplicatore_jolly: int = 2
@@ -33,7 +34,11 @@ class ConfigurazioneGara:
             raise ValueError("I punteggi e i tempi non possono essere negativi")
         if self.secondi_crescita > self.durata_secondi:
             raise ValueError("La crescita non può durare più della gara")
-        if self.deriva < 1:
+        if self.deriva is not None and self.deriva < 1:
             raise ValueError("La deriva deve essere almeno uno")
+        if self.deriva_errate is not None and self.deriva_errate < 0:
+            raise ValueError(
+                "La deriva delle risposte errate non può essere negativa"
+            )
         if self.moltiplicatore_jolly < 1:
             raise ValueError("Il moltiplicatore del jolly deve essere positivo")

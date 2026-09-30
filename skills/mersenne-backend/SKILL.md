@@ -148,6 +148,12 @@ esterne non necessarie.
   possano continuare a ricevere la crescita automatica dopo la soluzione.
   Queste regole devono essere modellate e testate separatamente, comprese le
   modifiche retroattive dei parametri.
+- La configurazione di dominio usa già `deriva_errate`: il valore `0` indica
+  che le risposte errate non incrementano il valore, mentre `None` indica
+  assenza di limite. Anche `deriva=None` indica assenza di limite per la
+  deriva temporale. La loro presenza non autorizza ancora il
+  calcolo a usarla: prima bisogna definire e testare esattamente quali errori
+  aumentano il valore e quali applicano soltanto la penalità.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
