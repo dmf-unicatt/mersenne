@@ -137,13 +137,14 @@ esterne non necessarie.
   contatori come punteggio iniziale più incremento per le risposte errate. La
   crescita temporale e i blocchi devono restare passaggi successivi distinti.
   Non confondere però l'incremento con il parametro che ne limita l'applicazione:
-  nel progetto storico `k_blocco` stabilisce quali risposte errate fanno
+  nel progetto storico il parametro `deriva_errate` stabilisce quali risposte errate fanno
   aumentare il valore, mentre la penalità continua ad applicarsi a ogni
   risposta errata, anche dopo una risposta corretta. Il calcolo attuale è
   quindi provvisorio finché non rappresenta anche questo filtro.
-- `deriva` e il blocco N sono regole separate dal blocco K: governano la
+- `deriva` e `deriva_errate` sono regole separate: la prima governa la
   crescita automatica nel tempo e il numero di squadre che hanno risolto il
-  problema. Il regolamento prevede inoltre che le prime `n - 1` squadre
+  problema, mentre la seconda governa gli incrementi dovuti alle risposte
+  errate. Il regolamento prevede inoltre che le prime `n - 1` squadre
   possano continuare a ricevere la crescita automatica dopo la soluzione.
   Queste regole devono essere modellate e testate separatamente, comprese le
   modifiche retroattive dei parametri.
