@@ -101,7 +101,7 @@ def ricalcola_correttezza(
         risultato.append(
             dataclasses.replace(
                 consegna,
-                giusta=consegna.risposta == parametri.risposta,
+                corretta=consegna.risposta == parametri.risposta,
             )
         )
     return risultato

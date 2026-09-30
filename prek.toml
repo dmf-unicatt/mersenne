@@ -33,6 +33,14 @@ hooks = [
 repo = "local"
 hooks = [
     {
+        id = "vocabolario-esiti-risposte",
+        name = "Rifiuta sinonimi vietati per gli esiti delle risposte",
+        entry = '''bash -c 'if grep -nH -I -E "\\b(giust[[:alnum:]_]*|sbagliat[[:alnum:]_]*)\\b" "$@"; then exit 1; fi' --''',
+        language = "system",
+        types = ["text"],
+        exclude = "^(prek.toml|skills/mersenne-backend/SKILL.md)$"
+    },
+    {
         id = "echo",
         name = "Elenca file modificati",
         entry = "echo",

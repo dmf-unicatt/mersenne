@@ -24,7 +24,7 @@ class ConsegnaEvento:
     id: int
     problema_id: int
     risposta: int
-    giusta: bool
+    corretta: bool
     sequenza: int
     squadra_id: int = 0
     ospite: bool = False
@@ -37,7 +37,7 @@ class RevisioneEvento:
     consegna_id: int
     tipo: TipoRevisioneConsegna
     risposta: int | None
-    giusta: bool | None
+    corretta: bool | None
     sequenza: int
 
 
@@ -60,7 +60,7 @@ def proietta_consegne(
                 dataclasses.replace(
                     consegna,
                     risposta=typing.cast("int", revisione.risposta),
-                    giusta=typing.cast("bool", revisione.giusta),
+                    corretta=typing.cast("bool", revisione.corretta),
                 )
             )
     return sorted(risultato, key=lambda consegna: consegna.sequenza)

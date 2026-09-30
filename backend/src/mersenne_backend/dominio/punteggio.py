@@ -20,7 +20,7 @@ class EventoRispostaProblema:
     """Risposta di una squadra a un problema nella cronologia della gara."""
 
     squadra_id: int
-    giusta: bool
+    corretta: bool
     ospite: bool
     sequenza: int
 
@@ -30,7 +30,8 @@ class ContatoriProblema:
     """Contatori derivati dalle risposte non ospiti di un problema."""
 
     risposte_corrette: int = 0
-    risposte_sbagliate: int = 0
+    risposte_errate: int = 0
+    sequenza_prima_risposta_corretta: int | None = None
 
 
 def calcola_contatori_problema(
@@ -46,8 +47,8 @@ def calcola_contatori_problema(
         risposte_corrette=sum(
             contatori.risposte_corrette for contatori in per_squadra.values()
         ),
-        risposte_sbagliate=sum(
-            contatori.risposte_sbagliate for contatori in per_squadra.values()
+        risposte_errate=sum(
+            contatori.risposte_errate for contatori in per_squadra.values()
         ),
     )
 
@@ -63,15 +64,16 @@ def calcola_contatori_per_squadra(
         contatori = risultati.setdefault(evento.squadra_id, ContatoriProblema())
         if contatori.risposte_corrette:
             continue
-        if evento.giusta:
+        if evento.corretta:
             risultati[evento.squadra_id] = dataclasses.replace(
                 contatori,
                 risposte_corrette=1,
+                sequenza_prima_risposta_corretta=evento.sequenza,
             )
         else:
             risultati[evento.squadra_id] = dataclasses.replace(
                 contatori,
-                risposte_sbagliate=contatori.risposte_sbagliate + 1,
+                risposte_errate=contatori.risposte_errate + 1,
             )
     return risultati
 
@@ -84,7 +86,7 @@ def calcola_contatori_da_consegne(
     eventi = (
         EventoRispostaProblema(
             squadra_id=consegna.squadra_id,
-            giusta=consegna.giusta,
+            corretta=consegna.corretta,
             ospite=consegna.ospite,
             sequenza=consegna.sequenza,
         )

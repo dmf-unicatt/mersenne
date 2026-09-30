@@ -213,7 +213,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     problema_id: int
     inseritore_id: int
     risposta: int
-    giusta: bool
+    corretta: bool
     sequenza: int
     consegnata_il: typing.Any
 
@@ -236,7 +236,7 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     inseritore_id: int
     tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
     risposta: int | None
-    giusta: bool | None
+    corretta: bool | None
     sequenza: int
     creata_il: typing.Any
 
@@ -692,7 +692,7 @@ async def crea_consegna(
             problema_id=problema.id,
             inseritore_id=utente.id,
             risposta=dati.risposta,
-            giusta=dati.risposta == parametri.risposta,
+            corretta=dati.risposta == parametri.risposta,
             sequenza=gara.ultima_sequenza_evento,
         )
     return ConsegnaRisposta.model_validate(consegna)
@@ -724,7 +724,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             id=consegna.id,
             problema_id=consegna.problema.id,
             risposta=consegna.risposta,
-            giusta=consegna.giusta,
+            corretta=consegna.corretta,
             sequenza=consegna.sequenza,
             squadra_id=consegna.squadra.id,
             ospite=consegna.squadra.ospite,
@@ -741,7 +741,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
                     revisione.tipo.value
                 ),
                 risposta=revisione.risposta,
-                giusta=revisione.giusta,
+                corretta=revisione.corretta,
                 sequenza=revisione.sequenza,
             )
         )
@@ -805,7 +805,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             ConsegnaRisposta.model_validate(consegna).model_copy(
                 update={
                     "risposta": evento.risposta,
-                    "giusta": evento.giusta,
+                    "corretta": evento.corretta,
                 }
             )
         )
@@ -874,14 +874,14 @@ async def revisiona_consegna(
                 detail="Una modifica deve contenere una risposta",
             )
         problema = await consegna.problema
-        giusta = dati.risposta == problema.risposta
+        corretta = dati.risposta == problema.risposta
     else:
         if dati.risposta is not None:
             raise fastapi.HTTPException(
                 status_code=422,
                 detail="Un'eliminazione non può contenere una risposta",
             )
-        giusta = None
+        corretta = None
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -903,7 +903,7 @@ async def revisiona_consegna(
             inseritore_id=inseritore.id,
             tipo=dati.tipo,
             risposta=dati.risposta,
-            giusta=giusta,
+            corretta=corretta,
             sequenza=gara.ultima_sequenza_evento,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)

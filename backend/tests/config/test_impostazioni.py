@@ -130,15 +130,15 @@ def test_impostazioni_variabili_ambiente(
     monkeypatch.delenv("IN_DOCKER", raising=False)
     monkeypatch.delenv("ENV_FILE", raising=False)
 
-    sbagliato: dict[str, typing.Any] = {}
-    giusto: dict[str, typing.Any] = {}
+    errato: dict[str, typing.Any] = {}
+    corretto: dict[str, typing.Any] = {}
     for (
         campo,
         attributi,
     ) in mersenne_backend.config.Impostazioni.model_fields.items():
         if attributi.annotation is str:
-            sbagliato[campo] = "sbagliato"
-            giusto[campo] = "giusto"
+            errato[campo] = "errato"
+            corretto[campo] = "corretto"
         else:
             raise ValueError(f"Tipo {attributi.annotation} non supportato")
 
@@ -147,16 +147,16 @@ def test_impostazioni_variabili_ambiente(
     if sovrascrivi_env_file:
         ENV_FILE = tmp_path / ".env"  # noqa: N806
         contenuto = ""
-        for campo, valore in sbagliato.items():
+        for campo, valore in errato.items():
             contenuto += f"{campo}={valore}\n"
         ENV_FILE.write_text(contenuto)
         monkeypatch.setenv("ENV_FILE", str(ENV_FILE))
 
-    for campo, valore in giusto.items():
+    for campo, valore in corretto.items():
         monkeypatch.setenv(campo, valore)
 
     impostazioni = crea_impostazioni()
-    for campo, valore in giusto.items():
+    for campo, valore in corretto.items():
         assert getattr(impostazioni, campo) == valore
 
 

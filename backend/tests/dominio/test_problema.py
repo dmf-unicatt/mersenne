@@ -51,14 +51,14 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
             id=1,
             problema_id=1,
             risposta=42,
-            giusta=False,
+            corretta=False,
             sequenza=1,
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=2,
             problema_id=1,
             risposta=42,
-            giusta=False,
+            corretta=False,
             sequenza=3,
         ),
     ]
@@ -80,23 +80,23 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
         revisioni,
     )
 
-    assert [consegna.giusta for consegna in risultato] == [True, True]
+    assert [consegna.corretta for consegna in risultato] == [True, True]
 
 
 def test_contatori_problema_rispettano_la_sequenza() -> None:
     """Gli eventi fuori ordine vengono riprodotti nella sequenza registrata."""
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, giusta=True, ospite=False, sequenza=3
+            squadra_id=1, corretta=True, ospite=False, sequenza=3
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, giusta=False, ospite=False, sequenza=1
+            squadra_id=1, corretta=False, ospite=False, sequenza=1
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=2, giusta=False, ospite=False, sequenza=2
+            squadra_id=2, corretta=False, ospite=False, sequenza=2
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=2, giusta=False, ospite=False, sequenza=4
+            squadra_id=2, corretta=False, ospite=False, sequenza=4
         ),
     ]
 
@@ -104,18 +104,19 @@ def test_contatori_problema_rispettano_la_sequenza() -> None:
         eventi
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
-        risposte_sbagliate=3,
+        risposte_errate=3,
     )
     assert mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(
         eventi
     ) == {
         1: mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_corrette=1,
-            risposte_sbagliate=1,
+            risposte_errate=1,
+            sequenza_prima_risposta_corretta=3,
         ),
         2: mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_corrette=0,
-            risposte_sbagliate=2,
+            risposte_errate=2,
         ),
     }
 
@@ -124,10 +125,10 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, giusta=False, ospite=True, sequenza=1
+            squadra_id=1, corretta=False, ospite=True, sequenza=1
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, giusta=True, ospite=False, sequenza=2
+            squadra_id=1, corretta=True, ospite=False, sequenza=2
         ),
     ]
 
@@ -135,7 +136,7 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
         eventi
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
-        risposte_sbagliate=0,
+        risposte_errate=0,
     )
 
 
@@ -146,7 +147,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             id=1,
             problema_id=1,
             risposta=10,
-            giusta=False,
+            corretta=False,
             sequenza=1,
             squadra_id=4,
         ),
@@ -154,7 +155,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             id=2,
             problema_id=2,
             risposta=20,
-            giusta=True,
+            corretta=True,
             sequenza=2,
             squadra_id=5,
         ),
@@ -162,7 +163,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             id=3,
             problema_id=1,
             risposta=11,
-            giusta=True,
+            corretta=True,
             sequenza=3,
             squadra_id=4,
         ),
@@ -172,7 +173,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
         consegne, problema_id=1
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
-        risposte_sbagliate=1,
+        risposte_errate=1,
     )
 
 
@@ -183,7 +184,7 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
             id=1,
             problema_id=1,
             risposta=42,
-            giusta=False,
+            corretta=False,
             sequenza=1,
             squadra_id=4,
         )
@@ -217,5 +218,5 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
         consegne_ricalcolate, problema_id=1
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
-        risposte_sbagliate=0,
+        risposte_errate=0,
     )

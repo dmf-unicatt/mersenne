@@ -14,7 +14,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
         id=1,
         problema_id=1,
         risposta=41,
-        giusta=False,
+        corretta=False,
         sequenza=1,
     )
     revisioni = [
@@ -22,14 +22,14 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta=43,
-            giusta=False,
+            corretta=False,
             sequenza=3,
         ),
         mersenne_backend.dominio.consegna.RevisioneEvento(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta=42,
-            giusta=True,
+            corretta=True,
             sequenza=2,
         ),
     ]
@@ -43,7 +43,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
             id=1,
             problema_id=1,
             risposta=43,
-            giusta=False,
+            corretta=False,
             sequenza=1,
         )
     ]
@@ -55,14 +55,14 @@ def test_eliminazione_esclude_la_consegna() -> None:
         id=1,
         problema_id=1,
         risposta=42,
-        giusta=True,
+        corretta=True,
         sequenza=1,
     )
     revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.ELIMINAZIONE,
         risposta=None,
-        giusta=None,
+        corretta=None,
         sequenza=2,
     )
 

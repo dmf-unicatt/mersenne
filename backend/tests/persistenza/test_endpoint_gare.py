@@ -399,13 +399,13 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
             json={"problema_id": problema_id, "risposta": 42},
         )
         assert consegna.status_code == 201
-        assert consegna.json()["giusta"] is True
+        assert consegna.json()["corretta"] is True
         revisione = await inseritore_client.post(
             f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
             json={"tipo": "modifica", "risposta": 41},
         )
         assert revisione.status_code == 201
-        assert revisione.json()["giusta"] is False
+        assert revisione.json()["corretta"] is False
     finally:
         await inseritore_client.aclose()
 
@@ -472,7 +472,7 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
         json={"problema_id": problema.json()["id"], "risposta": 42},
     )
-    assert consegna.json()["giusta"] is False
+    assert consegna.json()["corretta"] is False
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
@@ -483,7 +483,7 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
 
     consegne = await client.get(f"/api/gare/{gara_id}/consegne")
 
-    assert consegne.json()[0]["giusta"] is True
+    assert consegne.json()[0]["corretta"] is True
 
 
 @pytest.mark.anyio
@@ -605,8 +605,8 @@ async def test_inseritore_registra_una_revisione_separata(
 
     assert revisione.status_code == 201
     assert revisione.json()["sequenza"] == 2
-    assert revisione.json()["giusta"] is True
-    assert consegna.json()["giusta"] is False
+    assert revisione.json()["corretta"] is True
+    assert consegna.json()["corretta"] is False
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
@@ -643,7 +643,7 @@ async def test_inseritore_registra_una_revisione_separata(
 
     lettura = await client.get(f"/api/gare/{gara_id}/consegne")
     assert lettura.json()[0]["risposta"] == 42
-    assert lettura.json()[0]["giusta"] is True
+    assert lettura.json()[0]["corretta"] is True
 
     eliminazione_amministratore = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",

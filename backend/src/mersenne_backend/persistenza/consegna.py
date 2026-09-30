@@ -34,6 +34,6 @@ class Consegna(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     risposta = tortoise.fields.IntField()
-    giusta = tortoise.fields.BooleanField()
+    corretta = tortoise.fields.BooleanField()
     sequenza = tortoise.fields.IntField()
     consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)

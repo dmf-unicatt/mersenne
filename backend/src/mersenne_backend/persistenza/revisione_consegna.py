@@ -42,6 +42,6 @@ class RevisioneConsegna(tortoise.models.Model):
         max_length=20,
     )
     risposta = tortoise.fields.IntField(null=True)
-    giusta = tortoise.fields.BooleanField(null=True)
+    corretta = tortoise.fields.BooleanField(null=True)
     sequenza = tortoise.fields.IntField()
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)

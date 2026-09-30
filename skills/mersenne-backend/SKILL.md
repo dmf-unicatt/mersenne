@@ -24,6 +24,13 @@ esterne non necessarie.
 - Concentrarsi prima sul backend; non introdurre un frontend complesso o un
   template full-stack.
 - Usare codice e commenti in italiano.
+- Il controllo `prek` deve rifiutare nei file testuali le parole che iniziano
+  con `giust` o `sbagliat`, così la terminologia degli esiti resta uniforme.
+- Per l'esito delle risposte usare sempre `corretto`, `corretta`,
+  `correttezza` e parole derivate; non usare `giusto` o parole derivate.
+  Usare sempre `errato`, `errata`, `errate` e parole derivate; non usare
+  `sbagliato` o parole derivate. La terminologia vale per campi, endpoint,
+  test e documentazione.
 - Rispettare lo stile degli import: import assoluti nel pacchetto, niente
   import relativi, niente `from ... import ...` salvo per costruire l'API
   pubblica in `__init__.py`, e niente alias non convenzionali.
@@ -116,6 +123,9 @@ esterne non necessarie.
 - Il replay deve poter restituire sia i contatori aggregati del problema sia
   quelli separati per squadra; il totale aggregato deve derivare dai risultati
   per squadra, non da un secondo algoritmo parallelo.
+- Per ogni squadra il risultato deve conservare anche la sequenza della prima
+  risposta corretta (`sequenza_prima_risposta_corretta`), necessaria ai
+  successivi bonus legati all'ordine.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
