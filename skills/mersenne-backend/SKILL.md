@@ -55,6 +55,11 @@ esterne non necessarie.
   particolare il calcolo della classifica in `client.js`, deve essere
   trasferita nel backend come calcolo deterministico su dati persistiti ed
   eventi, non portata nel nuovo frontend.
+- I test del database usano `--database=auto` per default: preferiscono
+  PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
+  opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire
+  se la configurazione non è coerente o il database richiesto non è disponibile;
+  non devono trasformare il caso in uno skip.
 - Non introdurre cache, replica, code o interfacce real-time prima che una
   funzionalità concreta le renda necessarie. L'autenticazione è ora
   necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in

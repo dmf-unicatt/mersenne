@@ -28,8 +28,8 @@ main = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(main)
 
 
-def _url_database_di_test() -> list[str]:
-    """Restituisce i database disponibili per i test di persistenza."""
+def _url_database_postgres() -> str | None:
+    """Restituisce l'URL PostgreSQL temporaneo configurato."""
     impostazioni = main.impostazioni
     if not all(
         (
@@ -38,10 +38,8 @@ def _url_database_di_test() -> list[str]:
             impostazioni.POSTGRES_DB,
         )
     ):
-        return ["sqlite://:memory:"]
+        return None
     url = impostazioni.url_database
-    if url.startswith("sqlite://"):
-        return ["sqlite://:memory:"]
     if url.startswith(("postgres://", "postgresql://")):
         parti = urllib.parse.urlsplit(url)
         nome = parti.path.lstrip("/")
@@ -49,7 +47,7 @@ def _url_database_di_test() -> list[str]:
             "%Y%m%d%H%M%S%f"
         )
         url_test = parti._replace(path=f"/{nome}_test_{suffisso}")
-        return [urllib.parse.urlunsplit(url_test)]
+        return urllib.parse.urlunsplit(url_test)
     raise ValueError("Il database dei test deve usare SQLite o PostgreSQL")
 
 
@@ -95,24 +93,39 @@ async def client() -> typing.AsyncGenerator[httpx.AsyncClient]:
         yield c
 
 
-@pytest.fixture(autouse=True, params=_url_database_di_test())
+@pytest.fixture(autouse=True)
 async def database(
     request: pytest.FixtureRequest,
 ) -> typing.AsyncGenerator[None]:
-    """Inizializza ciascun database configurato per il test."""
-    database_postgres = request.param.startswith(
-        ("postgres://", "postgresql://")
-    )
-    try:
-        if database_postgres:
-            await _crea_database_postgres(request.param)
-        await mersenne_backend.persistenza.database.inizializza_database(
-            request.param
+    """Inizializza il database scelto dall'opzione pytest."""
+    scelta = request.config.getoption("database")
+    url_postgres = _url_database_postgres()
+    if scelta == "sqlite" and url_postgres is not None:
+        raise RuntimeError(
+            "È stato richiesto SQLite, ma la configurazione indica PostgreSQL"
         )
-    except (OSError, asyncpg.PostgresError) as errore:
-        if request.param.startswith(("postgres://", "postgresql://")):
-            pytest.skip(f"PostgreSQL non disponibile: {errore}")
-        raise
+    url = "sqlite://:memory:"
+    database_postgres = False
+    if scelta in ("auto", "postgres") and url_postgres is not None:
+        try:
+            await _crea_database_postgres(url_postgres)
+            await mersenne_backend.persistenza.database.inizializza_database(
+                url_postgres
+            )
+            url = url_postgres
+            database_postgres = True
+        except (OSError, asyncpg.PostgresError) as errore:
+            await mersenne_backend.persistenza.database.chiudi_database()
+            if scelta == "postgres":
+                raise RuntimeError(
+                    "PostgreSQL richiesto ma non disponibile"
+                ) from errore
+    elif scelta == "postgres":
+        raise RuntimeError(
+            "PostgreSQL richiesto ma non configurato nelle impostazioni"
+        )
+    if not database_postgres:
+        await mersenne_backend.persistenza.database.inizializza_database(url)
     try:
         await (
             mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
@@ -123,7 +136,7 @@ async def database(
     finally:
         await mersenne_backend.persistenza.database.chiudi_database()
         if database_postgres:
-            await _elimina_database_postgres(request.param)
+            await _elimina_database_postgres(url)
 
 
 @pytest.mark.anyio
