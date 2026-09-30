@@ -10,6 +10,7 @@ import importlib.metadata
 import typing
 
 import fastapi
+import fastapi.security
 import pydantic
 
 import mersenne_backend.config
@@ -45,6 +46,43 @@ app = fastapi.FastAPI(
     version=metadata["Version"],
     lifespan=ciclo_di_vita,
 )
+
+sicurezza_bearer = fastapi.security.HTTPBearer(auto_error=False)
+
+
+async def utente_autenticato(
+    credenziali: typing.Annotated[
+        fastapi.security.HTTPAuthorizationCredentials | None,
+        fastapi.Depends(sicurezza_bearer),
+    ],
+) -> mersenne_backend.persistenza.utente.Utente:
+    """Restituisce l'utente autenticato dal token bearer."""
+    if credenziali is None or credenziali.scheme.lower() != "bearer":
+        raise fastapi.HTTPException(
+            status_code=401,
+            detail="Autenticazione richiesta",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    nome_utente = mersenne_backend.persistenza.utente.verifica_token(
+        credenziali.credentials,
+        impostazioni.ADMIN_PASSWORD,
+    )
+    if nome_utente is None:
+        raise fastapi.HTTPException(
+            status_code=401,
+            detail="Token non valido o scaduto",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    utente = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=nome_utente
+    )
+    if utente is None:
+        raise fastapi.HTTPException(
+            status_code=401,
+            detail="Utente non trovato",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return utente
 
 
 class GaraCreazione(pydantic.BaseModel):
@@ -107,15 +145,28 @@ async def login(dati: LoginDati) -> TokenRisposta:
 
 
 @app.get("/api/gare", response_model=list[GaraRisposta])
-async def elenca_gare() -> list[GaraRisposta]:
+async def elenca_gare(
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(utente_autenticato),
+    ],
+) -> list[GaraRisposta]:
     """Elenca le gare ordinate dalla più recente."""
+    del utente
     gare = await mersenne_backend.persistenza.gara.Gara.all().order_by("-id")
     return [GaraRisposta.model_validate(gara) for gara in gare]
 
 
 @app.post("/api/gare", response_model=GaraRisposta, status_code=201)
-async def crea_gara(dati: GaraCreazione) -> GaraRisposta:
+async def crea_gara(
+    dati: GaraCreazione,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(utente_autenticato),
+    ],
+) -> GaraRisposta:
     """Crea una gara con i parametri predefiniti."""
+    del utente
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome=dati.nome)
     return GaraRisposta.model_validate(gara)
 

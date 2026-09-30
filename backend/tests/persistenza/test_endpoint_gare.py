@@ -16,6 +16,7 @@ import httpx
 import pytest
 
 import mersenne_backend.persistenza.database
+import mersenne_backend.persistenza.utente
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
@@ -81,8 +82,13 @@ async def _elimina_database_postgres(url: str) -> None:
 async def client() -> typing.AsyncGenerator[httpx.AsyncClient]:
     """Restituisce un client HTTP per l'applicazione."""
     transport = httpx.ASGITransport(app=main.app)
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "admin", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
     async with httpx.AsyncClient(
-        transport=transport, base_url="http://test"
+        transport=transport,
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
     ) as c:
         yield c
 
@@ -106,6 +112,11 @@ async def database(
             pytest.skip(f"PostgreSQL non disponibile: {errore}")
         raise
     try:
+        await (
+            mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
+                main.impostazioni.ADMIN_PASSWORD
+            )
+        )
         yield
     finally:
         await mersenne_backend.persistenza.database.chiudi_database()
@@ -127,3 +138,15 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
 
     assert elenco.status_code == 200
     assert elenco.json()[0]["id"] == gara["id"]
+
+
+@pytest.mark.anyio
+async def test_gare_richiedono_autenticazione(
+    client: httpx.AsyncClient,
+) -> None:
+    """Rifiuta una richiesta con un token non valido."""
+    risposta = await client.get(
+        "/api/gare", headers={"Authorization": "Bearer non-valido"}
+    )
+
+    assert risposta.status_code == 401
