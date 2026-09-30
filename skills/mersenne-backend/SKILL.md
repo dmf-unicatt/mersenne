@@ -113,6 +113,9 @@ esterne non necessarie.
   puro degli eventi ordinati per sequenza. Per i primi contatori di un problema,
   gli errori di una squadra si contano fino alla prima risposta corretta; le
   risposte ospiti non contribuiscono ai contatori.
+- Gli eventi di consegna del dominio devono conservare anche la squadra e il
+  fatto che sia ospite, così il replay può derivare i contatori senza leggere
+  direttamente il modello Tortoise ORM.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

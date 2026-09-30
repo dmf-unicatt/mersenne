@@ -5,8 +5,14 @@
 # SPDX-License-Identifier: MIT
 """Calcolo puro dello stato progressivo di un problema."""
 
+from __future__ import annotations
+
 import dataclasses
 import typing
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import mersenne_backend.dominio.consegna
 
 
 @dataclasses.dataclass(frozen=True)
@@ -50,3 +56,21 @@ def calcola_contatori_problema(
         risposte_corrette=corrette,
         risposte_sbagliate=sbagliate,
     )
+
+
+def calcola_contatori_da_consegne(
+    consegne: typing.Iterable[mersenne_backend.dominio.consegna.ConsegnaEvento],
+    problema_id: int,
+) -> ContatoriProblema:
+    """Calcola i contatori filtrando le consegne di un problema."""
+    eventi = (
+        EventoRispostaProblema(
+            squadra_id=consegna.squadra_id,
+            giusta=consegna.giusta,
+            ospite=consegna.ospite,
+            sequenza=consegna.sequenza,
+        )
+        for consegna in consegne
+        if consegna.problema_id == problema_id
+    )
+    return calcola_contatori_problema(eventi)

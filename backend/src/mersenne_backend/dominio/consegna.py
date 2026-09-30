@@ -26,6 +26,8 @@ class ConsegnaEvento:
     risposta: int
     giusta: bool
     sequenza: int
+    squadra_id: int = 0
+    ospite: bool = False
 
 
 @dataclasses.dataclass(frozen=True)

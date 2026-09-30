@@ -125,3 +125,40 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
         risposte_corrette=1,
         risposte_sbagliate=0,
     )
+
+
+def test_contatori_da_consegne_filtrano_il_problema() -> None:
+    """Il calcolo dalle consegne considera soltanto il problema richiesto."""
+    consegne = [
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=1,
+            problema_id=1,
+            risposta=10,
+            giusta=False,
+            sequenza=1,
+            squadra_id=4,
+        ),
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=2,
+            problema_id=2,
+            risposta=20,
+            giusta=True,
+            sequenza=2,
+            squadra_id=5,
+        ),
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=3,
+            problema_id=1,
+            risposta=11,
+            giusta=True,
+            sequenza=3,
+            squadra_id=4,
+        ),
+    ]
+
+    assert mersenne_backend.dominio.punteggio.calcola_contatori_da_consegne(
+        consegne, problema_id=1
+    ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
+        risposte_corrette=1,
+        risposte_sbagliate=1,
+    )
