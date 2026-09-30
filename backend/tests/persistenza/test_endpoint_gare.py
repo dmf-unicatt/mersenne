@@ -57,7 +57,8 @@ async def _crea_database_postgres(url: str) -> str:
     parti = urllib.parse.urlsplit(url)
     nome = parti.path.lstrip("/")
     amministrazione = await asyncpg.connect(
-        urllib.parse.urlunsplit(parti._replace(path="/postgres"))
+        urllib.parse.urlunsplit(parti._replace(path="/postgres")),
+        timeout=3,
     )
     try:
         await amministrazione.execute(f'CREATE DATABASE "{nome}"')
@@ -115,7 +116,7 @@ async def database(
             )
             url = url_postgres
             database_postgres = True
-        except (OSError, asyncpg.PostgresError) as errore:
+        except (OSError, TimeoutError, asyncpg.PostgresError) as errore:
             await mersenne_backend.persistenza.database.chiudi_database()
             if scelta == "postgres":
                 raise RuntimeError(
