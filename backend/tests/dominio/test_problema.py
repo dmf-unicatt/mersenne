@@ -7,6 +7,7 @@
 
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
+import mersenne_backend.dominio.punteggio
 
 
 def test_revisioni_parametri_parziali_sono_cumulative() -> None:
@@ -80,3 +81,47 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
     )
 
     assert [consegna.giusta for consegna in risultato] == [True, True]
+
+
+def test_contatori_problema_rispettano_la_sequenza() -> None:
+    """Gli eventi fuori ordine vengono riprodotti nella sequenza registrata."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1, giusta=True, ospite=False, sequenza=3
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1, giusta=False, ospite=False, sequenza=1
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2, giusta=False, ospite=False, sequenza=2
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2, giusta=False, ospite=False, sequenza=4
+        ),
+    ]
+
+    assert mersenne_backend.dominio.punteggio.calcola_contatori_problema(
+        eventi
+    ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
+        risposte_corrette=1,
+        risposte_sbagliate=3,
+    )
+
+
+def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
+    """Le risposte ospiti non entrano nei contatori della gara."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1, giusta=False, ospite=True, sequenza=1
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1, giusta=True, ospite=False, sequenza=2
+        ),
+    ]
+
+    assert mersenne_backend.dominio.punteggio.calcola_contatori_problema(
+        eventi
+    ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
+        risposte_corrette=1,
+        risposte_sbagliate=0,
+    )

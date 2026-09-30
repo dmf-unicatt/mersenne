@@ -106,10 +106,13 @@ esterne non necessarie.
   può essere retroattiva senza introdurre una sequenza di efficacia separata.
 - La proiezione dei parametri storici deve essere una funzione pura di dominio,
   cumulativa e ordinata per sequenza, separata dall'accesso al database.
-- La correttezza di una consegna deve usare la versione dei parametri valida
-  prima della sua sequenza: una revisione successiva non può retroagire nel
-  replay, mentre una revisione retroattiva deve poter ricalcolare gli esiti
-  successivi.
+- La correttezza delle consegne in lettura deve essere ricalcolata usando la
+  proiezione attiva dei parametri; una revisione dei parametri può quindi
+  modificare retroattivamente l'interpretazione degli eventi precedenti.
+- Il calcolo progressivo della classifica deve essere costruito come replay
+  puro degli eventi ordinati per sequenza. Per i primi contatori di un problema,
+  gli errori di una squadra si contano fino alla prima risposta corretta; le
+  risposte ospiti non contribuiscono ai contatori.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire
