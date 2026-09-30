@@ -47,6 +47,10 @@ esterne non necessarie.
   partecipare a più gare e ogni gara può avere più inseritori.
 - Gli endpoint operativi dell'inseritore devono limitare i dati alle gare
   assegnate, mentre l'amministratore può operare su tutte le gare.
+- La logica di dominio oggi presente in `turing-dmf` nel frontend, in
+  particolare il calcolo della classifica in `client.js`, deve essere
+  trasferita nel backend come calcolo deterministico su dati persistiti ed
+  eventi, non portata nel nuovo frontend.
 - Non introdurre cache, replica, code o interfacce real-time prima che una
   funzionalità concreta le renda necessarie. L'autenticazione è ora
   necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in

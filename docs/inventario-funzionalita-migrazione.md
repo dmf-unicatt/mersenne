@@ -254,7 +254,65 @@ versione gestisce differenze concrete nel formato dei giornali, nelle sezioni
 di definizione, negli eventi e nei bonus. La migrazione dovrà quindi decidere
 se conservare la compatibilità storica oppure limitarsi a un nuovo formato.
 
-## 10. Test che descrivono comportamento da migrare
+## 10. Logica di dominio attualmente nel frontend Turing
+
+Questa sezione considera soltanto il codice client che esegue operazioni di
+dominio o calcoli che in `mersenne` dovranno essere responsabilità del
+backend. Sono esclusi rendering HTML, animazioni, aggiornamento del DOM,
+grafici e controlli puramente visuali.
+
+Il codice principale è
+`turing/engine/static/engine/js/client.js`. Il backend Turing, in
+`turing/engine/views.py`, classe `StatusView`, costruisce invece il payload
+iniziale e gli aggiornamenti incrementali: `get_squadre`, `get_problemi`,
+`get_consegne`, `get_jolly`, `get_bonus` e `get_last_update`. Questo confine è
+importante: il browser riceve eventi e parametri, quindi il risultato può
+essere ricostruito in modo diverso da client diversi e non è garantito dal
+database.
+
+| Logica di dominio nel frontend | File, classe e metodi | Stato in Mersenne | Implicazioni per il backend asincrono |
+|---|---|---|---|
+| Ricostruzione dello stato della gara a partire dal payload | `client.js`, classe `Gara`, costruttore, `add_consegna`, `add_jolly`, `add_bonus` | Non migrata | Il backend dovrà leggere uno stato coerente in una transazione o da eventi ordinati, senza affidare la ricostruzione al client |
+| Avanzamento e riavvolgimento temporale degli eventi | `Gara.time`, `Gara.progress`, `Gara.update_events` | Non migrata | Il calcolo deve usare un istante server e una sequenza deterministica; letture concorrenti non devono osservare metà del ricalcolo |
+| Aggiornamento incrementale della gara | `ClassificaClient.init`, `ClassificaClient.update`; parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` e `last_update` | Non migrata | Servono cursori/eventi consistenti e una strategia asincrona per evitare duplicati o buchi durante aggiornamenti concorrenti |
+| Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Non migrata | L'istante di calcolo e il blocco della crescita devono essere calcolati dal backend, non dal tempo del browser |
+| Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Non migrata | L'aggiornamento del contatore e l'eventuale `lock_time` richiedono atomicità rispetto alla registrazione della consegna |
+| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_sbagliate` e parametro `k_blocco` | Non migrata | Il conteggio degli errori rilevanti deve essere consistente e non duplicato da richieste ritentate |
+| Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Non migrata | Il bonus deve dipendere dalla sequenza di consegne accettate, non dall'ordine di elaborazione delle richieste asincrone |
+| Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Non migrata | Il backend deve conservare risposta dichiarata, esito, istante e riferimento al problema per poter ricalcolare il risultato |
+| Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Non migrata | La penalità deve essere applicata una sola volta per consegna valida e rimanere ricostruibile dagli eventi |
+| Jolly e raddoppio del punteggio | `Risposta.is_jolly`, setter `is_jolly`, `Gara.add_jolly`, `Gara.scadenza_jolly`, `Gara.coefficiente_jolly` | Non migrata | Scelta del jolly e consegne concorrenti richiedono vincoli database e transazioni; il raddoppio va calcolato server-side |
+| Punteggio per premi senza penalità | `Risposta.punteggio_per_premio` | Non migrata | Va esposto come derivazione del punteggio persistito, non come valore calcolato dal client |
+| Bonus manuali | `Squadra.aggiungi_bonus_manuale`, `Squadra.rimuovi_bonus_manuale`, `Bonus` | Non migrata | Inserimento, modifica e cancellazione devono essere autorizzati e atomici rispetto alla classifica |
+| Superbonus per soluzione completa | `Squadra.aggiungi_risposta`, `Squadra.rimuovi_risposta`, `_en_plein_bonus`, `Gara.en_plein_bonus` | Non migrata | Il passaggio a soluzione completa modifica lo stato globale della gara: non può essere calcolato indipendentemente da più worker |
+| Punteggio totale della squadra | `Squadra.punteggio` | Non migrata | Il backend deve definire se calcolare al volo, materializzare o ricostruire da eventi; la scelta deve restare deterministica |
+| Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Non migrata | Devono essere backend rule-of-record: punteggio totale, jolly, vettore dei punteggi per problema e ID di spareggio |
+| Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Non migrata | L'ordinamento deve essere identico su SQLite e PostgreSQL e non dipendere dall'ordine casuale delle query |
+| Punteggi aggregati per problema | `Gara.punti_problemi` e `Problema.punti_base`/`bonus` | Non migrata | La risposta API dovrà derivare gli aggregati dallo stesso snapshot della classifica |
+| Posizioni storiche per replay | `Gara.get_classifica_posizioni`, `passato_consegne_posizioni`, `futuro_consegne_posizioni` | Non migrata | Il replay richiede snapshot o ricalcolo deterministico; mantenere liste mutabili nel processo web non è sufficiente |
+| Ora server e traslazione del replay | `ServerDate`, `ServerDateWithOffset`, `ServerDateWithoutOffset` nei template `classifiche/class_template.html` | Non migrata | Il backend deve essere l'unica fonte dell'ora e deve validare gli intervalli di replay |
+| Normalizzazione degli eventi oltre il termine | costruttori `Consegna` e `Bonus`, che spostano gli eventi oltre `gara.fine` alla fine della gara | Non migrata | La regola deve essere applicata quando l'evento viene scritto, dentro una transazione, non soltanto durante la visualizzazione |
+
+### Conseguenze per la migrazione
+
+Il JavaScript non è soltanto un renderer: implementa una macchina a stati
+temporale. In `mersenne` il flusso corretto dovrà quindi essere:
+
+1. registrare consegne, jolly e bonus con dati sufficienti a ricostruire il
+   risultato;
+2. applicare vincoli e transizioni in operazioni asincrone atomiche;
+3. calcolare classifica e aggregati dal backend con una funzione
+   deterministica;
+4. esporre al frontend un risultato già calcolato e, se necessario, eventi o
+   snapshot per il replay.
+
+Non è sufficiente trasferire `client.js` in Python riga per riga: bisogna
+separare stato persistente, eventi, calcolo derivato e rappresentazione API.
+Le operazioni che aggiornano contemporaneamente problema, squadra e classifica
+dovranno essere progettate con transazioni compatibili con il gestore async
+scelto.
+
+## 11. Test che descrivono comportamento da migrare
 
 I test di `turing-dmf/turing/engine/tests.py` costituiscono una specifica
 operativa importante. Oltre ai test già citati nelle sezioni precedenti,
@@ -276,7 +334,7 @@ coprono esplicitamente:
 I test sono quindi da trasferire progressivamente nella suite FastAPI, non da
 considerare soltanto test dell'interfaccia HTML.
 
-## 11. Mappa iniziale degli endpoint da progettare
+## 12. Mappa iniziale degli endpoint da progettare
 
 Non sono endpoint già implementati: sono raggruppamenti suggeriti per la
 successiva migrazione, ricavati dalle funzionalità sopra elencate.
@@ -297,7 +355,7 @@ successiva migrazione, ricavati dalle funzionalità sopra elencate.
 Questa mappa non attribuisce ancora una funzionalità a un endpoint esistente:
 l'unico endpoint effettivo di `mersenne` resta `GET /api/health`.
 
-## 12. Criterio di aggiornamento
+## 13. Criterio di aggiornamento
 
 Quando una funzionalità viene migrata, aggiornare la riga corrispondente con:
 
