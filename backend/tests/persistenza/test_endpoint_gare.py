@@ -412,6 +412,51 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
 
 
 @pytest.mark.anyio
+async def test_contatori_problema_leggibili_dall_api(
+    client: httpx.AsyncClient,
+) -> None:
+    """Espone i contatori aggregati e distinti per squadra."""
+    gara = await client.post("/api/gare", json={"nome": "Gara contatori"})
+    gara_id = gara.json()["id"]
+    squadre = []
+    for numero in (1, 2):
+        squadra = await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": numero, "nome": f"Squadra {numero}"},
+        )
+        squadre.append(squadra.json()["id"])
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema contatori", "risposta": 42},
+    )
+    problema_id = problema.json()["id"]
+
+    for squadra_id, risposta in (
+        (squadre[0], 41),
+        (squadre[0], 42),
+        (squadre[1], 42),
+    ):
+        consegna = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={"problema_id": problema_id, "risposta": risposta},
+        )
+        assert consegna.status_code == 201
+
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema_id}/contatori"
+    )
+
+    assert contatori.status_code == 200
+    assert contatori.json()["risposte_corrette"] == 2
+    assert contatori.json()["risposte_errate"] == 1
+    assert contatori.json()["per_squadra"][str(squadre[0])] == {
+        "risposte_corrette": 1,
+        "risposte_errate": 1,
+        "sequenza_prima_risposta_corretta": 2,
+    }
+
+
+@pytest.mark.anyio
 async def test_amministratore_storicizza_i_parametri_del_problema(
     client: httpx.AsyncClient,
 ) -> None:
