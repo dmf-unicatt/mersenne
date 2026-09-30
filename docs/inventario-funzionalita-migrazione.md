@@ -290,7 +290,7 @@ database.
 | Aggiornamento incrementale della gara | `ClassificaClient.init`, `ClassificaClient.update`; parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` e `last_update` | Non migrata | Servono cursori/eventi consistenti e una strategia asincrona per evitare duplicati o buchi durante aggiornamenti concorrenti |
 | Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Non migrata | L'istante di calcolo e il blocco della crescita devono essere calcolati dal backend, non dal tempo del browser |
 | Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Non migrata | L'aggiornamento del contatore e l'eventuale `lock_time` richiedono atomicità rispetto alla registrazione della consegna |
-| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Non migrata | Il conteggio degli errori rilevanti deve essere consistente e non duplicato da richieste ritentate |
+| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Parziale | Mersenne persiste l'incremento e lo usa nel valore statico, ma deve ancora distinguere le risposte errate che aumentano il valore da quelle che applicano soltanto la penalità; il conteggio deve essere consistente e non duplicato da richieste ritentate |
 | Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Non migrata | Il bonus deve dipendere dalla sequenza di consegne accettate, non dall'ordine di elaborazione delle richieste asincrone |
 | Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Non migrata | Il backend deve conservare risposta dichiarata, esito, istante e riferimento al problema per poter ricalcolare il risultato |
 | Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Non migrata | La penalità deve essere applicata una sola volta per consegna valida e rimanere ricostruibile dagli eventi |
@@ -298,6 +298,25 @@ database.
 | Punteggio per premi senza penalità | `Risposta.punteggio_per_premio` | Non migrata | Va esposto come derivazione del punteggio persistito, non come valore calcolato dal client |
 | Bonus manuali | `Squadra.aggiungi_bonus_manuale`, `Squadra.rimuovi_bonus_manuale`, `Bonus` | Non migrata | Inserimento, modifica e cancellazione devono essere autorizzati e atomici rispetto alla classifica |
 | Superbonus per soluzione completa | `Squadra.aggiungi_risposta`, `Squadra.rimuovi_risposta`, `_en_plein_bonus`, `Gara.en_plein_bonus` | Non migrata | Il passaggio a soluzione completa modifica lo stato globale della gara: non può essere calcolato indipendentemente da più worker |
+
+### Distinzione tra penalità, incremento per errore e deriva
+
+Il regolamento non tratta tutte le risposte errate nello stesso modo. La
+penalità della squadra deve essere applicata a ogni risposta errata valida,
+anche quando la squadra aveva già fornito una risposta corretta. L'aumento del
+valore del problema è invece regolato da un parametro separato: nel progetto
+storico questo parametro è `Gara.k_blocco`. I valori nullo e zero hanno una
+semantica propria e non devono essere sostituiti automaticamente da un semplice
+contatore di tutte le risposte errate.
+
+La `deriva` (e il relativo blocco dopo un certo numero di squadre) è ancora una
+regola diversa: riguarda la crescita automatica nel tempo e il modo in cui la
+crescita prosegue dopo le prime soluzioni. Una revisione di questi parametri
+può cambiare retroattivamente il valore di problemi già proiettati, quindi
+dovrà invalidare il calcolo derivato dal primo evento interessato. La funzione
+attuale `calcola_valore_statico_problema` va considerata una prima
+approssimazione: sommare l'incremento a tutti gli errori non implementa ancora
+la semantica completa di `k_blocco`, della deriva e del blocco temporale.
 | Punteggio totale della squadra | `Squadra.punteggio` | Non migrata | Il backend deve definire se calcolare al volo, materializzare o ricostruire da eventi; la scelta deve restare deterministica |
 | Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Non migrata | Devono essere backend rule-of-record: punteggio totale, jolly, vettore dei punteggi per problema e ID di spareggio |
 | Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Non migrata | L'ordinamento deve essere identico su SQLite e PostgreSQL e non dipendere dall'ordine casuale delle query |

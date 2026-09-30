@@ -136,6 +136,17 @@ esterne non necessarie.
 - Il valore statico di un problema può essere calcolato separatamente dai
   contatori come punteggio iniziale più incremento per le risposte errate. La
   crescita temporale e i blocchi devono restare passaggi successivi distinti.
+  Non confondere però l'incremento con il parametro che ne limita l'applicazione:
+  nel progetto storico `k_blocco` stabilisce quali risposte errate fanno
+  aumentare il valore, mentre la penalità continua ad applicarsi a ogni
+  risposta errata, anche dopo una risposta corretta. Il calcolo attuale è
+  quindi provvisorio finché non rappresenta anche questo filtro.
+- `deriva` e il blocco N sono regole separate dal blocco K: governano la
+  crescita automatica nel tempo e il numero di squadre che hanno risolto il
+  problema. Il regolamento prevede inoltre che le prime `n - 1` squadre
+  possano continuare a ricevere la crescita automatica dopo la soluzione.
+  Queste regole devono essere modellate e testate separatamente, comprese le
+  modifiche retroattive dei parametri.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
