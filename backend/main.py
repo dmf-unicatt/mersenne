@@ -706,9 +706,13 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     """Restituisce le consegne nell'ordine autorevole della gara."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    consegne = await mersenne_backend.persistenza.consegna.Consegna.filter(
-        gara_id=gara_id
-    ).order_by("sequenza")
+    consegne = (
+        await mersenne_backend.persistenza.consegna.Consegna.filter(
+            gara_id=gara_id
+        )
+        .order_by("sequenza")
+        .prefetch_related("squadra", "problema")
+    )
     modello_revisione = (
         mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
     )
@@ -718,10 +722,12 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     eventi = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=consegna.id,
-            problema_id=(await consegna.problema).id,
+            problema_id=consegna.problema.id,
             risposta=consegna.risposta,
             giusta=consegna.giusta,
             sequenza=consegna.sequenza,
+            squadra_id=consegna.squadra.id,
+            ospite=consegna.squadra.ospite,
         )
         for consegna in consegne
     ]

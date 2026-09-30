@@ -116,6 +116,9 @@ esterne non necessarie.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
+- Quando l'API proietta le consegne persistenti nel dominio deve precaricare
+  squadra e problema in modo asincrono, evitando una query separata per ogni
+  consegna e mantenendo il replay indipendente dall'ORM.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire
