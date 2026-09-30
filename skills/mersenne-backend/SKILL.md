@@ -83,6 +83,20 @@ esterne non necessarie.
 - La proiezione delle revisioni deve vivere in una funzione pura di dominio,
   separata dall'endpoint e dal gestore async del database, così da poterla
   riusare nel calcolo della classifica e testare senza connessioni.
+- Distinguere il percorso autorevole dalle ottimizzazioni: una nuova consegna
+  successiva può aggiornare incrementalmente uno snapshot se non invalida
+  eventi precedenti; modifiche o eliminazioni retroattive devono invalidare lo
+  snapshot dal punto corretto e ricalcolare almeno tutte le dipendenze
+  coinvolte, usando il replay completo quando l'impatto non è dimostrabile
+  come locale. Lo stesso vale per modifiche retroattive ai parametri della
+  gara, come la risposta ufficiale di un problema: anche i parametri devono
+  essere storicizzati con versione e sequenza. Prima corrette, errori, blocchi,
+  bonus, jolly e superbonus possono dipendere da eventi precedenti e da altre
+  squadre.
+- Ogni aggiornamento incrementale della classifica deve poter essere
+  confrontato con il replay completo della stessa cronologia; la cache deve
+  conservare il punto di sequenza, la versione dei parametri e il punto di
+  invalidazione, non soltanto il risultato finale.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

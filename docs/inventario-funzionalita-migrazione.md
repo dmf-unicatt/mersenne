@@ -373,6 +373,60 @@ Questa decisione non è ancora migrata nel codice: il modello `Consegna`
   transazioni coordinate né il modello degli eventi di revisione degli
   inseritori.
 
+### Specifica preliminare del calcolo del punteggio
+
+L'analisi di `Problema`, `Risposta` e `Squadra` in `client.js` mostra che il
+punteggio deve essere calcolato riproducendo una macchina a stati, non sommando
+semplicemente valori indipendenti:
+
+- per ogni problema si contano le risposte corrette e gli errori precedenti
+  alla prima soluzione; il valore base cresce nel tempo fino alla soglia o al
+  momento di blocco determinato dalla sequenza delle corrette;
+- il bonus del problema dipende dal numero di soluzioni corrette raggiunto;
+- per ogni coppia squadra-problema si distinguono prima soluzione, errori e
+  consegne successive; solo la prima corretta assegna il bonus e aggiorna lo
+  stato globale del problema;
+- gli errori producono una penalità e possono contribuire al valore del
+  problema secondo i limiti della gara;
+- il jolly moltiplica il punteggio della risposta e ha una propria finestra
+  temporale e uno stato per squadra;
+- il punteggio per i premi è una derivazione che ignora le penalità degli
+  errori, senza modificare il punteggio normale;
+- il superbonus e i bonus manuali sono stato della squadra e devono essere
+  ricostruiti nello stesso replay delle consegne.
+
+Ne consegue che non tutti gli aggiornamenti devono avere lo stesso costo:
+
+- una nuova consegna accettata, successiva all'ultimo evento dello snapshot e
+  senza revisione retroattiva, può essere applicata incrementando soltanto gli
+  stati coinvolti: squadra, problema e aggregati della classifica;
+- una nuova consegna può richiedere un ricalcolo dal proprio punto di
+  inserimento se modifica una soglia, un bonus ordinato, un jolly o un
+  superbonus da cui dipendono eventi successivi;
+- una modifica o eliminazione retroattiva invalida lo snapshot dal punto della
+  revisione. Il ricalcolo deve propagarsi almeno a quel problema, alle squadre
+  coinvolte e a tutti gli aggregati dipendenti; se l'impatto non è dimostrabile
+  come locale, si deve eseguire il replay completo della gara;
+- anche una modifica retroattiva ai parametri della gara invalida lo snapshot:
+  per esempio, cambiare la risposta ufficiale di un problema può trasformare
+  consegne precedentemente errate in corrette, o viceversa, alterando blocchi,
+  bonus, penalità e classifica. I parametri devono quindi essere storicizzati
+  con una versione e una sequenza, non sovrascritti senza traccia;
+- il replay completo resta sempre il percorso autorevole per ricostruire o
+  verificare uno snapshot, mentre l'aggiornamento incrementale è
+  un'ottimizzazione derivata e sostituibile.
+
+La cache futura dovrà quindi memorizzare almeno un punto di sequenza, la
+versione dei parametri, lo stato derivato a quel punto e il primo punto di
+invalidazione. Non sarà sufficiente memorizzare soltanto la classifica finale:
+una revisione di un evento o dei parametri deve poter invalidare gli stati
+successivi senza perdere la cronologia immutabile.
+
+La prima implementazione del punteggio dovrà essere una funzione pura di
+dominio, con test delle transizioni una alla volta. In seguito potrà essere
+usata sia per il replay completo sia per l'aggiornamento incrementale, purché
+quest'ultimo venga verificato contro il replay completo.
+
 ## 11. Test che descrivono comportamento da migrare
 
 I test di `turing-dmf/turing/engine/tests.py` costituiscono una specifica
