@@ -102,6 +102,8 @@ esterne non necessarie.
   eventi storici separati assegnati nella sequenza globale della gara e
   autorizzati almeno dall'amministratore. Possono essere modifiche parziali,
   ma non devono sovrascrivere il valore storico senza versione.
+- La proiezione dei parametri storici deve essere una funzione pura di dominio,
+  cumulativa e ordinata per sequenza, separata dall'accesso al database.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire
