@@ -16,6 +16,7 @@ import tortoise.transactions
 
 import mersenne_backend.config
 import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.problema
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
@@ -701,6 +702,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     eventi = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=consegna.id,
+            problema_id=(await consegna.problema).id,
             risposta=consegna.risposta,
             giusta=consegna.giusta,
             sequenza=consegna.sequenza,
@@ -722,10 +724,46 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             )
         )
 
+    eventi_effettivi = mersenne_backend.dominio.consegna.proietta_consegne(
+        eventi, revisioni_eventi
+    )
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id
+    )
+    modulo_revisione_problema = mersenne_backend.persistenza.revisione_problema
+    modello_revisione_problema = (
+        modulo_revisione_problema.RevisioneParametriProblema
+    )
+    revisioni_problemi = await modello_revisione_problema.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    parametri_iniziali = {
+        problema.id: mersenne_backend.dominio.problema.ParametriProblema(
+            nome=problema.nome,
+            risposta=problema.risposta,
+            punteggio=problema.punteggio,
+        )
+        for problema in problemi
+    }
+    revisioni_per_problema: dict[
+        int, list[mersenne_backend.dominio.problema.RevisioneParametri]
+    ] = {}
+    for revisione in revisioni_problemi:
+        problema_revisionato = await revisione.problema
+        revisioni_per_problema.setdefault(problema_revisionato.id, []).append(
+            mersenne_backend.dominio.problema.RevisioneParametri(
+                nome=revisione.nome,
+                risposta=revisione.risposta,
+                punteggio=revisione.punteggio,
+                sequenza=revisione.sequenza,
+            )
+        )
     eventi_effettivi = {
         evento.id: evento
-        for evento in mersenne_backend.dominio.consegna.proietta_consegne(
-            eventi, revisioni_eventi
+        for evento in mersenne_backend.dominio.problema.ricalcola_correttezza(
+            eventi_effettivi,
+            parametri_iniziali,
+            revisioni_per_problema,
         )
     }
     risultato: list[ConsegnaRisposta] = []
