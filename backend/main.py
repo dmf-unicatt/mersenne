@@ -17,6 +17,7 @@ import tortoise.transactions
 import mersenne_backend.config
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
+import mersenne_backend.dominio.punteggio
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
@@ -241,6 +242,23 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class ContatoriSquadraRisposta(pydantic.BaseModel):
+    """Contatori di una squadra per un problema."""
+
+    risposte_corrette: int
+    risposte_errate: int
+    sequenza_prima_risposta_corretta: int | None
+
+
+class ContatoriProblemaRisposta(pydantic.BaseModel):
+    """Contatori aggregati e distinti per squadra."""
+
+    problema_id: int
+    risposte_corrette: int
+    risposte_errate: int
+    per_squadra: dict[int, ContatoriSquadraRisposta]
 
 
 class LoginDati(pydantic.BaseModel):
@@ -810,6 +828,58 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             )
         )
     return risultato
+
+
+@app.get(
+    "/api/gare/{gara_id}/problemi/{problema_id}/contatori",
+    response_model=ContatoriProblemaRisposta,
+)
+async def elenca_contatori_problema(
+    gara_id: int,
+    problema_id: int,
+) -> ContatoriProblemaRisposta:
+    """Restituisce i contatori derivati dalle consegne effettive."""
+    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
+        id=problema_id,
+        gara_id=gara_id,
+    )
+    if problema is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Problema non trovato",
+        )
+
+    consegne = await elenca_consegne(gara_id)
+    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id,
+        id__in={consegna.squadra_id for consegna in consegne},
+    )
+    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=consegna.squadra_id,
+            corretta=consegna.corretta,
+            ospite=ospiti[consegna.squadra_id],
+            sequenza=consegna.sequenza,
+        )
+        for consegna in consegne
+        if consegna.problema_id == problema_id
+    ]
+    contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
+        eventi
+    )
+    per_squadra = (
+        mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(eventi)
+    )
+    return ContatoriProblemaRisposta(
+        problema_id=problema_id,
+        risposte_corrette=contatori.risposte_corrette,
+        risposte_errate=contatori.risposte_errate,
+        per_squadra={
+            squadra_id: ContatoriSquadraRisposta.model_validate(contatori)
+            for squadra_id, contatori in per_squadra.items()
+        },
+    )
 
 
 @app.post(

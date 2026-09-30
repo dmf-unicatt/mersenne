@@ -126,6 +126,8 @@ esterne non necessarie.
 - Per ogni squadra il risultato deve conservare anche la sequenza della prima
   risposta corretta (`sequenza_prima_risposta_corretta`), necessaria ai
   successivi bonus legati all'ordine.
+- L'endpoint dei contatori deve limitarsi a proiettare consegne effettive e
+  passare il calcolo al dominio; non deve reimplementare la logica del replay.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
