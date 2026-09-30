@@ -376,6 +376,72 @@ async def crea_squadra(
     return SquadraRisposta.model_validate(squadra)
 
 
+@app.put(
+    "/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/{nome_utente}",
+    status_code=204,
+)
+async def assegna_inseritore_squadra(
+    gara_id: int,
+    squadra_id: int,
+    nome_utente: str,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Assegna un inseritore a una squadra in modo idempotente."""
+    del amministratore
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
+        id=squadra_id, gara_id=gara_id
+    )
+    if squadra is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Squadra non trovata",
+        )
+    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=nome_utente,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    if inseritore is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Inseritore non trovato",
+        )
+    await squadra.inseritori.add(inseritore)
+
+
+@app.delete(
+    "/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/{nome_utente}",
+    status_code=204,
+)
+async def rimuovi_inseritore_squadra(
+    gara_id: int,
+    squadra_id: int,
+    nome_utente: str,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Rimuove un inseritore da una squadra in modo idempotente."""
+    del amministratore
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
+        id=squadra_id, gara_id=gara_id
+    )
+    if squadra is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Squadra non trovata",
+        )
+    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=nome_utente,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    if inseritore is not None:
+        await squadra.inseritori.remove(inseritore)
+
+
 @app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
 async def assegna_inseritore(
     gara_id: int,

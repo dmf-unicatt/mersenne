@@ -297,3 +297,42 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
     assert duplicata.status_code == 409
     elenco = await client.get(f"/api/gare/{gara_id}/squadre")
     assert elenco.json()[0]["nome"] == "Squadra 1"
+
+
+@pytest.mark.anyio
+async def test_squadra_puo_avere_piu_inseritori(
+    client: httpx.AsyncClient,
+) -> None:
+    """Assegna più inseritori alla stessa squadra."""
+    creazione_gara = await client.post(
+        "/api/gare", json={"nome": "Gara con assegnazioni"}
+    )
+    gara_id = creazione_gara.json()["id"]
+    creazione_squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    squadra_id = creazione_squadra.json()["id"]
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    for nome_utente in ("inseritore-a", "inseritore-b"):
+        await main.crea_utente(
+            main.UtenteCreazione(
+                nome_utente=nome_utente,
+                password="password",
+            ),
+            amministratore,
+        )
+        risposta = await client.put(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/{nome_utente}"
+        )
+        assert risposta.status_code == 204
+
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.get(
+        id=squadra_id
+    ).prefetch_related("inseritori")
+    assert {utente.nome_utente for utente in squadra.inseritori} == {
+        "inseritore-a",
+        "inseritore-b",
+    }

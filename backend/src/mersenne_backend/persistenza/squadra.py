@@ -21,6 +21,10 @@ class Squadra(tortoise.models.Model):
     num = tortoise.fields.SmallIntField()
     nome = tortoise.fields.CharField(max_length=200)
     ospite = tortoise.fields.BooleanField(default=False)
+    inseritori = tortoise.fields.ManyToManyField(
+        "modelli.Utente",
+        related_name="squadre_inserite",
+    )
 
     class Meta:
         """Vincoli della squadra nella singola gara."""

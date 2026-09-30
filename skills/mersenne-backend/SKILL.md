@@ -45,6 +45,8 @@ esterne non necessarie.
   endpoint deve dichiarare esplicitamente il ruolo minimo richiesto.
 - L'associazione tra inseritori e gare è molti-a-molti: un inseritore può
   partecipare a più gare e ogni gara può avere più inseritori.
+- Anche l'associazione tra inseritori e squadre è molti-a-molti: una squadra
+  può avere più inseritori e un inseritore può operare per più squadre.
 - Gli endpoint operativi dell'inseritore devono limitare i dati alle gare
   assegnate, mentre l'amministratore può operare su tutte le gare.
 - Non introdurre un ruolo separato di consegnatore: un inseritore può operare
