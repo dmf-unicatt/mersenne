@@ -318,6 +318,11 @@ dovrà invalidare il calcolo derivato dal primo evento interessato. La funzione
 attuale `calcola_valore_statico_problema` va considerata una prima
 approssimazione: sommare l'incremento a tutti gli errori non implementa ancora
 la semantica completa di `deriva_errate`, della deriva e del blocco temporale.
+I test storici mostrano inoltre che la soglia di `deriva_errate` considera solo
+gli eventi delle squadre ufficiali: le squadre ospiti possono ricevere la
+penalità, ma non fanno avanzare la soglia. Una volta raggiunta la soglia, gli
+errori successivi continuano a essere penalizzati senza aumentare il valore
+del problema.
 | Punteggio totale della squadra | `Squadra.punteggio` | Non migrata | Il backend deve definire se calcolare al volo, materializzare o ricostruire da eventi; la scelta deve restare deterministica |
 | Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Non migrata | Devono essere backend rule-of-record: punteggio totale, jolly, vettore dei punteggi per problema e ID di spareggio |
 | Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Non migrata | L'ordinamento deve essere identico su SQLite e PostgreSQL e non dipendere dall'ordine casuale delle query |

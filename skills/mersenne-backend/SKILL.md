@@ -159,6 +159,10 @@ esterne non necessarie.
   calcolo del punteggio.
 - L'API deve accettare `None` per entrambe le derive e rifiutare `deriva` nulla
   o negativa e `deriva_errate` negativa.
+- La soglia di `deriva_errate` deve essere applicata soltanto agli eventi
+  rilevanti della gara: le squadre ospiti non fanno aumentare il valore del
+  problema. Dopo il raggiungimento della soglia, le risposte errate successive
+  conservano la penalità ma non producono altri incrementi.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
