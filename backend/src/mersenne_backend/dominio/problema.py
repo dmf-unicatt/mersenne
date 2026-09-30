@@ -5,8 +5,14 @@
 # SPDX-License-Identifier: MIT
 """Proiezione pura dei parametri storici di un problema."""
 
+from __future__ import annotations
+
 import dataclasses
 import typing
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import mersenne_backend.dominio.consegna
 
 
 @dataclasses.dataclass(frozen=True)
@@ -48,5 +54,30 @@ def proietta_parametri(
                 if revisione.punteggio is None
                 else revisione.punteggio
             ),
+        )
+    return risultato
+
+
+def ricalcola_correttezza(
+    consegne: typing.Iterable[mersenne_backend.dominio.consegna.ConsegnaEvento],
+    parametri_iniziali: dict[int, ParametriProblema],
+    revisioni: typing.Mapping[int, typing.Iterable[RevisioneParametri]],
+) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
+    """Ricalcola gli esiti usando i parametri validi a ogni sequenza."""
+    risultato: list[mersenne_backend.dominio.consegna.ConsegnaEvento] = []
+    for consegna in sorted(consegne, key=lambda evento: evento.sequenza):
+        parametri = proietta_parametri(
+            parametri_iniziali[consegna.problema_id],
+            (
+                revisione
+                for revisione in revisioni.get(consegna.problema_id, ())
+                if revisione.sequenza < consegna.sequenza
+            ),
+        )
+        risultato.append(
+            dataclasses.replace(
+                consegna,
+                giusta=consegna.risposta == parametri.risposta,
+            )
         )
     return risultato

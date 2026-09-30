@@ -22,6 +22,7 @@ class ConsegnaEvento:
     """Dati della consegna necessari alla proiezione."""
 
     id: int
+    problema_id: int
     risposta: int
     giusta: bool
     sequenza: int

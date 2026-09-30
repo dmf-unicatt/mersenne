@@ -12,6 +12,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
     """Solo l'ultima modifica determina lo stato effettivo."""
     consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
         id=1,
+        problema_id=1,
         risposta=41,
         giusta=False,
         sequenza=1,
@@ -40,6 +41,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
     assert risultato == [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=1,
+            problema_id=1,
             risposta=43,
             giusta=False,
             sequenza=1,
@@ -51,6 +53,7 @@ def test_eliminazione_esclude_la_consegna() -> None:
     """Una eliminazione produce una consegna non attiva."""
     consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
         id=1,
+        problema_id=1,
         risposta=42,
         giusta=True,
         sequenza=1,
