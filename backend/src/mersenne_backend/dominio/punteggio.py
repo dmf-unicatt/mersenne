@@ -41,21 +41,39 @@ def calcola_contatori_problema(
     Una squadra contribuisce con i propri errori fino alla prima risposta
     corretta. Le risposte ospiti non modificano i contatori della gara.
     """
-    squadre_risolte: set[int] = set()
-    corrette = 0
-    sbagliate = 0
+    per_squadra = calcola_contatori_per_squadra(eventi)
+    return ContatoriProblema(
+        risposte_corrette=sum(
+            contatori.risposte_corrette for contatori in per_squadra.values()
+        ),
+        risposte_sbagliate=sum(
+            contatori.risposte_sbagliate for contatori in per_squadra.values()
+        ),
+    )
+
+
+def calcola_contatori_per_squadra(
+    eventi: typing.Iterable[EventoRispostaProblema],
+) -> dict[int, ContatoriProblema]:
+    """Calcola i contatori indipendenti di ogni squadra non ospite."""
+    risultati: dict[int, ContatoriProblema] = {}
     for evento in sorted(eventi, key=lambda evento: evento.sequenza):
-        if evento.ospite or evento.squadra_id in squadre_risolte:
+        if evento.ospite:
+            continue
+        contatori = risultati.setdefault(evento.squadra_id, ContatoriProblema())
+        if contatori.risposte_corrette:
             continue
         if evento.giusta:
-            corrette += 1
-            squadre_risolte.add(evento.squadra_id)
+            risultati[evento.squadra_id] = dataclasses.replace(
+                contatori,
+                risposte_corrette=1,
+            )
         else:
-            sbagliate += 1
-    return ContatoriProblema(
-        risposte_corrette=corrette,
-        risposte_sbagliate=sbagliate,
-    )
+            risultati[evento.squadra_id] = dataclasses.replace(
+                contatori,
+                risposte_sbagliate=contatori.risposte_sbagliate + 1,
+            )
+    return risultati
 
 
 def calcola_contatori_da_consegne(

@@ -106,6 +106,18 @@ def test_contatori_problema_rispettano_la_sequenza() -> None:
         risposte_corrette=1,
         risposte_sbagliate=3,
     )
+    assert mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(
+        eventi
+    ) == {
+        1: mersenne_backend.dominio.punteggio.ContatoriProblema(
+            risposte_corrette=1,
+            risposte_sbagliate=1,
+        ),
+        2: mersenne_backend.dominio.punteggio.ContatoriProblema(
+            risposte_corrette=0,
+            risposte_sbagliate=2,
+        ),
+    }
 
 
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:

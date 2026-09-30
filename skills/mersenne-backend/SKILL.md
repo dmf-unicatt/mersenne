@@ -113,6 +113,9 @@ esterne non necessarie.
   puro degli eventi ordinati per sequenza. Per i primi contatori di un problema,
   gli errori di una squadra si contano fino alla prima risposta corretta; le
   risposte ospiti non contribuiscono ai contatori.
+- Il replay deve poter restituire sia i contatori aggregati del problema sia
+  quelli separati per squadra; il totale aggregato deve derivare dai risultati
+  per squadra, non da un secondo algoritmo parallelo.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
