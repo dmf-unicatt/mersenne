@@ -216,6 +216,28 @@ async def elenca_gare() -> list[GaraRisposta]:
     return [GaraRisposta.model_validate(gara) for gara in gare]
 
 
+@app.get("/api/gare/assegnate", response_model=list[GaraRisposta])
+async def elenca_gare_assegnate(
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(utente_autenticato),
+    ],
+) -> list[GaraRisposta]:
+    """Elenca le gare assegnate all'utente autenticato."""
+    if (
+        utente.ruolo
+        == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        gare = await mersenne_backend.persistenza.gara.Gara.all().order_by(
+            "-id"
+        )
+    else:
+        gare = await mersenne_backend.persistenza.gara.Gara.filter(
+            inseritori=utente
+        ).order_by("-id")
+    return [GaraRisposta.model_validate(gara) for gara in gare]
+
+
 @app.post("/api/gare", response_model=GaraRisposta, status_code=201)
 async def crea_gara(
     dati: GaraCreazione,

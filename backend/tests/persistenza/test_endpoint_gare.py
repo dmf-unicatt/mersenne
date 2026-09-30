@@ -202,3 +202,46 @@ async def test_gara_puo_avere_piu_inseritori(
         f"/api/gare/{gara_id}/inseritori/inseritore1"
     )
     assert risposta.status_code == 204
+
+
+@pytest.mark.anyio
+async def test_gare_assegnate_separate_per_ruolo(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'inseritore vede solo le gare assegnate, l'admin tutte."""
+    gara_assegnata = await client.post(
+        "/api/gare", json={"nome": "Gara assegnata"}
+    )
+    gara_non_assegnata = await client.post(
+        "/api/gare", json={"nome": "Gara non assegnata"}
+    )
+    id_assegnata = gara_assegnata.json()["id"]
+    id_non_assegnata = gara_non_assegnata.json()["id"]
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-assegnato",
+            password="password",
+        ),
+        amministratore,
+    )
+    await client.put(
+        f"/api/gare/{id_assegnata}/inseritori/inseritore-assegnato"
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-assegnato", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    risposta = await client.get(
+        "/api/gare/assegnate",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert risposta.status_code == 200
+    assert [gara["id"] for gara in risposta.json()] == [id_assegnata]
+    risposta_admin = await client.get("/api/gare/assegnate")
+    assert {gara["id"] for gara in risposta_admin.json()} >= {
+        id_assegnata,
+        id_non_assegnata,
+    }
