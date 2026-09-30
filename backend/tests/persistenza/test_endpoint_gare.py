@@ -629,6 +629,32 @@ async def test_contatori_si_fermano_alla_prima_risposta_corretta(
 
 
 @pytest.mark.anyio
+async def test_contatori_problema_sono_pubblici(
+    client: httpx.AsyncClient,
+) -> None:
+    """I contatori di un problema sono leggibili senza autenticazione."""
+    gara = await client.post("/api/gare", json={"nome": "Gara pubblica"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    pubblico = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app),
+        base_url="http://test",
+    )
+    try:
+        contatori = await pubblico.get(
+            f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+        )
+    finally:
+        await pubblico.aclose()
+
+    assert contatori.status_code == 200
+    assert contatori.json()["risposte_corrette"] == 0
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
