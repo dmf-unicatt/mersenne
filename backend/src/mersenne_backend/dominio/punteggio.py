@@ -39,8 +39,9 @@ def calcola_contatori_problema(
 ) -> ContatoriProblema:
     """Calcola i contatori riproducendo gli eventi nel loro ordine effettivo.
 
-    Una squadra contribuisce con i propri errori fino alla prima risposta
-    corretta. Le risposte ospiti non modificano i contatori della gara.
+    Una squadra contribuisce con tutti i propri errori, mentre soltanto la
+    prima risposta corretta incrementa il contatore delle corrette. Le
+    risposte ospiti non modificano i contatori della gara.
     """
     per_squadra = calcola_contatori_per_squadra(eventi)
     return ContatoriProblema(
@@ -62,9 +63,9 @@ def calcola_contatori_per_squadra(
         if evento.ospite:
             continue
         contatori = risultati.setdefault(evento.squadra_id, ContatoriProblema())
-        if contatori.risposte_corrette:
-            continue
         if evento.corretta:
+            if contatori.risposte_corrette:
+                continue
             risultati[evento.squadra_id] = dataclasses.replace(
                 contatori,
                 risposte_corrette=1,

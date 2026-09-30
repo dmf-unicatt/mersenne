@@ -123,6 +123,8 @@ esterne non necessarie.
 - Il replay deve poter restituire sia i contatori aggregati del problema sia
   quelli separati per squadra; il totale aggregato deve derivare dai risultati
   per squadra, non da un secondo algoritmo parallelo.
+- Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
+  ma si contano anche le risposte errate che seguono quella corretta.
 - Per ogni squadra il risultato deve conservare anche la sequenza della prima
   risposta corretta (`sequenza_prima_risposta_corretta`), necessaria ai
   successivi bonus legati all'ordine.

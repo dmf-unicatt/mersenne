@@ -532,6 +532,11 @@ async def test_revisione_parametro_aggiorna_i_contatori(
 
     assert contatori.json()["risposte_corrette"] == 1
     assert contatori.json()["risposte_errate"] == 0
+    assert contatori.json()["per_squadra"][str(squadra.json()["id"])] == {
+        "risposte_corrette": 1,
+        "risposte_errate": 0,
+        "sequenza_prima_risposta_corretta": 1,
+    }
 
 
 @pytest.mark.anyio
@@ -598,10 +603,10 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori(
 
 
 @pytest.mark.anyio
-async def test_contatori_si_fermano_alla_prima_risposta_corretta(
+async def test_contatori_contano_le_risposte_errate_successive(
     client: httpx.AsyncClient,
 ) -> None:
-    """Le consegne successive alla prima corretta sono ignorate."""
+    """Le risposte errate successive alla prima corretta sono conteggiate."""
     gara = await client.post("/api/gare", json={"nome": "Gara successive"})
     gara_id = gara.json()["id"]
     squadra = await client.post(
@@ -625,7 +630,7 @@ async def test_contatori_si_fermano_alla_prima_risposta_corretta(
     )
 
     assert contatori.json()["risposte_corrette"] == 1
-    assert contatori.json()["risposte_errate"] == 1
+    assert contatori.json()["risposte_errate"] == 2
 
 
 @pytest.mark.anyio

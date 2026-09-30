@@ -51,7 +51,7 @@ di Django.
 
 Nel dominio Mersenne è già presente un primo replay ordinato dei contatori di
 un problema (`backend/src/mersenne_backend/dominio/punteggio.py`): conta le
-risposte corrette e quelle errate fino alla prima soluzione di ciascuna
+conta la prima risposta corretta e tutte le risposte errate di ciascuna
 squadra, escludendo le squadre ospiti. La classifica completa, tuttavia, non è
 ancora migrata.
 
