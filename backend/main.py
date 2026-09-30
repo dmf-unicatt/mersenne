@@ -117,6 +117,7 @@ class GaraCreazione(pydantic.BaseModel):
     """Dati necessari per creare una gara."""
 
     nome: str = pydantic.Field(min_length=1, max_length=200)
+    incremento_risposta_errata: int = pydantic.Field(default=2, ge=0)
 
 
 class GaraRisposta(pydantic.BaseModel):
@@ -126,6 +127,7 @@ class GaraRisposta(pydantic.BaseModel):
     nome: str
     durata_secondi: int
     secondi_crescita: int
+    incremento_risposta_errata: int
     ultima_sequenza_evento: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -389,9 +391,12 @@ async def crea_gara(
         fastapi.Depends(amministratore_autenticato),
     ],
 ) -> GaraRisposta:
-    """Crea una gara con i parametri predefiniti."""
+    """Crea una gara con i parametri iniziali indicati."""
     del utente
-    gara = await mersenne_backend.persistenza.gara.Gara.create(nome=dati.nome)
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome=dati.nome,
+        incremento_risposta_errata=dati.incremento_risposta_errata,
+    )
     return GaraRisposta.model_validate(gara)
 
 

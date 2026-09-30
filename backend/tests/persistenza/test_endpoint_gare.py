@@ -717,6 +717,20 @@ async def test_contatori_usano_incremento_persistito_della_gara(
 
 
 @pytest.mark.anyio
+async def test_creazione_gara_accetta_incremento_risposta_errata(
+    client: httpx.AsyncClient,
+) -> None:
+    """La creazione espone l'incremento iniziale della gara."""
+    risposta = await client.post(
+        "/api/gare",
+        json={"nome": "Gara configurata", "incremento_risposta_errata": 5},
+    )
+
+    assert risposta.status_code == 201
+    assert risposta.json()["incremento_risposta_errata"] == 5
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:

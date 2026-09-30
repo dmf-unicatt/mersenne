@@ -40,6 +40,9 @@ esterne non necessarie.
 - I parametri della gara devono poter essere modificati durante la gara in
   casi eccezionali, registrando in seguito la modifica quando sarà disponibile
   il modello degli eventi.
+- La creazione della gara può ricevere `incremento_risposta_errata`; ogni
+  nuovo parametro esposto dall'API deve avere validazione non negativa e deve
+  essere persistito prima di essere usato dal replay.
 - Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
   nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
   confronto con Turing.
