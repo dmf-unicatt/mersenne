@@ -162,3 +162,48 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
         risposte_corrette=1,
         risposte_sbagliate=1,
     )
+
+
+def test_contatori_usano_la_correttezza_ricalcolata() -> None:
+    """Una revisione retroattiva aggiorna i contatori del problema."""
+    consegne = [
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=1,
+            problema_id=1,
+            risposta=42,
+            giusta=False,
+            sequenza=1,
+            squadra_id=4,
+        )
+    ]
+    parametri = {
+        1: mersenne_backend.dominio.problema.ParametriProblema(
+            nome="Problema",
+            risposta=41,
+            punteggio=20,
+        )
+    }
+    revisioni = {
+        1: [
+            mersenne_backend.dominio.problema.RevisioneParametri(
+                id=1,
+                nome=None,
+                risposta=42,
+                punteggio=None,
+                sequenza=2,
+            )
+        ]
+    }
+
+    consegne_ricalcolate = (
+        mersenne_backend.dominio.problema.ricalcola_correttezza(
+            consegne, parametri, revisioni
+        )
+    )
+
+    assert mersenne_backend.dominio.punteggio.calcola_contatori_da_consegne(
+        consegne_ricalcolate, problema_id=1
+    ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
+        risposte_corrette=1,
+        risposte_sbagliate=0,
+    )
