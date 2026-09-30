@@ -1,6 +1,6 @@
 [[repos]]
 repo = "https://github.com/pre-commit/pre-commit-hooks"
-rev = "3e8a8703264a2f4a69428a0aa4dcb512790b2c8c" # v6.0.0
+rev = "3e8a8703264a2f4a69428a0aa4dcb512790b2c8c"  # v6.0.0
 hooks = [
     {id = "check-json"},
     {id = "check-toml"},
@@ -14,6 +14,20 @@ hooks = [
     {id = "trailing-whitespace"}
 ]
 
+# [[repos]]
+# repo = "https://github.com/dmf-unicatt/pre-commit-python-import-style"
+# rev = "e0ef04c465183e2ec79bf6030b0d7a2ae176a20b"
+# hooks = [
+#     {
+#         id = "python-import-style",
+#         args = [
+#             "--root-dir", "backend",
+#             "--package-dir-prefix", "src",
+#             "--package-name", "mersenne_backend",
+#             "--tests-dir", "tests"
+#         ]
+#     },
+# ]
 
 [[repos]]
 repo = "local"
