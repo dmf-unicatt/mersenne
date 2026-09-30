@@ -70,8 +70,9 @@ esterne non necessarie.
   revisione, con riferimento all'evento originario, autore, istante e
   sequenza propri. La cancellazione deve essere logica, mai fisica.
 - Usare sempre i termini inseritore/inseritori, evitando il termine giuria.
-  Un inseritore può registrare una modifica a una consegna, mentre solo un
-  amministratore può registrare la sua eliminazione. La revisione deve
+  Un inseritore può registrare una modifica solo a una consegna inserita da
+  lui stesso e relativa a una squadra a lui assegnata, mentre solo un
+  amministratore può registrare una eliminazione. La revisione deve
   conservare l'evento originario senza modificarlo e usare la stessa sequenza
   globale della gara; il calcolo della classifica dovrà applicarla solo dopo
   aver ricostruito lo stato effettivo degli eventi.

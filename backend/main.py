@@ -552,7 +552,7 @@ async def crea_consegna(
     ):
         raise fastapi.HTTPException(
             status_code=403,
-            detail="Inseritore non assegnato alla squadra",
+            detail="Inseritore non autorizzato a modificare questa consegna",
         )
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
@@ -615,6 +615,23 @@ async def revisiona_consegna(
         raise fastapi.HTTPException(
             status_code=404,
             detail="Consegna non trovata",
+        )
+    squadra_consegna = await consegna.squadra
+    inseritore_consegna = await consegna.inseritore
+    if (
+        inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        and (
+            inseritore_consegna.id != inseritore.id
+            or not await mersenne_backend.persistenza.squadra.Squadra.filter(
+                id=squadra_consegna.id,
+                inseritori=inseritore,
+            ).exists()
+        )
+    ):
+        raise fastapi.HTTPException(
+            status_code=403,
+            detail="Inseritore non assegnato alla squadra",
         )
     if (
         dati.tipo

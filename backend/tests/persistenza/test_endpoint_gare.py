@@ -545,6 +545,10 @@ async def test_inseritore_registra_una_revisione_separata(
         headers={"Authorization": f"Bearer {token}"},
     )
     try:
+        modifica_altrui = await inseritore_client.post(
+            f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+            json={"tipo": "modifica", "risposta": 42},
+        )
         eliminazione = await inseritore_client.post(
             f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
             json={"tipo": "eliminazione"},
@@ -552,4 +556,5 @@ async def test_inseritore_registra_una_revisione_separata(
     finally:
         await inseritore_client.aclose()
 
+    assert modifica_altrui.status_code == 403
     assert eliminazione.status_code == 403
