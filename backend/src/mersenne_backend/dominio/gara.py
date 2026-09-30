@@ -1,0 +1,39 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Configurazione delle regole variabili di una gara."""
+
+import dataclasses
+
+
+@dataclasses.dataclass(frozen=True)
+class ConfigurazioneGara:
+    """Parametri che distinguono una gara da un'altra."""
+
+    durata_secondi: int = 120 * 60
+    secondi_crescita: int = 100 * 60
+    punti_iniziali_problema: int = 20
+    deriva: int = 2
+    incremento_risposta_errata: int = 2
+    penalita_risposta_errata: int = 10
+    moltiplicatore_jolly: int = 2
+
+    def __post_init__(self) -> None:
+        """Controlla i vincoli minimi della configurazione."""
+        campi_non_negativi = (
+            self.durata_secondi,
+            self.secondi_crescita,
+            self.punti_iniziali_problema,
+            self.incremento_risposta_errata,
+            self.penalita_risposta_errata,
+        )
+        if any(valore < 0 for valore in campi_non_negativi):
+            raise ValueError("I punteggi e i tempi non possono essere negativi")
+        if self.secondi_crescita > self.durata_secondi:
+            raise ValueError("La crescita non può durare più della gara")
+        if self.deriva < 1:
+            raise ValueError("La deriva deve essere almeno uno")
+        if self.moltiplicatore_jolly < 1:
+            raise ValueError("Il moltiplicatore del jolly deve essere positivo")
