@@ -734,6 +734,25 @@ async def test_creazione_gara_accetta_incremento_risposta_errata(
 
 
 @pytest.mark.anyio
+async def test_creazione_gara_accetta_derive_senza_limite(
+    client: httpx.AsyncClient,
+) -> None:
+    """La creazione accetta l'assenza di limite per entrambe le derive."""
+    risposta = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara senza limite",
+            "deriva": None,
+            "deriva_errate": None,
+        },
+    )
+
+    assert risposta.status_code == 201
+    assert risposta.json()["deriva"] is None
+    assert risposta.json()["deriva_errate"] is None
+
+
+@pytest.mark.anyio
 async def test_creazione_gara_rifiuta_incremento_negativo(
     client: httpx.AsyncClient,
 ) -> None:
