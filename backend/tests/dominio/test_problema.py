@@ -98,20 +98,23 @@ def test_contatori_problema_rispettano_la_sequenza() -> None:
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=2, corretta=False, ospite=False, sequenza=4
         ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1, corretta=False, ospite=False, sequenza=5
+        ),
     ]
 
     assert mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         eventi
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
-        risposte_errate=3,
+        risposte_errate=4,
     )
     assert mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(
         eventi
     ) == {
         1: mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_corrette=1,
-            risposte_errate=1,
+            risposte_errate=2,
             sequenza_prima_risposta_corretta=3,
         ),
         2: mersenne_backend.dominio.punteggio.ContatoriProblema(
