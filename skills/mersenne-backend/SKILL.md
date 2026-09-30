@@ -55,6 +55,20 @@ esterne non necessarie.
   particolare il calcolo della classifica in `client.js`, deve essere
   trasferita nel backend come calcolo deterministico su dati persistiti ed
   eventi, non portata nel nuovo frontend.
+- L'ordine semantico degli eventi non deve dipendere dall'ordine delle
+  richieste lato client né da ID locali a singole tabelle: ogni gara dovrà
+  avere una sequenza globale assegnata dal backend dentro una transazione
+  asincrona, con vincolo di unicità e cursore incrementale unico.
+- Istante di gara e sequenza globale sono concetti distinti: l'istante serve
+  alle regole temporali, mentre la sequenza risolve le parità e rende
+  riproducibile il replay. La classifica deve essere una funzione pura degli
+  eventi ordinati e di una configurazione immutabile della gara.
+- Prima di introdurre snapshot o cache, preferire il ricalcolo dalla
+  cronologia completa dopo una lettura coerente. Gli eventi che modificano una
+  classifica già registrata devono restare immutabili: ogni modifica o
+  eliminazione autorizzata dalla giuria deve diventare un nuovo evento di
+  revisione, con riferimento all'evento originario, autore, istante e
+  sequenza propri. La cancellazione deve essere logica, mai fisica.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

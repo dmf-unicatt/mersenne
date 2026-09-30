@@ -315,6 +315,62 @@ Le operazioni che aggiornano contemporaneamente problema, squadra e classifica
 dovranno essere progettate con transazioni compatibili con il gestore async
 scelto.
 
+### Decisione sull'ordine delle consegne in un database asincrono
+
+L'ordine con cui i client inviano le richieste non è un ordine affidabile: le
+richieste possono essere concorrenti, completare le attese asincrone in ordine
+diverso e arrivare al database con tempi diversi. Neppure il `pk` assegnato a
+tabelle diverse è un cursore globale utilizzabile dalla classifica.
+
+La decisione tecnica è quindi usare un ordine autorevole assegnato dal
+backend, separato dall'istante della gara:
+
+- ogni evento della gara dovrà avere una `sequenza` monotona globale per quella
+  gara, con vincolo di unicità `(gara, sequenza)`;
+- la sequenza dovrà essere assegnata dentro la stessa transazione asincrona che
+  valida e registra l'evento, bloccando la riga della gara o usando un
+  meccanismo equivalente; non dovrà essere calcolata con `MAX(sequenza) + 1`
+  senza lock;
+- l'istante registrato dal server e la sequenza avranno ruoli diversi: il
+  primo determina le regole dipendenti dal tempo, la seconda risolve i casi di
+  parità e rende riproducibile l'ordine di applicazione;
+- il cursore per gli aggiornamenti incrementali dovrà essere un unico cursore
+  di gara, basato sulla sequenza, non tre ultimi ID separati per consegne,
+  jolly e bonus;
+- il client non potrà imporre retroattivamente l'ordine dichiarando un proprio
+  timestamp. Eventuali correzioni della giuria dovranno essere nuovi eventi
+  espliciti, con riferimento all'evento originario, e non modifiche silenziose
+  della riga già registrata.
+
+Non tutti gli eventi sono ugualmente sensibili all'ordine. Consegne relative a
+problemi e squadre indipendenti possono spesso commutare nel risultato finale;
+invece l'ordine è significativo per le risposte della stessa squadra o dello
+stesso problema, per il raggiungimento della soglia di blocco, per i bonus
+legati alla successione delle risposte corrette, per il superbonus, per il
+jolly e per ogni transizione che dipende dallo stato precedente. Per questo
+non conviene tentare di eliminare la sequenza globale sulla base di una
+classificazione preventiva degli eventi: è più semplice e sicuro registrare
+un ordine totale e lasciare che la funzione di dominio sfrutti soltanto gli
+ordinamenti necessari.
+
+La classifica dovrà essere una funzione pura della configurazione della gara e
+della cronologia degli eventi. Gli eventi originari saranno immutabili; una
+modifica o un'eliminazione eseguita dalla giuria sarà memorizzata come un
+nuovo evento di revisione, con il riferimento all'evento originario, autore,
+istante e sequenza propri. Il replay dovrà quindi ricostruire prima l'effetto
+delle revisioni e poi applicare alla classifica soltanto lo stato effettivo
+degli eventi, secondo le regole temporali e l'ordine autorevole.
+
+In una prima versione è preferibile ricalcolare la classifica dalla
+cronologia completa dopo una lettura coerente; eventuali snapshot o cache
+potranno essere aggiunti in seguito senza diventare la fonte primaria. Anche
+la cancellazione sarà dunque una revisione logica, non una cancellazione
+fisica dell'evento originario.
+
+Questa decisione non è ancora migrata nel codice: il modello `Consegna`
+  attuale registra l'evento ma non possiede ancora una sequenza globale,
+  transazioni coordinate né il modello degli eventi di revisione della giuria.
+
 ## 11. Test che descrivono comportamento da migrare
 
 I test di `turing-dmf/turing/engine/tests.py` costituiscono una specifica
