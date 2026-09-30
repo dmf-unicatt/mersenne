@@ -49,6 +49,12 @@ una funzionalità che non ha un corrispondente funzionale in Turing; non indica
 semplicemente che l'implementazione tecnica è nuova o che usa FastAPI invece
 di Django.
 
+Nel dominio Mersenne è già presente un primo replay ordinato dei contatori di
+un problema (`backend/src/mersenne_backend/dominio/punteggio.py`): conta le
+risposte corrette e quelle errate fino alla prima soluzione di ciascuna
+squadra, escludendo le squadre ospiti. La classifica completa, tuttavia, non è
+ancora migrata.
+
 | Funzionalità | Implementazione | Stato |
 |---|---|---|
 | Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in Mersenne |
@@ -143,9 +149,9 @@ di calcolo e non viene usata da un endpoint.
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
-| Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Non migrata | Nessuno |
-| Registrazione dell'istante della consegna | `Evento.orario` con `auto_now_add=True` | Non migrata | Nessuno |
-| Verifica della risposta corretta/errata | `Consegna.maybe_save`, confronto con `Soluzione.risposta` | Non migrata | Nessuno |
+| Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Parziale: Mersenne registra risposta, squadra, problema, inseritore, istante e sequenza globale, ma non applica ancora tutte le regole temporali | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
+| Registrazione dell'istante della consegna | `Evento.orario` con `auto_now_add=True` | Parziale: presente in `Consegna.consegnata_il` | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
+| Verifica della risposta corretta/errata | `Consegna.maybe_save`, confronto con `Soluzione.risposta` | Parziale: Mersenne salva il campo `corretta` e ricalcola l'esito con i parametri attivi del problema | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
 | Numero di protocollo della consegna | `Evento.pk`, messaggio prodotto da `Consegna.maybe_save` | Non migrata | Nessuno |
 | Rifiuto di consegne prima dell'avvio | `Evento.maybe_save` | Non migrata | Nessuno |
 | Rifiuto di consegne durante la sospensione | `Evento.maybe_save` | Non migrata | Nessuno |
@@ -173,6 +179,7 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 | Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Non migrata | Nessuno |
 | Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Non migrata | Nessuno |
 | Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Non migrata | Nessuno |
+| Contatori di risposte corrette ed errate per problema | calcolo nella classifica e stato dei problemi | Parziale: replay puro in `dominio.punteggio`, con contatori aggregati e per squadra; mancano ancora valore temporale, blocchi e punteggio | Nessuno |
 | Vista unificata | `UnicaView`, template `classifiche/unica.html` | Non migrata | Nessuno |
 | Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Non migrata | Nessuno |
 | Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
@@ -472,8 +479,10 @@ successiva migrazione, ricavati dalle funzionalità sopra elencate.
 | `/api/utenti` | autenticazione, ruoli e autorizzazioni |
 | `/api/giornali` | compatibilità con import/export e formato `mathrace`, se confermata |
 
-Questa mappa non attribuisce ancora una funzionalità a un endpoint esistente:
-l'unico endpoint effettivo di `mersenne` resta `GET /api/health`.
+Questa mappa distingue gli endpoint già effettivi da quelli ancora
+progettati: gli endpoint di gare, problemi, squadre, consegne, revisioni,
+autenticazione e utenti sono già presenti nel backend; non esiste ancora un
+endpoint di classifica completo.
 
 ## 13. Criterio di aggiornamento
 
@@ -487,8 +496,3 @@ Quando una funzionalità viene migrata, aggiornare la riga corrispondente con:
 
 Una riga non deve essere marcata come migrata se esiste soltanto il modello
 del database o se l'endpoint non applica ancora tutte le regole indicate.
-- Il dominio Mersenne contiene ora il replay ordinato dei contatori di un
-  problema (`dominio/punteggio.py`): conta risposte corrette ed errori fino
-  alla prima soluzione di ciascuna squadra ed esclude le squadre ospiti. La
-  proiezione API precarica squadra e problema, ma il calcolo della classifica
-  completa non è ancora migrato.
