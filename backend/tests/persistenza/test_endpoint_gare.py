@@ -145,8 +145,18 @@ async def test_gare_richiedono_autenticazione(
     client: httpx.AsyncClient,
 ) -> None:
     """Rifiuta una richiesta con un token non valido."""
-    risposta = await client.get(
-        "/api/gare", headers={"Authorization": "Bearer non-valido"}
+    risposta = await client.post(
+        "/api/gare",
+        json={"nome": "Finale"},
+        headers={"Authorization": "Bearer non-valido"},
     )
 
     assert risposta.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_elenco_gare_pubblico(client: httpx.AsyncClient) -> None:
+    """L'elenco delle gare è leggibile senza autenticazione."""
+    risposta = await client.get("/api/gare", headers={"Authorization": ""})
+
+    assert risposta.status_code == 200

@@ -6,6 +6,7 @@
 """Modello persistente degli utenti del backend."""
 
 import base64
+import enum
 import hashlib
 import hmac
 import json
@@ -16,12 +17,23 @@ import tortoise.fields
 import tortoise.models
 
 
+class RuoloUtente(enum.StrEnum):
+    """Ruoli disponibili per un utente autenticato."""
+
+    INSERITORE = "inseritore"
+    AMMINISTRATORE = "amministratore"
+
+
 class Utente(tortoise.models.Model):
     """Utente autenticabile dell'applicazione."""
 
     id = tortoise.fields.IntField(primary_key=True)
     nome_utente = tortoise.fields.CharField(max_length=150, unique=True)
     hash_password = tortoise.fields.CharField(max_length=256)
+    ruolo = tortoise.fields.CharEnumField(
+        RuoloUtente,
+        default=RuoloUtente.INSERITORE,
+    )
 
 
 def crea_hash_password(password: str) -> str:
@@ -46,7 +58,10 @@ async def crea_amministratore_se_mancante(password: str) -> Utente:
     """Crea l'amministratore iniziale se non esiste ancora."""
     amministratore, _ = await Utente.get_or_create(
         nome_utente="admin",
-        defaults={"hash_password": crea_hash_password(password)},
+        defaults={
+            "hash_password": crea_hash_password(password),
+            "ruolo": RuoloUtente.AMMINISTRATORE,
+        },
     )
     return amministratore
 

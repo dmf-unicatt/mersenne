@@ -56,6 +56,7 @@ In `mersenne` sono presenti soltanto:
 | Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | Solo in Mersenne: `ADMIN_PASSWORD` è obbligatorio e l'utente `admin` viene creato in modo idempotente all'avvio; il login non è ancora esposto | Nessuno |
 | Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Solo in Mersenne: autenticazione minima dell'utente amministratore, senza ancora proteggere gli endpoint di gara | `POST /api/autenticazione/login` |
 | Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Solo in Mersenne: `GET /api/gare` e `POST /api/gare` richiedono un token bearer valido | `GET /api/gare`, `POST /api/gare` |
+| Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Solo in Mersenne: la lettura delle gare è pubblica; la creazione richiede il ruolo amministratore; il ruolo inseritore è pronto per i futuri endpoint operativi | `GET /api/gare`, `POST /api/gare` |
 
 Queste funzionalità non hanno un corrispondente da cercare in `turing-dmf`.
 In particolare, `ConfigurazioneGara` non è ancora la migrazione del modello

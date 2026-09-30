@@ -43,4 +43,8 @@ async def test_crea_amministratore_se_mancante(database: None) -> None:
 
     assert stesso_amministratore.id == amministratore.id
     assert stesso_amministratore.hash_password == hash_iniziale
+    assert (
+        stesso_amministratore.ruolo
+        == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    )
     assert hash_iniziale != "prima-password"

@@ -85,6 +85,24 @@ async def utente_autenticato(
     return utente
 
 
+async def amministratore_autenticato(
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(utente_autenticato),
+    ],
+) -> mersenne_backend.persistenza.utente.Utente:
+    """Richiede che l'utente autenticato sia amministratore."""
+    if (
+        utente.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        raise fastapi.HTTPException(
+            status_code=403,
+            detail="Sono necessari i privilegi di amministratore",
+        )
+    return utente
+
+
 class GaraCreazione(pydantic.BaseModel):
     """Dati necessari per creare una gara."""
 
@@ -145,14 +163,8 @@ async def login(dati: LoginDati) -> TokenRisposta:
 
 
 @app.get("/api/gare", response_model=list[GaraRisposta])
-async def elenca_gare(
-    utente: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(utente_autenticato),
-    ],
-) -> list[GaraRisposta]:
+async def elenca_gare() -> list[GaraRisposta]:
     """Elenca le gare ordinate dalla più recente."""
-    del utente
     gare = await mersenne_backend.persistenza.gara.Gara.all().order_by("-id")
     return [GaraRisposta.model_validate(gara) for gara in gare]
 
@@ -162,7 +174,7 @@ async def crea_gara(
     dati: GaraCreazione,
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(utente_autenticato),
+        fastapi.Depends(amministratore_autenticato),
     ],
 ) -> GaraRisposta:
     """Crea una gara con i parametri predefiniti."""
