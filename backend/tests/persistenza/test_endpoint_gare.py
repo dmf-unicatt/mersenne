@@ -400,6 +400,12 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         )
         assert consegna.status_code == 201
         assert consegna.json()["giusta"] is True
+        revisione = await inseritore_client.post(
+            f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+            json={"tipo": "modifica", "risposta": 41},
+        )
+        assert revisione.status_code == 201
+        assert revisione.json()["giusta"] is False
     finally:
         await inseritore_client.aclose()
 
