@@ -766,6 +766,25 @@ async def test_creazione_gara_rifiuta_incremento_negativo(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    "parametro, valore",
+    [("deriva", 0), ("deriva", -1), ("deriva_errate", -1)],
+)
+async def test_creazione_gara_rifiuta_derive_non_valide(
+    client: httpx.AsyncClient,
+    parametro: str,
+    valore: int,
+) -> None:
+    """L'API rifiuta valori incompatibili con le derive."""
+    risposta = await client.post(
+        "/api/gare",
+        json={"nome": "Gara non valida", parametro: valore},
+    )
+
+    assert risposta.status_code == 422
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
