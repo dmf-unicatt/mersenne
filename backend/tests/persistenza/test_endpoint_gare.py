@@ -687,6 +687,36 @@ async def test_contatori_rifiutano_una_gara_inesistente(
 
 
 @pytest.mark.anyio
+async def test_contatori_usano_incremento_persistito_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il valore statico usa l'incremento memorizzato nella gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara incremento"})
+    gara_id = gara.json()["id"]
+    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    modello_gara.incremento_risposta_errata = 5
+    await modello_gara.save(update_fields=["incremento_risposta_errata"])
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta": 41},
+    )
+
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+    )
+
+    assert contatori.json()["valore_statico"] == 25
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
