@@ -554,6 +554,20 @@ async def crea_consegna(
     return ConsegnaRisposta.model_validate(consegna)
 
 
+@app.get(
+    "/api/gare/{gara_id}/consegne",
+    response_model=list[ConsegnaRisposta],
+)
+async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
+    """Restituisce le consegne nell'ordine autorevole della gara."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    consegne = await mersenne_backend.persistenza.consegna.Consegna.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    return [ConsegnaRisposta.model_validate(consegna) for consegna in consegne]
+
+
 @app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
 async def assegna_inseritore(
     gara_id: int,

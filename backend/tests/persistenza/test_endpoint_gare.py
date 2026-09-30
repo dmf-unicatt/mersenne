@@ -468,3 +468,29 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
         2,
         3,
     ]
+
+
+@pytest.mark.anyio
+async def test_lettura_consegne_usa_la_sequenza_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """La lettura pubblica restituisce le consegne in ordine autorevole."""
+    gara = await client.post("/api/gare", json={"nome": "Gara leggibile"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    url = f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne"
+    dati = {"problema_id": problema.json()["id"], "risposta": 42}
+    await client.post(url, json=dati)
+    await client.post(url, json={**dati, "risposta": 41})
+
+    elenco = await client.get(f"/api/gare/{gara_id}/consegne")
+
+    assert elenco.status_code == 200
+    assert [consegna["sequenza"] for consegna in elenco.json()] == [1, 2]
