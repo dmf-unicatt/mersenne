@@ -401,3 +401,39 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         assert consegna.json()["giusta"] is True
     finally:
         await inseritore_client.aclose()
+
+
+@pytest.mark.anyio
+async def test_consegne_ricevono_una_sequenza_globale_per_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Assegna sequenze consecutive alle consegne della stessa gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara ordinata"})
+    gara_id = gara.json()["id"]
+    squadra_uno = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    squadra_due = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 2, "nome": "Squadra 2"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 42},
+    )
+    dati = {"problema_id": problema.json()["id"], "risposta": 42}
+
+    prima = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_uno.json()['id']}/consegne",
+        json=dati,
+    )
+    seconda = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_due.json()['id']}/consegne",
+        json=dati,
+    )
+
+    assert prima.status_code == 201
+    assert seconda.status_code == 201
+    assert prima.json()["sequenza"] == 1
+    assert seconda.json()["sequenza"] == 2
