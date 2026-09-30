@@ -16,6 +16,7 @@ import tortoise.transactions
 
 import mersenne_backend.config
 import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.persistenza.consegna
@@ -258,6 +259,7 @@ class ContatoriProblemaRisposta(pydantic.BaseModel):
     problema_id: int
     risposte_corrette: int
     risposte_errate: int
+    valore_statico: int
     per_squadra: dict[int, ContatoriSquadraRisposta]
 
 
@@ -848,6 +850,7 @@ async def elenca_contatori_problema(
             status_code=404,
             detail="Problema non trovato",
         )
+    gara = await problema.gara
 
     consegne = await elenca_consegne(gara_id)
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
@@ -875,6 +878,14 @@ async def elenca_contatori_problema(
         problema_id=problema_id,
         risposte_corrette=contatori.risposte_corrette,
         risposte_errate=contatori.risposte_errate,
+        valore_statico=(
+            mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
+                mersenne_backend.dominio.gara.ConfigurazioneGara(
+                    incremento_risposta_errata=(gara.incremento_risposta_errata)
+                ),
+                contatori,
+            )
+        ),
         per_squadra={
             squadra_id: ContatoriSquadraRisposta.model_validate(contatori)
             for squadra_id, contatori in per_squadra.items()
