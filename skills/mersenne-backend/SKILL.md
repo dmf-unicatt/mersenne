@@ -166,6 +166,8 @@ esterne non necessarie.
 - Il dominio espone una funzione pura per calcolare il numero di risposte
   errate che aumentano il valore del problema; questa funzione non deve essere usata per eliminare o
   ridurre le penalità delle risposte oltre soglia.
+- Il valore statico deve usare quel numero filtrato, non il totale delle
+  risposte errate; il totale resta disponibile per il calcolo delle penalità.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.

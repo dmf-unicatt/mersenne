@@ -56,9 +56,16 @@ def calcola_valore_statico_problema(
     contatori: ContatoriProblema,
 ) -> int:
     """Calcola il valore senza tempo, crescita o blocchi."""
+    risposte_che_aumentano_valore = (
+        calcola_numero_risposte_errate_che_aumentano_valore_problema(
+            contatori.risposte_errate,
+            configurazione.deriva_errate,
+        )
+    )
     return (
         configurazione.punti_iniziali_problema
-        + configurazione.incremento_risposta_errata * contatori.risposte_errate
+        + configurazione.incremento_risposta_errata
+        * risposte_che_aumentano_valore
     )
 
 
