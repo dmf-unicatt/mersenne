@@ -432,9 +432,58 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
     assert revisione.json()["risposta"] == 42
     assert revisione.json()["punteggio"] == 25
     assert revisione.json()["sequenza"] == 1
+    sostituzione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={
+            "nome": "Problema sostituito",
+            "sostituisce_id": revisione.json()["id"],
+        },
+    )
+    assert sostituzione.status_code == 201
+    assert sostituzione.json()["sostituisce_id"] == revisione.json()["id"]
+    invalida = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"sostituisce_id": 999999},
+    )
+    assert invalida.status_code == 422
     problemi = await client.get(f"/api/gare/{gara_id}/problemi")
-    assert problemi.json()[0]["nome"] == "Problema aggiornato"
+    assert problemi.json()[0]["nome"] == "Problema sostituito"
     assert problemi.json()[0]["punteggio"] == 25
+
+
+@pytest.mark.anyio
+async def test_revisione_parametro_ricalcola_consegna_precedente(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una revisione retroattiva aggiorna l'esito storico della consegna."""
+    gara = await client.post("/api/gare", json={"nome": "Gara retroattiva"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta": 41},
+    )
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta": 42},
+    )
+    assert consegna.json()["giusta"] is False
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"risposta": 42},
+    )
+    assert revisione.status_code == 201
+
+    consegne = await client.get(f"/api/gare/{gara_id}/consegne")
+
+    assert consegne.json()[0]["giusta"] is True
 
 
 @pytest.mark.anyio
