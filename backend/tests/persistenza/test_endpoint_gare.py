@@ -17,6 +17,7 @@ import pytest
 
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
@@ -271,3 +272,28 @@ async def test_amministratore_crea_problema_e_lettura_pubblica(
     assert elenco.status_code == 200
     assert elenco.json()[0]["nome"] == "Problema 1"
     assert "risposta" not in elenco.json()[0]
+
+
+@pytest.mark.anyio
+async def test_amministratore_crea_squadre_con_numero_univoco(
+    client: httpx.AsyncClient,
+) -> None:
+    """Crea squadre e rifiuta numeri duplicati nella stessa gara."""
+    creazione_gara = await client.post(
+        "/api/gare", json={"nome": "Gara con squadre"}
+    )
+    gara_id = creazione_gara.json()["id"]
+    risposta = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+
+    assert risposta.status_code == 201
+    duplicata = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra duplicata"},
+    )
+
+    assert duplicata.status_code == 409
+    elenco = await client.get(f"/api/gare/{gara_id}/squadre")
+    assert elenco.json()[0]["nome"] == "Squadra 1"

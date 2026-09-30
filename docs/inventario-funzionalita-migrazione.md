@@ -65,6 +65,7 @@ di Django.
 | Associazione molti-a-molti tra inseritori e gare | Campo `Gara.inseritori`, funzioni `assegna_inseritore` e `rimuovi_inseritore` in `backend/main.py` | Parziale: corrisponde a `Gara.inseritori` e `Gara.get_squadre_inseribili` in Turing, ma Mersenne non ha ancora le azioni operative degli inseritori | `PUT /api/gare/{id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/inseritori/{nome_utente}` |
 | Elenco delle gare assegnate all'utente | Funzione `elenca_gare_assegnate` in `backend/main.py` | Parziale: prepara il flusso dell'inseritore di Turing, ma non consente ancora di inserire consegne o risposte | `GET /api/gare/assegnate` |
 | Definizione e lettura dei problemi | Modello `persistenza.problema.Problema`, funzioni `crea_problema` ed `elenca_problemi` | Parziale: corrisponde a `Soluzione` e `Gara.get_problemi` di Turing; la risposta ufficiale è ancora gestita solo nella creazione amministrativa | `GET /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi` |
+| Definizione e lettura delle squadre | Modello `persistenza.squadra.Squadra`, funzioni `crea_squadra` ed `elenca_squadre` | Parziale: corrisponde al modello `Squadra` Turing con numero, nome e ospite; mancano ancora consegnatore, eventi e vincoli operativi | `GET /api/gare/{id}/squadre`, `POST /api/gare/{id}/squadre` |
 
 L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un

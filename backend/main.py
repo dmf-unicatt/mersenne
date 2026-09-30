@@ -17,6 +17,7 @@ import mersenne_backend.config
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
 metadata = importlib.metadata.metadata("mersenne-backend")
@@ -134,6 +135,25 @@ class ProblemaRisposta(pydantic.BaseModel):
     id: int
     gara_id: int
     nome: str
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class SquadraCreazione(pydantic.BaseModel):
+    """Dati necessari per creare una squadra."""
+
+    num: int = pydantic.Field(ge=1)
+    nome: str = pydantic.Field(min_length=1, max_length=200)
+    ospite: bool = False
+
+
+class SquadraRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una squadra."""
+
+    id: int
+    num: int
+    nome: str
+    ospite: bool
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -307,6 +327,53 @@ async def crea_problema(
         risposta=dati.risposta,
     )
     return ProblemaRisposta.model_validate(problema)
+
+
+@app.get(
+    "/api/gare/{gara_id}/squadre",
+    response_model=list[SquadraRisposta],
+)
+async def elenca_squadre(gara_id: int) -> list[SquadraRisposta]:
+    """Elenca le squadre di una gara."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id
+    ).order_by("num")
+    return [SquadraRisposta.model_validate(squadra) for squadra in squadre]
+
+
+@app.post(
+    "/api/gare/{gara_id}/squadre",
+    response_model=SquadraRisposta,
+    status_code=201,
+)
+async def crea_squadra(
+    gara_id: int,
+    dati: SquadraCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> SquadraRisposta:
+    """Crea una squadra in una gara, solo per amministratori."""
+    del amministratore
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    if await mersenne_backend.persistenza.squadra.Squadra.exists(
+        gara_id=gara_id, num=dati.num
+    ):
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail="Il numero è già usato nella gara",
+        )
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara_id=gara_id,
+        num=dati.num,
+        nome=dati.nome,
+        ospite=dati.ospite,
+    )
+    return SquadraRisposta.model_validate(squadra)
 
 
 @app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
