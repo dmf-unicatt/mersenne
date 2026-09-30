@@ -731,6 +731,19 @@ async def test_creazione_gara_accetta_incremento_risposta_errata(
 
 
 @pytest.mark.anyio
+async def test_creazione_gara_rifiuta_incremento_negativo(
+    client: httpx.AsyncClient,
+) -> None:
+    """Un incremento negativo non è una configurazione valida."""
+    risposta = await client.post(
+        "/api/gare",
+        json={"nome": "Gara non valida", "incremento_risposta_errata": -1},
+    )
+
+    assert risposta.status_code == 422
+
+
+@pytest.mark.anyio
 async def test_revisione_parametro_ricalcola_consegna_precedente(
     client: httpx.AsyncClient,
 ) -> None:
