@@ -35,6 +35,22 @@ class ContatoriProblema:
     sequenza_prima_risposta_corretta: int | None = None
 
 
+def calcola_numero_risposte_errate_che_aumentano_valore_problema(
+    numero_risposte_errate: int,
+    deriva_errate: int | None,
+) -> int:
+    """Calcola quante risposte errate possono incrementare il valore.
+
+    Il numero restituito non coincide necessariamente con le penalità: queste
+    ultime possono riguardare anche le risposte errate oltre la soglia.
+    """
+    if deriva_errate == 0:
+        return 0
+    if deriva_errate is None:
+        return numero_risposte_errate
+    return min(numero_risposte_errate, deriva_errate)
+
+
 def calcola_valore_statico_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     contatori: ContatoriProblema,

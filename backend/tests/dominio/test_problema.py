@@ -140,6 +140,36 @@ def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
     assert valore == 26
 
 
+def test_deriva_errate_zero_non_produce_incrementi() -> None:
+    """La deriva errate predefinita disattiva gli incrementi."""
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_numero_risposte_errate_che_aumentano_valore_problema(
+            5, 0
+        )
+        == 0
+    )
+
+
+def test_deriva_errate_limita_gli_incrementi() -> None:
+    """Una deriva errate positiva limita gli incrementi alla soglia."""
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_numero_risposte_errate_che_aumentano_valore_problema(
+            7, 5
+        )
+        == 5
+    )
+
+
+def test_deriva_errate_none_non_limita_gli_incrementi() -> None:
+    """L'assenza di limite conserva tutti gli incrementi."""
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_numero_risposte_errate_che_aumentano_valore_problema(
+            7, None
+        )
+        == 7
+    )
+
+
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [

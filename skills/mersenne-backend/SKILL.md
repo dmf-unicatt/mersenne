@@ -163,6 +163,9 @@ esterne non necessarie.
   rilevanti della gara: le squadre ospiti non fanno aumentare il valore del
   problema. Dopo il raggiungimento della soglia, le risposte errate successive
   conservano la penalità ma non producono altri incrementi.
+- Il dominio espone una funzione pura per calcolare il numero di risposte
+  errate che aumentano il valore del problema; questa funzione non deve essere usata per eliminare o
+  ridurre le penalità delle risposte oltre soglia.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.
