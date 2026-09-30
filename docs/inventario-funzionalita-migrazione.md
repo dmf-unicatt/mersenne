@@ -61,6 +61,7 @@ di Django.
 | Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Parziale: Turing dispone di login, logout e gestione password Django; Mersenne ha per ora soltanto il login dell'utente amministratore | `POST /api/autenticazione/login` |
 | Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Parziale: Turing implementa permessi per gara e squadra con `User.can_insert_*` e `User.can_administrate`; Mersenne protegge per ora solo la creazione delle gare | `GET /api/gare`, `POST /api/gare` |
 | Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Parziale: Turing ha `is_inseritore`, `is_consegnatore` e permessi per gara; Mersenne distingue per ora amministratore e inseritore senza assegnazioni operative | `GET /api/gare`, `POST /api/gare` |
+| Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Parziale: corrisponde alla gestione utenti e ai permessi Turing, ma Mersenne non ha ancora assegnazioni a gare o gestione completa dei consegnatori | `POST /api/utenti` |
 
 L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un

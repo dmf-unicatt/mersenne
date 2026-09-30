@@ -88,3 +88,30 @@ async def test_login_rifiuta_credenziali_errate(database: None) -> None:
         )
 
     assert errore.value.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_creazione_utente_hasha_la_password(database: None) -> None:
+    """Un utente creato conserva il ruolo e non la password in chiaro."""
+    del database
+    crea_amministratore = (
+        mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
+    )
+    amministratore = await crea_amministratore("password-amministratore")
+    utente = await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore",
+            password="password-inseritore",
+        ),
+        amministratore,
+    )
+
+    assert utente.nome_utente == "inseritore"
+    assert (
+        utente.ruolo
+        == mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE
+    )
+    salvato = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="inseritore"
+    )
+    assert salvato.hash_password != "password-inseritore"

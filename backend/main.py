@@ -134,6 +134,26 @@ class TokenRisposta(pydantic.BaseModel):
     token_type: str = "bearer"
 
 
+class UtenteCreazione(pydantic.BaseModel):
+    """Dati necessari per creare un utente."""
+
+    nome_utente: str = pydantic.Field(min_length=1, max_length=150)
+    password: str = pydantic.Field(min_length=1)
+    ruolo: mersenne_backend.persistenza.utente.RuoloUtente = (
+        mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE
+    )
+
+
+class UtenteRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di un utente."""
+
+    id: int
+    nome_utente: str
+    ruolo: mersenne_backend.persistenza.utente.RuoloUtente
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
 @app.post("/api/autenticazione/login", response_model=TokenRisposta)
 async def login(dati: LoginDati) -> TokenRisposta:
     """Autentica un utente e restituisce un token bearer firmato."""
@@ -160,6 +180,33 @@ async def login(dati: LoginDati) -> TokenRisposta:
         durata_secondi=3600,
     )
     return TokenRisposta(access_token=token)
+
+
+@app.post("/api/utenti", response_model=UtenteRisposta, status_code=201)
+async def crea_utente(
+    dati: UtenteCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> UtenteRisposta:
+    """Crea un utente, con ruolo scelto dall'amministratore."""
+    del amministratore
+    if await mersenne_backend.persistenza.utente.Utente.exists(
+        nome_utente=dati.nome_utente
+    ):
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail="Il nome utente è già in uso",
+        )
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente=dati.nome_utente,
+        hash_password=mersenne_backend.persistenza.utente.crea_hash_password(
+            dati.password
+        ),
+        ruolo=dati.ruolo,
+    )
+    return UtenteRisposta.model_validate(utente)
 
 
 @app.get("/api/gare", response_model=list[GaraRisposta])

@@ -40,6 +40,9 @@ esterne non necessarie.
   tecnici: usare "Solo in Mersenne" soltanto quando non esiste un
   corrispondente funzionale in Turing, non quando cambia il framework o il
   gestore della persistenza.
+- La gestione utenti deve distinguere accesso pubblico in lettura, inseritori
+  con azioni operative limitate e amministratori con pieni poteri; ogni nuovo
+  endpoint deve dichiarare esplicitamente il ruolo minimo richiesto.
 - Non introdurre cache, replica, code o interfacce real-time prima che una
   funzionalità concreta le renda necessarie. L'autenticazione è ora
   necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in
