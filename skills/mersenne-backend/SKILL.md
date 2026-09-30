@@ -154,6 +154,9 @@ esterne non necessarie.
   deriva temporale. La loro presenza non autorizza ancora il
   calcolo a usarla: prima bisogna definire e testare esattamente quali errori
   aumentano il valore e quali applicano soltanto la penalità.
+- I parametri `deriva` e `deriva_errate` sono persistiti e restituiti dall'API,
+  ma finché l'algoritmo non sarà completato non devono essere interpretati dal
+  calcolo del punteggio.
 - Gli eventi di consegna del dominio devono conservare anche la squadra e il
   fatto che sia ospite, così il replay può derivare i contatori senza leggere
   direttamente il modello Tortoise ORM.

@@ -150,6 +150,8 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
     gara = creazione.json()
     assert gara["nome"] == "Finale"
     assert gara["durata_secondi"] == 7200
+    assert gara["deriva"] == 2
+    assert gara["deriva_errate"] == 0
     assert gara["incremento_risposta_errata"] == 2
 
     elenco = await client.get("/api/gare")

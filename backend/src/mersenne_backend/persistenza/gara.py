@@ -16,6 +16,8 @@ class Gara(tortoise.models.Model):
     nome = tortoise.fields.CharField(max_length=200)
     durata_secondi = tortoise.fields.IntField(default=120 * 60)
     secondi_crescita = tortoise.fields.IntField(default=100 * 60)
+    deriva = tortoise.fields.IntField(default=2, null=True)
+    deriva_errate = tortoise.fields.IntField(default=0, null=True)
     incremento_risposta_errata = tortoise.fields.IntField(default=2)
     ultima_sequenza_evento = tortoise.fields.IntField(default=0)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
