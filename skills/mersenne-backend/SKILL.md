@@ -33,6 +33,9 @@ esterne non necessarie.
 - I parametri della gara devono poter essere modificati durante la gara in
   casi eccezionali, registrando in seguito la modifica quando sarà disponibile
   il modello degli eventi.
+- Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
+  nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
+  confronto con Turing.
 - Non introdurre autenticazione, cache, replica, code o interfacce real-time
   prima che una funzionalità concreta le renda necessarie.
 

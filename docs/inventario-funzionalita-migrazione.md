@@ -1,0 +1,294 @@
+<!-- SPDX-License-Identifier: MIT -->
+
+# Inventario delle funzionalità e stato della migrazione
+
+## Scopo e criterio di lettura
+
+Questo documento confronta le funzionalità presenti in `turing-dmf` con quelle
+presenti nel nuovo progetto `mersenne`. È pensato come documento di controllo
+per la migrazione: ogni voce deve poter essere marcata come migrata soltanto
+quando il comportamento è disponibile nel backend FastAPI e non soltanto
+quando esiste un modello o uno scheletro di codice.
+
+Gli stati usati sono:
+
+- **Non migrata**: la funzionalità esiste in `turing-dmf`, ma non esiste ancora
+  in `mersenne`.
+- **Parziale**: esiste una parte riconoscibile della funzionalità, ma mancano
+  comportamento, persistenza, autorizzazioni o endpoint necessari.
+- **Migrata**: il comportamento è disponibile in `mersenne` tramite un
+  endpoint o un servizio equivalente, con test adeguati.
+- **Solo in Mersenne**: funzionalità introdotta nel nuovo progetto che non ha
+  un corrispondente in `turing-dmf`.
+
+La verifica è stata eseguita sul codice applicativo, sui template, sugli URL,
+sui comandi Django, sui test e sul pacchetto `mathrace_interaction`. File
+statici, screenshot e dati storici sono elencati come supporto o contenuto,
+non come funzionalità autonome.
+
+## Stato sintetico attuale
+
+| Area | Funzionalità Turing individuate | Migrata | Parziale | Non migrata |
+|---|---:|---:|---:|---:|
+| Gestione gare e parametri | 13 | 0 | 0 | 13 |
+| Modelli e calcolo del punteggio | 14 | 0 | 0 | 14 |
+| Squadre, soluzioni e consegne | 10 | 0 | 0 | 10 |
+| Eventi, correzioni e audit | 20 | 0 | 0 | 20 |
+| Classifiche e visualizzazioni | 10 | 0 | 0 | 10 |
+| Utenti, ruoli e autorizzazioni | 10 | 0 | 0 | 10 |
+| Import/export e comandi | 7 | 0 | 0 | 7 |
+| Integrazione mathrace | 13 | 0 | 0 | 13 |
+| Infrastruttura e interfaccia Django | 9 | 0 | 0 | 9 |
+
+Le quantità sono raggruppamenti funzionali, non conteggi di righe o di simboli:
+una singola voce può corrispondere a più classi, metodi, template e test.
+
+In `mersenne` sono presenti soltanto:
+
+| Funzionalità | Implementazione | Stato |
+|---|---|---|
+| Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in Mersenne |
+| Lettura delle impostazioni da ambiente e `.env` | `backend/src/mersenne_backend/config/impostazioni.py`, funzione privata `_determina_env_file` e classe `Impostazioni` | Solo in Mersenne |
+| Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `ConfigurazioneGara` | Solo in Mersenne |
+
+Queste funzionalità non hanno un corrispondente da cercare in `turing-dmf`.
+In particolare, `ConfigurazioneGara` non è ancora la migrazione del modello
+Django `Gara`: non ha persistenza, eventi, autorizzazioni, calcolo del
+punteggio né endpoint.
+
+## 1. Gestione della gara
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Creazione di una gara | `engine.views.CreaGaraView`, `engine.forms.CreaGaraForm`, modello `engine.models.Gara` | Non migrata | Nessuno |
+| Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Non migrata | Nessuno |
+| Nome e identificazione della gara | `Gara.nome`, `Gara.__str__`, URL `gara/<int:pk>` | Non migrata | Nessuno |
+| Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Non migrata | Nessuno |
+| Durata della gara | `Gara.durata`, `Gara.get_ora_fine`, `Gara.get_ora_blocco` | Non migrata | Nessuno |
+| Sospensione della gara | `Gara.sospensione`, `GaraPauseView`, `Gara.pause` nei flussi di vista | Non migrata | Nessuno |
+| Ripresa della gara | `GaraResumeView` e aggiornamento dello stato della gara | Non migrata | Nessuno |
+| Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Non migrata | Nessuno |
+| Riduzione/modifica del numero di problemi | `CreaGaraForm.clean`, `ModificaGaraForm`, `GaraParametriView` | Non migrata | Nessuno |
+| Reset degli eventi e dei risultati | `GaraResetView`, `Gara` e cancellazione di `Evento`/sottoclassi | Non migrata | Nessuno |
+| Cancellazione di una gara | `GaraDeleteView` | Non migrata | Nessuno |
+| Caricamento di una gara da file | `UploadGaraView`, `UploadGaraForm`, `Gara.create_from_dict` | Non migrata | Nessuno |
+| Scaricamento di una gara | `DownloadGaraView`, `Gara.dump_to_json`, `Gara.to_dict` | Non migrata | Nessuno |
+
+Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
+`gara/<pk>/admin`, `gara/<pk>/parametri`, `gara/<pk>/download`,
+`gara/<pk>/reset`, `gara/<pk>/delete`, `gara/<pk>/pause` e
+`gara/<pk>/resume`.
+
+## 2. Modello della gara e regole di punteggio
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Parametro N di blocco della crescita | `Gara.n_blocco`, `Gara.get_ora_blocco`, logica in `views.py` e nei calcoli di classifica | Non migrata | Nessuno |
+| Parametro K per gli errori che aumentano il problema | `Gara.k_blocco`, `Consegna`, calcolo nelle viste/classifiche | Non migrata | Nessuno |
+| Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Non migrata | Nessuno |
+| Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Non migrata | Nessuno |
+| Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Non migrata | Nessuno |
+| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Non migrata | Nessuno |
+| Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Non migrata | Nessuno |
+| Blocco della crescita dopo N risposte corrette | calcolo in `views.py`, test `test_n_blocco` e varianti | Non migrata | Nessuno |
+| Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Non migrata | Nessuno |
+| Superbonus per soluzione completa | `Gara.super_mega_bonus`, proprietà `super_mega_bonus_array`, classifica | Non migrata | Nessuno |
+| Moltiplicazione del punteggio del jolly | `Jolly.get_valore`, classifica e test `test_jolly_doppio` | Non migrata | Nessuno |
+| Spareggi della classifica | `ClassificaView`, `PuntiProblemiView`, ordinamento nei dati di classifica | Non migrata | Nessuno |
+| Modifica eccezionale dei parametri durante una gara | `GaraParametriView`, validazioni in `ModificaGaraForm`, test `test_modifica_parametri` | Non migrata | Nessuno |
+
+La classe `ConfigurazioneGara` di `mersenne` contiene solo un sottoinsieme di
+parametri concettualmente simili. Non implementa ancora nessuna delle regole
+di calcolo e non viene usata da un endpoint.
+
+## 3. Squadre, problemi e soluzioni
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Creazione e modifica delle squadre | modello `Squadra`, `SquadraForm`, `GaraSquadreView` | Non migrata | Nessuno |
+| Numero univoco della squadra nella gara | `Squadra.num`, vincolo `unique_together` | Non migrata | Nessuno |
+| Nome della squadra | `Squadra.nome`, `Squadra.get_id_nome`, `Squadra.to_dict` | Non migrata | Nessuno |
+| Squadre ospiti | `Squadra.ospite`, filtri e classifica | Non migrata | Nessuno |
+| Assegnazione del consegnatore | `Squadra.consegnatore`, `GaraSquadreView`, `SquadraForm` | Non migrata | Nessuno |
+| Inseritori associati alla gara | `Gara.inseritori`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
+| Definizione dei problemi | modello `Soluzione`, `Gara.get_problemi`, `GaraRisposteView` | Non migrata | Nessuno |
+| Nome del problema | `Soluzione.nome` | Non migrata | Nessuno |
+| Risposta intera da 0 a 9999 | `Soluzione.risposta`, `MaxValueValidator`, `InserimentoForm` | Non migrata | Nessuno |
+| Modifica delle risposte ufficiali | `GaraRisposteView`, `ModificaGaraForm`, storico `Soluzione.history` | Non migrata | Nessuno |
+| Validazione del problema appartenente alla gara | `Evento.clean`, `Consegna.maybe_save`, form di inserimento | Non migrata | Nessuno |
+
+## 4. Consegne, jolly, bonus ed eventi
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Non migrata | Nessuno |
+| Registrazione dell'istante della consegna | `Evento.orario` con `auto_now_add=True` | Non migrata | Nessuno |
+| Verifica della risposta corretta/errata | `Consegna.maybe_save`, confronto con `Soluzione.risposta` | Non migrata | Nessuno |
+| Numero di protocollo della consegna | `Evento.pk`, messaggio prodotto da `Consegna.maybe_save` | Non migrata | Nessuno |
+| Rifiuto di consegne prima dell'avvio | `Evento.maybe_save` | Non migrata | Nessuno |
+| Rifiuto di consegne durante la sospensione | `Evento.maybe_save` | Non migrata | Nessuno |
+| Regole sulle consegne dopo il termine | `Evento.maybe_save`, ruolo del creatore e del consegnatore | Non migrata | Nessuno |
+| Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Non migrata | Nessuno |
+| Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Non migrata | Nessuno |
+| Un solo jolly per squadra | `Jolly.maybe_save` | Non migrata | Nessuno |
+| Vincolo del jolly dopo una risposta già corretta | `Jolly.maybe_save` | Non migrata | Nessuno |
+| Bonus manuale | modello `Bonus`, `ModificaBonusForm`, `Bonus.maybe_save` | Non migrata | Nessuno |
+| Validazione della squadra per ogni evento | `Evento.clean`, `Bonus.clean` | Non migrata | Nessuno |
+| Tipo dinamico dell'evento | `KnowsChild`, `Evento.subclass`, `as_child`, `fill_subclass` | Non migrata | Nessuno |
+| Serializzazione di consegne, jolly e bonus | `Evento.to_dict`, `Gara.get_consegne`, `Gara.get_jolly`, `Gara.get_bonus` | Non migrata | Nessuno |
+| Modifica di un evento | `ModificaEventoView`, `ModificaConsegnaForm`, `ModificaJollyForm`, `ModificaBonusForm` | Non migrata | Nessuno |
+| Eliminazione di un evento | `EliminaEventoView` | Non migrata | Nessuno |
+| Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Non migrata | Nessuno |
+
+Gli URL Django per questo gruppo sono `inserisci/<pk>`,
+`evento/<pk>/modifica` e `evento/<pk>/elimina`.
+
+## 5. Classifiche, stato e visualizzazioni
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Non migrata | Nessuno |
+| Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Non migrata | Nessuno |
+| Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Non migrata | Nessuno |
+| Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Non migrata | Nessuno |
+| Vista unificata | `UnicaView`, template `classifiche/unica.html` | Non migrata | Nessuno |
+| Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Non migrata | Nessuno |
+| Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
+| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Non migrata | Nessuno |
+| Filtraggio degli eventi per amministratore | `Gara.get_all_eventi`, `QueryForm`, `QueryView` | Non migrata | Nessuno |
+| Aggiornamento incrementale dello stato | `Gara.get_last_update`, `StatusView`, URL `status/<pk>` | Non migrata | Nessuno |
+
+Gli URL principali sono `classifica/<pk>/squadre`,
+`classifica/<pk>/problemi`, `classifica/<pk>/stato`,
+`classifica/<pk>/unica`, `classifica/<pk>/scorrimento`, `status/<pk>` e
+`query/<pk>`.
+
+## 6. Utenti, ruoli e autorizzazioni
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Modello utente Django esteso | `engine.models.User`, campo `gender` | Non migrata | Nessuno |
+| Registrazione utente | `SignUpForm`, `SignUpView` | Non migrata | Nessuno |
+| Chiusura configurabile della registrazione | `SignUpClosedView`, `settings.REGISTRATION_OPEN` | Non migrata | Nessuno |
+| Login, logout e gestione password | URL `accounts/`, viste auth Django e template `registration/` | Non migrata | Nessuno |
+| Superutente/amministratore | `createsu.Command`, permessi Django, `User.can_administrate` | Non migrata | Nessuno |
+| Amministratore della singola gara | `Gara.admin`, `User.can_administrate` | Non migrata | Nessuno |
+| Inseritore | `Gara.inseritori`, `User.is_inseritore` | Non migrata | Nessuno |
+| Consegnatore | `Squadra.consegnatore`, `User.is_consegnatore` | Non migrata | Nessuno |
+| Permesso di inserire per una gara | `User.can_insert_gara`, `CheckPermissionsMixin` | Non migrata | Nessuno |
+| Permesso di inserire per una squadra | `User.can_insert_squadra`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
+| Permesso di modificare/eliminare eventi | `User.can_edit_or_delete`, `ModificaEventoView`, `EliminaEventoView` | Non migrata | Nessuno |
+
+## 7. Form, amministrazione e interfaccia web
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Home e lista delle gare | `IndexView`, `context_processors.gare`, `templates/index.html` | Non migrata | Nessuno |
+| Pagina informativa | `AboutView`, `templates/about.html` | Non migrata | Nessuno |
+| Visualizzazione dell'ora | `NowView`, `templates/now.html` | Non migrata | Nessuno |
+| Form multi-valore per interi | `IntegerMultiField` in `formfields.py` | Non migrata | Nessuno |
+| Validazione di risposte e parametri | `RispostaEsattaFormSet`, `BaseSquadraFormSet`, `InserimentoForm`, `ModificaGaraForm` | Non migrata | Nessuno |
+| Pannello amministrativo Django | `engine.admin` e classi `GaraAdmin`, `SquadraAdmin`, `SoluzioneAdmin`, `ConsegnaAdmin`, `JollyAdmin`, `BonusAdmin`, `MyUserAdmin` | Non migrata | Nessuno |
+| Filtri nel pannello amministrativo | `GaraFilter`, `SquadraFilter`, `ProblemaFilter` | Non migrata | Nessuno |
+| Messaggi e pagine di errore | middleware Django, `templates/403.html`, messaggi delle viste | Non migrata | Nessuno |
+| CSS, JavaScript e librerie frontend | `engine/static/`, Bootstrap, jQuery, DataTables, Chart.js, Font Awesome | Non migrata | Nessuno |
+
+Questa sezione è intenzionalmente marcata come non migrata anche quando una
+funzionalità potrebbe essere sostituita in futuro da un client più semplice:
+non esiste ancora un endpoint FastAPI equivalente.
+
+## 8. Import/export, gestione operativa e deployment
+
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Creazione del superutente da comando | `engine.management.commands.createsu.Command` | Non migrata | Nessuno |
+| Importazione delle squadre da CSV | `engine.management.commands.load_teams.Command` | Non migrata | Nessuno |
+| Importazione completa di una gara JSON | `Gara.create_from_dict` | Non migrata | Nessuno |
+| Esportazione completa di una gara JSON | `Gara.to_dict`, `Gara.dump_to_json` | Non migrata | Nessuno |
+| Gestione di file dei testi dei problemi | `get_file_path`, `UploadGaraForm`, `CreaGaraForm._read_text_upload` | Non migrata | Nessuno |
+| Database SQLite locale | `Turing.settings.DATABASES` | Non migrata | Nessuno |
+| Database PostgreSQL configurabile | `Turing.settings.DATABASES`, variabili `RDS_*` | Non migrata | Nessuno |
+| Logging con indirizzo IP | `IPAddressFilter`, `LOGGING` in `Turing/settings.py` | Non migrata | Nessuno |
+| Containerizzazione Docker | `docker/Dockerfile` e script in `docker/` | Non migrata | Nessuno |
+
+## 9. Pacchetto `mathrace_interaction`
+
+Il sottoprogetto è una libreria separata, ma fa parte del repository e del
+comportamento operativo di `turing-dmf`. Non è una funzionalità web Django: è
+un insieme di lettori, scrittori, filtri e convertitori di giornali di gara.
+
+| Funzionalità | Implementazione | Stato | Endpoint Mersenne |
+|---|---|---|---|
+| Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata | Nessuno |
+| Elenco delle versioni supportate | `list_journal_versions.list_journal_versions` | Non migrata | Nessuno |
+| Lettura dei giornali Turing | `journal_reader.journal_reader`, gerarchia `JournalReaderR5539` fino a `JournalReaderR25013` | Non migrata | Nessuno |
+| Scrittura dei giornali Turing | `journal_writer.journal_writer`, gerarchia `JournalWriterR5539` fino a `JournalWriterR25013` | Non migrata | Nessuno |
+| Conversione tra versioni del giornale | `journal_version_converter` | Non migrata | Nessuno |
+| Conversione giornale live verso Turing live | `live_journal_to_live_turing.live_journal_to_live_turing` | Non migrata | Nessuno |
+| Conversione Turing live verso giornale live | `live_turing_to_live_journal.live_turing_to_live_journal` | Non migrata | Nessuno |
+| Filtri per ID, timestamp, eventi non gestiti e attributi | moduli `filter/journal_event_filterer*`, `strip_*` | Non migrata | Nessuno |
+| Lettura live con limite di chiamate aperte | `filter.live_journal.LiveJournal` | Non migrata | Nessuno |
+| Conversione timestamp | `time.convert_timestamp_to_number_of_seconds.convert_timestamp_to_number_of_seconds` | Non migrata | Nessuno |
+| Accesso SSH a file remoti | `network.get_ssh_client`, `network.open_file_on_ssh_host` | Non migrata | Nessuno |
+| Classifica Turing via Selenium | `network.turing_classification_selenium` | Non migrata | Nessuno |
+
+Le classi versionate dei lettori e scrittori non sono duplicazioni casuali: ogni
+versione gestisce differenze concrete nel formato dei giornali, nelle sezioni
+di definizione, negli eventi e nei bonus. La migrazione dovrà quindi decidere
+se conservare la compatibilità storica oppure limitarsi a un nuovo formato.
+
+## 10. Test che descrivono comportamento da migrare
+
+I test di `turing-dmf/turing/engine/tests.py` costituiscono una specifica
+operativa importante. Oltre ai test già citati nelle sezioni precedenti,
+coprono esplicitamente:
+
+- punteggio iniziale, derivata, blocco N e blocco K, compresi valori zero e
+  nulli;
+- bonus fissi, superbonus, jolly, squadre ospiti e gare statiche;
+- replay, export/import JSON e modifica dei bonus;
+- modifica e cancellazione di consegne, jolly e bonus;
+- inserimenti prima dell'inizio, dopo la fine, durante la sospensione e su
+  problemi o squadre inesistenti;
+- permessi per amministratore, inseritore, consegnatore e utente non abilitato;
+- creazione, modifica, reset, cancellazione, sospensione e ripresa della gara;
+- inserimento di soluzioni, consegne e jolly da parte dei ruoli autorizzati;
+- filtraggio, modifica ed eliminazione degli eventi;
+- comportamento della classifica e del doppio punteggio del jolly.
+
+I test sono quindi da trasferire progressivamente nella suite FastAPI, non da
+considerare soltanto test dell'interfaccia HTML.
+
+## 11. Mappa iniziale degli endpoint da progettare
+
+Non sono endpoint già implementati: sono raggruppamenti suggeriti per la
+successiva migrazione, ricavati dalle funzionalità sopra elencate.
+
+| Gruppo futuro | Funzionalità coperte |
+|---|---|
+| `/api/gare` | creazione, lettura, modifica dei parametri, avvio, pausa, ripresa, reset, cancellazione, import/export |
+| `/api/gare/{id}/problemi` | problemi, risposte ufficiali, punteggi iniziali e modifiche |
+| `/api/gare/{id}/squadre` | squadre, numeri, ospiti, consegnatori e inseritori |
+| `/api/gare/{id}/consegne` | consegne, validazione, esito, protocollo e storico |
+| `/api/gare/{id}/jolly` | scelta, vincoli temporali, unicità e raddoppio |
+| `/api/gare/{id}/bonus` | bonus manuali e superbonus |
+| `/api/gare/{id}/classifica` | classifica squadre, problemi, stato, spareggi e replay |
+| `/api/gare/{id}/eventi` | cronaca, filtri, modifica, eliminazione e audit |
+| `/api/utenti` | autenticazione, ruoli e autorizzazioni |
+| `/api/giornali` | compatibilità con import/export e formato `mathrace`, se confermata |
+
+Questa mappa non attribuisce ancora una funzionalità a un endpoint esistente:
+l'unico endpoint effettivo di `mersenne` resta `GET /api/health`.
+
+## 12. Criterio di aggiornamento
+
+Quando una funzionalità viene migrata, aggiornare la riga corrispondente con:
+
+1. modulo, classe e metodo o funzione FastAPI effettivi;
+2. endpoint HTTP e metodo (`GET`, `POST`, ecc.);
+3. test che dimostrano il comportamento;
+4. eventuali differenze intenzionali rispetto a Django;
+5. vincoli di consistenza richiesti dal gestore asincrono del database.
+
+Una riga non deve essere marcata come migrata se esiste soltanto il modello
+del database o se l'endpoint non applica ancora tutte le regole indicate.
