@@ -17,3 +17,7 @@ class Gara(tortoise.models.Model):
     durata_secondi = tortoise.fields.IntField(default=120 * 60)
     secondi_crescita = tortoise.fields.IntField(default=100 * 60)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+    inseritori = tortoise.fields.ManyToManyField(
+        "modelli.Utente",
+        related_name="gare_inserite",
+    )

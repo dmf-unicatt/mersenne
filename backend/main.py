@@ -230,6 +230,54 @@ async def crea_gara(
     return GaraRisposta.model_validate(gara)
 
 
+@app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
+async def assegna_inseritore(
+    gara_id: int,
+    nome_utente: str,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Assegna un inseritore a una gara in modo idempotente."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=nome_utente,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    if inseritore is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Inseritore non trovato",
+        )
+    await gara.inseritori.add(inseritore)
+
+
+@app.delete("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
+async def rimuovi_inseritore(
+    gara_id: int,
+    nome_utente: str,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Rimuove un inseritore da una gara in modo idempotente."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=nome_utente,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    if inseritore is not None:
+        await gara.inseritori.remove(inseritore)
+
+
 @app.get("/api/health")
 async def health() -> dict[str, str]:
     """Restituisce lo stato minimo del backend."""

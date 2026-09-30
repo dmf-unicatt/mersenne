@@ -62,6 +62,7 @@ di Django.
 | Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Parziale: Turing implementa permessi per gara e squadra con `User.can_insert_*` e `User.can_administrate`; Mersenne protegge per ora solo la creazione delle gare | `GET /api/gare`, `POST /api/gare` |
 | Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Parziale: Turing ha `is_inseritore`, `is_consegnatore` e permessi per gara; Mersenne distingue per ora amministratore e inseritore senza assegnazioni operative | `GET /api/gare`, `POST /api/gare` |
 | Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Parziale: corrisponde alla gestione utenti e ai permessi Turing, ma Mersenne non ha ancora assegnazioni a gare o gestione completa dei consegnatori | `POST /api/utenti` |
+| Associazione molti-a-molti tra inseritori e gare | Campo `Gara.inseritori`, funzioni `assegna_inseritore` e `rimuovi_inseritore` in `backend/main.py` | Parziale: corrisponde a `Gara.inseritori` e `Gara.get_squadre_inseribili` in Turing, ma Mersenne non ha ancora le azioni operative degli inseritori | `PUT /api/gare/{id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/inseritori/{nome_utente}` |
 
 L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un

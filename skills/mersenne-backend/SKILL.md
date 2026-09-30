@@ -43,6 +43,8 @@ esterne non necessarie.
 - La gestione utenti deve distinguere accesso pubblico in lettura, inseritori
   con azioni operative limitate e amministratori con pieni poteri; ogni nuovo
   endpoint deve dichiarare esplicitamente il ruolo minimo richiesto.
+- L'associazione tra inseritori e gare è molti-a-molti: un inseritore può
+  partecipare a più gare e ogni gara può avere più inseritori.
 - Non introdurre cache, replica, code o interfacce real-time prima che una
   funzionalità concreta le renda necessarie. L'autenticazione è ora
   necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in

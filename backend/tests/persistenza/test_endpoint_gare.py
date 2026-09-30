@@ -16,6 +16,7 @@ import httpx
 import pytest
 
 import mersenne_backend.persistenza.database
+import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.utente
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
@@ -160,3 +161,44 @@ async def test_elenco_gare_pubblico(client: httpx.AsyncClient) -> None:
     risposta = await client.get("/api/gare", headers={"Authorization": ""})
 
     assert risposta.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_gara_puo_avere_piu_inseritori(
+    client: httpx.AsyncClient,
+) -> None:
+    """Assegna più inseritori e ne rimuove uno dalla stessa gara."""
+    creazione_gara = await client.post(
+        "/api/gare", json={"nome": "Gara con inseritori"}
+    )
+    gara_id = creazione_gara.json()["id"]
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    for nome_utente in ("inseritore1", "inseritore2"):
+        await main.crea_utente(
+            main.UtenteCreazione(
+                nome_utente=nome_utente,
+                password="password",
+            ),
+            amministratore,
+        )
+
+    for nome_utente in ("inseritore1", "inseritore2"):
+        risposta = await client.put(
+            f"/api/gare/{gara_id}/inseritori/{nome_utente}"
+        )
+        assert risposta.status_code == 204
+
+    gara = await mersenne_backend.persistenza.gara.Gara.get(
+        id=gara_id
+    ).prefetch_related("inseritori")
+    assert {utente.nome_utente for utente in gara.inseritori} == {
+        "inseritore1",
+        "inseritore2",
+    }
+
+    risposta = await client.delete(
+        f"/api/gare/{gara_id}/inseritori/inseritore1"
+    )
+    assert risposta.status_code == 204
