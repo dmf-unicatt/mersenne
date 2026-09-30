@@ -36,6 +36,10 @@ esterne non necessarie.
 - Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
   nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
   confronto con Turing.
+- Nell'inventario distinguere sempre tra funzionalità di dominio e dettagli
+  tecnici: usare "Solo in Mersenne" soltanto quando non esiste un
+  corrispondente funzionale in Turing, non quando cambia il framework o il
+  gestore della persistenza.
 - Non introdurre cache, replica, code o interfacce real-time prima che una
   funzionalità concreta le renda necessarie. L'autenticazione è ora
   necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in

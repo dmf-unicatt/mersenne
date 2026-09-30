@@ -30,12 +30,12 @@ non come funzionalità autonome.
 
 | Area | Funzionalità Turing individuate | Migrata | Parziale | Non migrata |
 |---|---:|---:|---:|---:|
-| Gestione gare e parametri | 13 | 2 | 0 | 11 |
+| Gestione gare e parametri | 13 | 0 | 3 | 10 |
 | Modelli e calcolo del punteggio | 14 | 0 | 0 | 14 |
 | Squadre, soluzioni e consegne | 10 | 0 | 0 | 10 |
 | Eventi, correzioni e audit | 20 | 0 | 0 | 20 |
 | Classifiche e visualizzazioni | 10 | 0 | 0 | 10 |
-| Utenti, ruoli e autorizzazioni | 10 | 0 | 0 | 10 |
+| Utenti, ruoli e autorizzazioni | 10 | 0 | 4 | 6 |
 | Import/export e comandi | 7 | 0 | 0 | 7 |
 | Integrazione mathrace | 13 | 0 | 0 | 13 |
 | Infrastruttura e interfaccia Django | 9 | 0 | 0 | 9 |
@@ -43,25 +43,31 @@ non come funzionalità autonome.
 Le quantità sono raggruppamenti funzionali, non conteggi di righe o di simboli:
 una singola voce può corrispondere a più classi, metodi, template e test.
 
-In `mersenne` sono presenti soltanto:
+La tabella seguente elenca le funzionalità già riconoscibili in `mersenne` e
+le confronta con `turing-dmf`. “Solo in Mersenne” è usato esclusivamente per
+una funzionalità che non ha un corrispondente funzionale in Turing; non indica
+semplicemente che l'implementazione tecnica è nuova o che usa FastAPI invece
+di Django.
 
 | Funzionalità | Implementazione | Stato |
 |---|---|---|
 | Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in Mersenne |
-| Lettura delle impostazioni da ambiente e `.env` | `backend/src/mersenne_backend/config/impostazioni.py`, funzione privata `_determina_env_file` e classe `Impostazioni` | Solo in Mersenne |
-| Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `ConfigurazioneGara` | Solo in Mersenne |
+| Lettura delle impostazioni da ambiente e `.env` | `backend/src/mersenne_backend/config/impostazioni.py`, funzione privata `_determina_env_file` e classe `Impostazioni` | Parziale: Turing usa una configurazione equivalente in `Turing/settings.py`, ma i campi e il caricamento non sono ancora stati confrontati uno a uno |
+| Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `ConfigurazioneGara` | Parziale: corrisponde concettualmente ai parametri di `engine.models.Gara`, ma non è ancora collegata alla persistenza e agli endpoint |
 | Elenco delle gare | `backend/main.py`, funzione `elenca_gare`, endpoint `GET /api/gare` | Parzialmente migrata: manca la gestione completa del modello Django `Gara` | `GET /api/gare` |
 | Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti solo nome, durata e finestra di crescita | `POST /api/gare` |
 | Persistenza asincrona SQLite/PostgreSQL delle gare | `persistenza.database`, configurazione Tortoise e variabili `POSTGRES_*`; SQLite in memoria è usato direttamente dai test e Compose configura PostgreSQL | Parziale: schema minimo senza tutti i campi della gara Django | Nessun endpoint aggiuntivo |
-| Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | Solo in Mersenne: `ADMIN_PASSWORD` è obbligatorio e l'utente `admin` viene creato in modo idempotente all'avvio; il login non è ancora esposto | Nessuno |
-| Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Solo in Mersenne: autenticazione minima dell'utente amministratore, senza ancora proteggere gli endpoint di gara | `POST /api/autenticazione/login` |
-| Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Solo in Mersenne: `GET /api/gare` e `POST /api/gare` richiedono un token bearer valido | `GET /api/gare`, `POST /api/gare` |
-| Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Solo in Mersenne: la lettura delle gare è pubblica; la creazione richiede il ruolo amministratore; il ruolo inseritore è pronto per i futuri endpoint operativi | `GET /api/gare`, `POST /api/gare` |
+| Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | Parziale: corrisponde al superutente creato da `engine.management.commands.createsu.Command`, ma il bootstrap e il modello dei permessi sono ancora diversi | Nessuno |
+| Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Parziale: Turing dispone di login, logout e gestione password Django; Mersenne ha per ora soltanto il login dell'utente amministratore | `POST /api/autenticazione/login` |
+| Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Parziale: Turing implementa permessi per gara e squadra con `User.can_insert_*` e `User.can_administrate`; Mersenne protegge per ora solo la creazione delle gare | `GET /api/gare`, `POST /api/gare` |
+| Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Parziale: Turing ha `is_inseritore`, `is_consegnatore` e permessi per gara; Mersenne distingue per ora amministratore e inseritore senza assegnazioni operative | `GET /api/gare`, `POST /api/gare` |
 
-Queste funzionalità non hanno un corrispondente da cercare in `turing-dmf`.
-In particolare, `ConfigurazioneGara` non è ancora la migrazione del modello
-Django `Gara`: non ha persistenza, eventi, autorizzazioni, calcolo del
-punteggio né endpoint.
+L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
+del dominio di Turing. Le altre voci della tabella hanno invece un
+corrispondente concettuale in `turing-dmf`, anche quando la migrazione è
+ancora parziale. In particolare, `ConfigurazioneGara` non è ancora la
+migrazione del modello Django `Gara`: non ha persistenza, eventi,
+autorizzazioni, calcolo del punteggio né endpoint completi.
 
 ## 1. Gestione della gara
 
@@ -174,13 +180,13 @@ Gli URL principali sono `classifica/<pk>/squadre`,
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
-| Modello utente Django esteso | `engine.models.User`, campo `gender` | Non migrata | Nessuno |
+| Modello utente Django esteso | `engine.models.User`, campo `gender` | Parziale: esiste `persistenza.utente.Utente`, ma manca il campo `gender` e il modello non copre ancora tutti i ruoli Turing | Nessuno |
 | Registrazione utente | `SignUpForm`, `SignUpView` | Non migrata | Nessuno |
 | Chiusura configurabile della registrazione | `SignUpClosedView`, `settings.REGISTRATION_OPEN` | Non migrata | Nessuno |
-| Login, logout e gestione password | URL `accounts/`, viste auth Django e template `registration/` | Non migrata | Nessuno |
-| Superutente/amministratore | `createsu.Command`, permessi Django, `User.can_administrate` | Non migrata | Nessuno |
+| Login, logout e gestione password | URL `accounts/`, viste auth Django e template `registration/` | Parziale: Mersenne implementa soltanto il login con token bearer | `POST /api/autenticazione/login` |
+| Superutente/amministratore | `createsu.Command`, permessi Django, `User.can_administrate` | Parziale: Mersenne crea l'utente `admin`, ma non ha ancora l'intero sistema di permessi Django | Nessuno |
 | Amministratore della singola gara | `Gara.admin`, `User.can_administrate` | Non migrata | Nessuno |
-| Inseritore | `Gara.inseritori`, `User.is_inseritore` | Non migrata | Nessuno |
+| Inseritore | `Gara.inseritori`, `User.is_inseritore` | Parziale: Mersenne ha il ruolo, ma non ancora l'associazione alle gare e le azioni operative | Nessuno |
 | Consegnatore | `Squadra.consegnatore`, `User.is_consegnatore` | Non migrata | Nessuno |
 | Permesso di inserire per una gara | `User.can_insert_gara`, `CheckPermissionsMixin` | Non migrata | Nessuno |
 | Permesso di inserire per una squadra | `User.can_insert_squadra`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
