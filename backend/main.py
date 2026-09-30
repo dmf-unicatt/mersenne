@@ -64,6 +64,48 @@ class GaraRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class LoginDati(pydantic.BaseModel):
+    """Credenziali per ottenere un token di accesso."""
+
+    nome_utente: str = pydantic.Field(min_length=1)
+    password: str = pydantic.Field(min_length=1)
+
+
+class TokenRisposta(pydantic.BaseModel):
+    """Token restituito dopo un'autenticazione riuscita."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
+@app.post("/api/autenticazione/login", response_model=TokenRisposta)
+async def login(dati: LoginDati) -> TokenRisposta:
+    """Autentica un utente e restituisce un token bearer firmato."""
+    utente = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=dati.nome_utente
+    )
+    if utente is None:
+        raise fastapi.HTTPException(
+            status_code=401,
+            detail="Credenziali non valide",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not mersenne_backend.persistenza.utente.verifica_password(
+        utente.hash_password, dati.password
+    ):
+        raise fastapi.HTTPException(
+            status_code=401,
+            detail="Credenziali non valide",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        utente.nome_utente,
+        impostazioni.ADMIN_PASSWORD,
+        durata_secondi=3600,
+    )
+    return TokenRisposta(access_token=token)
+
+
 @app.get("/api/gare", response_model=list[GaraRisposta])
 async def elenca_gare() -> list[GaraRisposta]:
     """Elenca le gare ordinate dalla più recente."""
