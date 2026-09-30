@@ -12,6 +12,7 @@ import typing
 import fastapi
 import fastapi.security
 import pydantic
+import tortoise.transactions
 
 import mersenne_backend.config
 import mersenne_backend.persistenza.consegna
@@ -119,6 +120,7 @@ class GaraRisposta(pydantic.BaseModel):
     nome: str
     durata_secondi: int
     secondi_crescita: int
+    ultima_sequenza_evento: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -176,6 +178,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     inseritore_id: int
     risposta: int
     giusta: bool
+    sequenza: int
     consegnata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -527,14 +530,27 @@ async def crea_consegna(
             status_code=403,
             detail="Inseritore non assegnato alla squadra",
         )
-    consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
-        gara_id=gara_id,
-        squadra_id=squadra_id,
-        problema_id=problema.id,
-        inseritore_id=utente.id,
-        risposta=dati.risposta,
-        giusta=dati.risposta == problema.risposta,
-    )
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get(id=gara_id)
+        )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione,
+            update_fields=["ultima_sequenza_evento"],
+        )
+        consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            squadra_id=squadra_id,
+            problema_id=problema.id,
+            inseritore_id=utente.id,
+            risposta=dati.risposta,
+            giusta=dati.risposta == problema.risposta,
+            sequenza=gara.ultima_sequenza_evento,
+        )
     return ConsegnaRisposta.model_validate(consegna)
 
 

@@ -35,4 +35,5 @@ class Consegna(tortoise.models.Model):
     )
     risposta = tortoise.fields.IntField()
     giusta = tortoise.fields.BooleanField()
+    sequenza = tortoise.fields.IntField()
     consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)
