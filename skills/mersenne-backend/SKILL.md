@@ -140,6 +140,9 @@ esterne non necessarie.
 - L'avvio della gara deve memorizzare una sola volta `iniziata_il`; un secondo
   avvio deve essere rifiutato. Le consegne possono essere registrate soltanto
   dopo questo passaggio.
+- La sospensione apre l'ultima coppia con fine nulla; la ripresa chiude quella
+  coppia. Entrambe richiedono una gara iniziata, non permettono due sospensioni
+  aperte e sono operazioni amministrative.
 - `Consegna.tempo_gara_secondi` è il valore storico calcolato all'inserimento;
   `RevisioneConsegna.tempo_gara_secondi` è nullo per mantenere il tempo
   originale oppure contiene il nuovo tempo scelto nella revisione. Il replay

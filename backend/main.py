@@ -430,6 +430,56 @@ async def inizia_gara(
     await gara.save(update_fields=["iniziata_il"])
 
 
+@app.post("/api/gare/{gara_id}/sospendi", status_code=204)
+async def sospendi_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Apre una sospensione per una gara in corso."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    if gara.iniziata_il is None:
+        raise fastapi.HTTPException(
+            status_code=409, detail="La gara non è iniziata"
+        )
+    sospensioni = list(gara.sospensioni)
+    if sospensioni and sospensioni[-1][1] is None:
+        raise fastapi.HTTPException(
+            status_code=409, detail="La gara è già sospesa"
+        )
+    sospensioni.append([datetime.datetime.now(datetime.UTC).isoformat(), None])
+    gara.sospensioni = sospensioni
+    await gara.save(update_fields=["sospensioni"])
+
+
+@app.post("/api/gare/{gara_id}/riprendi", status_code=204)
+async def riprendi_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Chiude la sospensione aperta dell'ultima gara."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    sospensioni = list(gara.sospensioni)
+    if not sospensioni or sospensioni[-1][1] is not None:
+        raise fastapi.HTTPException(
+            status_code=409, detail="La gara non è sospesa"
+        )
+    sospensioni[-1][1] = datetime.datetime.now(datetime.UTC).isoformat()
+    gara.sospensioni = sospensioni
+    await gara.save(update_fields=["sospensioni"])
+
+
 @app.get(
     "/api/gare/{gara_id}/problemi",
     response_model=list[ProblemaRisposta],
