@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione pura delle consegne."""
 
+import datetime
+
 import mersenne_backend.dominio.consegna
 
 
@@ -16,6 +18,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
         risposta=41,
         corretta=False,
         sequenza=1,
+        tempo_gara=datetime.timedelta(minutes=10),
     )
     revisioni = [
         mersenne_backend.dominio.consegna.RevisioneEvento(
@@ -45,6 +48,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
             risposta=43,
             corretta=False,
             sequenza=1,
+            tempo_gara=datetime.timedelta(minutes=10),
         )
     ]
 
@@ -57,6 +61,7 @@ def test_eliminazione_esclude_la_consegna() -> None:
         risposta=42,
         corretta=True,
         sequenza=1,
+        tempo_gara=datetime.timedelta(minutes=10),
     )
     revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
         consegna_id=1,
@@ -72,3 +77,29 @@ def test_eliminazione_esclude_la_consegna() -> None:
         )
         == []
     )
+
+
+def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
+    """Una revisione conserva il tempo originale se non ne indica uno nuovo."""
+    consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
+        id=1,
+        problema_id=1,
+        risposta=41,
+        corretta=False,
+        sequenza=1,
+        tempo_gara=datetime.timedelta(minutes=10),
+    )
+    revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
+        consegna_id=1,
+        tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
+        risposta=42,
+        corretta=True,
+        sequenza=2,
+        tempo_gara=datetime.timedelta(minutes=5),
+    )
+
+    risultato = mersenne_backend.dominio.consegna.proietta_consegne(
+        [consegna], [revisione]
+    )
+
+    assert risultato[0].tempo_gara == datetime.timedelta(minutes=5)

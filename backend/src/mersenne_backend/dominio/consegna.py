@@ -6,6 +6,7 @@
 """Proiezione pura dello stato effettivo delle consegne."""
 
 import dataclasses
+import datetime
 import enum
 import typing
 
@@ -26,6 +27,9 @@ class ConsegnaEvento:
     risposta: int
     corretta: bool
     sequenza: int
+    tempo_gara: datetime.timedelta = dataclasses.field(
+        default_factory=datetime.timedelta
+    )
     squadra_id: int = 0
     ospite: bool = False
 
@@ -39,6 +43,7 @@ class RevisioneEvento:
     risposta: int | None
     corretta: bool | None
     sequenza: int
+    tempo_gara: datetime.timedelta | None = None
 
 
 def proietta_consegne(
@@ -61,6 +66,14 @@ def proietta_consegne(
                     consegna,
                     risposta=typing.cast("int", revisione.risposta),
                     corretta=typing.cast("bool", revisione.corretta),
+                    tempo_gara=(
+                        revisione.tempo_gara
+                        if revisione.tempo_gara is not None
+                        else consegna.tempo_gara
+                    ),
                 )
             )
-    return sorted(risultato, key=lambda consegna: consegna.sequenza)
+    return sorted(
+        risultato,
+        key=lambda consegna: (consegna.tempo_gara, consegna.sequenza),
+    )

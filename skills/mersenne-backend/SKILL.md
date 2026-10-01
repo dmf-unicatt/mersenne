@@ -128,6 +128,10 @@ esterne non necessarie.
   `ora:minuti`; il replay deve ordinare gli eventi per questo tempo. In fase di
   modifica il tempo può cambiare e, se non viene indicato, resta quello
   dell'evento originale.
+- Nella fase transitoria gli eventi di dominio creati dal materiale già
+  migrato possono avere `00:00` come valore predefinito; il livello di
+  persistenza dovrà sempre sostituirlo con il tempo calcolato reale prima del
+  replay.
 - Il tempo di gara si calcola sottraendo l'inizio della gara all'istante di
   registrazione e sottraendo tutti gli intervalli di sospensione. Una gara
   senza inizio non ha tempo di gara; solo l'ultima sospensione può avere fine
