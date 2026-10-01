@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione dei parametri dei problemi."""
 
+import datetime
+
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.problema
@@ -54,6 +56,7 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
             risposta=42,
             corretta=False,
             sequenza=1,
+            tempo_gara=datetime.timedelta(minutes=1),
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=2,
@@ -61,6 +64,7 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
             risposta=42,
             corretta=False,
             sequenza=3,
+            tempo_gara=datetime.timedelta(minutes=3),
         ),
     ]
     revisioni = {
@@ -215,6 +219,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             risposta=10,
             corretta=False,
             sequenza=1,
+            tempo_gara=datetime.timedelta(minutes=1),
             squadra_id=4,
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
@@ -223,6 +228,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             risposta=20,
             corretta=True,
             sequenza=2,
+            tempo_gara=datetime.timedelta(minutes=2),
             squadra_id=5,
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
@@ -231,6 +237,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             risposta=11,
             corretta=True,
             sequenza=3,
+            tempo_gara=datetime.timedelta(minutes=3),
             squadra_id=4,
         ),
     ]
@@ -252,6 +259,7 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
             risposta=42,
             corretta=False,
             sequenza=1,
+            tempo_gara=datetime.timedelta(minutes=1),
             squadra_id=4,
         )
     ]

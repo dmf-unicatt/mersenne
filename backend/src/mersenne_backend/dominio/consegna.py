@@ -5,10 +5,15 @@
 # SPDX-License-Identifier: MIT
 """Proiezione pura dello stato effettivo delle consegne."""
 
+from __future__ import annotations
+
 import dataclasses
-import datetime
 import enum
 import typing
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import datetime
 
 
 class TipoRevisioneConsegna(enum.StrEnum):
@@ -27,9 +32,7 @@ class ConsegnaEvento:
     risposta: int
     corretta: bool
     sequenza: int
-    tempo_gara: datetime.timedelta = dataclasses.field(
-        default_factory=datetime.timedelta
-    )
+    tempo_gara: datetime.timedelta
     squadra_id: int = 0
     ospite: bool = False
 
