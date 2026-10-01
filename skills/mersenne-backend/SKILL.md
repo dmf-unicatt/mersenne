@@ -130,6 +130,10 @@ esterne non necessarie.
   dell'evento originale.
 - Il tempo di gara è obbligatorio negli eventi di dominio: un evento privo del
   tempo calcolato è invalido e non deve entrare nel replay.
+- In persistenza il tempo di gara non viene memorizzato: si derivano gli eventi
+  da `consegnata_il`, `iniziata_il` e dalla lista JSON delle `sospensioni` della
+  gara. La rappresentazione persistita deve mantenere l'ordine crescente e
+  ammettere una fine nulla soltanto nell'ultima coppia.
 - Il tempo di gara si calcola sottraendo l'inizio della gara all'istante di
   registrazione e sottraendo tutti gli intervalli di sospensione. Una gara
   senza inizio non ha tempo di gara; solo l'ultima sospensione può avere fine

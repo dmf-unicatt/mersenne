@@ -19,6 +19,8 @@ class Gara(tortoise.models.Model):
     deriva = tortoise.fields.IntField(default=2, null=True)
     deriva_errate = tortoise.fields.IntField(default=0, null=True)
     incremento_risposta_errata = tortoise.fields.IntField(default=2)
+    iniziata_il = tortoise.fields.DatetimeField(null=True)
+    sospensioni = tortoise.fields.JSONField(default=list)
     ultima_sequenza_evento = tortoise.fields.IntField(default=0)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
     inseritori = tortoise.fields.ManyToManyField(
