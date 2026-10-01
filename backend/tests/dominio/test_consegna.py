@@ -103,3 +103,31 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
     )
 
     assert risultato[0].tempo_gara == datetime.timedelta(minutes=5)
+
+
+def test_proiezione_ordina_per_tempo_di_gara() -> None:
+    """Il tempo prevale sulla sequenza tecnica nell'ordine degli eventi."""
+    consegne = [
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=1,
+            problema_id=1,
+            risposta=41,
+            corretta=False,
+            sequenza=1,
+            tempo_gara=datetime.timedelta(minutes=20),
+        ),
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=2,
+            problema_id=1,
+            risposta=42,
+            corretta=True,
+            sequenza=2,
+            tempo_gara=datetime.timedelta(minutes=10),
+        ),
+    ]
+
+    risultato = mersenne_backend.dominio.consegna.proietta_consegne(
+        consegne, []
+    )
+
+    assert [consegna.id for consegna in risultato] == [2, 1]
