@@ -142,6 +142,8 @@ esterne non necessarie.
   originale oppure contiene il nuovo tempo scelto nella revisione. Il replay
   deve usare questi valori persistiti e non ricalcolarli dalla cronologia
   corrente.
+- Una revisione di eliminazione non può contenere un nuovo tempo: il tempo è
+  significativo soltanto per una consegna attiva o per una sua modifica.
 - Il tempo di gara si calcola sottraendo l'inizio della gara all'istante di
   registrazione e sottraendo tutti gli intervalli di sospensione. Una gara
   senza inizio non ha tempo di gara; solo l'ultima sospensione può avere fine

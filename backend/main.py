@@ -989,10 +989,10 @@ async def revisiona_consegna(
         problema = await consegna.problema
         corretta = dati.risposta == problema.risposta
     else:
-        if dati.risposta is not None:
+        if dati.risposta is not None or dati.tempo_gara_secondi is not None:
             raise fastapi.HTTPException(
                 status_code=422,
-                detail="Un'eliminazione non può contenere una risposta",
+                detail="Un'eliminazione non può contenere dati della consegna",
             )
         corretta = None
     async with tortoise.transactions.in_transaction() as connessione:
