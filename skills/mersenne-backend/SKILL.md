@@ -123,6 +123,15 @@ esterne non necessarie.
   puro degli eventi ordinati per sequenza. Per i primi contatori di un problema,
   gli errori di una squadra si contano fino alla prima risposta corretta; le
   risposte ospiti non contribuiscono ai contatori.
+- La sequenza identifica la revisione tecnica dell'evento, non il suo ordine
+  logico. Ogni evento deve avere anche un tempo di gara nel formato
+  `ora:minuti`; il replay deve ordinare gli eventi per questo tempo. In fase di
+  modifica il tempo può cambiare e, se non viene indicato, resta quello
+  dell'evento originale.
+- Il tempo di gara si calcola sottraendo l'inizio della gara all'istante di
+  registrazione e sottraendo tutti gli intervalli di sospensione. Una gara
+  senza inizio non ha tempo di gara; solo l'ultima sospensione può avere fine
+  `None`, indicando una gara attualmente sospesa.
 - Il replay deve poter restituire sia i contatori aggregati del problema sia
   quelli separati per squadra; il totale aggregato deve derivare dai risultati
   per squadra, non da un secondo algoritmo parallelo.
