@@ -409,6 +409,27 @@ async def crea_gara(
     return GaraRisposta.model_validate(gara)
 
 
+@app.post("/api/gare/{gara_id}/inizia", status_code=204)
+async def inizia_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Registra l'istante di inizio di una gara non ancora iniziata."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    if gara.iniziata_il is not None:
+        raise fastapi.HTTPException(
+            status_code=409, detail="La gara è già iniziata"
+        )
+    gara.iniziata_il = datetime.datetime.now(datetime.UTC)
+    await gara.save(update_fields=["iniziata_il"])
+
+
 @app.get(
     "/api/gare/{gara_id}/problemi",
     response_model=list[ProblemaRisposta],

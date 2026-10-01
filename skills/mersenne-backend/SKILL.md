@@ -137,6 +137,9 @@ esterne non necessarie.
 - La proiezione delle consegne deve calcolare il tempo per ogni riga persistita
   prima di costruire l'evento di dominio; una consegna di una gara non iniziata
   è un'incoerenza e deve essere rifiutata, non trasformata in un tempo nullo.
+- L'avvio della gara deve memorizzare una sola volta `iniziata_il`; un secondo
+  avvio deve essere rifiutato. Le consegne possono essere registrate soltanto
+  dopo questo passaggio.
 - `Consegna.tempo_gara_secondi` è il valore storico calcolato all'inserimento;
   `RevisioneConsegna.tempo_gara_secondi` è nullo per mantenere il tempo
   originale oppure contiene il nuovo tempo scelto nella revisione. Il replay
