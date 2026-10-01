@@ -134,6 +134,14 @@ esterne non necessarie.
   da `consegnata_il`, `iniziata_il` e dalla lista JSON delle `sospensioni` della
   gara. La rappresentazione persistita deve mantenere l'ordine crescente e
   ammettere una fine nulla soltanto nell'ultima coppia.
+- La proiezione delle consegne deve calcolare il tempo per ogni riga persistita
+  prima di costruire l'evento di dominio; una consegna di una gara non iniziata
+  è un'incoerenza e deve essere rifiutata, non trasformata in un tempo nullo.
+- `Consegna.tempo_gara_secondi` è il valore storico calcolato all'inserimento;
+  `RevisioneConsegna.tempo_gara_secondi` è nullo per mantenere il tempo
+  originale oppure contiene il nuovo tempo scelto nella revisione. Il replay
+  deve usare questi valori persistiti e non ricalcolarli dalla cronologia
+  corrente.
 - Il tempo di gara si calcola sottraendo l'inizio della gara all'istante di
   registrazione e sottraendo tutti gli intervalli di sospensione. Una gara
   senza inizio non ha tempo di gara; solo l'ultima sospensione può avere fine

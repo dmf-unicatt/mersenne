@@ -6,6 +6,7 @@
 """Punto di ingresso dell'applicazione FastAPI per il backend di mersenne."""
 
 import contextlib
+import datetime
 import importlib.metadata
 import typing
 
@@ -233,6 +234,7 @@ class RevisioneConsegnaCreazione(pydantic.BaseModel):
 
     tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
     risposta: int | None = pydantic.Field(default=None, ge=0, le=9999)
+    tempo_gara_secondi: int | None = pydantic.Field(default=None, ge=0)
 
 
 class RevisioneConsegnaRisposta(pydantic.BaseModel):
@@ -246,6 +248,7 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     risposta: int | None
     corretta: bool | None
     sequenza: int
+    tempo_gara_secondi: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -716,6 +719,13 @@ async def crea_consegna(
                 problema
             )
         )
+        consegnata_il = datetime.datetime.now(datetime.UTC)
+        tempo_gara = gara.tempo_di_gara(consegnata_il)
+        if tempo_gara is None:
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="La gara non è ancora iniziata",
+            )
         consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
             using_db=connessione,
             gara_id=gara_id,
@@ -725,6 +735,8 @@ async def crea_consegna(
             risposta=dati.risposta,
             corretta=dati.risposta == parametri.risposta,
             sequenza=gara.ultima_sequenza_evento,
+            tempo_gara_secondi=int(tempo_gara.total_seconds()),
+            consegnata_il=consegnata_il,
         )
     return ConsegnaRisposta.model_validate(consegna)
 
@@ -735,7 +747,8 @@ async def crea_consegna(
 )
 async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     """Restituisce le consegne nell'ordine autorevole della gara."""
-    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     consegne = (
         await mersenne_backend.persistenza.consegna.Consegna.filter(
@@ -757,6 +770,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             risposta=consegna.risposta,
             corretta=consegna.corretta,
             sequenza=consegna.sequenza,
+            tempo_gara=datetime.timedelta(seconds=consegna.tempo_gara_secondi),
             squadra_id=consegna.squadra.id,
             ospite=consegna.squadra.ospite,
         )
@@ -774,6 +788,11 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
                 risposta=revisione.risposta,
                 corretta=revisione.corretta,
                 sequenza=revisione.sequenza,
+                tempo_gara=(
+                    datetime.timedelta(seconds=revisione.tempo_gara_secondi)
+                    if revisione.tempo_gara_secondi is not None
+                    else None
+                ),
             )
         )
 
@@ -999,6 +1018,7 @@ async def revisiona_consegna(
             risposta=dati.risposta,
             corretta=corretta,
             sequenza=gara.ultima_sequenza_evento,
+            tempo_gara_secondi=dati.tempo_gara_secondi,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
 
