@@ -848,7 +848,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         await mersenne_backend.persistenza.consegna.Consegna.filter(
             gara_id=gara_id
         )
-        .order_by("sequenza")
+        .order_by("tempo_gara_millisecondi", "sequenza")
         .prefetch_related("squadra", "problema")
     )
     modello_revisione = (

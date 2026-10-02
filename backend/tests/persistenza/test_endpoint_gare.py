@@ -974,7 +974,7 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
 
 
 @pytest.mark.anyio
-async def test_lettura_consegne_usa_la_sequenza_della_gara(
+async def test_lettura_consegne_usa_il_tempo_di_gara(
     client: httpx.AsyncClient,
 ) -> None:
     """La lettura pubblica restituisce le consegne in ordine autorevole."""

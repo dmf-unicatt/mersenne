@@ -150,7 +150,7 @@ di calcolo e non viene usata da un endpoint.
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
-| Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Parziale: Mersenne registra risposta, squadra, problema, inseritore, istante e sequenza globale, ma non applica ancora tutte le regole temporali | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
+| Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Parziale: Mersenne registra risposta, squadra, problema, inseritore, istante, tempo di gara in millisecondi e sequenza globale; la lettura applica già l'ordine tempo-sequenza, ma non tutte le regole temporali | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
 | Registrazione dell'istante della consegna | `Evento.orario` con `auto_now_add=True` | Parziale: presente in `Consegna.consegnata_il` | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
 | Verifica della risposta corretta/errata | `Consegna.maybe_save`, confronto con `Soluzione.risposta` | Parziale: Mersenne salva il campo `corretta` e ricalcola l'esito con i parametri attivi del problema | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
 | Numero di protocollo della consegna | `Evento.pk`, messaggio prodotto da `Consegna.maybe_save` | Non migrata | Nessuno |
