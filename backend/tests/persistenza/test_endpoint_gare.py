@@ -161,6 +161,51 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.anyio
+async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
+    """Avvio, sospensione e ripresa aggiornano la cronologia persistita."""
+    creazione = await client.post("/api/gare", json={"nome": "Ciclo"})
+    gara_id = creazione.json()["id"]
+
+    assert await client.post(f"/api/gare/{gara_id}/inizia")
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    assert gara.iniziata_il is not None
+    assert gara.sospensioni == []
+
+    assert await client.post(f"/api/gare/{gara_id}/sospendi")
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    assert len(gara.sospensioni) == 1
+    assert gara.sospensioni[0][1] is None
+
+    assert await client.post(f"/api/gare/{gara_id}/riprendi")
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    assert gara.sospensioni[0][1] is not None
+
+
+@pytest.mark.anyio
+async def test_ciclo_di_vita_rifiuta_transizioni_incoerenti(
+    client: httpx.AsyncClient,
+) -> None:
+    """Le transizioni non valide producono conflitti espliciti."""
+    creazione = await client.post("/api/gare", json={"nome": "Stati"})
+    gara_id = creazione.json()["id"]
+
+    assert (
+        await client.post(f"/api/gare/{gara_id}/sospendi")
+    ).status_code == 409
+    assert (
+        await client.post(f"/api/gare/{gara_id}/riprendi")
+    ).status_code == 409
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 409
+    assert (
+        await client.post(f"/api/gare/{gara_id}/sospendi")
+    ).status_code == 204
+    assert (
+        await client.post(f"/api/gare/{gara_id}/sospendi")
+    ).status_code == 409
+
+
+@pytest.mark.anyio
 async def test_gare_richiedono_autenticazione(
     client: httpx.AsyncClient,
 ) -> None:
