@@ -133,13 +133,13 @@ def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
     """Il valore statico usa il punteggio iniziale e gli errori registrati."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
         mersenne_backend.dominio.gara.ConfigurazioneGara(
-            punti_iniziali_problema=20,
             incremento_punti_problema_per_risposta_errata=2,
             deriva_errate=None,
         ),
         mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_errate=3,
         ),
+        20,
     )
 
     assert valore == 26
@@ -149,13 +149,13 @@ def test_valore_statico_non_aumenta_con_deriva_errate_zero() -> None:
     """La deriva errate zero lascia invariato il valore del problema."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
         mersenne_backend.dominio.gara.ConfigurazioneGara(
-            punti_iniziali_problema=20,
             incremento_punti_problema_per_risposta_errata=2,
             deriva_errate=0,
         ),
         mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_errate=3,
         ),
+        20,
     )
 
     assert valore == 20

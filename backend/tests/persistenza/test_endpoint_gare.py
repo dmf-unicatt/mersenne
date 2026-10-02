@@ -777,7 +777,11 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta_corretta": 42},
+        json={
+            "nome": "Problema 1",
+            "risposta_corretta": 42,
+            "valore_iniziale": 30,
+        },
     )
     await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
@@ -791,7 +795,7 @@ async def test_contatori_usano_incremento_persistito_della_gara(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
     )
 
-    assert contatori.json()["valore_statico"] == 25
+    assert contatori.json()["valore_statico"] == 35
 
 
 @pytest.mark.anyio

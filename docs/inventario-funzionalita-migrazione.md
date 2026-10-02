@@ -115,7 +115,7 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 | Parametro `deriva_errate` per gli errori che aumentano il problema | `Gara.k_blocco`, `Consegna`, calcolo nelle viste/classifiche | Non migrata | In Mersenne sarà `deriva_errate`; nessuno |
 | Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Non migrata | Nessuno |
 | Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Non migrata | Nessuno |
-| Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Non migrata | Nessuno |
+| Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Parziale: in Mersenne è `Problema.valore_iniziale`, è persistito per ogni problema ed è usato nel valore statico dei contatori; mancano ancora il valore temporale completo e la classifica | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Parziale: `dominio.punteggio.calcola_incremento_temporale_problema` implementa e testa la crescita per minuti e i due limiti temporali; il replay e l'endpoint della classifica non la usano ancora | Nessuno |
 | Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Parziale: il dominio distingue il decremento dei punti dalla soglia `deriva_errate`, ma il replay completo delle penalità non è ancora migrato | Nessuno |
 | Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Non migrata | In Mersenne sarà regolato da `deriva`; nessuno |

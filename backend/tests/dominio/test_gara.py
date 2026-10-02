@@ -17,7 +17,6 @@ def test_configurazione_predefinita_della_disfida() -> None:
     assert configurazione.durata_secondi == 7200
     assert configurazione.secondi_crescita == 6000
     assert configurazione.incremento_punti_problema_per_minuto == 1
-    assert configurazione.punti_iniziali_problema == 20
     assert configurazione.deriva == 2
     assert configurazione.deriva_errate == 0
 

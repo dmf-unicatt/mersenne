@@ -55,6 +55,7 @@ def calcola_numero_risposte_errate_che_aumentano_valore_problema(
 def calcola_valore_statico_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     contatori: ContatoriProblema,
+    valore_iniziale: int,
 ) -> int:
     """Calcola il valore senza tempo, crescita o blocchi."""
     risposte_che_aumentano_valore = (
@@ -64,7 +65,7 @@ def calcola_valore_statico_problema(
         )
     )
     return (
-        configurazione.punti_iniziali_problema
+        valore_iniziale
         + configurazione.incremento_punti_problema_per_risposta_errata
         * risposte_che_aumentano_valore
     )

@@ -15,7 +15,6 @@ class ConfigurazioneGara:
     durata_secondi: int = 120 * 60
     secondi_crescita: int = 100 * 60
     incremento_punti_problema_per_minuto: int = 1
-    punti_iniziali_problema: int = 20
     deriva: int | None = 2
     deriva_errate: int | None = 0
     incremento_punti_problema_per_risposta_errata: int = 2
@@ -28,7 +27,6 @@ class ConfigurazioneGara:
             self.durata_secondi,
             self.secondi_crescita,
             self.incremento_punti_problema_per_minuto,
-            self.punti_iniziali_problema,
             self.incremento_punti_problema_per_risposta_errata,
             self.penalita_punti_squadra_per_risposta_errata,
         )

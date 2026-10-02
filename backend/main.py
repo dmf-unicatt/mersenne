@@ -1005,6 +1005,7 @@ async def elenca_contatori_problema(
                     ),
                 ),
                 contatori,
+                problema.valore_iniziale,
             )
         ),
         per_squadra={
