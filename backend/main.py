@@ -245,7 +245,7 @@ class RevisioneConsegnaCreazione(pydantic.BaseModel):
     risposta_consegnata: int | None = pydantic.Field(
         default=None, ge=0, le=9999
     )
-    tempo_gara_secondi: int | None = pydantic.Field(default=None, ge=0)
+    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
 
 
 class RevisioneConsegnaRisposta(pydantic.BaseModel):
@@ -259,7 +259,7 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     risposta_consegnata: int | None
     corretta: bool | None
     sequenza: int
-    tempo_gara_secondi: int | None
+    tempo_gara_millisecondi: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -823,13 +823,13 @@ async def crea_consegna(
             risposta_consegnata=dati.risposta_consegnata,
             corretta=dati.risposta_consegnata == parametri.risposta_corretta,
             sequenza=gara.ultima_sequenza_evento,
-            tempo_gara_secondi=int(tempo_gara.total_seconds()),
+            tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
             consegnata_il=consegnata_il,
         )
     return ConsegnaRisposta.model_validate(consegna).model_copy(
         update={
             "tempo_gara": datetime.timedelta(
-                seconds=consegna.tempo_gara_secondi
+                milliseconds=consegna.tempo_gara_millisecondi
             )
         }
     )
@@ -864,7 +864,9 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             risposta_consegnata=consegna.risposta_consegnata,
             corretta=consegna.corretta,
             sequenza=consegna.sequenza,
-            tempo_gara=datetime.timedelta(seconds=consegna.tempo_gara_secondi),
+            tempo_gara=datetime.timedelta(
+                milliseconds=consegna.tempo_gara_millisecondi
+            ),
             squadra_id=consegna.squadra.id,
             ospite=consegna.squadra.ospite,
         )
@@ -883,8 +885,10 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
                 corretta=revisione.corretta,
                 sequenza=revisione.sequenza,
                 tempo_gara=(
-                    datetime.timedelta(seconds=revisione.tempo_gara_secondi)
-                    if revisione.tempo_gara_secondi is not None
+                    datetime.timedelta(
+                        milliseconds=revisione.tempo_gara_millisecondi
+                    )
+                    if revisione.tempo_gara_millisecondi is not None
                     else None
                 ),
             )
@@ -1092,7 +1096,7 @@ async def revisiona_consegna(
     else:
         if (
             dati.risposta_consegnata is not None
-            or dati.tempo_gara_secondi is not None
+            or dati.tempo_gara_millisecondi is not None
         ):
             raise fastapi.HTTPException(
                 status_code=422,
@@ -1122,7 +1126,7 @@ async def revisiona_consegna(
             risposta_consegnata=dati.risposta_consegnata,
             corretta=corretta,
             sequenza=gara.ultima_sequenza_evento,
-            tempo_gara_secondi=dati.tempo_gara_secondi,
+            tempo_gara_millisecondi=dati.tempo_gara_millisecondi,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
 

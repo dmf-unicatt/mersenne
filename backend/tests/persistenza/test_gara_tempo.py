@@ -7,6 +7,7 @@
 
 import datetime
 
+import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 
 
@@ -26,3 +27,12 @@ def test_tempo_di_gara_derivato_da_inizio_e_sospensioni() -> None:
     assert gara.tempo_di_gara(inizio + datetime.timedelta(minutes=30)) == (
         datetime.timedelta(minutes=20)
     )
+
+
+def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
+    """Il tempo persistito mantiene la precisione dei millisecondi."""
+    consegna = mersenne_backend.persistenza.consegna.Consegna(
+        tempo_gara_millisecondi=1234,
+    )
+
+    assert consegna.tempo_gara == datetime.timedelta(milliseconds=1234)

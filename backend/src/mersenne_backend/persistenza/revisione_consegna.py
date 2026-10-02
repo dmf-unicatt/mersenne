@@ -44,5 +44,5 @@ class RevisioneConsegna(tortoise.models.Model):
     risposta_consegnata = tortoise.fields.IntField(null=True)
     corretta = tortoise.fields.BooleanField(null=True)
     sequenza = tortoise.fields.IntField()
-    tempo_gara_secondi = tortoise.fields.IntField(null=True)
+    tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)

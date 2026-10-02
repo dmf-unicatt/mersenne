@@ -38,10 +38,10 @@ class Consegna(tortoise.models.Model):
     risposta_consegnata = tortoise.fields.IntField()
     corretta = tortoise.fields.BooleanField()
     sequenza = tortoise.fields.IntField()
-    tempo_gara_secondi = tortoise.fields.IntField()
+    tempo_gara_millisecondi = tortoise.fields.IntField()
     consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
     @property
     def tempo_gara(self) -> datetime.timedelta:
-        """Restituisce il tempo di gara memorizzato in secondi."""
-        return datetime.timedelta(seconds=self.tempo_gara_secondi)
+        """Restituisce il tempo di gara memorizzato in millisecondi."""
+        return datetime.timedelta(milliseconds=self.tempo_gara_millisecondi)
