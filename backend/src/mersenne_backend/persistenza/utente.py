@@ -74,7 +74,7 @@ def verifica_password(hash_password: str, password: str) -> bool:
             return False
         salt = base64.b64decode(salt_codificato)
         digest = base64.b64decode(digest_codificato)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return False
     digest_calcolato = hashlib.pbkdf2_hmac(
         "sha256",
