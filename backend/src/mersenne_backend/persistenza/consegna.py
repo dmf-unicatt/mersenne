@@ -33,7 +33,7 @@ class Consegna(tortoise.models.Model):
         related_name="consegne_inserite",
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
-    risposta = tortoise.fields.IntField()
+    risposta_consegnata = tortoise.fields.IntField()
     corretta = tortoise.fields.BooleanField()
     sequenza = tortoise.fields.IntField()
     tempo_gara_secondi = tortoise.fields.IntField()

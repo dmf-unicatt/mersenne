@@ -322,7 +322,7 @@ async def test_gare_assegnate_separate_per_ruolo(
 async def test_amministratore_crea_problema_e_lettura_pubblica(
     client: httpx.AsyncClient,
 ) -> None:
-    """Crea un problema e ne espone il testo senza la risposta ufficiale."""
+    """Crea un problema e ne espone il testo senza la risposta corretta."""
     creazione_gara = await client.post(
         "/api/gare", json={"nome": "Gara con problemi"}
     )
@@ -330,18 +330,18 @@ async def test_amministratore_crea_problema_e_lettura_pubblica(
 
     creazione_problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 1234},
+        json={"nome": "Problema 1", "risposta_corretta": 1234},
     )
 
     assert creazione_problema.status_code == 201
     assert creazione_problema.json()["nome"] == "Problema 1"
-    assert "risposta" not in creazione_problema.json()
+    assert "risposta_corretta" not in creazione_problema.json()
 
     elenco = await client.get(f"/api/gare/{gara_id}/problemi")
 
     assert elenco.status_code == 200
     assert elenco.json()[0]["nome"] == "Problema 1"
-    assert "risposta" not in elenco.json()[0]
+    assert "risposta_corretta" not in elenco.json()[0]
 
 
 @pytest.mark.anyio
@@ -425,7 +425,7 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
     squadra_id = squadra.json()["id"]
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     problema_id = problema.json()["id"]
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
@@ -453,13 +453,13 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
     try:
         consegna = await inseritore_client.post(
             f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
-            json={"problema_id": problema_id, "risposta": 42},
+            json={"problema_id": problema_id, "risposta_consegnata": 42},
         )
         assert consegna.status_code == 201
         assert consegna.json()["corretta"] is True
         revisione = await inseritore_client.post(
             f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
-            json={"tipo": "modifica", "risposta": 41},
+            json={"tipo": "modifica", "risposta_consegnata": 41},
         )
         assert revisione.status_code == 201
         assert revisione.json()["corretta"] is False
@@ -484,7 +484,7 @@ async def test_contatori_problema_leggibili_dall_api(
         squadre.append(squadra.json()["id"])
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema contatori", "risposta": 42},
+        json={"nome": "Problema contatori", "risposta_corretta": 42},
     )
     problema_id = problema.json()["id"]
 
@@ -495,7 +495,7 @@ async def test_contatori_problema_leggibili_dall_api(
     ):
         consegna = await client.post(
             f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
-            json={"problema_id": problema_id, "risposta": risposta},
+            json={"problema_id": problema_id, "risposta_consegnata": risposta},
         )
         assert consegna.status_code == 201
 
@@ -518,23 +518,27 @@ async def test_contatori_problema_leggibili_dall_api(
 async def test_amministratore_storicizza_i_parametri_del_problema(
     client: httpx.AsyncClient,
 ) -> None:
-    """Una nuova risposta ufficiale è registrata con una sequenza propria."""
+    """Una nuova risposta corretta è registrata con una sequenza propria."""
     gara = await client.post("/api/gare", json={"nome": "Gara parametro"})
     gara_id = gara.json()["id"]
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 41},
+        json={"nome": "Problema 1", "risposta_corretta": 41},
     )
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
         "revisioni-parametri",
-        json={"nome": "Problema aggiornato", "risposta": 42, "punteggio": 25},
+        json={
+            "nome": "Problema aggiornato",
+            "risposta_corretta": 42,
+            "valore_iniziale": 25,
+        },
     )
 
     assert revisione.status_code == 201
-    assert revisione.json()["risposta"] == 42
-    assert revisione.json()["punteggio"] == 25
+    assert revisione.json()["risposta_corretta"] == 42
+    assert revisione.json()["valore_iniziale"] == 25
     assert revisione.json()["sequenza"] == 1
     sostituzione = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
@@ -554,14 +558,14 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
     assert invalida.status_code == 422
     problemi = await client.get(f"/api/gare/{gara_id}/problemi")
     assert problemi.json()[0]["nome"] == "Problema sostituito"
-    assert problemi.json()[0]["punteggio"] == 25
+    assert problemi.json()[0]["valore_iniziale"] == 25
 
 
 @pytest.mark.anyio
 async def test_revisione_parametro_aggiorna_i_contatori(
     client: httpx.AsyncClient,
 ) -> None:
-    """Una risposta ufficiale modificata ricalcola i contatori storici."""
+    """Una risposta corretta modificata ricalcola i contatori storici."""
     gara = await client.post("/api/gare", json={"nome": "Gara ricalcolo"})
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
@@ -571,18 +575,18 @@ async def test_revisione_parametro_aggiorna_i_contatori(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 41},
+        json={"nome": "Problema 1", "risposta_corretta": 41},
     )
     problema_id = problema.json()["id"]
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={"problema_id": problema_id, "risposta": 42},
+        json={"problema_id": problema_id, "risposta_consegnata": 42},
     )
     assert consegna.json()["corretta"] is False
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema_id}/revisioni-parametri",
-        json={"risposta": 42},
+        json={"risposta_corretta": 42},
     )
     assert revisione.status_code == 201
     contatori = await client.get(
@@ -613,11 +617,11 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={"problema_id": problema.json()["id"], "risposta": 42},
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
     revisione = await client.post(
@@ -647,11 +651,11 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={"problema_id": problema.json()["id"], "risposta": 42},
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert consegna.status_code == 201
 
@@ -678,13 +682,16 @@ async def test_contatori_contano_le_risposte_errate_successive(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     url = f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne"
     for risposta in (41, 42, 41, 42):
         consegna = await client.post(
             url,
-            json={"problema_id": problema.json()["id"], "risposta": risposta},
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": risposta,
+            },
         )
         assert consegna.status_code == 201
 
@@ -705,7 +712,7 @@ async def test_contatori_problema_sono_pubblici(
     gara_id = gara.json()["id"]
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     pubblico = httpx.AsyncClient(
         transport=httpx.ASGITransport(app=main.app),
@@ -770,11 +777,14 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={"problema_id": problema.json()["id"], "risposta": 41},
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 41,
+        },
     )
 
     contatori = await client.get(
@@ -871,18 +881,18 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 41},
+        json={"nome": "Problema 1", "risposta_corretta": 41},
     )
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={"problema_id": problema.json()["id"], "risposta": 42},
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert consegna.json()["corretta"] is False
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
         "revisioni-parametri",
-        json={"risposta": 42},
+        json={"risposta_corretta": 42},
     )
     assert revisione.status_code == 201
 
@@ -909,9 +919,9 @@ async def test_consegne_ricevono_una_sequenza_globale_per_gara(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
-    dati = {"problema_id": problema.json()["id"], "risposta": 42}
+    dati = {"problema_id": problema.json()["id"], "risposta_consegnata": 42}
 
     prima = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra_uno.json()['id']}/consegne",
@@ -942,10 +952,10 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     url = f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne"
-    dati = {"problema_id": problema.json()["id"], "risposta": 42}
+    dati = {"problema_id": problema.json()["id"], "risposta_consegnata": 42}
 
     risposte = await asyncio.gather(
         *(client.post(url, json=dati) for _ in range(3))
@@ -973,12 +983,12 @@ async def test_lettura_consegne_usa_la_sequenza_della_gara(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     url = f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne"
-    dati = {"problema_id": problema.json()["id"], "risposta": 42}
+    dati = {"problema_id": problema.json()["id"], "risposta_consegnata": 42}
     await client.post(url, json=dati)
-    await client.post(url, json={**dati, "risposta": 41})
+    await client.post(url, json={**dati, "risposta_consegnata": 41})
 
     elenco = await client.get(f"/api/gare/{gara_id}/consegne")
 
@@ -1000,16 +1010,16 @@ async def test_inseritore_registra_una_revisione_separata(
     )
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema 1", "risposta": 42},
+        json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={"problema_id": problema.json()["id"], "risposta": 41},
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 41},
     )
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
-        json={"tipo": "modifica", "risposta": 42},
+        json={"tipo": "modifica", "risposta_consegnata": 42},
     )
 
     assert revisione.status_code == 201
@@ -1038,7 +1048,7 @@ async def test_inseritore_registra_una_revisione_separata(
     try:
         modifica_altrui = await inseritore_client.post(
             f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
-            json={"tipo": "modifica", "risposta": 42},
+            json={"tipo": "modifica", "risposta_consegnata": 42},
         )
         eliminazione = await inseritore_client.post(
             f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
@@ -1051,7 +1061,7 @@ async def test_inseritore_registra_una_revisione_separata(
     assert eliminazione.status_code == 403
 
     lettura = await client.get(f"/api/gare/{gara_id}/consegne")
-    assert lettura.json()[0]["risposta"] == 42
+    assert lettura.json()[0]["risposta_consegnata"] == 42
     assert lettura.json()[0]["corretta"] is True
 
     eliminazione_amministratore = await client.post(

@@ -15,7 +15,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
     consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
         id=1,
         problema_id=1,
-        risposta=41,
+        risposta_consegnata=41,
         corretta=False,
         sequenza=1,
         tempo_gara=datetime.timedelta(minutes=10),
@@ -24,14 +24,14 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
         mersenne_backend.dominio.consegna.RevisioneEvento(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
-            risposta=43,
+            risposta_consegnata=43,
             corretta=False,
             sequenza=3,
         ),
         mersenne_backend.dominio.consegna.RevisioneEvento(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
-            risposta=42,
+            risposta_consegnata=42,
             corretta=True,
             sequenza=2,
         ),
@@ -45,7 +45,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=1,
             problema_id=1,
-            risposta=43,
+            risposta_consegnata=43,
             corretta=False,
             sequenza=1,
             tempo_gara=datetime.timedelta(minutes=10),
@@ -58,7 +58,7 @@ def test_eliminazione_esclude_la_consegna() -> None:
     consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
         id=1,
         problema_id=1,
-        risposta=42,
+        risposta_consegnata=42,
         corretta=True,
         sequenza=1,
         tempo_gara=datetime.timedelta(minutes=10),
@@ -66,7 +66,7 @@ def test_eliminazione_esclude_la_consegna() -> None:
     revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.ELIMINAZIONE,
-        risposta=None,
+        risposta_consegnata=None,
         corretta=None,
         sequenza=2,
     )
@@ -84,7 +84,7 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
     consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
         id=1,
         problema_id=1,
-        risposta=41,
+        risposta_consegnata=41,
         corretta=False,
         sequenza=1,
         tempo_gara=datetime.timedelta(minutes=10),
@@ -92,7 +92,7 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
     revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
-        risposta=42,
+        risposta_consegnata=42,
         corretta=True,
         sequenza=2,
         tempo_gara=datetime.timedelta(minutes=5),
@@ -111,7 +111,7 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=1,
             problema_id=1,
-            risposta=41,
+            risposta_consegnata=41,
             corretta=False,
             sequenza=1,
             tempo_gara=datetime.timedelta(minutes=20),
@@ -119,7 +119,7 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=2,
             problema_id=1,
-            risposta=42,
+            risposta_consegnata=42,
             corretta=True,
             sequenza=2,
             tempo_gara=datetime.timedelta(minutes=10),

@@ -18,22 +18,22 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
     risultato = mersenne_backend.dominio.problema.proietta_parametri(
         mersenne_backend.dominio.problema.ParametriProblema(
             nome="Problema",
-            risposta=41,
-            punteggio=20,
+            risposta_corretta=41,
+            valore_iniziale=20,
         ),
         [
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=1,
                 nome=None,
-                risposta=42,
-                punteggio=None,
+                risposta_corretta=42,
+                valore_iniziale=None,
                 sequenza=2,
             ),
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=2,
                 nome="Nuovo problema",
-                risposta=None,
-                punteggio=25,
+                risposta_corretta=None,
+                valore_iniziale=25,
                 sequenza=3,
                 sostituisce_id=1,
             ),
@@ -42,8 +42,8 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
 
     assert risultato == mersenne_backend.dominio.problema.ParametriProblema(
         nome="Nuovo problema",
-        risposta=42,
-        punteggio=25,
+        risposta_corretta=42,
+        valore_iniziale=25,
     )
 
 
@@ -53,7 +53,7 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=1,
             problema_id=1,
-            risposta=42,
+            risposta_consegnata=42,
             corretta=False,
             sequenza=1,
             tempo_gara=datetime.timedelta(minutes=1),
@@ -61,7 +61,7 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=2,
             problema_id=1,
-            risposta=42,
+            risposta_consegnata=42,
             corretta=False,
             sequenza=3,
             tempo_gara=datetime.timedelta(minutes=3),
@@ -72,8 +72,8 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=1,
                 nome=None,
-                risposta=42,
-                punteggio=None,
+                risposta_corretta=42,
+                valore_iniziale=None,
                 sequenza=2,
             )
         ]
@@ -216,7 +216,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=1,
             problema_id=1,
-            risposta=10,
+            risposta_consegnata=10,
             corretta=False,
             sequenza=1,
             tempo_gara=datetime.timedelta(minutes=1),
@@ -225,7 +225,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=2,
             problema_id=2,
-            risposta=20,
+            risposta_consegnata=20,
             corretta=True,
             sequenza=2,
             tempo_gara=datetime.timedelta(minutes=2),
@@ -234,7 +234,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=3,
             problema_id=1,
-            risposta=11,
+            risposta_consegnata=11,
             corretta=True,
             sequenza=3,
             tempo_gara=datetime.timedelta(minutes=3),
@@ -256,7 +256,7 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=1,
             problema_id=1,
-            risposta=42,
+            risposta_consegnata=42,
             corretta=False,
             sequenza=1,
             tempo_gara=datetime.timedelta(minutes=1),
@@ -266,8 +266,8 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
     parametri = {
         1: mersenne_backend.dominio.problema.ParametriProblema(
             nome="Problema",
-            risposta=41,
-            punteggio=20,
+            risposta_corretta=41,
+            valore_iniziale=20,
         )
     }
     revisioni = {
@@ -275,8 +275,8 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=1,
                 nome=None,
-                risposta=42,
-                punteggio=None,
+                risposta_corretta=42,
+                valore_iniziale=None,
                 sequenza=2,
             )
         ]

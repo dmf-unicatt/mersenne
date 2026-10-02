@@ -102,7 +102,7 @@ esterne non necessarie.
   snapshot dal punto corretto e ricalcolare almeno tutte le dipendenze
   coinvolte, usando il replay completo quando l'impatto non è dimostrabile
   come locale. Lo stesso vale per modifiche retroattive ai parametri della
-  gara, come la risposta ufficiale di un problema: anche i parametri devono
+  gara, come `risposta_corretta` di un problema: anche i parametri devono
   essere storicizzati con versione e sequenza. Prima corrette, errori, blocchi,
   bonus, jolly e superbonus possono dipendere da eventi precedenti e da altre
   squadre.
@@ -111,7 +111,8 @@ esterne non necessarie.
   conservare il punto di sequenza, la versione dei parametri e il punto di
   invalidazione, non soltanto il risultato finale.
 - Le modifiche ai parametri che cambiano l'interpretazione degli eventi, come
-  i parametri di un problema (`nome`, `risposta` e `punteggio`), devono essere
+  i parametri di un problema (`nome`, `risposta_corretta` e
+  `valore_iniziale`), devono essere
   eventi storici separati assegnati nella sequenza globale della gara e
   autorizzati almeno dall'amministratore. Possono essere modifiche parziali,
   ma non devono sovrascrivere il valore storico senza versione: una revisione
@@ -168,7 +169,7 @@ esterne non necessarie.
 - L'endpoint dei contatori deve limitarsi a proiettare consegne effettive e
   passare il calcolo al dominio; non deve reimplementare la logica del replay.
 - Il valore statico di un problema può essere calcolato separatamente dai
-  contatori come punteggio iniziale più incremento per le risposte errate. La
+  contatori come `valore_iniziale` più incremento per le risposte errate. La
   crescita temporale e i blocchi devono restare passaggi successivi distinti.
   Non confondere però l'incremento con il parametro che ne limita l'applicazione:
   nel progetto storico il parametro `deriva_errate` stabilisce quali risposte errate fanno
@@ -231,13 +232,14 @@ esterne non necessarie.
 
 Il sistema deve poter rappresentare gare, problemi, squadre, partecipanti,
 scelta del jolly e consegne. Una consegna deve conservare l'istante registrato
-dal server, la risposta dichiarata, l'esito e i dati necessari a ricostruire il
-punteggio.
+dal server, `risposta_consegnata`, l'esito e i dati necessari a ricostruire il
+valore iniziale del problema.
 
 Il calcolo del punteggio deve essere deterministico e ricostruibile dalle
 consegne registrate. Deve tenere conto di: crescita temporale del valore,
 penalità per risposte errate, bonus per l'ordine delle risposte corrette,
-raddoppio del jolly, punteggio iniziale, superbonus e criteri di spareggio.
+raddoppio del jolly, valore iniziale del problema, superbonus e criteri di
+spareggio.
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 

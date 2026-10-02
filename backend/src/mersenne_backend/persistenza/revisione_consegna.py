@@ -41,7 +41,7 @@ class RevisioneConsegna(tortoise.models.Model):
         TipoRevisioneConsegna,
         max_length=20,
     )
-    risposta = tortoise.fields.IntField(null=True)
+    risposta_consegnata = tortoise.fields.IntField(null=True)
     corretta = tortoise.fields.BooleanField(null=True)
     sequenza = tortoise.fields.IntField()
     tempo_gara_secondi = tortoise.fields.IntField(null=True)

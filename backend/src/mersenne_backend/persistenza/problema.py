@@ -10,7 +10,7 @@ import tortoise.models
 
 
 class Problema(tortoise.models.Model):
-    """Problema con risposta ufficiale per una gara."""
+    """Problema con risposta corretta per una gara."""
 
     id = tortoise.fields.IntField(primary_key=True)
     gara = tortoise.fields.ForeignKeyField(
@@ -19,5 +19,5 @@ class Problema(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.CASCADE,
     )
     nome = tortoise.fields.CharField(max_length=200)
-    risposta = tortoise.fields.IntField()
-    punteggio = tortoise.fields.IntField(default=20)
+    risposta_corretta = tortoise.fields.IntField()
+    valore_iniziale = tortoise.fields.IntField(default=20)

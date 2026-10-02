@@ -20,8 +20,8 @@ class ParametriProblema:
     """Parametri effettivi di un problema a un punto della cronologia."""
 
     nome: str
-    risposta: int
-    punteggio: int
+    risposta_corretta: int
+    valore_iniziale: int
 
 
 @dataclasses.dataclass(frozen=True)
@@ -30,8 +30,8 @@ class RevisioneParametri:
 
     id: int
     nome: str | None
-    risposta: int | None
-    punteggio: int | None
+    risposta_corretta: int | None
+    valore_iniziale: int | None
     sequenza: int
     sostituisce_id: int | None = None
 
@@ -54,15 +54,15 @@ def proietta_parametri(
                         if revisione.nome is None
                         else revisione.nome
                     ),
-                    risposta=(
-                        precedente.risposta
-                        if revisione.risposta is None
-                        else revisione.risposta
+                    risposta_corretta=(
+                        precedente.risposta_corretta
+                        if revisione.risposta_corretta is None
+                        else revisione.risposta_corretta
                     ),
-                    punteggio=(
-                        precedente.punteggio
-                        if revisione.punteggio is None
-                        else revisione.punteggio
+                    valore_iniziale=(
+                        precedente.valore_iniziale
+                        if revisione.valore_iniziale is None
+                        else revisione.valore_iniziale
                     ),
                 )
         attive[revisione.id] = revisione
@@ -72,15 +72,15 @@ def proietta_parametri(
         risultato = dataclasses.replace(
             risultato,
             nome=risultato.nome if revisione.nome is None else revisione.nome,
-            risposta=(
-                risultato.risposta
-                if revisione.risposta is None
-                else revisione.risposta
+            risposta_corretta=(
+                risultato.risposta_corretta
+                if revisione.risposta_corretta is None
+                else revisione.risposta_corretta
             ),
-            punteggio=(
-                risultato.punteggio
-                if revisione.punteggio is None
-                else revisione.punteggio
+            valore_iniziale=(
+                risultato.valore_iniziale
+                if revisione.valore_iniziale is None
+                else revisione.valore_iniziale
             ),
         )
     return risultato
@@ -101,7 +101,9 @@ def ricalcola_correttezza(
         risultato.append(
             dataclasses.replace(
                 consegna,
-                corretta=consegna.risposta == parametri.risposta,
+                corretta=(
+                    consegna.risposta_consegnata == parametri.risposta_corretta
+                ),
             )
         )
     return risultato

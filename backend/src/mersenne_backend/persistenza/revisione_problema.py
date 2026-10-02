@@ -32,8 +32,8 @@ class RevisioneParametriProblema(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     nome = tortoise.fields.CharField(max_length=200, null=True)
-    risposta = tortoise.fields.IntField(null=True)
-    punteggio = tortoise.fields.IntField(null=True)
+    risposta_corretta = tortoise.fields.IntField(null=True)
+    valore_iniziale = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
     sostituisce = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneParametriProblema",
@@ -58,8 +58,8 @@ async def parametri_effettivi(
         revisioni_dominio.append(
             mersenne_backend.dominio.problema.RevisioneParametri(
                 nome=revisione.nome,
-                risposta=revisione.risposta,
-                punteggio=revisione.punteggio,
+                risposta_corretta=revisione.risposta_corretta,
+                valore_iniziale=revisione.valore_iniziale,
                 sequenza=revisione.sequenza,
                 id=revisione.id,
                 sostituisce_id=None if sostituita is None else sostituita.id,
@@ -68,8 +68,8 @@ async def parametri_effettivi(
     return mersenne_backend.dominio.problema.proietta_parametri(
         mersenne_backend.dominio.problema.ParametriProblema(
             nome=problema.nome,
-            risposta=problema.risposta,
-            punteggio=problema.punteggio,
+            risposta_corretta=problema.risposta_corretta,
+            valore_iniziale=problema.valore_iniziale,
         ),
         revisioni_dominio,
     )

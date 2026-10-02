@@ -29,7 +29,7 @@ class ConsegnaEvento:
 
     id: int
     problema_id: int
-    risposta: int
+    risposta_consegnata: int
     corretta: bool
     sequenza: int
     tempo_gara: datetime.timedelta
@@ -43,7 +43,7 @@ class RevisioneEvento:
 
     consegna_id: int
     tipo: TipoRevisioneConsegna
-    risposta: int | None
+    risposta_consegnata: int | None
     corretta: bool | None
     sequenza: int
     tempo_gara: datetime.timedelta | None = None
@@ -67,7 +67,9 @@ def proietta_consegne(
             risultato.append(
                 dataclasses.replace(
                     consegna,
-                    risposta=typing.cast("int", revisione.risposta),
+                    risposta_consegnata=typing.cast(
+                        "int", revisione.risposta_consegnata
+                    ),
                     corretta=typing.cast("bool", revisione.corretta),
                     tempo_gara=(
                         revisione.tempo_gara

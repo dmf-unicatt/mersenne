@@ -150,8 +150,8 @@ class ProblemaCreazione(pydantic.BaseModel):
     """Dati necessari per creare un problema."""
 
     nome: str = pydantic.Field(min_length=1, max_length=200)
-    risposta: int = pydantic.Field(ge=0, le=9999)
-    punteggio: int = pydantic.Field(default=20, ge=0)
+    risposta_corretta: int = pydantic.Field(ge=0, le=9999)
+    valore_iniziale: int = pydantic.Field(default=20, ge=0)
 
 
 class ProblemaRisposta(pydantic.BaseModel):
@@ -160,7 +160,7 @@ class ProblemaRisposta(pydantic.BaseModel):
     id: int
     gara_id: int
     nome: str
-    punteggio: int
+    valore_iniziale: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -173,8 +173,8 @@ class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
         min_length=1,
         max_length=200,
     )
-    risposta: int | None = pydantic.Field(default=None, ge=0, le=9999)
-    punteggio: int | None = pydantic.Field(default=None, ge=0)
+    risposta_corretta: int | None = pydantic.Field(default=None, ge=0, le=9999)
+    valore_iniziale: int | None = pydantic.Field(default=None, ge=0)
     sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
 
 
@@ -186,8 +186,8 @@ class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
     problema_id: int
     inseritore_id: int
     nome: str | None
-    risposta: int | None
-    punteggio: int | None
+    risposta_corretta: int | None
+    valore_iniziale: int | None
     sequenza: int
     sostituisce_id: int | None
     creata_il: typing.Any
@@ -218,7 +218,7 @@ class ConsegnaCreazione(pydantic.BaseModel):
     """Dati necessari per registrare una risposta."""
 
     problema_id: int = pydantic.Field(ge=1)
-    risposta: int = pydantic.Field(ge=0, le=9999)
+    risposta_consegnata: int = pydantic.Field(ge=0, le=9999)
 
 
 class ConsegnaRisposta(pydantic.BaseModel):
@@ -229,7 +229,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     squadra_id: int
     problema_id: int
     inseritore_id: int
-    risposta: int
+    risposta_consegnata: int
     corretta: bool
     sequenza: int
     consegnata_il: typing.Any
@@ -241,7 +241,9 @@ class RevisioneConsegnaCreazione(pydantic.BaseModel):
     """Dati necessari per registrare una revisione di una consegna."""
 
     tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
-    risposta: int | None = pydantic.Field(default=None, ge=0, le=9999)
+    risposta_consegnata: int | None = pydantic.Field(
+        default=None, ge=0, le=9999
+    )
     tempo_gara_secondi: int | None = pydantic.Field(default=None, ge=0)
 
 
@@ -253,7 +255,7 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     consegna_id: int
     inseritore_id: int
     tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
-    risposta: int | None
+    risposta_consegnata: int | None
     corretta: bool | None
     sequenza: int
     tempo_gara_secondi: int | None
@@ -499,7 +501,7 @@ async def riprendi_gara(
     response_model=list[ProblemaRisposta],
 )
 async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
-    """Elenca i problemi pubblici di una gara senza la risposta ufficiale."""
+    """Elenca i problemi pubblici di una gara senza la risposta corretta."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
@@ -516,7 +518,7 @@ async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
             ProblemaRisposta.model_validate(problema).model_copy(
                 update={
                     "nome": parametri.nome,
-                    "punteggio": parametri.punteggio,
+                    "valore_iniziale": parametri.valore_iniziale,
                 }
             )
         )
@@ -536,15 +538,15 @@ async def crea_problema(
         fastapi.Depends(amministratore_autenticato),
     ],
 ) -> ProblemaRisposta:
-    """Crea un problema con risposta ufficiale, solo per amministratori."""
+    """Crea un problema con risposta corretta, solo per amministratori."""
     del amministratore
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara_id=gara_id,
         nome=dati.nome,
-        risposta=dati.risposta,
-        punteggio=dati.punteggio,
+        risposta_corretta=dati.risposta_corretta,
+        valore_iniziale=dati.valore_iniziale,
     )
     return ProblemaRisposta.model_validate(problema)
 
@@ -605,8 +607,8 @@ async def revisiona_parametri_problema(
             problema_id=problema_id,
             inseritore_id=amministratore.id,
             nome=dati.nome,
-            risposta=dati.risposta,
-            punteggio=dati.punteggio,
+            risposta_corretta=dati.risposta_corretta,
+            valore_iniziale=dati.valore_iniziale,
             sostituisce_id=dati.sostituisce_id,
             sequenza=gara.ultima_sequenza_evento,
         )
@@ -817,8 +819,8 @@ async def crea_consegna(
             squadra_id=squadra_id,
             problema_id=problema.id,
             inseritore_id=utente.id,
-            risposta=dati.risposta,
-            corretta=dati.risposta == parametri.risposta,
+            risposta_consegnata=dati.risposta_consegnata,
+            corretta=dati.risposta_consegnata == parametri.risposta_corretta,
             sequenza=gara.ultima_sequenza_evento,
             tempo_gara_secondi=int(tempo_gara.total_seconds()),
             consegnata_il=consegnata_il,
@@ -852,7 +854,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=consegna.id,
             problema_id=consegna.problema.id,
-            risposta=consegna.risposta,
+            risposta_consegnata=consegna.risposta_consegnata,
             corretta=consegna.corretta,
             sequenza=consegna.sequenza,
             tempo_gara=datetime.timedelta(seconds=consegna.tempo_gara_secondi),
@@ -870,7 +872,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
                 tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
                     revisione.tipo.value
                 ),
-                risposta=revisione.risposta,
+                risposta_consegnata=revisione.risposta_consegnata,
                 corretta=revisione.corretta,
                 sequenza=revisione.sequenza,
                 tempo_gara=(
@@ -897,8 +899,8 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     parametri_iniziali = {
         problema.id: mersenne_backend.dominio.problema.ParametriProblema(
             nome=problema.nome,
-            risposta=problema.risposta,
-            punteggio=problema.punteggio,
+            risposta_corretta=problema.risposta_corretta,
+            valore_iniziale=problema.valore_iniziale,
         )
         for problema in problemi
     }
@@ -913,8 +915,8 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=revisione.id,
                 nome=revisione.nome,
-                risposta=revisione.risposta,
-                punteggio=revisione.punteggio,
+                risposta_corretta=revisione.risposta_corretta,
+                valore_iniziale=revisione.valore_iniziale,
                 sequenza=revisione.sequenza,
                 sostituisce_id=(
                     None
@@ -939,7 +941,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         risultato.append(
             ConsegnaRisposta.model_validate(consegna).model_copy(
                 update={
-                    "risposta": evento.risposta,
+                    "risposta_consegnata": evento.risposta_consegnata,
                     "corretta": evento.corretta,
                 }
             )
@@ -1070,15 +1072,18 @@ async def revisiona_consegna(
     if dati.tipo is (
         mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.MODIFICA
     ):
-        if dati.risposta is None:
+        if dati.risposta_consegnata is None:
             raise fastapi.HTTPException(
                 status_code=422,
                 detail="Una modifica deve contenere una risposta",
             )
         problema = await consegna.problema
-        corretta = dati.risposta == problema.risposta
+        corretta = dati.risposta_consegnata == problema.risposta_corretta
     else:
-        if dati.risposta is not None or dati.tempo_gara_secondi is not None:
+        if (
+            dati.risposta_consegnata is not None
+            or dati.tempo_gara_secondi is not None
+        ):
             raise fastapi.HTTPException(
                 status_code=422,
                 detail="Un'eliminazione non può contenere dati della consegna",
@@ -1104,7 +1109,7 @@ async def revisiona_consegna(
             consegna_id=consegna_id,
             inseritore_id=inseritore.id,
             tipo=dati.tipo,
-            risposta=dati.risposta,
+            risposta_consegnata=dati.risposta_consegnata,
             corretta=corretta,
             sequenza=gara.ultima_sequenza_evento,
             tempo_gara_secondi=dati.tempo_gara_secondi,
