@@ -65,7 +65,7 @@ def calcola_valore_statico_problema(
     )
     return (
         configurazione.punti_iniziali_problema
-        + configurazione.incremento_risposta_errata
+        + configurazione.incremento_punti_problema_per_risposta_errata
         * risposte_che_aumentano_valore
     )
 

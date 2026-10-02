@@ -121,7 +121,12 @@ class GaraCreazione(pydantic.BaseModel):
     incremento_punti_problema_per_minuto: int = pydantic.Field(default=1, ge=0)
     deriva: int | None = pydantic.Field(default=2, ge=1)
     deriva_errate: int | None = pydantic.Field(default=0, ge=0)
-    incremento_risposta_errata: int = pydantic.Field(default=2, ge=0)
+    incremento_punti_problema_per_risposta_errata: int = pydantic.Field(
+        default=2, ge=0
+    )
+    penalita_punti_squadra_per_risposta_errata: int = pydantic.Field(
+        default=10, ge=0
+    )
 
 
 class GaraRisposta(pydantic.BaseModel):
@@ -134,7 +139,8 @@ class GaraRisposta(pydantic.BaseModel):
     incremento_punti_problema_per_minuto: int
     deriva: int | None
     deriva_errate: int | None
-    incremento_risposta_errata: int
+    incremento_punti_problema_per_risposta_errata: int
+    penalita_punti_squadra_per_risposta_errata: int
     ultima_sequenza_evento: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -407,7 +413,12 @@ async def crea_gara(
         incremento_punti_problema_per_minuto=dati.incremento_punti_problema_per_minuto,
         deriva=dati.deriva,
         deriva_errate=dati.deriva_errate,
-        incremento_risposta_errata=dati.incremento_risposta_errata,
+        incremento_punti_problema_per_risposta_errata=(
+            dati.incremento_punti_problema_per_risposta_errata
+        ),
+        penalita_punti_squadra_per_risposta_errata=(
+            dati.penalita_punti_squadra_per_risposta_errata
+        ),
     )
     return GaraRisposta.model_validate(gara)
 
@@ -987,7 +998,9 @@ async def elenca_contatori_problema(
                 mersenne_backend.dominio.gara.ConfigurazioneGara(
                     deriva=gara.deriva,
                     deriva_errate=gara.deriva_errate,
-                    incremento_risposta_errata=gara.incremento_risposta_errata,
+                    incremento_punti_problema_per_risposta_errata=(
+                        gara.incremento_punti_problema_per_risposta_errata
+                    ),
                 ),
                 contatori,
             )

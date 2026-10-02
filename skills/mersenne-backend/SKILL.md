@@ -40,7 +40,10 @@ esterne non necessarie.
 - I parametri della gara devono poter essere modificati durante la gara in
   casi eccezionali, registrando in seguito la modifica quando sarà disponibile
   il modello degli eventi.
-- La creazione della gara può ricevere `incremento_risposta_errata`; ogni
+- La creazione della gara può ricevere
+  `incremento_punti_problema_per_risposta_errata`,
+  `penalita_punti_squadra_per_risposta_errata` e
+  `incremento_punti_problema_per_minuto`; ogni
   nuovo parametro esposto dall'API deve avere validazione non negativa e deve
   essere persistito prima di essere usato dal replay.
 - Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
@@ -185,9 +188,14 @@ esterne non necessarie.
   deriva temporale. La loro presenza non autorizza ancora il
   calcolo a usarla: prima bisogna definire e testare esattamente quali errori
   aumentano il valore e quali applicano soltanto la penalità.
-- I parametri `deriva` e `deriva_errate` sono persistiti e restituiti dall'API,
-  ma finché l'algoritmo non sarà completato non devono essere interpretati dal
-  calcolo del punteggio.
+- I parametri `deriva`, `deriva_errate`,
+  `incremento_punti_problema_per_risposta_errata`,
+  `penalita_punti_squadra_per_risposta_errata` e
+  `incremento_punti_problema_per_minuto` sono persistiti e
+  restituiti dall'API.
+  Il dominio espone già il calcolo puro della crescita temporale, ma finché
+  il replay completo non sarà terminato questi parametri non devono essere
+  interpretati dagli endpoint come se la classifica fosse già migrata.
 - L'API deve accettare `None` per entrambe le derive e rifiutare `deriva` nulla
   o negativa e `deriva_errate` negativa.
 - La soglia di `deriva_errate` deve essere applicata soltanto agli eventi

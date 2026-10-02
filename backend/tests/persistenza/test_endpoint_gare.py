@@ -158,7 +158,8 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
     assert gara["durata_secondi"] == 7200
     assert gara["deriva"] == 2
     assert gara["deriva_errate"] == 0
-    assert gara["incremento_risposta_errata"] == 2
+    assert gara["incremento_punti_problema_per_risposta_errata"] == 2
+    assert gara["penalita_punti_squadra_per_risposta_errata"] == 10
 
     elenco = await client.get("/api/gare")
 
@@ -756,9 +757,12 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
     modello_gara.deriva_errate = 1
-    modello_gara.incremento_risposta_errata = 5
+    modello_gara.incremento_punti_problema_per_risposta_errata = 5
     await modello_gara.save(
-        update_fields=["deriva_errate", "incremento_risposta_errata"]
+        update_fields=[
+            "deriva_errate",
+            "incremento_punti_problema_per_risposta_errata",
+        ]
     )
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
@@ -781,17 +785,22 @@ async def test_contatori_usano_incremento_persistito_della_gara(
 
 
 @pytest.mark.anyio
-async def test_creazione_gara_accetta_incremento_risposta_errata(
+async def test_creazione_gara_accetta_incremento_e_penalita_per_risposta_errata(
     client: httpx.AsyncClient,
 ) -> None:
-    """La creazione espone l'incremento iniziale della gara."""
+    """La creazione espone incremento e penalità per risposta errata."""
     risposta = await client.post(
         "/api/gare",
-        json={"nome": "Gara configurata", "incremento_risposta_errata": 5},
+        json={
+            "nome": "Gara configurata",
+            "incremento_punti_problema_per_risposta_errata": 5,
+            "penalita_punti_squadra_per_risposta_errata": 10,
+        },
     )
 
     assert risposta.status_code == 201
-    assert risposta.json()["incremento_risposta_errata"] == 5
+    assert risposta.json()["incremento_punti_problema_per_risposta_errata"] == 5
+    assert risposta.json()["penalita_punti_squadra_per_risposta_errata"] == 10
 
 
 @pytest.mark.anyio
@@ -820,7 +829,10 @@ async def test_creazione_gara_rifiuta_incremento_negativo(
     """Un incremento negativo non è una configurazione valida."""
     risposta = await client.post(
         "/api/gare",
-        json={"nome": "Gara non valida", "incremento_risposta_errata": -1},
+        json={
+            "nome": "Gara non valida",
+            "incremento_punti_problema_per_risposta_errata": -1,
+        },
     )
 
     assert risposta.status_code == 422

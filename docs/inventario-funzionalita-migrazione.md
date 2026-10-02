@@ -31,7 +31,7 @@ non come funzionalità autonome.
 | Area | Funzionalità Turing individuate | Migrata | Parziale | Non migrata |
 |---|---:|---:|---:|---:|
 | Gestione gare e parametri | 13 | 0 | 3 | 10 |
-| Modelli e calcolo del punteggio | 14 | 0 | 0 | 14 |
+| Modelli e calcolo del punteggio | 14 | 0 | 1 | 13 |
 | Squadre, soluzioni e consegne | 10 | 0 | 0 | 10 |
 | Eventi, correzioni e audit | 20 | 0 | 0 | 20 |
 | Classifiche e visualizzazioni | 10 | 0 | 0 | 10 |
@@ -59,7 +59,7 @@ ancora migrata.
 |---|---|---|
 | Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in Mersenne |
 | Lettura delle impostazioni da ambiente e `.env` | `backend/src/mersenne_backend/config/impostazioni.py`, funzione privata `_determina_env_file` e classe `Impostazioni` | Parziale: Turing usa una configurazione equivalente in `Turing/settings.py`, ma i campi e il caricamento non sono ancora stati confrontati uno a uno |
-| Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `ConfigurazioneGara`; `backend/main.py`, schema `GaraCreazione` | Parziale: `incremento_risposta_errata` è validato, persistito e usato nel valore statico, ma la configurazione completa non è ancora collegata a tutti gli endpoint |
+| Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `ConfigurazioneGara`; `backend/main.py`, schema `GaraCreazione` | Parziale: l'incremento del valore del problema e la penalità della squadra sono distinti, validati e persistiti, ma la configurazione completa non è ancora collegata a tutti gli endpoint |
 | Elenco delle gare | `backend/main.py`, funzione `elenca_gare`, endpoint `GET /api/gare` | Parzialmente migrata: manca la gestione completa del modello Django `Gara` | `GET /api/gare` |
 | Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti solo nome, durata e finestra di crescita | `POST /api/gare` |
 | Persistenza asincrona SQLite/PostgreSQL delle gare | `persistenza.database`, configurazione Tortoise e variabili `POSTGRES_*`; SQLite in memoria è usato direttamente dai test e Compose configura PostgreSQL | Parziale: schema minimo senza tutti i campi della gara Django | Nessun endpoint aggiuntivo |
@@ -89,7 +89,7 @@ autorizzazioni, calcolo del punteggio né endpoint completi.
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
 | Creazione completa di una gara | `engine.views.CreaGaraView`, `engine.forms.CreaGaraForm`, modello `engine.models.Gara` | Parziale: esiste solo la creazione minima di nome e parametri temporali | `POST /api/gare` |
-| Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Non migrata | Nessuno |
+| Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Parziale: Mersenne espone e persiste `incremento_punti_problema_per_minuto`, `incremento_punti_problema_per_risposta_errata` e `penalita_punti_squadra_per_risposta_errata`, ma non consente ancora la modifica amministrativa dei parametri durante la gara | Nessuno |
 | Nome e identificazione della gara | `Gara.nome`, `Gara.__str__`, URL `gara/<int:pk>` | Non migrata | Nessuno |
 | Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Non migrata | Nessuno |
 | Durata della gara | `Gara.durata`, `Gara.get_ora_fine`, `Gara.get_ora_blocco` | Non migrata | Nessuno |
@@ -116,8 +116,8 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 | Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Non migrata | Nessuno |
 | Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Non migrata | Nessuno |
 | Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Non migrata | Nessuno |
-| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Non migrata | Nessuno |
-| Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Non migrata | In Mersenne sarà regolata da `deriva_errate`; nessuno |
+| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Parziale: `dominio.punteggio.calcola_incremento_temporale_problema` implementa e testa la crescita per minuti e i due limiti temporali; il replay e l'endpoint della classifica non la usano ancora | Nessuno |
+| Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Parziale: il dominio distingue il decremento dei punti dalla soglia `deriva_errate`, ma il replay completo delle penalità non è ancora migrato | Nessuno |
 | Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Non migrata | In Mersenne sarà regolato da `deriva`; nessuno |
 | Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Non migrata | Nessuno |
 | Superbonus per soluzione completa | `Gara.super_mega_bonus`, proprietà `super_mega_bonus_array`, classifica | Non migrata | Nessuno |

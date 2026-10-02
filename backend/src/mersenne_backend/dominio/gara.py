@@ -18,8 +18,8 @@ class ConfigurazioneGara:
     punti_iniziali_problema: int = 20
     deriva: int | None = 2
     deriva_errate: int | None = 0
-    incremento_risposta_errata: int = 2
-    penalita_risposta_errata: int = 10
+    incremento_punti_problema_per_risposta_errata: int = 2
+    penalita_punti_squadra_per_risposta_errata: int = 10
     moltiplicatore_jolly: int = 2
 
     def __post_init__(self) -> None:
@@ -29,8 +29,8 @@ class ConfigurazioneGara:
             self.secondi_crescita,
             self.incremento_punti_problema_per_minuto,
             self.punti_iniziali_problema,
-            self.incremento_risposta_errata,
-            self.penalita_risposta_errata,
+            self.incremento_punti_problema_per_risposta_errata,
+            self.penalita_punti_squadra_per_risposta_errata,
         )
         if any(valore < 0 for valore in campi_non_negativi):
             raise ValueError("I punteggi e i tempi non possono essere negativi")

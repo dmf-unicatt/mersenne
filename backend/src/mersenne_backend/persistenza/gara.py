@@ -26,7 +26,12 @@ class Gara(tortoise.models.Model):
     incremento_punti_problema_per_minuto = tortoise.fields.IntField(default=1)
     deriva = tortoise.fields.IntField(default=2, null=True)
     deriva_errate = tortoise.fields.IntField(default=0, null=True)
-    incremento_risposta_errata = tortoise.fields.IntField(default=2)
+    incremento_punti_problema_per_risposta_errata = tortoise.fields.IntField(
+        default=2
+    )
+    penalita_punti_squadra_per_risposta_errata = tortoise.fields.IntField(
+        default=10
+    )
     iniziata_il = tortoise.fields.DatetimeField(null=True)
     sospensioni = tortoise.fields.JSONField(default=list)
     ultima_sequenza_evento = tortoise.fields.IntField(default=0)
