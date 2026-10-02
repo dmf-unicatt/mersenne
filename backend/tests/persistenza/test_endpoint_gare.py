@@ -410,6 +410,7 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         "/api/gare", json={"nome": "Gara con consegne"}
     )
     gara_id = creazione_gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -466,6 +467,7 @@ async def test_contatori_problema_leggibili_dall_api(
     """Espone i contatori aggregati e distinti per squadra."""
     gara = await client.post("/api/gare", json={"nome": "Gara contatori"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadre = []
     for numero in (1, 2):
         squadra = await client.post(
@@ -555,6 +557,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
     """Una risposta ufficiale modificata ricalcola i contatori storici."""
     gara = await client.post("/api/gare", json={"nome": "Gara ricalcolo"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -596,6 +599,7 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
     """Una consegna eliminata non contribuisce più ai contatori."""
     gara = await client.post("/api/gare", json={"nome": "Gara eliminazione"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -629,6 +633,7 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori(
     """Una risposta corretta ospite non modifica i contatori della gara."""
     gara = await client.post("/api/gare", json={"nome": "Gara ospite"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra ospite", "ospite": True},
@@ -659,6 +664,7 @@ async def test_contatori_contano_le_risposte_errate_successive(
     """Le risposte errate successive alla prima corretta sono conteggiate."""
     gara = await client.post("/api/gare", json={"nome": "Gara successive"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -741,6 +747,7 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     """Il valore statico usa l'incremento memorizzato nella gara."""
     gara = await client.post("/api/gare", json={"nome": "Gara incremento"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
     modello_gara.deriva_errate = 1
     modello_gara.incremento_risposta_errata = 5
@@ -839,6 +846,7 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
     """Una revisione retroattiva aggiorna l'esito storico della consegna."""
     gara = await client.post("/api/gare", json={"nome": "Gara retroattiva"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -872,6 +880,7 @@ async def test_consegne_ricevono_una_sequenza_globale_per_gara(
     """Assegna sequenze consecutive alle consegne della stessa gara."""
     gara = await client.post("/api/gare", json={"nome": "Gara ordinata"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra_uno = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -908,6 +917,7 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
     """Richieste concorrenti ricevono sequenze diverse e consecutive."""
     gara = await client.post("/api/gare", json={"nome": "Gara concorrente"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -938,6 +948,7 @@ async def test_lettura_consegne_usa_la_sequenza_della_gara(
     """La lettura pubblica restituisce le consegne in ordine autorevole."""
     gara = await client.post("/api/gare", json={"nome": "Gara leggibile"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -964,6 +975,7 @@ async def test_inseritore_registra_una_revisione_separata(
     """Una revisione non modifica la consegna originaria."""
     gara = await client.post("/api/gare", json={"nome": "Gara revisionata"})
     gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
