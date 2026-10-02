@@ -51,6 +51,10 @@ esterne non necessarie.
   `incremento_punti_problema_per_minuto`; ogni
   nuovo parametro esposto dall'API deve avere validazione non negativa e deve
   essere persistito prima di essere usato dal replay.
+- Distinguere sempre l'incremento dei punti del problema dovuto alle risposte
+  errate (`incremento_punti_problema_per_risposta_errata`) dalla penalità dei
+  punti della squadra (`penalita_punti_squadra_per_risposta_errata`). Non usare
+  un nome generico per confondere queste due operazioni.
 - Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
   nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
   confronto con Turing.
@@ -169,6 +173,9 @@ esterne non necessarie.
   per squadra, non da un secondo algoritmo parallelo.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
+- `deriva_errate` considera soltanto le risposte errate precedenti alla prima
+  risposta corretta di ciascuna squadra; le risposte successive possono ancora
+  comportare una penalità, ma non aumentano il valore del problema.
 - Per ogni squadra il risultato deve conservare anche la sequenza della prima
   risposta corretta (`sequenza_prima_risposta_corretta`), necessaria ai
   successivi bonus legati all'ordine.

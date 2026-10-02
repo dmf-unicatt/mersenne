@@ -506,8 +506,8 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.status_code == 200
     assert contatori.json()["risposte_corrette"] == 2
     assert contatori.json()["risposte_errate"] == 1
-    assert contatori.json()["valore_statico"] == 20
-    assert contatori.json()["valore_temporale"] == 20
+    assert contatori.json()["incremento_punti_per_risposte_errate"] == 0
+    assert contatori.json()["crescita_punti_problema_per_tempo"] == 0
     assert contatori.json()["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
@@ -796,7 +796,33 @@ async def test_contatori_usano_incremento_persistito_della_gara(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
     )
 
-    assert contatori.json()["valore_statico"] == 35
+    assert contatori.json()["incremento_punti_per_risposte_errate"] == 5
+
+
+@pytest.mark.anyio
+async def test_contatori_calcolano_la_crescita_temporale(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il valore temporale cresce con i minuti effettivi di gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara temporale"})
+    gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    modello_gara.iniziata_il = datetime.datetime.now(
+        datetime.UTC
+    ) - datetime.timedelta(minutes=2)
+    await modello_gara.save(update_fields=["iniziata_il"])
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema temporale", "risposta_corretta": 42},
+    )
+
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+    )
+
+    assert contatori.json()["incremento_punti_per_risposte_errate"] == 0
+    assert contatori.json()["crescita_punti_per_tempo"] == 2
 
 
 @pytest.mark.anyio

@@ -279,8 +279,8 @@ class ContatoriProblemaRisposta(pydantic.BaseModel):
     problema_id: int
     risposte_corrette: int
     risposte_errate: int
-    valore_statico: int
-    valore_temporale: int
+    incremento_punti_per_risposte_errate: int
+    crescita_punti_per_tempo: int
     per_squadra: dict[int, ContatoriSquadraRisposta]
 
 
@@ -1028,8 +1028,9 @@ async def elenca_contatori_problema(
             tempo_gara,
         )
     )
-    valore_statico = (
-        mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
+    modulo_punteggio = mersenne_backend.dominio.punteggio
+    incremento_punti_per_risposte_errate = (
+        modulo_punteggio.calcola_incremento_punti_per_risposte_errate(
             mersenne_backend.dominio.gara.ConfigurazioneGara(
                 deriva=gara.deriva,
                 deriva_errate=gara.deriva_errate,
@@ -1038,15 +1039,14 @@ async def elenca_contatori_problema(
                 ),
             ),
             contatori,
-            problema.valore_iniziale,
         )
     )
     return ContatoriProblemaRisposta(
         problema_id=problema_id,
         risposte_corrette=contatori.risposte_corrette,
         risposte_errate=contatori.risposte_errate,
-        valore_statico=valore_statico,
-        valore_temporale=valore_statico + incremento_temporale,
+        incremento_punti_per_risposte_errate=incremento_punti_per_risposte_errate,
+        crescita_punti_per_tempo=incremento_temporale,
         per_squadra={
             squadra_id: ContatoriSquadraRisposta.model_validate(
                 contatori.__dict__

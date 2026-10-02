@@ -34,6 +34,7 @@ class ContatoriProblema:
 
     risposte_corrette: int = 0
     risposte_errate: int = 0
+    risposte_errate_prima_della_prima_risposta_corretta: int = 0
     sequenza_prima_risposta_corretta: int | None = None
 
 
@@ -61,13 +62,30 @@ def calcola_valore_statico_problema(
     """Calcola il valore senza tempo, crescita o blocchi."""
     risposte_che_aumentano_valore = (
         calcola_numero_risposte_errate_che_aumentano_valore_problema(
-            contatori.risposte_errate,
+            contatori.risposte_errate_prima_della_prima_risposta_corretta,
             configurazione.deriva_errate,
         )
     )
     return (
         valore_iniziale
         + configurazione.incremento_punti_problema_per_risposta_errata
+        * risposte_che_aumentano_valore
+    )
+
+
+def calcola_incremento_punti_per_risposte_errate(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    contatori: ContatoriProblema,
+) -> int:
+    """Calcola soltanto l'incremento dovuto alle risposte errate."""
+    risposte_che_aumentano_valore = (
+        calcola_numero_risposte_errate_che_aumentano_valore_problema(
+            contatori.risposte_errate_prima_della_prima_risposta_corretta,
+            configurazione.deriva_errate,
+        )
+    )
+    return (
+        configurazione.incremento_punti_problema_per_risposta_errata
         * risposte_che_aumentano_valore
     )
 
@@ -118,6 +136,10 @@ def calcola_contatori_problema(
         risposte_errate=sum(
             contatori.risposte_errate for contatori in per_squadra.values()
         ),
+        risposte_errate_prima_della_prima_risposta_corretta=sum(
+            contatori.risposte_errate_prima_della_prima_risposta_corretta
+            for contatori in per_squadra.values()
+        ),
     )
 
 
@@ -144,6 +166,10 @@ def calcola_contatori_per_squadra(
             risultati[evento.squadra_id] = dataclasses.replace(
                 contatori,
                 risposte_errate=contatori.risposte_errate + 1,
+                risposte_errate_prima_della_prima_risposta_corretta=(
+                    contatori.risposte_errate_prima_della_prima_risposta_corretta
+                    + (0 if contatori.risposte_corrette else 1)
+                ),
             )
     return risultati
 

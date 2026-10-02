@@ -133,6 +133,7 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
         risposte_errate=4,
+        risposte_errate_prima_della_prima_risposta_corretta=2,
     )
     assert mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(
         eventi
@@ -140,11 +141,13 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
         1: mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_corrette=1,
             risposte_errate=2,
+            risposte_errate_prima_della_prima_risposta_corretta=0,
             sequenza_prima_risposta_corretta=3,
         ),
         2: mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_corrette=0,
             risposte_errate=2,
+            risposte_errate_prima_della_prima_risposta_corretta=2,
         ),
     }
 
@@ -158,6 +161,7 @@ def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
         ),
         mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_errate=3,
+            risposte_errate_prima_della_prima_risposta_corretta=3,
         ),
         20,
     )
@@ -275,6 +279,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
         risposte_errate=1,
+        risposte_errate_prima_della_prima_risposta_corretta=1,
     )
 
 

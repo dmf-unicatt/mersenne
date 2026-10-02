@@ -117,7 +117,7 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 | Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Non migrata | Nessuno |
 | Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Non migrata | Nessuno |
 | Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Parziale: in Mersenne è `Problema.valore_iniziale`, è persistito per ogni problema ed è usato nel valore statico dei contatori; mancano ancora il valore temporale completo e la classifica | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
-| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Parziale: `dominio.punteggio.calcola_incremento_temporale_problema` implementa e testa la crescita per minuti e i due limiti temporali; l'endpoint dei contatori espone `valore_temporale`, ma il replay completo e la classifica non la usano ancora | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
+| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Parziale: `dominio.punteggio.calcola_incremento_temporale_problema` implementa e testa la crescita per minuti e i due limiti temporali; l'endpoint dei contatori espone separatamente `crescita_punti_per_tempo` e `incremento_punti_per_risposte_errate`, mentre il replay completo e la classifica non li usano ancora | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Parziale: il dominio distingue il decremento dei punti dalla soglia `deriva_errate`, ma il replay completo delle penalità non è ancora migrato | Nessuno |
 | Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Non migrata | In Mersenne sarà regolato da `deriva`; nessuno |
 | Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Non migrata | Nessuno |
@@ -321,9 +321,10 @@ approssimazione: sommare l'incremento a tutti gli errori non implementa ancora
 la semantica completa di `deriva_errate`, della deriva e del blocco temporale.
 I test storici mostrano inoltre che la soglia di `deriva_errate` considera solo
 gli eventi delle squadre ufficiali: le squadre ospiti possono ricevere la
-penalità, ma non fanno avanzare la soglia. Una volta raggiunta la soglia, gli
-errori successivi continuano a essere penalizzati senza aumentare il valore
-del problema.
+penalità, ma non fanno avanzare la soglia. Per ogni squadra si considerano
+soltanto gli errori precedenti alla prima risposta corretta. Gli errori
+successivi continuano a essere penalizzati senza aumentare il valore del
+problema.
 | Punteggio totale della squadra | `Squadra.punteggio` | Non migrata | Il backend deve definire se calcolare al volo, materializzare o ricostruire da eventi; la scelta deve restare deterministica |
 | Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Non migrata | Devono essere backend rule-of-record: punteggio totale, jolly, vettore dei punteggi per problema e ID di spareggio |
 | Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Non migrata | L'ordinamento deve essere identico su SQLite e PostgreSQL e non dipendere dall'ordine casuale delle query |
