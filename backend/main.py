@@ -231,6 +231,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     inseritore_id: int
     risposta_consegnata: int
     corretta: bool
+    tempo_gara: datetime.timedelta
     sequenza: int
     consegnata_il: typing.Any
 
@@ -825,7 +826,13 @@ async def crea_consegna(
             tempo_gara_secondi=int(tempo_gara.total_seconds()),
             consegnata_il=consegnata_il,
         )
-    return ConsegnaRisposta.model_validate(consegna)
+    return ConsegnaRisposta.model_validate(consegna).model_copy(
+        update={
+            "tempo_gara": datetime.timedelta(
+                seconds=consegna.tempo_gara_secondi
+            )
+        }
+    )
 
 
 @app.get(
@@ -943,6 +950,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
                 update={
                     "risposta_consegnata": evento.risposta_consegnata,
                     "corretta": evento.corretta,
+                    "tempo_gara": evento.tempo_gara,
                 }
             )
         )
@@ -980,6 +988,7 @@ async def elenca_contatori_problema(
             squadra_id=consegna.squadra_id,
             corretta=consegna.corretta,
             ospite=ospiti[consegna.squadra_id],
+            tempo_gara=consegna.tempo_gara,
             sequenza=consegna.sequenza,
         )
         for consegna in consegne

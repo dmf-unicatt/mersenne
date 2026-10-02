@@ -50,10 +50,11 @@ semplicemente che l'implementazione tecnica è nuova o che usa FastAPI invece
 di Django.
 
 Nel dominio Mersenne è già presente un primo replay ordinato dei contatori di
-un problema (`backend/src/mersenne_backend/dominio/punteggio.py`): conta le
-conta la prima risposta corretta e tutte le risposte errate di ciascuna
-squadra, escludendo le squadre ospiti. La classifica completa, tuttavia, non è
-ancora migrata.
+un problema (`backend/src/mersenne_backend/dominio/punteggio.py`): conta la
+prima risposta corretta e tutte le risposte errate di ciascuna squadra,
+escludendo le squadre ospiti. L'ordine autorevole usa il `tempo_gara`, con la
+`sequenza` come spareggio a parità di tempo. La classifica completa, tuttavia,
+non è ancora migrata.
 
 | Funzionalità | Implementazione | Stato |
 |---|---|---|

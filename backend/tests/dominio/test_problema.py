@@ -88,23 +88,43 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
     assert [consegna.corretta for consegna in risultato] == [True, True]
 
 
-def test_contatori_problema_rispettano_la_sequenza() -> None:
-    """Gli eventi fuori ordine vengono riprodotti nella sequenza registrata."""
+def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
+    """Il tempo di gara prevale sulla sequenza registrata."""
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, corretta=True, ospite=False, sequenza=3
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=1),
+            sequenza=3,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, corretta=False, ospite=False, sequenza=1
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=2),
+            sequenza=1,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=2, corretta=False, ospite=False, sequenza=2
+            squadra_id=2,
+            corretta=False,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=2),
+            sequenza=2,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=2, corretta=False, ospite=False, sequenza=4
+            squadra_id=2,
+            corretta=False,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=4),
+            sequenza=4,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, corretta=False, ospite=False, sequenza=5
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=5),
+            sequenza=5,
         ),
     ]
 
@@ -195,10 +215,18 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, corretta=False, ospite=True, sequenza=1
+            squadra_id=1,
+            corretta=False,
+            ospite=True,
+            tempo_gara=datetime.timedelta(minutes=1),
+            sequenza=1,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=1, corretta=True, ospite=False, sequenza=2
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=2),
+            sequenza=2,
         ),
     ]
 

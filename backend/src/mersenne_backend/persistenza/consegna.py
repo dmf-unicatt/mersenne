@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: MIT
 """Modello persistente delle consegne di una risposta."""
 
+import datetime
+
 import tortoise.fields
 import tortoise.models
 
@@ -38,3 +40,8 @@ class Consegna(tortoise.models.Model):
     sequenza = tortoise.fields.IntField()
     tempo_gara_secondi = tortoise.fields.IntField()
     consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+
+    @property
+    def tempo_gara(self) -> datetime.timedelta:
+        """Restituisce il tempo di gara memorizzato in secondi."""
+        return datetime.timedelta(seconds=self.tempo_gara_secondi)

@@ -24,6 +24,7 @@ class EventoRispostaProblema:
     squadra_id: int
     corretta: bool
     ospite: bool
+    tempo_gara: datetime.timedelta
     sequenza: int
 
 
@@ -125,7 +126,9 @@ def calcola_contatori_per_squadra(
 ) -> dict[int, ContatoriProblema]:
     """Calcola i contatori indipendenti di ogni squadra non ospite."""
     risultati: dict[int, ContatoriProblema] = {}
-    for evento in sorted(eventi, key=lambda evento: evento.sequenza):
+    for evento in sorted(
+        eventi, key=lambda evento: (evento.tempo_gara, evento.sequenza)
+    ):
         if evento.ospite:
             continue
         contatori = risultati.setdefault(evento.squadra_id, ContatoriProblema())
@@ -155,6 +158,7 @@ def calcola_contatori_da_consegne(
             squadra_id=consegna.squadra_id,
             corretta=consegna.corretta,
             ospite=consegna.ospite,
+            tempo_gara=consegna.tempo_gara,
             sequenza=consegna.sequenza,
         )
         for consegna in consegne
