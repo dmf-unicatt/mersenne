@@ -507,6 +507,7 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["risposte_corrette"] == 2
     assert contatori.json()["risposte_errate"] == 1
     assert contatori.json()["valore_statico"] == 20
+    assert contatori.json()["valore_temporale"] == 20
     assert contatori.json()["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,

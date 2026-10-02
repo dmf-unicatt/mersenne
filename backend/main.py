@@ -280,6 +280,7 @@ class ContatoriProblemaRisposta(pydantic.BaseModel):
     risposte_corrette: int
     risposte_errate: int
     valore_statico: int
+    valore_temporale: int
     per_squadra: dict[int, ContatoriSquadraRisposta]
 
 
@@ -1004,23 +1005,48 @@ async def elenca_contatori_problema(
     per_squadra = (
         mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(eventi)
     )
+    calcola_incremento_temporale = (
+        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
+    )
+    tempo_gara = gara.tempo_di_gara(datetime.datetime.now(datetime.UTC))
+    incremento_temporale = (
+        0
+        if tempo_gara is None
+        else calcola_incremento_temporale(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                durata_secondi=gara.durata_secondi,
+                secondi_crescita=gara.secondi_crescita,
+                incremento_punti_problema_per_minuto=(
+                    gara.incremento_punti_problema_per_minuto
+                ),
+                deriva=gara.deriva,
+                deriva_errate=gara.deriva_errate,
+                incremento_punti_problema_per_risposta_errata=(
+                    gara.incremento_punti_problema_per_risposta_errata
+                ),
+            ),
+            tempo_gara,
+        )
+    )
+    valore_statico = (
+        mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                deriva=gara.deriva,
+                deriva_errate=gara.deriva_errate,
+                incremento_punti_problema_per_risposta_errata=(
+                    gara.incremento_punti_problema_per_risposta_errata
+                ),
+            ),
+            contatori,
+            problema.valore_iniziale,
+        )
+    )
     return ContatoriProblemaRisposta(
         problema_id=problema_id,
         risposte_corrette=contatori.risposte_corrette,
         risposte_errate=contatori.risposte_errate,
-        valore_statico=(
-            mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
-                mersenne_backend.dominio.gara.ConfigurazioneGara(
-                    deriva=gara.deriva,
-                    deriva_errate=gara.deriva_errate,
-                    incremento_punti_problema_per_risposta_errata=(
-                        gara.incremento_punti_problema_per_risposta_errata
-                    ),
-                ),
-                contatori,
-                problema.valore_iniziale,
-            )
-        ),
+        valore_statico=valore_statico,
+        valore_temporale=valore_statico + incremento_temporale,
         per_squadra={
             squadra_id: ContatoriSquadraRisposta.model_validate(
                 contatori.__dict__
