@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import typing
 from typing import TYPE_CHECKING
 
@@ -66,6 +67,35 @@ def calcola_valore_statico_problema(
         configurazione.punti_iniziali_problema
         + configurazione.incremento_risposta_errata
         * risposte_che_aumentano_valore
+    )
+
+
+def calcola_incremento_temporale_problema(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    tempo_gara: datetime.timedelta,
+    tempo_blocco: datetime.timedelta | None = None,
+) -> int:
+    """Calcola la crescita del valore in funzione del tempo di gara.
+
+    La crescita è di un punto per minuto intero trascorso dall'inizio. Si
+    arresta alla soglia temporale della gara o, se presente, al momento in cui
+    la deriva ha raggiunto la soglia di risposte corrette.
+    """
+    if tempo_gara < datetime.timedelta():
+        raise ValueError("Il tempo di gara non può essere negativo")
+    limite = datetime.timedelta(
+        seconds=(
+            configurazione.durata_secondi - configurazione.secondi_crescita
+        )
+    )
+    if tempo_blocco is not None:
+        if tempo_blocco < datetime.timedelta():
+            raise ValueError("Il tempo di blocco non può essere negativo")
+        limite = min(limite, tempo_blocco)
+    tempo_crescita = min(tempo_gara, limite)
+    return (
+        int(tempo_crescita.total_seconds() // 60)
+        * configurazione.incremento_punti_problema_per_minuto
     )
 
 

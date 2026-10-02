@@ -118,6 +118,7 @@ class GaraCreazione(pydantic.BaseModel):
     """Dati necessari per creare una gara."""
 
     nome: str = pydantic.Field(min_length=1, max_length=200)
+    incremento_punti_problema_per_minuto: int = pydantic.Field(default=1, ge=0)
     deriva: int | None = pydantic.Field(default=2, ge=1)
     deriva_errate: int | None = pydantic.Field(default=0, ge=0)
     incremento_risposta_errata: int = pydantic.Field(default=2, ge=0)
@@ -130,6 +131,7 @@ class GaraRisposta(pydantic.BaseModel):
     nome: str
     durata_secondi: int
     secondi_crescita: int
+    incremento_punti_problema_per_minuto: int
     deriva: int | None
     deriva_errate: int | None
     incremento_risposta_errata: int
@@ -402,6 +404,7 @@ async def crea_gara(
     del utente
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome=dati.nome,
+        incremento_punti_problema_per_minuto=dati.incremento_punti_problema_per_minuto,
         deriva=dati.deriva,
         deriva_errate=dati.deriva_errate,
         incremento_risposta_errata=dati.incremento_risposta_errata,
