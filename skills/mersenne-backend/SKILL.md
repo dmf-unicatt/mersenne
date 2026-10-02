@@ -21,6 +21,11 @@ esterne non necessarie.
   frase del tipo: "Questo commit è stato realizzato con l'assistenza del
   modello GPT-5.6 Luna.". Sostituire modello, versione e variante con quelli
   effettivamente utilizzati.
+- Codice, test, documentazione e skill che appartengono alla stessa modifica
+  devono essere inclusi nello stesso commit. Non creare commit separati per
+  correggere la documentazione di una modifica appena implementata; se la
+  separazione è già avvenuta, usare un amend o una riscrittura controllata
+  della serie di commit prima di proseguire.
 - Concentrarsi prima sul backend; non introdurre un frontend complesso o un
   template full-stack.
 - Usare codice e commenti in italiano.
