@@ -110,9 +110,15 @@ async def database(
     database_postgres = False
     if scelta in ("auto", "postgres") and url_postgres is not None:
         try:
-            await _crea_database_postgres(url_postgres)
-            await mersenne_backend.persistenza.database.inizializza_database(
-                url_postgres
+            await asyncio.wait_for(
+                _crea_database_postgres(url_postgres),
+                timeout=5,
+            )
+            await asyncio.wait_for(
+                mersenne_backend.persistenza.database.inizializza_database(
+                    url_postgres
+                ),
+                timeout=5,
             )
             url = url_postgres
             database_postgres = True
