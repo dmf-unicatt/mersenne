@@ -990,7 +990,9 @@ async def elenca_contatori_problema(
             )
         ),
         per_squadra={
-            squadra_id: ContatoriSquadraRisposta.model_validate(contatori)
+            squadra_id: ContatoriSquadraRisposta.model_validate(
+                contatori.__dict__
+            )
             for squadra_id, contatori in per_squadra.items()
         },
     )
