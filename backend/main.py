@@ -277,6 +277,7 @@ class ContatoriProblemaRisposta(pydantic.BaseModel):
     """Contatori aggregati e distinti per squadra."""
 
     problema_id: int
+    valore_iniziale: int
     risposte_corrette: int
     risposte_errate: int
     incremento_punti_per_risposte_errate: int
@@ -979,6 +980,35 @@ async def elenca_contatori_problema(
             detail="Problema non trovato",
         )
     gara = await problema.gara
+    modulo_revisione = mersenne_backend.persistenza.revisione_problema
+    modello_revisione = modulo_revisione.RevisioneParametriProblema
+    revisioni = await modello_revisione.filter(
+        problema_id=problema_id
+    ).order_by("sequenza")
+    for revisione in revisioni:
+        await revisione.fetch_related("sostituisce")
+    parametri = mersenne_backend.dominio.problema.proietta_parametri(
+        mersenne_backend.dominio.problema.ParametriProblema(
+            nome=problema.nome,
+            risposta_corretta=problema.risposta_corretta,
+            valore_iniziale=problema.valore_iniziale,
+        ),
+        [
+            mersenne_backend.dominio.problema.RevisioneParametri(
+                id=revisione.id,
+                nome=revisione.nome,
+                risposta_corretta=revisione.risposta_corretta,
+                valore_iniziale=revisione.valore_iniziale,
+                sequenza=revisione.sequenza,
+                sostituisce_id=(
+                    None
+                    if revisione.sostituisce is None
+                    else revisione.sostituisce.id
+                ),
+            )
+            for revisione in revisioni
+        ],
+    )
 
     consegne = await elenca_consegne(gara_id)
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
@@ -1003,52 +1033,39 @@ async def elenca_contatori_problema(
     per_squadra = (
         mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(eventi)
     )
-    calcola_incremento_temporale = (
-        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
-    )
     tempo_gara = gara.tempo_di_gara(dt.datetime.now(dt.UTC))
-    incremento_temporale = (
-        0
-        if tempo_gara is None
-        else calcola_incremento_temporale(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
-                durata_secondi=gara.durata_secondi,
-                secondi_crescita=gara.secondi_crescita,
-                incremento_punti_problema_per_minuto=(
-                    gara.incremento_punti_problema_per_minuto
-                ),
-                deriva=gara.deriva,
-                deriva_errate=gara.deriva_errate,
-                incremento_punti_problema_per_risposta_errata=(
-                    gara.incremento_punti_problema_per_risposta_errata
-                ),
-            ),
-            tempo_gara,
-            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
-                eventi,
-                gara.deriva,
-            ),
-        )
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        durata_secondi=gara.durata_secondi,
+        secondi_crescita=gara.secondi_crescita,
+        incremento_punti_problema_per_minuto=(
+            gara.incremento_punti_problema_per_minuto
+        ),
+        deriva=gara.deriva,
+        deriva_errate=gara.deriva_errate,
+        incremento_punti_problema_per_risposta_errata=(
+            gara.incremento_punti_problema_per_risposta_errata
+        ),
     )
-    modulo_punteggio = mersenne_backend.dominio.punteggio
-    incremento_punti_per_risposte_errate = (
-        modulo_punteggio.calcola_incremento_punti_per_risposte_errate(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
-                deriva=gara.deriva,
-                deriva_errate=gara.deriva_errate,
-                incremento_punti_problema_per_risposta_errata=(
-                    gara.incremento_punti_problema_per_risposta_errata
-                ),
-            ),
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
+            configurazione,
             contatori,
+            parametri.valore_iniziale,
+            dt.timedelta() if tempo_gara is None else tempo_gara,
+            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+                eventi, gara.deriva
+            ),
         )
     )
     return ContatoriProblemaRisposta(
         problema_id=problema_id,
+        valore_iniziale=contributi.valore_iniziale,
         risposte_corrette=contatori.risposte_corrette,
         risposte_errate=contatori.risposte_errate,
-        incremento_punti_per_risposte_errate=incremento_punti_per_risposte_errate,
-        crescita_punti_per_tempo=incremento_temporale,
+        incremento_punti_per_risposte_errate=(
+            contributi.incremento_punti_per_risposte_errate
+        ),
+        crescita_punti_per_tempo=contributi.crescita_punti_per_tempo,
         per_squadra={
             squadra_id: ContatoriSquadraRisposta.model_validate(
                 contatori.__dict__
