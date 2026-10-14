@@ -17,7 +17,6 @@ import tortoise.transactions
 
 import mersenne_backend.config
 import mersenne_backend.dominio.consegna
-import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.persistenza.consegna
@@ -1251,22 +1250,10 @@ async def elenca_contatori_problema(
         eventi
     )
     tempo_gara = gara.tempo_di_gara(dt.datetime.now(dt.UTC))
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
-        durata_secondi=gara.durata_secondi,
-        durata_crescita_secondi=gara.durata_crescita_secondi,
-        incremento_punti_problema_per_minuto=(
-            gara.incremento_punti_problema_per_minuto
-        ),
-        deriva=gara.deriva,
-        deriva_errate=gara.deriva_errate,
-        incremento_punti_problema_per_risposta_errata=(
-            gara.incremento_punti_problema_per_risposta_errata
-        ),
-        penalita_punti_squadra_per_risposta_errata=(
-            gara.penalita_punti_squadra_per_risposta_errata
-        ),
-        punti_iniziali_squadra=gara.punti_iniziali_squadra,
-        moltiplicatore_jolly=gara.moltiplicatore_jolly,
+    configurazione = (
+        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
+            gara
+        )
     )
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
