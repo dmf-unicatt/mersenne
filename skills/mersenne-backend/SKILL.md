@@ -15,6 +15,11 @@ esterne non necessarie.
 
 - Procedere per incrementi piccoli e correlati: ogni modifica deve lasciare
   l'applicazione avviabile e verificabile.
+- Non introdurre helper o metodi di conversione soltanto per nascondere una
+  mappatura che deve restare leggibile nel punto d'uso. Quando la
+  corrispondenza tra modello persistente e modello di dominio è breve e
+  importante per capire il calcolo, scriverla esplicitamente nell'endpoint o
+  nel servizio che la utilizza.
 - Prima di effettuare un commit, mostrare il risultato e attendere
   l'approvazione esplicita dell'utente. Il messaggio di commit deve contenere
   una frase sintetica che descriva il lavoro svolto e concludersi con una
