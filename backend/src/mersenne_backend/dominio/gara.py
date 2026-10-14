@@ -6,6 +6,7 @@
 """Configurazione delle regole variabili di una gara."""
 
 import dataclasses
+import typing
 
 
 @dataclasses.dataclass(frozen=True)
@@ -39,6 +40,21 @@ class RevisioneConfigurazioneGara:
             )
         if not self.campi_modificati:
             raise ValueError("Una revisione deve modificare almeno un campo")
+
+
+def proietta_configurazione(
+    configurazione: "ConfigurazioneGara",
+    revisioni: typing.Iterable[RevisioneConfigurazioneGara],
+) -> "ConfigurazioneGara":
+    """Applica le revisioni alla configurazione in ordine di sequenza."""
+    risultato = configurazione
+    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+        valori = {
+            campo: getattr(revisione, campo)
+            for campo in revisione.campi_modificati
+        }
+        risultato = dataclasses.replace(risultato, **valori)
+    return risultato
 
 
 @dataclasses.dataclass
