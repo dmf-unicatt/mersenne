@@ -36,6 +36,7 @@ class RevisioneParametriGara(tortoise.models.Model):
     )
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(null=True)
+    campi_modificati = tortoise.fields.JSONField(default=list)
     sequenza = tortoise.fields.IntField()
     sostituisce = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneParametriGara",
