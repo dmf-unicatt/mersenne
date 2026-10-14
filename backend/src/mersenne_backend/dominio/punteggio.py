@@ -47,6 +47,14 @@ class ContributiValoreProblema:
     crescita_punti_per_tempo: int
 
 
+@dataclasses.dataclass(frozen=True)
+class ContributiSquadraProblema:
+    """Contributi di un singolo problema per una squadra."""
+
+    contatori: ContatoriProblema
+    penalita_punti_per_risposte_errate: int
+
+
 def calcola_numero_risposte_errate_che_aumentano_valore_problema(
     numero_risposte_errate: int,
     deriva_errate: int | None,
@@ -107,6 +115,26 @@ def calcola_penalita_punti_squadra_per_risposte_errate(
     return -(
         configurazione.penalita_punti_squadra_per_risposta_errata
         * contatori.risposte_errate
+    )
+
+
+def calcola_contributi_squadra_problema(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    eventi: typing.Iterable[EventoRispostaProblema],
+    squadra_id: int,
+) -> ContributiSquadraProblema:
+    """Valuta i contatori e la penalità di una squadra per un problema."""
+    eventi_squadra = (
+        evento for evento in eventi if evento.squadra_id == squadra_id
+    )
+    contatori = calcola_contatori_problema(eventi_squadra)
+    return ContributiSquadraProblema(
+        contatori=contatori,
+        penalita_punti_per_risposte_errate=(
+            calcola_penalita_punti_squadra_per_risposte_errate(
+                configurazione, contatori
+            )
+        ),
     )
 
 

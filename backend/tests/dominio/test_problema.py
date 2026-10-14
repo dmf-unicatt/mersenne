@@ -292,6 +292,39 @@ def test_penalita_squadra_considera_anche_errori_dopo_la_correttezza() -> None:
     assert penalita == -30
 
 
+def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
+    """Il replay di una squadra ignora gli eventi delle altre squadre."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=2),
+            sequenza=2,
+        ),
+    ]
+
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                penalita_punti_squadra_per_risposta_errata=10,
+            ),
+            eventi,
+            squadra_id=1,
+        )
+    )
+
+    assert contributi.contatori.risposte_errate == 1
+    assert contributi.penalita_punti_per_risposte_errate == -10
+
+
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [
