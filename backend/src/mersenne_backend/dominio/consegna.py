@@ -13,7 +13,7 @@ import typing
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    import datetime
+    import datetime as dt
 
 
 class TipoRevisioneConsegna(enum.StrEnum):
@@ -32,7 +32,7 @@ class ConsegnaEvento:
     risposta_consegnata: int
     corretta: bool
     sequenza: int
-    tempo_gara: datetime.timedelta
+    tempo_gara: dt.timedelta
     squadra_id: int = 0
     ospite: bool = False
 
@@ -46,7 +46,7 @@ class RevisioneEvento:
     risposta_consegnata: int | None
     corretta: bool | None
     sequenza: int
-    tempo_gara: datetime.timedelta | None = None
+    tempo_gara: dt.timedelta | None = None
 
 
 def proietta_consegne(

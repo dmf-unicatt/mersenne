@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import typing
 
 import tortoise.fields
@@ -52,9 +52,9 @@ class Gara(tortoise.models.Model):
                 raise ValueError("L'inizio della sospensione è obbligatorio")
             sospensioni.append(
                 mersenne_backend.dominio.tempo.SospensioneGara(
-                    inizio=datetime.datetime.fromisoformat(inizio),
+                    inizio=dt.datetime.fromisoformat(inizio),
                     fine=(
-                        datetime.datetime.fromisoformat(fine)
+                        dt.datetime.fromisoformat(fine)
                         if fine is not None
                         else None
                     ),
@@ -65,9 +65,7 @@ class Gara(tortoise.models.Model):
             sospensioni=tuple(sospensioni),
         )
 
-    def tempo_di_gara(
-        self, consegnata_il: datetime.datetime
-    ) -> datetime.timedelta | None:
+    def tempo_di_gara(self, consegnata_il: dt.datetime) -> dt.timedelta | None:
         """Calcola il tempo effettivo di gara per una consegna."""
         return mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
             self.cronologia_dominio(), consegnata_il

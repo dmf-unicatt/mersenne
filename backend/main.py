@@ -6,7 +6,7 @@
 """Punto di ingresso dell'applicazione FastAPI per il backend di mersenne."""
 
 import contextlib
-import datetime
+import datetime as dt
 import importlib.metadata
 import typing
 
@@ -231,7 +231,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     inseritore_id: int
     risposta_consegnata: int
     corretta: bool
-    tempo_gara: datetime.timedelta
+    tempo_gara: dt.timedelta
     sequenza: int
     consegnata_il: typing.Any
 
@@ -444,7 +444,7 @@ async def inizia_gara(
         raise fastapi.HTTPException(
             status_code=409, detail="La gara è già iniziata"
         )
-    gara.iniziata_il = datetime.datetime.now(datetime.UTC)
+    gara.iniziata_il = dt.datetime.now(dt.UTC)
     await gara.save(update_fields=["iniziata_il"])
 
 
@@ -470,7 +470,7 @@ async def sospendi_gara(
         raise fastapi.HTTPException(
             status_code=409, detail="La gara è già sospesa"
         )
-    sospensioni.append([datetime.datetime.now(datetime.UTC).isoformat(), None])
+    sospensioni.append([dt.datetime.now(dt.UTC).isoformat(), None])
     gara.sospensioni = sospensioni
     await gara.save(update_fields=["sospensioni"])
 
@@ -493,7 +493,7 @@ async def riprendi_gara(
         raise fastapi.HTTPException(
             status_code=409, detail="La gara non è sospesa"
         )
-    sospensioni[-1][1] = datetime.datetime.now(datetime.UTC).isoformat()
+    sospensioni[-1][1] = dt.datetime.now(dt.UTC).isoformat()
     gara.sospensioni = sospensioni
     await gara.save(update_fields=["sospensioni"])
 
@@ -808,7 +808,7 @@ async def crea_consegna(
                 problema
             )
         )
-        consegnata_il = datetime.datetime.now(datetime.UTC)
+        consegnata_il = dt.datetime.now(dt.UTC)
         tempo_gara = gara.tempo_di_gara(consegnata_il)
         if tempo_gara is None:
             raise fastapi.HTTPException(
@@ -829,7 +829,7 @@ async def crea_consegna(
         )
     return ConsegnaRisposta.model_validate(consegna).model_copy(
         update={
-            "tempo_gara": datetime.timedelta(
+            "tempo_gara": dt.timedelta(
                 milliseconds=consegna.tempo_gara_millisecondi
             )
         }
@@ -865,7 +865,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
             risposta_consegnata=consegna.risposta_consegnata,
             corretta=consegna.corretta,
             sequenza=consegna.sequenza,
-            tempo_gara=datetime.timedelta(
+            tempo_gara=dt.timedelta(
                 milliseconds=consegna.tempo_gara_millisecondi
             ),
             squadra_id=consegna.squadra.id,
@@ -886,9 +886,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
                 corretta=revisione.corretta,
                 sequenza=revisione.sequenza,
                 tempo_gara=(
-                    datetime.timedelta(
-                        milliseconds=revisione.tempo_gara_millisecondi
-                    )
+                    dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi)
                     if revisione.tempo_gara_millisecondi is not None
                     else None
                 ),
@@ -1008,7 +1006,7 @@ async def elenca_contatori_problema(
     calcola_incremento_temporale = (
         mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
     )
-    tempo_gara = gara.tempo_di_gara(datetime.datetime.now(datetime.UTC))
+    tempo_gara = gara.tempo_di_gara(dt.datetime.now(dt.UTC))
     incremento_temporale = (
         0
         if tempo_gara is None

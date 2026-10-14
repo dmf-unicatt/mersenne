@@ -6,22 +6,22 @@
 """Calcolo del tempo effettivo di gara, escluse le sospensioni."""
 
 import dataclasses
-import datetime
+import datetime as dt
 
 
 @dataclasses.dataclass(frozen=True)
 class SospensioneGara:
     """Intervallo di sospensione della gara."""
 
-    inizio: datetime.datetime
-    fine: datetime.datetime | None
+    inizio: dt.datetime
+    fine: dt.datetime | None
 
 
 @dataclasses.dataclass(frozen=True)
 class CronologiaGara:
     """Inizio e sospensioni che definiscono il tempo effettivo della gara."""
 
-    inizio: datetime.datetime | None = None
+    inizio: dt.datetime | None = None
     sospensioni: tuple[SospensioneGara, ...] = ()
 
     def __post_init__(self) -> None:
@@ -47,8 +47,8 @@ class CronologiaGara:
 
 def calcola_tempo_di_gara(
     cronologia: CronologiaGara,
-    istante: datetime.datetime,
-) -> datetime.timedelta | None:
+    istante: dt.datetime,
+) -> dt.timedelta | None:
     """Calcola il tempo trascorso fino a un istante, saltando le sospensioni."""
     if cronologia.inizio is None or istante < cronologia.inizio:
         return None
@@ -61,4 +61,4 @@ def calcola_tempo_di_gara(
         fine = min(fine, istante)
         if fine > inizio:
             tempo_trascorso -= fine - inizio
-    return max(tempo_trascorso, datetime.timedelta())
+    return max(tempo_trascorso, dt.timedelta())

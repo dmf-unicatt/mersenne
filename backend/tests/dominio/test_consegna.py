@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione pura delle consegne."""
 
-import datetime
+import datetime as dt
 
 import mersenne_backend.dominio.consegna
 
@@ -18,7 +18,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
         risposta_consegnata=41,
         corretta=False,
         sequenza=1,
-        tempo_gara=datetime.timedelta(minutes=10),
+        tempo_gara=dt.timedelta(minutes=10),
     )
     revisioni = [
         mersenne_backend.dominio.consegna.RevisioneEvento(
@@ -48,7 +48,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
             risposta_consegnata=43,
             corretta=False,
             sequenza=1,
-            tempo_gara=datetime.timedelta(minutes=10),
+            tempo_gara=dt.timedelta(minutes=10),
         )
     ]
 
@@ -61,7 +61,7 @@ def test_eliminazione_esclude_la_consegna() -> None:
         risposta_consegnata=42,
         corretta=True,
         sequenza=1,
-        tempo_gara=datetime.timedelta(minutes=10),
+        tempo_gara=dt.timedelta(minutes=10),
     )
     revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
         consegna_id=1,
@@ -87,7 +87,7 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
         risposta_consegnata=41,
         corretta=False,
         sequenza=1,
-        tempo_gara=datetime.timedelta(minutes=10),
+        tempo_gara=dt.timedelta(minutes=10),
     )
     revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
         consegna_id=1,
@@ -95,14 +95,14 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
         risposta_consegnata=42,
         corretta=True,
         sequenza=2,
-        tempo_gara=datetime.timedelta(minutes=5),
+        tempo_gara=dt.timedelta(minutes=5),
     )
 
     risultato = mersenne_backend.dominio.consegna.proietta_consegne(
         [consegna], [revisione]
     )
 
-    assert risultato[0].tempo_gara == datetime.timedelta(minutes=5)
+    assert risultato[0].tempo_gara == dt.timedelta(minutes=5)
 
 
 def test_proiezione_ordina_per_tempo_di_gara() -> None:
@@ -114,7 +114,7 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
             risposta_consegnata=41,
             corretta=False,
             sequenza=1,
-            tempo_gara=datetime.timedelta(minutes=20),
+            tempo_gara=dt.timedelta(minutes=20),
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=2,
@@ -122,7 +122,7 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
             risposta_consegnata=42,
             corretta=True,
             sequenza=2,
-            tempo_gara=datetime.timedelta(minutes=10),
+            tempo_gara=dt.timedelta(minutes=10),
         ),
     ]
 

@@ -5,13 +5,13 @@
 # SPDX-License-Identifier: MIT
 """Verifica il calcolo del tempo effettivo di gara."""
 
-import datetime
+import datetime as dt
 
 import pytest
 
 import mersenne_backend.dominio.tempo
 
-ISTANTE_INIZIO = datetime.datetime(2026, 1, 1, 10, 0)
+ISTANTE_INIZIO = dt.datetime(2026, 1, 1, 10, 0)
 
 
 def test_gara_non_iniziata_non_ha_tempo_di_gara() -> None:
@@ -31,8 +31,8 @@ def test_tempo_di_gara_senza_sospensioni() -> None:
     cronologia = mersenne_backend.dominio.tempo.CronologiaGara(ISTANTE_INIZIO)
 
     assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-        cronologia, ISTANTE_INIZIO + datetime.timedelta(minutes=25)
-    ) == datetime.timedelta(minutes=25)
+        cronologia, ISTANTE_INIZIO + dt.timedelta(minutes=25)
+    ) == dt.timedelta(minutes=25)
 
 
 def test_tempo_di_gara_esclude_sospensione_conclusa() -> None:
@@ -41,15 +41,15 @@ def test_tempo_di_gara_esclude_sospensione_conclusa() -> None:
         ISTANTE_INIZIO,
         (
             mersenne_backend.dominio.tempo.SospensioneGara(
-                ISTANTE_INIZIO + datetime.timedelta(minutes=10),
-                ISTANTE_INIZIO + datetime.timedelta(minutes=20),
+                ISTANTE_INIZIO + dt.timedelta(minutes=10),
+                ISTANTE_INIZIO + dt.timedelta(minutes=20),
             ),
         ),
     )
 
     assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-        cronologia, ISTANTE_INIZIO + datetime.timedelta(minutes=30)
-    ) == datetime.timedelta(minutes=20)
+        cronologia, ISTANTE_INIZIO + dt.timedelta(minutes=30)
+    ) == dt.timedelta(minutes=20)
 
 
 def test_tempo_di_gara_esclude_sospensione_attuale() -> None:
@@ -58,14 +58,14 @@ def test_tempo_di_gara_esclude_sospensione_attuale() -> None:
         ISTANTE_INIZIO,
         (
             mersenne_backend.dominio.tempo.SospensioneGara(
-                ISTANTE_INIZIO + datetime.timedelta(minutes=10), None
+                ISTANTE_INIZIO + dt.timedelta(minutes=10), None
             ),
         ),
     )
 
     assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-        cronologia, ISTANTE_INIZIO + datetime.timedelta(minutes=30)
-    ) == datetime.timedelta(minutes=10)
+        cronologia, ISTANTE_INIZIO + dt.timedelta(minutes=30)
+    ) == dt.timedelta(minutes=10)
 
 
 def test_cronologia_rifiuta_sospensioni_non_ordinate() -> None:
@@ -75,12 +75,12 @@ def test_cronologia_rifiuta_sospensioni_non_ordinate() -> None:
             ISTANTE_INIZIO,
             (
                 mersenne_backend.dominio.tempo.SospensioneGara(
-                    ISTANTE_INIZIO + datetime.timedelta(minutes=20),
-                    ISTANTE_INIZIO + datetime.timedelta(minutes=30),
+                    ISTANTE_INIZIO + dt.timedelta(minutes=20),
+                    ISTANTE_INIZIO + dt.timedelta(minutes=30),
                 ),
                 mersenne_backend.dominio.tempo.SospensioneGara(
-                    ISTANTE_INIZIO + datetime.timedelta(minutes=10),
-                    ISTANTE_INIZIO + datetime.timedelta(minutes=15),
+                    ISTANTE_INIZIO + dt.timedelta(minutes=10),
+                    ISTANTE_INIZIO + dt.timedelta(minutes=15),
                 ),
             ),
         )

@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Test delle regole pure per il valore dei problemi."""
 
-import datetime
+import datetime as dt
 
 import pytest
 
@@ -25,7 +25,7 @@ def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     )
     incremento = calcola_incremento(
         configurazione,
-        datetime.timedelta(minutes=40),
+        dt.timedelta(minutes=40),
     )
 
     assert incremento == 20
@@ -40,8 +40,8 @@ def test_crescita_temporale_si_arresta_al_blocco_per_deriva() -> None:
     )
     incremento = calcola_incremento(
         configurazione,
-        datetime.timedelta(minutes=40),
-        datetime.timedelta(minutes=15),
+        dt.timedelta(minutes=40),
+        dt.timedelta(minutes=15),
     )
 
     assert incremento == 15
@@ -58,7 +58,7 @@ def test_crescita_temporale_usa_i_punti_configurati() -> None:
     )
     incremento = calcola_incremento(
         configurazione,
-        datetime.timedelta(minutes=4),
+        dt.timedelta(minutes=4),
     )
 
     assert incremento == 12
@@ -66,10 +66,10 @@ def test_crescita_temporale_usa_i_punti_configurati() -> None:
 
 @pytest.mark.parametrize(
     "tempo_gara",
-    (datetime.timedelta(minutes=-1),),
+    (dt.timedelta(minutes=-1),),
 )
 def test_crescita_temporale_rifiuta_tempo_negativo(
-    tempo_gara: datetime.timedelta,
+    tempo_gara: dt.timedelta,
 ) -> None:
     """Un tempo negativo non può entrare nel calcolo."""
     with pytest.raises(ValueError, match="non può essere negativo"):

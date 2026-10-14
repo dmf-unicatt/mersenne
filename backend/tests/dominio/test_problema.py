@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione dei parametri dei problemi."""
 
-import datetime
+import datetime as dt
 
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.gara
@@ -56,7 +56,7 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
             risposta_consegnata=42,
             corretta=False,
             sequenza=1,
-            tempo_gara=datetime.timedelta(minutes=1),
+            tempo_gara=dt.timedelta(minutes=1),
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=2,
@@ -64,7 +64,7 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
             risposta_consegnata=42,
             corretta=False,
             sequenza=3,
-            tempo_gara=datetime.timedelta(minutes=3),
+            tempo_gara=dt.timedelta(minutes=3),
         ),
     ]
     revisioni = {
@@ -95,35 +95,35 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
             squadra_id=1,
             corretta=True,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=1),
+            tempo_gara=dt.timedelta(minutes=1),
             sequenza=3,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=1,
             corretta=False,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=2),
+            tempo_gara=dt.timedelta(minutes=2),
             sequenza=1,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=2,
             corretta=False,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=2),
+            tempo_gara=dt.timedelta(minutes=2),
             sequenza=2,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=2,
             corretta=False,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=4),
+            tempo_gara=dt.timedelta(minutes=4),
             sequenza=4,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=1,
             corretta=False,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=5),
+            tempo_gara=dt.timedelta(minutes=5),
             sequenza=5,
         ),
     ]
@@ -159,28 +159,28 @@ def test_deriva_si_blocca_alla_soluzione_della_squadra_soglia() -> None:
             squadra_id=1,
             corretta=True,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=3),
+            tempo_gara=dt.timedelta(minutes=3),
             sequenza=1,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=1,
             corretta=True,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=4),
+            tempo_gara=dt.timedelta(minutes=4),
             sequenza=2,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=2,
             corretta=True,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=5),
+            tempo_gara=dt.timedelta(minutes=5),
             sequenza=3,
         ),
     ]
 
     assert mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
         eventi, deriva=2
-    ) == datetime.timedelta(minutes=5)
+    ) == dt.timedelta(minutes=5)
 
 
 def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
@@ -253,14 +253,14 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
             squadra_id=1,
             corretta=False,
             ospite=True,
-            tempo_gara=datetime.timedelta(minutes=1),
+            tempo_gara=dt.timedelta(minutes=1),
             sequenza=1,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=1,
             corretta=True,
             ospite=False,
-            tempo_gara=datetime.timedelta(minutes=2),
+            tempo_gara=dt.timedelta(minutes=2),
             sequenza=2,
         ),
     ]
@@ -282,7 +282,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             risposta_consegnata=10,
             corretta=False,
             sequenza=1,
-            tempo_gara=datetime.timedelta(minutes=1),
+            tempo_gara=dt.timedelta(minutes=1),
             squadra_id=4,
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
@@ -291,7 +291,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             risposta_consegnata=20,
             corretta=True,
             sequenza=2,
-            tempo_gara=datetime.timedelta(minutes=2),
+            tempo_gara=dt.timedelta(minutes=2),
             squadra_id=5,
         ),
         mersenne_backend.dominio.consegna.ConsegnaEvento(
@@ -300,7 +300,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             risposta_consegnata=11,
             corretta=True,
             sequenza=3,
-            tempo_gara=datetime.timedelta(minutes=3),
+            tempo_gara=dt.timedelta(minutes=3),
             squadra_id=4,
         ),
     ]
@@ -323,7 +323,7 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
             risposta_consegnata=42,
             corretta=False,
             sequenza=1,
-            tempo_gara=datetime.timedelta(minutes=1),
+            tempo_gara=dt.timedelta(minutes=1),
             squadra_id=4,
         )
     ]

@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import dataclasses
-import datetime
+import datetime as dt
 import typing
 from typing import TYPE_CHECKING
 
@@ -24,7 +24,7 @@ class EventoRispostaProblema:
     squadra_id: int
     corretta: bool
     ospite: bool
-    tempo_gara: datetime.timedelta
+    tempo_gara: dt.timedelta
     sequenza: int
 
 
@@ -92,8 +92,8 @@ def calcola_incremento_punti_per_risposte_errate(
 
 def calcola_incremento_temporale_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
-    tempo_gara: datetime.timedelta,
-    tempo_blocco: datetime.timedelta | None = None,
+    tempo_gara: dt.timedelta,
+    tempo_blocco: dt.timedelta | None = None,
 ) -> int:
     """Calcola la crescita del valore in funzione del tempo di gara.
 
@@ -101,15 +101,15 @@ def calcola_incremento_temporale_problema(
     arresta alla soglia temporale della gara o, se presente, al momento in cui
     la deriva ha raggiunto la soglia di risposte corrette.
     """
-    if tempo_gara < datetime.timedelta():
+    if tempo_gara < dt.timedelta():
         raise ValueError("Il tempo di gara non può essere negativo")
-    limite = datetime.timedelta(
+    limite = dt.timedelta(
         seconds=(
             configurazione.durata_secondi - configurazione.secondi_crescita
         )
     )
     if tempo_blocco is not None:
-        if tempo_blocco < datetime.timedelta():
+        if tempo_blocco < dt.timedelta():
             raise ValueError("Il tempo di blocco non può essere negativo")
         limite = min(limite, tempo_blocco)
     tempo_crescita = min(tempo_gara, limite)
@@ -122,7 +122,7 @@ def calcola_incremento_temporale_problema(
 def calcola_tempo_blocco_deriva(
     eventi: typing.Iterable[EventoRispostaProblema],
     deriva: int | None,
-) -> datetime.timedelta | None:
+) -> dt.timedelta | None:
     """Restituisce il tempo in cui viene raggiunta la soglia di deriva."""
     if deriva is None:
         return None

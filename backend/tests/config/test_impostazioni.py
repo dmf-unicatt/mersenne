@@ -31,7 +31,7 @@ def crea_impostazioni() -> mersenne_backend.config.Impostazioni:
     d'ambiente correnti.
     """
     return mersenne_backend.config.Impostazioni(
-        _env_file=mersenne_backend.config.impostazioni._determina_env_file(),  # ty: ignore[unknown-argument]
+        _env_file=mersenne_backend.config.impostazioni._determina_env_file(),
     )
 
 

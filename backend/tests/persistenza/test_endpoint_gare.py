@@ -6,7 +6,7 @@
 """Verifica gli endpoint minimi di gestione delle gare."""
 
 import asyncio
-import datetime
+import datetime as dt
 import importlib.util
 import pathlib
 import typing
@@ -45,9 +45,7 @@ def _url_database_postgres() -> str | None:
     if url.startswith(("postgres://", "postgresql://")):
         parti = urllib.parse.urlsplit(url)
         nome = parti.path.lstrip("/")
-        suffisso = datetime.datetime.now(datetime.UTC).strftime(
-            "%Y%m%d%H%M%S%f"
-        )
+        suffisso = dt.datetime.now(dt.UTC).strftime("%Y%m%d%H%M%S%f")
         url_test = parti._replace(path=f"/{nome}_test_{suffisso}")
         return urllib.parse.urlunsplit(url_test)
     raise ValueError("Il database dei test deve usare SQLite o PostgreSQL")
@@ -809,9 +807,7 @@ async def test_contatori_calcolano_la_crescita_temporale(
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    modello_gara.iniziata_il = datetime.datetime.now(
-        datetime.UTC
-    ) - datetime.timedelta(minutes=2)
+    modello_gara.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)
     await modello_gara.save(update_fields=["iniziata_il"])
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
@@ -835,9 +831,9 @@ async def test_contatori_bloccano_la_crescita_con_la_deriva(
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    modello_gara.iniziata_il = datetime.datetime.now(
-        datetime.UTC
-    ) - datetime.timedelta(minutes=10)
+    modello_gara.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(
+        minutes=10
+    )
     await modello_gara.save(update_fields=["iniziata_il"])
     squadre = []
     for numero in (1, 2):
