@@ -1047,6 +1047,10 @@ async def elenca_contatori_problema(
         incremento_punti_problema_per_risposta_errata=(
             gara.incremento_punti_problema_per_risposta_errata
         ),
+        penalita_punti_squadra_per_risposta_errata=(
+            gara.penalita_punti_squadra_per_risposta_errata
+        ),
+        punti_iniziali_squadra=gara.punti_iniziali_squadra,
     )
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
