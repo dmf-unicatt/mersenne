@@ -939,6 +939,9 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
         "moltiplicatore_jolly",
     ]
     assert revisione.json()["sequenza"] == 1
+    gare = await client.get("/api/gare")
+    assert gare.json()[0]["deriva_errate"] is None
+    assert gare.json()[0]["moltiplicatore_jolly"] == 3
 
     revisione_altra_gara = await client.post(
         "/api/gare",

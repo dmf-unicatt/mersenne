@@ -8,6 +8,9 @@
 import tortoise.fields
 import tortoise.models
 
+import mersenne_backend.dominio.gara
+import mersenne_backend.persistenza.gara
+
 
 class RevisioneParametriGara(tortoise.models.Model):
     """Modifica storica, anche parziale, dei parametri di una gara."""
@@ -45,3 +48,59 @@ class RevisioneParametriGara(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+
+
+async def parametri_effettivi(
+    gara: mersenne_backend.persistenza.gara.Gara,
+) -> mersenne_backend.dominio.gara.ConfigurazioneGara:
+    """Carica la configurazione applicando le revisioni storiche."""
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        durata_secondi=gara.durata_secondi,
+        durata_crescita_secondi=gara.durata_crescita_secondi,
+        incremento_punti_problema_per_minuto=(
+            gara.incremento_punti_problema_per_minuto
+        ),
+        deriva=gara.deriva,
+        deriva_errate=gara.deriva_errate,
+        incremento_punti_problema_per_risposta_errata=(
+            gara.incremento_punti_problema_per_risposta_errata
+        ),
+        penalita_punti_squadra_per_risposta_errata=(
+            gara.penalita_punti_squadra_per_risposta_errata
+        ),
+        punti_iniziali_squadra=gara.punti_iniziali_squadra,
+        moltiplicatore_jolly=gara.moltiplicatore_jolly,
+    )
+    revisioni = await RevisioneParametriGara.filter(gara_id=gara.id).order_by(
+        "sequenza"
+    )
+    revisioni_dominio = []
+    for revisione in revisioni:
+        await revisione.fetch_related("sostituisce")
+        sostituita = revisione.sostituisce
+        revisioni_dominio.append(
+            mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+                id=revisione.id,
+                sequenza=revisione.sequenza,
+                sostituisce_id=None if sostituita is None else sostituita.id,
+                campi_modificati=tuple(revisione.campi_modificati),
+                durata_secondi=revisione.durata_secondi,
+                durata_crescita_secondi=revisione.durata_crescita_secondi,
+                incremento_punti_problema_per_minuto=(
+                    revisione.incremento_punti_problema_per_minuto
+                ),
+                deriva=revisione.deriva,
+                deriva_errate=revisione.deriva_errate,
+                incremento_punti_problema_per_risposta_errata=(
+                    revisione.incremento_punti_problema_per_risposta_errata
+                ),
+                penalita_punti_squadra_per_risposta_errata=(
+                    revisione.penalita_punti_squadra_per_risposta_errata
+                ),
+                punti_iniziali_squadra=revisione.punti_iniziali_squadra,
+                moltiplicatore_jolly=revisione.moltiplicatore_jolly,
+            )
+        )
+    return mersenne_backend.dominio.gara.proietta_configurazione(
+        configurazione, revisioni_dominio
+    )

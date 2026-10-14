@@ -449,7 +449,37 @@ async def crea_utente(
 async def elenca_gare() -> list[GaraRisposta]:
     """Elenca le gare ordinate dalla più recente."""
     gare = await mersenne_backend.persistenza.gara.Gara.all().order_by("-id")
-    return [GaraRisposta.model_validate(gara) for gara in gare]
+    risultati = []
+    for gara in gare:
+        parametri = await (
+            mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
+                gara
+            )
+        )
+        risultati.append(
+            GaraRisposta.model_validate(gara).model_copy(
+                update={
+                    "durata_secondi": parametri.durata_secondi,
+                    "durata_crescita_secondi": (
+                        parametri.durata_crescita_secondi
+                    ),
+                    "incremento_punti_problema_per_minuto": (
+                        parametri.incremento_punti_problema_per_minuto
+                    ),
+                    "deriva": parametri.deriva,
+                    "deriva_errate": parametri.deriva_errate,
+                    "incremento_punti_problema_per_risposta_errata": (
+                        parametri.incremento_punti_problema_per_risposta_errata
+                    ),
+                    "penalita_punti_squadra_per_risposta_errata": (
+                        parametri.penalita_punti_squadra_per_risposta_errata
+                    ),
+                    "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
+                    "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
+                }
+            )
+        )
+    return risultati
 
 
 @app.get("/api/gare/assegnate", response_model=list[GaraRisposta])
@@ -471,7 +501,37 @@ async def elenca_gare_assegnate(
         gare = await mersenne_backend.persistenza.gara.Gara.filter(
             inseritori=utente
         ).order_by("-id")
-    return [GaraRisposta.model_validate(gara) for gara in gare]
+    risultati = []
+    for gara in gare:
+        parametri = await (
+            mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
+                gara
+            )
+        )
+        risultati.append(
+            GaraRisposta.model_validate(gara).model_copy(
+                update={
+                    "durata_secondi": parametri.durata_secondi,
+                    "durata_crescita_secondi": (
+                        parametri.durata_crescita_secondi
+                    ),
+                    "incremento_punti_problema_per_minuto": (
+                        parametri.incremento_punti_problema_per_minuto
+                    ),
+                    "deriva": parametri.deriva,
+                    "deriva_errate": parametri.deriva_errate,
+                    "incremento_punti_problema_per_risposta_errata": (
+                        parametri.incremento_punti_problema_per_risposta_errata
+                    ),
+                    "penalita_punti_squadra_per_risposta_errata": (
+                        parametri.penalita_punti_squadra_per_risposta_errata
+                    ),
+                    "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
+                    "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
+                }
+            )
+        )
+    return risultati
 
 
 @app.post("/api/gare", response_model=GaraRisposta, status_code=201)
