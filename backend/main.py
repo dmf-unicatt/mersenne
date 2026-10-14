@@ -644,6 +644,32 @@ async def revisiona_parametri_gara(
     return RevisioneParametriGaraRisposta.model_validate(revisione)
 
 
+@app.get(
+    "/api/gare/{gara_id}/revisioni-parametri",
+    response_model=list[RevisioneParametriGaraRisposta],
+)
+async def elenca_revisioni_parametri_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> list[RevisioneParametriGaraRisposta]:
+    """Elenca la cronologia dei parametri della gara per gli amministratori."""
+    del amministratore
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    revisioni = await (
+        (mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara)
+        .filter(gara_id=gara_id)
+        .order_by("sequenza")
+    )
+    return [
+        RevisioneParametriGaraRisposta.model_validate(revisione)
+        for revisione in revisioni
+    ]
+
+
 @app.post("/api/gare/{gara_id}/inizia", status_code=204)
 async def inizia_gara(
     gara_id: int,
