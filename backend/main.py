@@ -25,6 +25,7 @@ import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_consegna
+import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
@@ -157,6 +158,59 @@ class GaraRisposta(pydantic.BaseModel):
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int
     ultima_sequenza_evento: int
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneParametriGaraCreazione(pydantic.BaseModel):
+    """Parametri da modificare in una gara."""
+
+    durata_secondi: int | None = pydantic.Field(default=None, ge=0)
+    durata_crescita_secondi: int | None = pydantic.Field(default=None, ge=0)
+    incremento_punti_problema_per_minuto: int | None = pydantic.Field(
+        default=None, ge=0
+    )
+    deriva: int | None = pydantic.Field(default=None, ge=1)
+    deriva_errate: int | None = pydantic.Field(default=None, ge=0)
+    incremento_punti_problema_per_risposta_errata: int | None = pydantic.Field(
+        default=None, ge=0
+    )
+    penalita_punti_squadra_per_risposta_errata: int | None = pydantic.Field(
+        default=None, ge=0
+    )
+    punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
+    moltiplicatore_jolly: int | None = pydantic.Field(default=None, ge=1)
+    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
+
+    @pydantic.model_validator(mode="after")
+    def verifica_campi_modificati(
+        self,
+    ) -> "RevisioneParametriGaraCreazione":
+        """Richiede almeno un parametro esplicitamente presente."""
+        if not self.model_fields_set - {"sostituisce_id"}:
+            raise ValueError("La revisione deve modificare almeno un parametro")
+        return self
+
+
+class RevisioneParametriGaraRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione dei parametri della gara."""
+
+    id: int
+    gara_id: int
+    inseritore_id: int
+    durata_secondi: int | None
+    durata_crescita_secondi: int | None
+    incremento_punti_problema_per_minuto: int | None
+    deriva: int | None
+    deriva_errate: int | None
+    incremento_punti_problema_per_risposta_errata: int | None
+    penalita_punti_squadra_per_risposta_errata: int | None
+    punti_iniziali_squadra: int | None
+    moltiplicatore_jolly: int | None
+    campi_modificati: list[str]
+    sequenza: int
+    sostituisce_id: int | None
+    creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -447,6 +501,65 @@ async def crea_gara(
         moltiplicatore_jolly=dati.moltiplicatore_jolly,
     )
     return GaraRisposta.model_validate(gara)
+
+
+@app.post(
+    "/api/gare/{gara_id}/revisioni-parametri",
+    response_model=RevisioneParametriGaraRisposta,
+    status_code=201,
+)
+async def revisiona_parametri_gara(
+    gara_id: int,
+    dati: RevisioneParametriGaraCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> RevisioneParametriGaraRisposta:
+    """Registra parametri nuovi senza sovrascrivere la storia della gara."""
+    campi_modificati = tuple(sorted(dati.model_fields_set - {"sostituisce_id"}))
+    valori = dati.model_dump(exclude={"sostituisce_id"})
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        if dati.sostituisce_id is not None:
+            precedente = await (
+                mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara.filter(
+                    id=dati.sostituisce_id,
+                    gara_id=gara_id,
+                )
+                .using_db(connessione)
+                .get_or_none()
+            )
+            if precedente is None:
+                raise fastapi.HTTPException(
+                    status_code=404,
+                    detail="La revisione sostituita non appartiene alla gara",
+                )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione,
+            update_fields=["ultima_sequenza_evento"],
+        )
+        revisione = await (
+            mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara
+        ).create(
+            using_db=connessione,
+            gara_id=gara_id,
+            inseritore_id=amministratore.id,
+            sequenza=gara.ultima_sequenza_evento,
+            sostituisce_id=dati.sostituisce_id,
+            campi_modificati=campi_modificati,
+            **valori,
+        )
+    return RevisioneParametriGaraRisposta.model_validate(revisione)
 
 
 @app.post("/api/gare/{gara_id}/inizia", status_code=204)

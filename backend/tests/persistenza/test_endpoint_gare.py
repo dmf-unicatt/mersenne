@@ -919,6 +919,47 @@ async def test_creazione_gara_accetta_incremento_e_penalita_per_risposta_errata(
 
 
 @pytest.mark.anyio
+async def test_revisione_parametri_gara_conserva_i_campi_presenti(
+    client: httpx.AsyncClient,
+) -> None:
+    """La revisione distingue un valore nullo da un campo assente."""
+    gara = await client.post("/api/gare", json={"nome": "Gara revisionata"})
+    gara_id = gara.json()["id"]
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"deriva_errate": None, "moltiplicatore_jolly": 3},
+    )
+
+    assert revisione.status_code == 201
+    assert revisione.json()["deriva_errate"] is None
+    assert revisione.json()["moltiplicatore_jolly"] == 3
+    assert revisione.json()["campi_modificati"] == [
+        "deriva_errate",
+        "moltiplicatore_jolly",
+    ]
+    assert revisione.json()["sequenza"] == 1
+
+    revisione_altra_gara = await client.post(
+        "/api/gare",
+        json={"nome": "Altra gara"},
+    )
+    revisione_altra = await client.post(
+        f"/api/gare/{revisione_altra_gara.json()['id']}/revisioni-parametri",
+        json={"deriva": 3},
+    )
+    risposta = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={
+            "deriva": 3,
+            "sostituisce_id": revisione_altra.json()["id"],
+        },
+    )
+
+    assert risposta.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_creazione_gara_accetta_derive_senza_limite(
     client: httpx.AsyncClient,
 ) -> None:
