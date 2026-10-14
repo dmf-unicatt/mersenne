@@ -8,6 +8,39 @@
 import dataclasses
 
 
+@dataclasses.dataclass(frozen=True)
+class RevisioneConfigurazioneGara:
+    """Modifica storica di uno o più parametri della gara."""
+
+    id: int
+    sequenza: int
+    sostituisce_id: int | None
+    campi_modificati: tuple[str, ...]
+    durata_secondi: int | None = None
+    durata_crescita_secondi: int | None = None
+    incremento_punti_problema_per_minuto: int | None = None
+    deriva: int | None = None
+    deriva_errate: int | None = None
+    incremento_punti_problema_per_risposta_errata: int | None = None
+    penalita_punti_squadra_per_risposta_errata: int | None = None
+    punti_iniziali_squadra: int | None = None
+    moltiplicatore_jolly: int | None = None
+
+    def __post_init__(self) -> None:
+        """Controlla che i nomi dei campi modificati siano supportati."""
+        campi_configurazione = frozenset(
+            campo.name for campo in dataclasses.fields(ConfigurazioneGara)
+        )
+        campi_non_supportati = set(self.campi_modificati) - campi_configurazione
+        if campi_non_supportati:
+            raise ValueError(
+                "Campi della configurazione non supportati: "
+                + ", ".join(sorted(campi_non_supportati))
+            )
+        if not self.campi_modificati:
+            raise ValueError("Una revisione deve modificare almeno un campo")
+
+
 @dataclasses.dataclass
 class ConfigurazioneGara:
     """Parametri che distinguono una gara da un'altra."""

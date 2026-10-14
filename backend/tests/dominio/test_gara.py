@@ -10,6 +10,31 @@ import pytest
 import mersenne_backend.dominio.gara
 
 
+def test_revisione_configurazione_indica_i_campi_modificati() -> None:
+    """La revisione conserva i campi esplicitamente modificati."""
+    revisione = mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+        id=3,
+        sequenza=8,
+        sostituisce_id=2,
+        campi_modificati=("deriva_errate",),
+        deriva_errate=None,
+    )
+
+    assert revisione.campi_modificati == ("deriva_errate",)
+    assert revisione.deriva_errate is None
+
+
+def test_revisione_configurazione_rifiuta_campo_non_supportato() -> None:
+    """Un campo sconosciuto non può entrare nella cronologia."""
+    with pytest.raises(ValueError, match="non supportati"):
+        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+            id=3,
+            sequenza=8,
+            sostituisce_id=None,
+            campi_modificati=("campo_inesistente",),
+        )
+
+
 def test_configurazione_predefinita_della_disfida() -> None:
     """La configurazione predefinita riflette il regolamento della Disfida."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
