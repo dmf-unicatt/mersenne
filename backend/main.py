@@ -588,6 +588,29 @@ async def revisiona_parametri_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        durata_secondi = (
+            dati.durata_secondi
+            if "durata_secondi" in dati.model_fields_set
+            else gara.durata_secondi
+        )
+        durata_crescita_secondi = (
+            dati.durata_crescita_secondi
+            if "durata_crescita_secondi" in dati.model_fields_set
+            else gara.durata_crescita_secondi
+        )
+        if durata_secondi is None or durata_crescita_secondi is None:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail="La durata della gara e della crescita è obbligatoria",
+            )
+        if durata_crescita_secondi > durata_secondi:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=(
+                    "La durata della crescita non può superare "
+                    "la durata della gara"
+                ),
+            )
         if dati.sostituisce_id is not None:
             precedente = await (
                 mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara.filter(

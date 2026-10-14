@@ -963,6 +963,21 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
 
 
 @pytest.mark.anyio
+async def test_revisione_parametri_gara_rifiuta_durata_incoerente(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una revisione non può allungare la crescita oltre la gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara incoerente"})
+
+    risposta = await client.post(
+        f"/api/gare/{gara.json()['id']}/revisioni-parametri",
+        json={"durata_secondi": 90},
+    )
+
+    assert risposta.status_code == 422
+
+
+@pytest.mark.anyio
 async def test_creazione_gara_accetta_derive_senza_limite(
     client: httpx.AsyncClient,
 ) -> None:
