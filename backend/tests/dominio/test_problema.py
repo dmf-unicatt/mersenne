@@ -352,6 +352,26 @@ def test_contributi_problema_per_squadra_escludono_le_ospiti() -> None:
     assert contributi[1].contatori.risposte_corrette == 1
 
 
+def test_punti_problema_squadra_sono_assegnati_alla_risposta_corretta() -> None:
+    """Il valore del problema entra nel punteggio solo dopo la correttezza."""
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_punti_problema_squadra(
+            24,
+            mersenne_backend.dominio.punteggio.ContatoriProblema(
+                risposte_corrette=1,
+            ),
+        )
+        == 24
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_punti_problema_squadra(
+            24,
+            mersenne_backend.dominio.punteggio.ContatoriProblema(),
+        )
+        == 0
+    )
+
+
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [

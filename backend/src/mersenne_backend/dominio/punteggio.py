@@ -55,6 +55,14 @@ class ContributiSquadraProblema:
     penalita_punti_per_risposte_errate: int
 
 
+def calcola_punti_problema_squadra(
+    valore_problema: int,
+    contatori: ContatoriProblema,
+) -> int:
+    """Restituisce il valore del problema se la squadra lo ha risolto."""
+    return valore_problema if contatori.risposte_corrette else 0
+
+
 def calcola_numero_risposte_errate_che_aumentano_valore_problema(
     numero_risposte_errate: int,
     deriva_errate: int | None,
