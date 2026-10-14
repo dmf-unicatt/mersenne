@@ -49,6 +49,11 @@ class RevisioneParametriGara(tortoise.models.Model):
     )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
+    class Meta:
+        """Vincoli della cronologia persistita."""
+
+        unique_together = (("gara", "sequenza"),)
+
 
 async def parametri_effettivi(
     gara: mersenne_backend.persistenza.gara.Gara,
