@@ -92,10 +92,10 @@ autorizzazioni, calcolo del punteggio né endpoint completi.
 | Creazione completa di una gara | `engine.views.CreaGaraView`, `engine.forms.CreaGaraForm`, modello `engine.models.Gara` | Parziale: esiste solo la creazione minima di nome e parametri temporali | `POST /api/gare` |
 | Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Parziale: Mersenne espone e persiste `incremento_punti_problema_per_minuto`, `incremento_punti_problema_per_risposta_errata` e `penalita_punti_squadra_per_risposta_errata`, ma non consente ancora la modifica amministrativa dei parametri durante la gara | Nessuno |
 | Nome e identificazione della gara | `Gara.nome`, `Gara.__str__`, URL `gara/<int:pk>` | Non migrata | Nessuno |
-| Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Non migrata | Nessuno |
+| Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Parziale: Mersenne registra l'avvio una sola volta tramite un endpoint amministrativo, con transazione e blocco della riga; mancano ancora la durata effettiva e il termine automatico | `POST /api/gare/{id}/inizia` |
 | Durata della gara | `Gara.durata`, `Gara.get_ora_fine`, `Gara.get_ora_blocco` | Non migrata | Nessuno |
-| Sospensione della gara | `Gara.sospensione`, `GaraPauseView`, `Gara.pause` nei flussi di vista | Non migrata | Nessuno |
-| Ripresa della gara | `GaraResumeView` e aggiornamento dello stato della gara | Non migrata | Nessuno |
+| Sospensione della gara | `Gara.sospensione`, `GaraPauseView`, `Gara.pause` nei flussi di vista | Parziale: Mersenne registra le sospensioni in ordine e protegge la transizione con una transazione e un blocco della riga; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/sospendi` |
+| Ripresa della gara | `GaraResumeView` e aggiornamento dello stato della gara | Parziale: Mersenne chiude l'ultima sospensione aperta in modo atomico; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/riprendi` |
 | Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Non migrata | Nessuno |
 | Riduzione/modifica del numero di problemi | `CreaGaraForm.clean`, `ModificaGaraForm`, `GaraParametriView` | Non migrata | Nessuno |
 | Reset degli eventi e dei risultati | `GaraResetView`, `Gara` e cancellazione di `Evento`/sottoclassi | Non migrata | Nessuno |

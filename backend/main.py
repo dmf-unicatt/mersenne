@@ -456,15 +456,22 @@ async def inizia_gara(
 ) -> None:
     """Registra l'istante di inizio di una gara non ancora iniziata."""
     del amministratore
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    if gara.iniziata_il is not None:
-        raise fastapi.HTTPException(
-            status_code=409, detail="La gara è già iniziata"
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
         )
-    gara.iniziata_il = dt.datetime.now(dt.UTC)
-    await gara.save(update_fields=["iniziata_il"])
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        if gara.iniziata_il is not None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è già iniziata"
+            )
+        gara.iniziata_il = dt.datetime.now(dt.UTC)
+        await gara.save(using_db=connessione, update_fields=["iniziata_il"])
 
 
 @app.post("/api/gare/{gara_id}/sospendi", status_code=204)
@@ -477,21 +484,28 @@ async def sospendi_gara(
 ) -> None:
     """Apre una sospensione per una gara in corso."""
     del amministratore
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    if gara.iniziata_il is None:
-        raise fastapi.HTTPException(
-            status_code=409, detail="La gara non è iniziata"
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
         )
-    sospensioni = list(gara.sospensioni)
-    if sospensioni and sospensioni[-1][1] is None:
-        raise fastapi.HTTPException(
-            status_code=409, detail="La gara è già sospesa"
-        )
-    sospensioni.append([dt.datetime.now(dt.UTC).isoformat(), None])
-    gara.sospensioni = sospensioni
-    await gara.save(update_fields=["sospensioni"])
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        if gara.iniziata_il is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara non è iniziata"
+            )
+        sospensioni = list(gara.sospensioni)
+        if sospensioni and sospensioni[-1][1] is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è già sospesa"
+            )
+        sospensioni.append([dt.datetime.now(dt.UTC).isoformat(), None])
+        gara.sospensioni = sospensioni
+        await gara.save(using_db=connessione, update_fields=["sospensioni"])
 
 
 @app.post("/api/gare/{gara_id}/riprendi", status_code=204)
@@ -504,17 +518,24 @@ async def riprendi_gara(
 ) -> None:
     """Chiude la sospensione aperta dell'ultima gara."""
     del amministratore
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    sospensioni = list(gara.sospensioni)
-    if not sospensioni or sospensioni[-1][1] is not None:
-        raise fastapi.HTTPException(
-            status_code=409, detail="La gara non è sospesa"
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
         )
-    sospensioni[-1][1] = dt.datetime.now(dt.UTC).isoformat()
-    gara.sospensioni = sospensioni
-    await gara.save(update_fields=["sospensioni"])
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        sospensioni = list(gara.sospensioni)
+        if not sospensioni or sospensioni[-1][1] is not None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara non è sospesa"
+            )
+        sospensioni[-1][1] = dt.datetime.now(dt.UTC).isoformat()
+        gara.sospensioni = sospensioni
+        await gara.save(using_db=connessione, update_fields=["sospensioni"])
 
 
 @app.get(
