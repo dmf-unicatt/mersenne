@@ -19,6 +19,7 @@ class ConfigurazioneGara:
     deriva_errate: int | None = 0
     incremento_punti_problema_per_risposta_errata: int = 2
     penalita_punti_squadra_per_risposta_errata: int = 10
+    punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int = 2
 
     def __post_init__(self) -> None:
@@ -32,6 +33,13 @@ class ConfigurazioneGara:
         )
         if any(valore < 0 for valore in campi_non_negativi):
             raise ValueError("I punteggi e i tempi non possono essere negativi")
+        if (
+            self.punti_iniziali_squadra is not None
+            and self.punti_iniziali_squadra < 0
+        ):
+            raise ValueError(
+                "I punti iniziali della squadra non possono essere negativi"
+            )
         if self.secondi_crescita > self.durata_secondi:
             raise ValueError("La crescita non può durare più della gara")
         if self.deriva is not None and self.deriva < 1:

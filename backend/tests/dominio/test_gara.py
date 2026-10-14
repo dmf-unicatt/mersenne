@@ -41,6 +41,15 @@ def test_configurazione_ammette_deriva_senza_limite() -> None:
     assert configurazione.deriva_errate is None
 
 
+def test_configurazione_ammette_punti_iniziali_squadra() -> None:
+    """La configurazione può fissare i punti iniziali della squadra."""
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        punti_iniziali_squadra=19
+    )
+
+    assert configurazione.punti_iniziali_squadra == 19
+
+
 @pytest.mark.parametrize(
     "campo, valore",
     [
