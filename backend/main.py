@@ -270,6 +270,7 @@ class ContatoriSquadraRisposta(pydantic.BaseModel):
 
     risposte_corrette: int
     risposte_errate: int
+    punti_problema: int
     penalita_punti_per_risposte_errate: int
     sequenza_prima_risposta_corretta: int | None
 
@@ -1073,6 +1074,7 @@ async def elenca_contatori_problema(
             squadra_id: ContatoriSquadraRisposta.model_validate(
                 {
                     **contributi_squadra.contatori.__dict__,
+                    "punti_problema": contributi_squadra.punti_problema,
                     "penalita_punti_per_risposte_errate": (
                         contributi_squadra.penalita_punti_per_risposte_errate
                     ),

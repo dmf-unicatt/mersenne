@@ -511,6 +511,7 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
+        "punti_problema": 20,
         "penalita_punti_per_risposte_errate": -10,
         "sequenza_prima_risposta_corretta": 2,
     }
@@ -602,6 +603,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
     assert contatori.json()["per_squadra"][str(squadra.json()["id"])] == {
         "risposte_corrette": 1,
         "risposte_errate": 0,
+        "punti_problema": 30,
         "penalita_punti_per_risposte_errate": 0,
         "sequenza_prima_risposta_corretta": 1,
     }
