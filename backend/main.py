@@ -1058,6 +1058,14 @@ async def elenca_contatori_problema(
             ),
         )
     )
+    contributi_per_squadra = {
+        squadra_id: (
+            mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
+                configurazione, eventi, squadra_id
+            )
+        )
+        for squadra_id in per_squadra
+    }
     return ContatoriProblemaRisposta(
         problema_id=problema_id,
         valore_iniziale=contributi.valore_iniziale,
@@ -1070,15 +1078,13 @@ async def elenca_contatori_problema(
         per_squadra={
             squadra_id: ContatoriSquadraRisposta.model_validate(
                 {
-                    **contatori.__dict__,
+                    **contributi_squadra.contatori.__dict__,
                     "penalita_punti_per_risposte_errate": (
-                        mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate(
-                            configurazione, contatori
-                        )
+                        contributi_squadra.penalita_punti_per_risposte_errate
                     ),
                 }
             )
-            for squadra_id, contatori in per_squadra.items()
+            for squadra_id, contributi_squadra in contributi_per_squadra.items()
         },
     )
 

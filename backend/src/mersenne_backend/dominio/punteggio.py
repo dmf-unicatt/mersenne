@@ -127,7 +127,9 @@ def calcola_contributi_squadra_problema(
     eventi_squadra = (
         evento for evento in eventi if evento.squadra_id == squadra_id
     )
-    contatori = calcola_contatori_problema(eventi_squadra)
+    contatori = calcola_contatori_per_squadra(eventi_squadra).get(
+        squadra_id, ContatoriProblema()
+    )
     return ContributiSquadraProblema(
         contatori=contatori,
         penalita_punti_per_risposte_errate=(
