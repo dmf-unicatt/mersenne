@@ -630,6 +630,16 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
         json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
+    revisione_troppo_lunga = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={
+            "tipo": "modifica",
+            "risposta_consegnata": 42,
+            "tempo_gara_millisecondi": 7_200_001_000,
+        },
+    )
+    assert revisione_troppo_lunga.status_code == 422
+
     revisione = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
         json={"tipo": "eliminazione"},

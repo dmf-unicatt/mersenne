@@ -1192,6 +1192,15 @@ async def revisiona_consegna(
                 status_code=422,
                 detail="Una modifica deve contenere una risposta",
             )
+        gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+        if (
+            dati.tempo_gara_millisecondi is not None
+            and dati.tempo_gara_millisecondi > gara.durata_secondi * 1000
+        ):
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail="Il tempo della consegna supera la durata della gara",
+            )
         problema = await consegna.problema
         corretta = dati.risposta_consegnata == problema.risposta_corretta
     else:
