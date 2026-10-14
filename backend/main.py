@@ -127,6 +127,7 @@ class GaraCreazione(pydantic.BaseModel):
     penalita_punti_squadra_per_risposta_errata: int = pydantic.Field(
         default=10, ge=0
     )
+    punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
 
 
 class GaraRisposta(pydantic.BaseModel):
@@ -141,6 +142,7 @@ class GaraRisposta(pydantic.BaseModel):
     deriva_errate: int | None
     incremento_punti_problema_per_risposta_errata: int
     penalita_punti_squadra_per_risposta_errata: int
+    punti_iniziali_squadra: int | None
     ultima_sequenza_evento: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -426,6 +428,7 @@ async def crea_gara(
         penalita_punti_squadra_per_risposta_errata=(
             dati.penalita_punti_squadra_per_risposta_errata
         ),
+        punti_iniziali_squadra=dati.punti_iniziali_squadra,
     )
     return GaraRisposta.model_validate(gara)
 
