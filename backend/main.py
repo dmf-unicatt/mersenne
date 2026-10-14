@@ -1057,7 +1057,7 @@ async def elenca_contatori_problema(
     )
     contributi_per_squadra = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
-            configurazione, eventi
+            configurazione, eventi, parametri.valore_iniziale
         )
     )
     return ContatoriProblemaRisposta(

@@ -52,6 +52,7 @@ class ContributiSquadraProblema:
     """Contributi di un singolo problema per una squadra."""
 
     contatori: ContatoriProblema
+    punti_problema: int
     penalita_punti_per_risposte_errate: int
 
 
@@ -130,6 +131,7 @@ def calcola_contributi_squadra_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     eventi: typing.Iterable[EventoRispostaProblema],
     squadra_id: int,
+    valore_problema: int,
 ) -> ContributiSquadraProblema:
     """Valuta i contatori e la penalità di una squadra per un problema."""
     eventi_squadra = (
@@ -140,6 +142,9 @@ def calcola_contributi_squadra_problema(
     )
     return ContributiSquadraProblema(
         contatori=contatori,
+        punti_problema=calcola_punti_problema_squadra(
+            valore_problema, contatori
+        ),
         penalita_punti_per_risposte_errate=(
             calcola_penalita_punti_squadra_per_risposte_errate(
                 configurazione, contatori
@@ -151,13 +156,14 @@ def calcola_contributi_squadra_problema(
 def calcola_contributi_squadre(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     eventi: typing.Iterable[EventoRispostaProblema],
+    valore_problema: int,
 ) -> dict[int, ContributiSquadraProblema]:
     """Valuta un problema per tutte le squadre non ospiti presenti."""
     eventi = list(eventi)
     squadre = calcola_contatori_per_squadra(eventi)
     return {
         squadra_id: calcola_contributi_squadra_problema(
-            configurazione, eventi, squadra_id
+            configurazione, eventi, squadra_id, valore_problema
         )
         for squadra_id in squadre
     }
