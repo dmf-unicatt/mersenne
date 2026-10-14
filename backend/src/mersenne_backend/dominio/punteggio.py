@@ -99,6 +99,17 @@ def calcola_incremento_punti_per_risposte_errate(
     )
 
 
+def calcola_penalita_punti_squadra_per_risposte_errate(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    contatori: ContatoriProblema,
+) -> int:
+    """Calcola la penalità della squadra per tutte le risposte errate."""
+    return -(
+        configurazione.penalita_punti_squadra_per_risposta_errata
+        * contatori.risposte_errate
+    )
+
+
 def calcola_incremento_temporale_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     tempo_gara: dt.timedelta,

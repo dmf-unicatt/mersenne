@@ -273,6 +273,25 @@ def test_deriva_errate_none_non_limita_gli_incrementi() -> None:
     )
 
 
+def test_penalita_squadra_considera_anche_errori_dopo_la_correttezza() -> None:
+    """La penalità comprende ogni risposta errata della squadra."""
+    modulo_punteggio = mersenne_backend.dominio.punteggio
+    calcola_penalita = (
+        modulo_punteggio.calcola_penalita_punti_squadra_per_risposte_errate
+    )
+    penalita = calcola_penalita(
+        mersenne_backend.dominio.gara.ConfigurazioneGara(
+            penalita_punti_squadra_per_risposta_errata=10,
+        ),
+        mersenne_backend.dominio.punteggio.ContatoriProblema(
+            risposte_corrette=1,
+            risposte_errate=3,
+        ),
+    )
+
+    assert penalita == -30
+
+
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [
