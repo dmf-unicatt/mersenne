@@ -96,7 +96,7 @@ autorizzazioni, calcolo del punteggio né endpoint completi.
 | Durata della gara | `Gara.durata`, `Gara.get_ora_fine`, `Gara.get_ora_blocco` | Non migrata | Nessuno |
 | Sospensione della gara | `Gara.sospensione`, `GaraPauseView`, `Gara.pause` nei flussi di vista | Parziale: Mersenne registra le sospensioni in ordine e protegge la transizione con una transazione e un blocco della riga; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/sospendi` |
 | Ripresa della gara | `GaraResumeView` e aggiornamento dello stato della gara | Parziale: Mersenne chiude l'ultima sospensione aperta in modo atomico; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/riprendi` |
-| Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Non migrata | Nessuno |
+| Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Parziale: Mersenne rifiuta le consegne oltre la durata configurata, ma non espone ancora uno stato di gara terminata né tutti i controlli automatici di Turing | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
 | Riduzione/modifica del numero di problemi | `CreaGaraForm.clean`, `ModificaGaraForm`, `GaraParametriView` | Non migrata | Nessuno |
 | Reset degli eventi e dei risultati | `GaraResetView`, `Gara` e cancellazione di `Evento`/sottoclassi | Non migrata | Nessuno |
 | Cancellazione di una gara | `GaraDeleteView` | Non migrata | Nessuno |

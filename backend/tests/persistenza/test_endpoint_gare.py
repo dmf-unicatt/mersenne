@@ -1080,6 +1080,44 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
 
 
 @pytest.mark.anyio
+async def test_consegna_rifiutata_dopo_la_durata_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una consegna oltre la durata configurata non viene registrata."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara terminata",
+            "durata_secondi": 60,
+            "durata_crescita_secondi": 30,
+        },
+    )
+    gara_id = gara.json()["id"]
+    await client.post(f"/api/gare/{gara_id}/inizia")
+    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    modello_gara.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)
+    await modello_gara.save(update_fields=["iniziata_il"])
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 42},
+    )
+
+    risposta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+
+    assert risposta.status_code == 409
+
+
+@pytest.mark.anyio
 async def test_lettura_consegne_usa_il_tempo_di_gara(
     client: httpx.AsyncClient,
 ) -> None:
