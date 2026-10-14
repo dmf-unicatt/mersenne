@@ -376,6 +376,33 @@ def test_punti_problema_squadra_sono_assegnati_alla_risposta_corretta() -> None:
     )
 
 
+def test_contributi_squadra_gara_mantengono_separati_i_componenti() -> None:
+    """L'aggregazione della gara non nasconde l'origine dei punti."""
+    contributi = mersenne_backend.dominio.punteggio.calcola_contributi_gara(
+        50,
+        [
+            mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+                punti_problema=20,
+                penalita_punti_per_risposte_errate=-10,
+            ),
+            mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+                punti_problema=24,
+                penalita_punti_per_risposte_errate=-20,
+            ),
+        ],
+    )
+
+    assert contributi == (
+        mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=50,
+            punti_problemi=44,
+            penalita_punti_per_risposte_errate=-30,
+        )
+    )
+
+
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [

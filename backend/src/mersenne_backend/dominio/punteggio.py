@@ -56,12 +56,36 @@ class ContributiSquadraProblema:
     penalita_punti_per_risposte_errate: int
 
 
+@dataclasses.dataclass(frozen=True)
+class ContributiSquadraGara:
+    """Contributi separati di una squadra nell'intera gara."""
+
+    punti_iniziali: int
+    punti_problemi: int
+    penalita_punti_per_risposte_errate: int
+
+
 def calcola_punti_problema_squadra(
     valore_problema: int,
     contatori: ContatoriProblema,
 ) -> int:
     """Restituisce il valore del problema se la squadra lo ha risolto."""
     return valore_problema if contatori.risposte_corrette else 0
+
+
+def calcola_contributi_gara(
+    punti_iniziali: int,
+    contributi_problemi: typing.Iterable[ContributiSquadraProblema],
+) -> ContributiSquadraGara:
+    """Aggrega i contributi di una squadra senza sommare componenti diverse."""
+    problemi = list(contributi_problemi)
+    return ContributiSquadraGara(
+        punti_iniziali=punti_iniziali,
+        punti_problemi=sum(problema.punti_problema for problema in problemi),
+        penalita_punti_per_risposte_errate=sum(
+            problema.penalita_punti_per_risposte_errate for problema in problemi
+        ),
+    )
 
 
 def calcola_numero_risposte_errate_che_aumentano_valore_problema(
