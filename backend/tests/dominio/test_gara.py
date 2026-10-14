@@ -62,6 +62,34 @@ def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
     assert risultato.deriva is None
 
 
+def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
+    """Una sostituzione rimuove il valore della revisione precedente."""
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+    revisioni = (
+        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+            id=1,
+            sequenza=10,
+            sostituisce_id=None,
+            campi_modificati=("deriva",),
+            deriva=3,
+        ),
+        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+            id=2,
+            sequenza=20,
+            sostituisce_id=1,
+            campi_modificati=("moltiplicatore_jolly",),
+            moltiplicatore_jolly=3,
+        ),
+    )
+
+    risultato = mersenne_backend.dominio.gara.proietta_configurazione(
+        configurazione, revisioni
+    )
+
+    assert risultato.deriva == 2
+    assert risultato.moltiplicatore_jolly == 3
+
+
 def test_configurazione_predefinita_della_disfida() -> None:
     """La configurazione predefinita riflette il regolamento della Disfida."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()

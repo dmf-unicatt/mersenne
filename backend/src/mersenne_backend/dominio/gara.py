@@ -47,8 +47,16 @@ def proietta_configurazione(
     revisioni: typing.Iterable[RevisioneConfigurazioneGara],
 ) -> "ConfigurazioneGara":
     """Applica le revisioni alla configurazione in ordine di sequenza."""
-    risultato = configurazione
+    attive: dict[int, RevisioneConfigurazioneGara] = {}
     for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+        if revisione.sostituisce_id is not None:
+            attive.pop(revisione.sostituisce_id, None)
+        attive[revisione.id] = revisione
+
+    risultato = configurazione
+    for revisione in sorted(
+        attive.values(), key=lambda evento: evento.sequenza
+    ):
         valori = {
             campo: getattr(revisione, campo)
             for campo in revisione.campi_modificati

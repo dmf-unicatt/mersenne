@@ -300,6 +300,11 @@ async def test_gare_assegnate_separate_per_ruolo(
     await client.put(
         f"/api/gare/{id_assegnata}/inseritori/inseritore-assegnato"
     )
+    revisione = await client.post(
+        f"/api/gare/{id_assegnata}/revisioni-parametri",
+        json={"moltiplicatore_jolly": 4},
+    )
+    assert revisione.status_code == 201
     token = mersenne_backend.persistenza.utente.crea_token(
         "inseritore-assegnato", main.impostazioni.ADMIN_PASSWORD, 3600
     )
@@ -310,6 +315,7 @@ async def test_gare_assegnate_separate_per_ruolo(
 
     assert risposta.status_code == 200
     assert [gara["id"] for gara in risposta.json()] == [id_assegnata]
+    assert risposta.json()[0]["moltiplicatore_jolly"] == 4
     risposta_admin = await client.get("/api/gare/assegnate")
     assert {gara["id"] for gara in risposta_admin.json()} >= {
         id_assegnata,
@@ -949,6 +955,17 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
         "deriva_errate",
         "moltiplicatore_jolly",
     ]
+    sostituzione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={
+            "moltiplicatore_jolly": 4,
+            "sostituisce_id": revisione.json()["id"],
+        },
+    )
+    assert sostituzione.status_code == 201
+    gara_revisionata = await client.get("/api/gare")
+    assert gara_revisionata.json()[0]["deriva_errate"] == 0
+    assert gara_revisionata.json()[0]["moltiplicatore_jolly"] == 4
 
     revisione_altra_gara = await client.post(
         "/api/gare",
