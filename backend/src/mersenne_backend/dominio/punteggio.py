@@ -88,6 +88,18 @@ def calcola_contributi_gara(
     )
 
 
+def calcola_punti_iniziali_squadra(
+    numero_problemi: int,
+    punti_configurati: int | None,
+) -> int:
+    """Calcola il punteggio iniziale esplicito o quello derivato."""
+    if numero_problemi < 0:
+        raise ValueError("Il numero di problemi non può essere negativo")
+    return (
+        numero_problemi * 10 if punti_configurati is None else punti_configurati
+    )
+
+
 def calcola_numero_risposte_errate_che_aumentano_valore_problema(
     numero_risposte_errate: int,
     deriva_errate: int | None,

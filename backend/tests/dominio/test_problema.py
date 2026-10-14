@@ -403,6 +403,20 @@ def test_contributi_squadra_gara_mantengono_separati_i_componenti() -> None:
     )
 
 
+def test_punti_iniziali_squadra_usano_il_default_derivato() -> None:
+    """Il default iniziale vale dieci punti per problema."""
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(
+            7, None
+        )
+        == 70
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(7, 19)
+        == 19
+    )
+
+
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [
