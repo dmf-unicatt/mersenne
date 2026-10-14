@@ -38,7 +38,10 @@ esterne non necessarie.
   test e documentazione.
 - Rispettare lo stile degli import: import assoluti nel pacchetto, niente
   import relativi, niente `from ... import ...` salvo per costruire l'API
-  pubblica in `__init__.py`, e niente alias non convenzionali.
+  pubblica in `__init__.py`, e niente alias non convenzionali. È vietato anche
+  creare assegnazioni locali del tipo `modulo_punteggio =
+  mersenne_backend.xyz` per abbreviare un nome qualificato: usare il modulo
+  importato direttamente o scegliere un nome di funzione adeguato.
 - Preferire un gestore di database completamente asincrono. Incapsulare la
   persistenza in un modulo piccolo, così le operazioni di gara che richiedono
   coerenza possono essere gestite con transazioni esplicite.

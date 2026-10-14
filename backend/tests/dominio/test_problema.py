@@ -344,8 +344,7 @@ def test_contributi_problema_per_squadra_escludono_le_ospiti() -> None:
         ),
     ]
 
-    modulo_punteggio = mersenne_backend.dominio.punteggio
-    contributi = modulo_punteggio.calcola_contributi_problema_per_squadra(
+    contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
         mersenne_backend.dominio.gara.ConfigurazioneGara(), eventi
     )
 

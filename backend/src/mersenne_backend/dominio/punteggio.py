@@ -140,7 +140,7 @@ def calcola_contributi_squadra_problema(
     )
 
 
-def calcola_contributi_problema_per_squadra(
+def calcola_contributi_squadre(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     eventi: typing.Iterable[EventoRispostaProblema],
 ) -> dict[int, ContributiSquadraProblema]:

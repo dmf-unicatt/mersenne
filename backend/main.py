@@ -1031,9 +1031,6 @@ async def elenca_contatori_problema(
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         eventi
     )
-    per_squadra = (
-        mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(eventi)
-    )
     tempo_gara = gara.tempo_di_gara(dt.datetime.now(dt.UTC))
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
         durata_secondi=gara.durata_secondi,
@@ -1058,14 +1055,11 @@ async def elenca_contatori_problema(
             ),
         )
     )
-    contributi_per_squadra = {
-        squadra_id: (
-            mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
-                configurazione, eventi, squadra_id
-            )
+    contributi_per_squadra = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
+            configurazione, eventi
         )
-        for squadra_id in per_squadra
-    }
+    )
     return ContatoriProblemaRisposta(
         problema_id=problema_id,
         valore_iniziale=contributi.valore_iniziale,
