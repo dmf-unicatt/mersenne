@@ -90,7 +90,7 @@ autorizzazioni, calcolo del punteggio né endpoint completi.
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
 | Creazione completa di una gara | `engine.views.CreaGaraView`, `engine.forms.CreaGaraForm`, modello `engine.models.Gara` | Parziale: esiste solo la creazione minima di nome e parametri temporali | `POST /api/gare` |
-| Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Parziale: Mersenne espone e persiste `incremento_punti_problema_per_minuto`, `incremento_punti_problema_per_risposta_errata` e `penalita_punti_squadra_per_risposta_errata`, ma non consente ancora la modifica amministrativa dei parametri durante la gara | Nessuno |
+| Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Parziale: Mersenne espone e persiste i parametri principali e prepara il modello separato `persistenza.revisione_gara.RevisioneParametriGara`, ma non consente ancora la modifica amministrativa dei parametri durante la gara | Nessuno |
 | Nome e identificazione della gara | `Gara.nome`, `Gara.__str__`, URL `gara/<int:pk>` | Non migrata | Nessuno |
 | Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Parziale: Mersenne registra l'avvio una sola volta tramite un endpoint amministrativo, con transazione e blocco della riga; mancano ancora la durata effettiva e il termine automatico | `POST /api/gare/{id}/inizia` |
 | Durata della gara | `Gara.durata`, `Gara.get_ora_fine`, `Gara.get_ora_blocco` | Non migrata | Nessuno |
