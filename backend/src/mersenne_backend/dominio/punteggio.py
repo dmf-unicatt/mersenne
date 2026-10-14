@@ -38,6 +38,15 @@ class ContatoriProblema:
     sequenza_prima_risposta_corretta: int | None = None
 
 
+@dataclasses.dataclass(frozen=True)
+class ContributiValoreProblema:
+    """Contributi distinti che compongono il valore di un problema."""
+
+    valore_iniziale: int
+    incremento_punti_per_risposte_errate: int
+    crescita_punti_per_tempo: int
+
+
 def calcola_numero_risposte_errate_che_aumentano_valore_problema(
     numero_risposte_errate: int,
     deriva_errate: int | None,
@@ -116,6 +125,27 @@ def calcola_incremento_temporale_problema(
     return (
         int(tempo_crescita.total_seconds() // 60)
         * configurazione.incremento_punti_problema_per_minuto
+    )
+
+
+def calcola_contributi_valore_problema(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    contatori: ContatoriProblema,
+    valore_iniziale: int,
+    tempo_gara: dt.timedelta,
+    tempo_blocco: dt.timedelta | None = None,
+) -> ContributiValoreProblema:
+    """Calcola separatamente i contributi correnti al valore del problema."""
+    return ContributiValoreProblema(
+        valore_iniziale=valore_iniziale,
+        incremento_punti_per_risposte_errate=(
+            calcola_incremento_punti_per_risposte_errate(
+                configurazione, contatori
+            )
+        ),
+        crescita_punti_per_tempo=calcola_incremento_temporale_problema(
+            configurazione, tempo_gara, tempo_blocco
+        ),
     )
 
 

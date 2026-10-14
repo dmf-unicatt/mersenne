@@ -200,6 +200,33 @@ def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
     assert valore == 26
 
 
+def test_contributi_valore_problema_restano_separati() -> None:
+    """Il replay conserva distinti valore iniziale, errori e tempo."""
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                incremento_punti_problema_per_minuto=3,
+                incremento_punti_problema_per_risposta_errata=2,
+                deriva_errate=None,
+            ),
+            mersenne_backend.dominio.punteggio.ContatoriProblema(
+                risposte_errate=2,
+                risposte_errate_prima_della_prima_risposta_corretta=2,
+            ),
+            valore_iniziale=20,
+            tempo_gara=dt.timedelta(minutes=4),
+        )
+    )
+
+    assert contributi == (
+        mersenne_backend.dominio.punteggio.ContributiValoreProblema(
+            valore_iniziale=20,
+            incremento_punti_per_risposte_errate=4,
+            crescita_punti_per_tempo=12,
+        )
+    )
+
+
 def test_valore_statico_non_aumenta_con_deriva_errate_zero() -> None:
     """La deriva errate zero lascia invariato il valore del problema."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
