@@ -140,6 +140,21 @@ def calcola_contributi_squadra_problema(
     )
 
 
+def calcola_contributi_problema_per_squadra(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    eventi: typing.Iterable[EventoRispostaProblema],
+) -> dict[int, ContributiSquadraProblema]:
+    """Valuta un problema per tutte le squadre non ospiti presenti."""
+    eventi = list(eventi)
+    squadre = calcola_contatori_per_squadra(eventi)
+    return {
+        squadra_id: calcola_contributi_squadra_problema(
+            configurazione, eventi, squadra_id
+        )
+        for squadra_id in squadre
+    }
+
+
 def calcola_incremento_temporale_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     tempo_gara: dt.timedelta,

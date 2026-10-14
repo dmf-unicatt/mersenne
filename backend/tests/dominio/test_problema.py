@@ -325,6 +325,34 @@ def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
     assert contributi.penalita_punti_per_risposte_errate == -10
 
 
+def test_contributi_problema_per_squadra_escludono_le_ospiti() -> None:
+    """Il replay per problema non include le squadre ospiti."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2,
+            corretta=True,
+            ospite=True,
+            tempo_gara=dt.timedelta(minutes=2),
+            sequenza=2,
+        ),
+    ]
+
+    modulo_punteggio = mersenne_backend.dominio.punteggio
+    contributi = modulo_punteggio.calcola_contributi_problema_per_squadra(
+        mersenne_backend.dominio.gara.ConfigurazioneGara(), eventi
+    )
+
+    assert set(contributi) == {1}
+    assert contributi[1].contatori.risposte_corrette == 1
+
+
 def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     """Le risposte ospiti non entrano nei contatori della gara."""
     eventi = [
