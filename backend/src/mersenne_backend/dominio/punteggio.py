@@ -119,6 +119,25 @@ def calcola_incremento_temporale_problema(
     )
 
 
+def calcola_tempo_blocco_deriva(
+    eventi: typing.Iterable[EventoRispostaProblema],
+    deriva: int | None,
+) -> datetime.timedelta | None:
+    """Restituisce il tempo in cui viene raggiunta la soglia di deriva."""
+    if deriva is None:
+        return None
+    squadre_corrette: set[int] = set()
+    for evento in sorted(
+        eventi, key=lambda evento: (evento.tempo_gara, evento.sequenza)
+    ):
+        if evento.ospite or not evento.corretta:
+            continue
+        squadre_corrette.add(evento.squadra_id)
+        if len(squadre_corrette) >= deriva:
+            return evento.tempo_gara
+    return None
+
+
 def calcola_contatori_problema(
     eventi: typing.Iterable[EventoRispostaProblema],
 ) -> ContatoriProblema:

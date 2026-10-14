@@ -152,6 +152,37 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
     }
 
 
+def test_deriva_si_blocca_alla_soluzione_della_squadra_soglia() -> None:
+    """La deriva si blocca sulla soluzione corretta della squadra soglia."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=3),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=4),
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2,
+            corretta=True,
+            ospite=False,
+            tempo_gara=datetime.timedelta(minutes=5),
+            sequenza=3,
+        ),
+    ]
+
+    assert mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+        eventi, deriva=2
+    ) == datetime.timedelta(minutes=5)
+
+
 def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
     """Il valore statico usa il punteggio iniziale e gli errori registrati."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(

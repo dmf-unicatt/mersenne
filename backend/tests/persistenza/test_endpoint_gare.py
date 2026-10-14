@@ -16,6 +16,7 @@ import asyncpg
 import httpx
 import pytest
 
+import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.squadra
@@ -507,7 +508,7 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["risposte_corrette"] == 2
     assert contatori.json()["risposte_errate"] == 1
     assert contatori.json()["incremento_punti_per_risposte_errate"] == 0
-    assert contatori.json()["crescita_punti_problema_per_tempo"] == 0
+    assert contatori.json()["crescita_punti_per_tempo"] == 0
     assert contatori.json()["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
@@ -596,7 +597,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
 
     assert contatori.json()["risposte_corrette"] == 1
     assert contatori.json()["risposte_errate"] == 0
-    assert contatori.json()["valore_statico"] == 20
+    assert contatori.json()["incremento_punti_per_risposte_errate"] == 0
     assert contatori.json()["per_squadra"][str(squadra.json()["id"])] == {
         "risposte_corrette": 1,
         "risposte_errate": 0,
@@ -823,6 +824,53 @@ async def test_contatori_calcolano_la_crescita_temporale(
 
     assert contatori.json()["incremento_punti_per_risposte_errate"] == 0
     assert contatori.json()["crescita_punti_per_tempo"] == 2
+
+
+@pytest.mark.anyio
+async def test_contatori_bloccano_la_crescita_con_la_deriva(
+    client: httpx.AsyncClient,
+) -> None:
+    """La crescita si ferma alla soluzione della squadra soglia."""
+    gara = await client.post("/api/gare", json={"nome": "Gara deriva"})
+    gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    modello_gara.iniziata_il = datetime.datetime.now(
+        datetime.UTC
+    ) - datetime.timedelta(minutes=10)
+    await modello_gara.save(update_fields=["iniziata_il"])
+    squadre = []
+    for numero in (1, 2):
+        squadra = await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": numero, "nome": f"Squadra {numero}"},
+        )
+        squadre.append(squadra.json()["id"])
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema deriva", "risposta_corretta": 42},
+    )
+    for squadra_id in squadre:
+        consegna = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": 42,
+            },
+        )
+        assert consegna.status_code == 201
+    consegne = await mersenne_backend.persistenza.consegna.Consegna.filter(
+        gara_id=gara_id
+    ).order_by("id")
+    for consegna, minuto in zip(consegne, (3, 5), strict=True):
+        consegna.tempo_gara_millisecondi = minuto * 60_000
+        await consegna.save(update_fields=["tempo_gara_millisecondi"])
+
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+    )
+
+    assert contatori.json()["crescita_punti_per_tempo"] == 5
 
 
 @pytest.mark.anyio

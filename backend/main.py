@@ -1026,6 +1026,10 @@ async def elenca_contatori_problema(
                 ),
             ),
             tempo_gara,
+            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+                eventi,
+                gara.deriva,
+            ),
         )
     )
     modulo_punteggio = mersenne_backend.dominio.punteggio
