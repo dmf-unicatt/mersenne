@@ -942,6 +942,23 @@ async def test_creazione_gara_rifiuta_incremento_negativo(
 
 
 @pytest.mark.anyio
+async def test_creazione_gara_rifiuta_crescita_più_lunga_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'API rifiuta una crescita più lunga della gara."""
+    risposta = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara non valida",
+            "durata_secondi": 600,
+            "durata_crescita_secondi": 601,
+        },
+    )
+
+    assert risposta.status_code == 422
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     "parametro, valore",
     [("deriva", 0), ("deriva", -1), ("deriva_errate", -1)],

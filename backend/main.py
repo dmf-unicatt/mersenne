@@ -131,6 +131,15 @@ class GaraCreazione(pydantic.BaseModel):
     )
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
 
+    @pydantic.model_validator(mode="after")
+    def verifica_durata_crescita(self) -> "GaraCreazione":
+        """Verifica che la crescita rientri nella durata della gara."""
+        if self.durata_crescita_secondi > self.durata_secondi:
+            raise ValueError(
+                "La durata della crescita non può superare la durata della gara"
+            )
+        return self
+
 
 class GaraRisposta(pydantic.BaseModel):
     """Rappresentazione pubblica minima di una gara."""
