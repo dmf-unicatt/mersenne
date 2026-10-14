@@ -130,6 +130,7 @@ class GaraCreazione(pydantic.BaseModel):
         default=10, ge=0
     )
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
+    moltiplicatore_jolly: int = pydantic.Field(default=2, ge=1)
 
     @pydantic.model_validator(mode="after")
     def verifica_durata_crescita(self) -> "GaraCreazione":
@@ -154,6 +155,7 @@ class GaraRisposta(pydantic.BaseModel):
     incremento_punti_problema_per_risposta_errata: int
     penalita_punti_squadra_per_risposta_errata: int
     punti_iniziali_squadra: int | None
+    moltiplicatore_jolly: int
     ultima_sequenza_evento: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -442,6 +444,7 @@ async def crea_gara(
             dati.penalita_punti_squadra_per_risposta_errata
         ),
         punti_iniziali_squadra=dati.punti_iniziali_squadra,
+        moltiplicatore_jolly=dati.moltiplicatore_jolly,
     )
     return GaraRisposta.model_validate(gara)
 
@@ -1090,6 +1093,7 @@ async def elenca_contatori_problema(
             gara.penalita_punti_squadra_per_risposta_errata
         ),
         punti_iniziali_squadra=gara.punti_iniziali_squadra,
+        moltiplicatore_jolly=gara.moltiplicatore_jolly,
     )
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(

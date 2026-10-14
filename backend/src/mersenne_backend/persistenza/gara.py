@@ -33,6 +33,7 @@ class Gara(tortoise.models.Model):
         default=10
     )
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
+    moltiplicatore_jolly = tortoise.fields.IntField(default=2)
     iniziata_il = tortoise.fields.DatetimeField(null=True)
     sospensioni = tortoise.fields.JSONField(default=list)
     ultima_sequenza_evento = tortoise.fields.IntField(default=0)

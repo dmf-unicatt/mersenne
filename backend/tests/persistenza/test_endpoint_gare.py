@@ -903,6 +903,7 @@ async def test_creazione_gara_accetta_incremento_e_penalita_per_risposta_errata(
             "durata_secondi": 900,
             "durata_crescita_secondi": 600,
             "punti_iniziali_squadra": 19,
+            "moltiplicatore_jolly": 3,
             "incremento_punti_problema_per_risposta_errata": 5,
             "penalita_punti_squadra_per_risposta_errata": 10,
         },
@@ -912,6 +913,7 @@ async def test_creazione_gara_accetta_incremento_e_penalita_per_risposta_errata(
     assert risposta.json()["durata_secondi"] == 900
     assert risposta.json()["durata_crescita_secondi"] == 600
     assert risposta.json()["punti_iniziali_squadra"] == 19
+    assert risposta.json()["moltiplicatore_jolly"] == 3
     assert risposta.json()["incremento_punti_problema_per_risposta_errata"] == 5
     assert risposta.json()["penalita_punti_squadra_per_risposta_errata"] == 10
 
