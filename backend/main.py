@@ -1036,6 +1036,9 @@ async def crea_consegna(
             .using_db(connessione)
             .get(id=gara_id)
         )
+        configurazione = await (
+            mersenne_backend.persistenza.revisione_gara.parametri_effettivi
+        )(gara)
         gara.ultima_sequenza_evento += 1
         await gara.save(
             using_db=connessione,
@@ -1053,7 +1056,7 @@ async def crea_consegna(
                 status_code=409,
                 detail="La gara non è ancora iniziata",
             )
-        if tempo_gara.total_seconds() > gara.durata_secondi:
+        if tempo_gara.total_seconds() > configurazione.durata_secondi:
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="La durata della gara è terminata",

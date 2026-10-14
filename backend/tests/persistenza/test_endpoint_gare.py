@@ -1157,13 +1157,14 @@ async def test_consegna_rifiutata_dopo_la_durata_della_gara(
     """Una consegna oltre la durata configurata non viene registrata."""
     gara = await client.post(
         "/api/gare",
-        json={
-            "nome": "Gara terminata",
-            "durata_secondi": 60,
-            "durata_crescita_secondi": 30,
-        },
+        json={"nome": "Gara terminata"},
     )
     gara_id = gara.json()["id"]
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"durata_secondi": 60, "durata_crescita_secondi": 30},
+    )
+    assert revisione.status_code == 201
     await client.post(f"/api/gare/{gara_id}/inizia")
     modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
     modello_gara.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)
