@@ -270,6 +270,7 @@ class ContatoriSquadraRisposta(pydantic.BaseModel):
 
     risposte_corrette: int
     risposte_errate: int
+    penalita_punti_per_risposte_errate: int
     sequenza_prima_risposta_corretta: int | None
 
 
@@ -1068,7 +1069,14 @@ async def elenca_contatori_problema(
         crescita_punti_per_tempo=contributi.crescita_punti_per_tempo,
         per_squadra={
             squadra_id: ContatoriSquadraRisposta.model_validate(
-                contatori.__dict__
+                {
+                    **contatori.__dict__,
+                    "penalita_punti_per_risposte_errate": (
+                        mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate(
+                            configurazione, contatori
+                        )
+                    ),
+                }
             )
             for squadra_id, contatori in per_squadra.items()
         },

@@ -511,6 +511,7 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
+        "penalita_punti_per_risposte_errate": -10,
         "sequenza_prima_risposta_corretta": 2,
     }
 
@@ -601,6 +602,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
     assert contatori.json()["per_squadra"][str(squadra.json()["id"])] == {
         "risposte_corrette": 1,
         "risposte_errate": 0,
+        "penalita_punti_per_risposte_errate": 0,
         "sequenza_prima_risposta_corretta": 1,
     }
 
@@ -703,6 +705,12 @@ async def test_contatori_contano_le_risposte_errate_successive(
 
     assert contatori.json()["risposte_corrette"] == 1
     assert contatori.json()["risposte_errate"] == 2
+    assert (
+        contatori.json()["per_squadra"][str(squadra.json()["id"])][
+            "penalita_punti_per_risposte_errate"
+        ]
+        == -20
+    )
 
 
 @pytest.mark.anyio
