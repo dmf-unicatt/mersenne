@@ -220,7 +220,8 @@ def calcola_incremento_temporale_problema(
         raise ValueError("Il tempo di gara non può essere negativo")
     limite = dt.timedelta(
         seconds=(
-            configurazione.durata_secondi - configurazione.secondi_crescita
+            configurazione.durata_secondi
+            - configurazione.durata_crescita_secondi
         )
     )
     if tempo_blocco is not None:

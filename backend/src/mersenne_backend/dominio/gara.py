@@ -13,7 +13,7 @@ class ConfigurazioneGara:
     """Parametri che distinguono una gara da un'altra."""
 
     durata_secondi: int = 120 * 60
-    secondi_crescita: int = 100 * 60
+    durata_crescita_secondi: int = 100 * 60
     incremento_punti_problema_per_minuto: int = 1
     deriva: int | None = 2
     deriva_errate: int | None = 0
@@ -26,7 +26,7 @@ class ConfigurazioneGara:
         """Controlla i vincoli minimi della configurazione."""
         campi_non_negativi = (
             self.durata_secondi,
-            self.secondi_crescita,
+            self.durata_crescita_secondi,
             self.incremento_punti_problema_per_minuto,
             self.incremento_punti_problema_per_risposta_errata,
             self.penalita_punti_squadra_per_risposta_errata,
@@ -40,7 +40,7 @@ class ConfigurazioneGara:
             raise ValueError(
                 "I punti iniziali della squadra non possono essere negativi"
             )
-        if self.secondi_crescita > self.durata_secondi:
+        if self.durata_crescita_secondi > self.durata_secondi:
             raise ValueError("La crescita non può durare più della gara")
         if self.deriva is not None and self.deriva < 1:
             raise ValueError("La deriva deve essere almeno uno")

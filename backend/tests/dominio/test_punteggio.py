@@ -17,7 +17,7 @@ def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
         durata_secondi=7200,
-        secondi_crescita=6000,
+        durata_crescita_secondi=6000,
     )
 
     calcola_incremento = (
