@@ -20,6 +20,7 @@ import tortoise.exceptions
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
@@ -1350,3 +1351,46 @@ async def test_inseritore_registra_una_revisione_separata(
     )
     assert eliminazione_amministratore.status_code == 201
     assert (await client.get(f"/api/gare/{gara_id}/consegne")).json() == []
+
+
+@pytest.mark.anyio
+async def test_revisioni_consegna_non_condividono_la_sequenza(
+    client: httpx.AsyncClient,
+) -> None:
+    """La stessa gara non può avere due revisioni con la stessa sequenza."""
+    gara = await client.post("/api/gare", json={"nome": "Gara revisione"})
+    gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 42},
+    )
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 41},
+    )
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 42},
+    )
+    modello = await (
+        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+    ).get(id=revisione.json()["id"])
+    consegna_modello = await modello.consegna
+    inseritore = await modello.inseritore
+
+    with pytest.raises(tortoise.exceptions.IntegrityError):
+        await (
+            mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+        ).create(
+            gara_id=gara_id,
+            consegna_id=consegna_modello.id,
+            inseritore_id=inseritore.id,
+            tipo="modifica",
+            risposta_consegnata=43,
+            sequenza=modello.sequenza,
+        )
