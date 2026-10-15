@@ -1039,6 +1039,26 @@ async def test_revisione_parametri_gara_rifiuta_durata_incoerente(
 
 
 @pytest.mark.anyio
+async def test_revisioni_gara_concorrenti_non_condividono_la_sequenza(
+    client: httpx.AsyncClient,
+) -> None:
+    """Richieste concorrenti ricevono sequenze diverse e consecutive."""
+    gara = await client.post("/api/gare", json={"nome": "Gara concorrente"})
+    gara_id = gara.json()["id"]
+    url = f"/api/gare/{gara_id}/revisioni-parametri"
+    risposte = await asyncio.gather(
+        client.post(url, json={"deriva": 3}),
+        client.post(url, json={"deriva": 4}),
+    )
+
+    assert [risposta.status_code for risposta in risposte] == [201, 201]
+    assert sorted(risposta.json()["sequenza"] for risposta in risposte) == [
+        1,
+        2,
+    ]
+
+
+@pytest.mark.anyio
 async def test_creazione_gara_accetta_derive_senza_limite(
     client: httpx.AsyncClient,
 ) -> None:
