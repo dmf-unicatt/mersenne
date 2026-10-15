@@ -120,6 +120,16 @@ def calcola_contributi_squadre_gara(
     }
 
 
+def ordina_classifica(
+    contributi_per_squadra: dict[int, ContributiSquadraGara],
+) -> list[tuple[int, ContributiSquadraGara]]:
+    """Ordina le squadre per punteggio totale decrescente."""
+    return sorted(
+        contributi_per_squadra.items(),
+        key=lambda elemento: (-elemento[1].punteggio_totale, elemento[0]),
+    )
+
+
 def calcola_punti_iniziali_squadra(
     numero_problemi: int,
     punti_configurati: int | None,

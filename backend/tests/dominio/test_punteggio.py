@@ -77,6 +77,33 @@ def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
     assert contributi[2].punteggio_totale == 0
 
 
+def test_classifica_ordina_per_punteggio_e_poi_per_squadra() -> None:
+    """La classifica usa il punteggio totale e un ordine stabile a parità."""
+    contributi = {
+        3: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=20,
+            punti_problemi=30,
+            penalita_punti_per_risposte_errate=0,
+        ),
+        1: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=20,
+            punti_problemi=40,
+            penalita_punti_per_risposte_errate=0,
+        ),
+        2: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=20,
+            punti_problemi=30,
+            penalita_punti_per_risposte_errate=0,
+        ),
+    }
+
+    classifica = mersenne_backend.dominio.punteggio.ordina_classifica(
+        contributi
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [1, 2, 3]
+
+
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
