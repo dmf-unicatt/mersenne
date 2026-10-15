@@ -27,7 +27,7 @@ dependencies = [
     "fastapi[standard]>=0.114.2",
     "pydantic>2.0",
     "pydantic-settings>=2.2.1",
-    "tortoise-orm[asyncpg]>=0.25.1",
+    "tortoise-orm[asyncpg]>=1.1.9",
 ]
 
 [project.urls]
