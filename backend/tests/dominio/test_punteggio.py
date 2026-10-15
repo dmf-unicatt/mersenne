@@ -153,6 +153,16 @@ def test_classifica_aggrega_e_ordina_i_contributi() -> None:
     assert classifica[1][1].punteggio_totale == 30
 
 
+def test_classifica_senza_squadre_e_vuota() -> None:
+    """Una gara senza squadre produce una classifica vuota."""
+    calcola_classifica = (
+        mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara
+    )
+    classifica = calcola_classifica({}, [])
+
+    assert classifica == []
+
+
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
