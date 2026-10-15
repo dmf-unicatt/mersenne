@@ -13,6 +13,26 @@ import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.punteggio
 
 
+def test_contributi_gara_mantengono_separati_i_componenti() -> None:
+    """L'aggregazione non somma componenti con significati diversi."""
+    contributi = mersenne_backend.dominio.punteggio.calcola_contributi_gara(
+        20,
+        [
+            mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
+                    risposte_corrette=1,
+                ),
+                punti_problema=35,
+                penalita_punti_per_risposte_errate=-10,
+            )
+        ],
+    )
+
+    assert contributi.punti_iniziali == 20
+    assert contributi.punti_problemi == 35
+    assert contributi.penalita_punti_per_risposte_errate == -10
+
+
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
