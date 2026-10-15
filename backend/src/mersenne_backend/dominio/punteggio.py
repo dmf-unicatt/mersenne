@@ -97,6 +97,29 @@ def calcola_contributi_gara(
     )
 
 
+def calcola_contributi_squadre_gara(
+    punti_iniziali_per_squadra: dict[int, int],
+    contributi_per_problema: typing.Iterable[
+        dict[int, ContributiSquadraProblema]
+    ],
+) -> dict[int, ContributiSquadraGara]:
+    """Aggrega i contributi di tutti i problemi per ciascuna squadra."""
+    contributi_per_squadra: dict[int, list[ContributiSquadraProblema]] = {
+        squadra_id: [] for squadra_id in punti_iniziali_per_squadra
+    }
+    for contributi_problema in contributi_per_problema:
+        for squadra_id, contributi in contributi_problema.items():
+            if squadra_id not in contributi_per_squadra:
+                raise ValueError("La squadra non ha punti iniziali")
+            contributi_per_squadra[squadra_id].append(contributi)
+    return {
+        squadra_id: calcola_contributi_gara(
+            punti_iniziali_per_squadra[squadra_id], contributi
+        )
+        for squadra_id, contributi in contributi_per_squadra.items()
+    }
+
+
 def calcola_punti_iniziali_squadra(
     numero_problemi: int,
     punti_configurati: int | None,

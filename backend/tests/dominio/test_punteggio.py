@@ -34,6 +34,49 @@ def test_contributi_gara_mantengono_separati_i_componenti() -> None:
     assert contributi.punteggio_totale == 45
 
 
+def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
+    """L'aggregazione raccoglie tutti i problemi senza perdere i componenti."""
+    calcola_contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara
+    )
+    contributi = calcola_contributi(
+        {1: 20, 2: 20},
+        [
+            {
+                1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                    contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
+                        risposte_corrette=1,
+                    ),
+                    punti_problema=35,
+                    penalita_punti_per_risposte_errate=-10,
+                ),
+                2: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                    contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+                    punti_problema=0,
+                    penalita_punti_per_risposte_errate=-20,
+                ),
+            },
+            {
+                1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                    contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
+                        risposte_corrette=1,
+                    ),
+                    punti_problema=40,
+                    penalita_punti_per_risposte_errate=0,
+                ),
+            },
+        ],
+    )
+
+    assert contributi[1].punti_iniziali == 20
+    assert contributi[1].punti_problemi == 75
+    assert contributi[1].penalita_punti_per_risposte_errate == -10
+    assert contributi[1].punteggio_totale == 85
+    assert contributi[2].punti_problemi == 0
+    assert contributi[2].penalita_punti_per_risposte_errate == -20
+    assert contributi[2].punteggio_totale == 0
+
+
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
