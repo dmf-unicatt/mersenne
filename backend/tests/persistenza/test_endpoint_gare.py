@@ -15,10 +15,12 @@ import urllib.parse
 import asyncpg
 import httpx
 import pytest
+import tortoise.exceptions
 
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -568,6 +570,40 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
     problemi = await client.get(f"/api/gare/{gara_id}/problemi")
     assert problemi.json()[0]["nome"] == "Problema sostituito"
     assert problemi.json()[0]["valore_iniziale"] == 25
+
+
+@pytest.mark.anyio
+async def test_revisioni_parametri_problema_non_condividono_la_sequenza(
+    client: httpx.AsyncClient,
+) -> None:
+    """La stessa gara non può avere due revisioni con la stessa sequenza."""
+    gara = await client.post("/api/gare", json={"nome": "Gara sequenza"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 41},
+    )
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"risposta_corretta": 42},
+    )
+    modello = await (
+        mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema
+    ).get(id=revisione.json()["id"])
+    problema_modello = await modello.problema
+    inseritore = await modello.inseritore
+
+    with pytest.raises(tortoise.exceptions.IntegrityError):
+        await (
+            mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema
+        ).create(
+            gara_id=gara_id,
+            problema_id=problema_modello.id,
+            inseritore_id=inseritore.id,
+            risposta_corretta=43,
+            sequenza=modello.sequenza,
+        )
 
 
 @pytest.mark.anyio
