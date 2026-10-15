@@ -6,9 +6,13 @@
 """Modello persistente delle consegne di una risposta."""
 
 import datetime as dt
+import typing
 
 import tortoise.fields
 import tortoise.models
+
+import mersenne_backend.dominio.consegna
+import mersenne_backend.persistenza.revisione_consegna
 
 
 class Consegna(tortoise.models.Model):
@@ -50,3 +54,51 @@ class Consegna(tortoise.models.Model):
     def tempo_gara(self) -> dt.timedelta:
         """Restituisce il tempo di gara memorizzato in millisecondi."""
         return dt.timedelta(milliseconds=self.tempo_gara_millisecondi)
+
+
+async def eventi_effettivi_gara(
+    gara_id: int,
+) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
+    """Carica gli eventi di consegna attivi dopo le revisioni."""
+    consegne = await Consegna.filter(gara_id=gara_id).prefetch_related(
+        "squadra"
+    )
+    modello_revisioni = (
+        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+    )
+    revisioni = await modello_revisioni.filter(gara_id=gara_id)
+    eventi = [
+        mersenne_backend.dominio.consegna.ConsegnaEvento(
+            id=consegna.id,
+            problema_id=typing.cast("int", consegna.__dict__["problema_id"]),
+            risposta_consegnata=consegna.risposta_consegnata,
+            corretta=consegna.corretta,
+            sequenza=consegna.sequenza,
+            tempo_gara=consegna.tempo_gara,
+            squadra_id=typing.cast("int", consegna.__dict__["squadra_id"]),
+            ospite=consegna.squadra.ospite,
+        )
+        for consegna in consegne
+    ]
+    revisioni_dominio = [
+        mersenne_backend.dominio.consegna.RevisioneEvento(
+            consegna_id=typing.cast("int", revisione.__dict__["consegna_id"]),
+            tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
+                revisione.tipo.value
+            ),
+            risposta_consegnata=revisione.risposta_consegnata,
+            corretta=revisione.corretta,
+            sequenza=revisione.sequenza,
+            tempo_gara=(
+                None
+                if revisione.tempo_gara_millisecondi is None
+                else dt.timedelta(
+                    milliseconds=revisione.tempo_gara_millisecondi
+                )
+            ),
+        )
+        for revisione in revisioni
+    ]
+    return mersenne_backend.dominio.consegna.proietta_consegne(
+        eventi, revisioni_dominio
+    )
