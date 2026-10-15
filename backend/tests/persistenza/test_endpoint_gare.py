@@ -1059,6 +1059,41 @@ async def test_revisioni_gara_concorrenti_non_condividono_la_sequenza(
 
 
 @pytest.mark.anyio
+async def test_eventi_di_tipi_diversi_condividono_la_sequenza_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Eventi diversi usano un'unica sequenza globale per la gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara globale"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 42},
+    )
+    revisione_gara = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"deriva": 3},
+    )
+    revisione_problema = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"risposta_corretta": 41},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
+    )
+
+    assert revisione_gara.json()["sequenza"] == 1
+    assert revisione_problema.json()["sequenza"] == 2
+    assert consegna.json()["sequenza"] == 3
+
+
+@pytest.mark.anyio
 async def test_creazione_gara_accetta_derive_senza_limite(
     client: httpx.AsyncClient,
 ) -> None:
