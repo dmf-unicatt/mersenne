@@ -405,12 +405,9 @@ la cancellazione sarà dunque una revisione logica, non una cancellazione
 fisica dell'evento originario.
 
 La sequenza globale è già persistita per consegne, revisioni delle consegne,
-revisioni dei parametri dei problemi e revisioni dei parametri delle gare.
-Il vincolo di unicità `(gara, sequenza)` è già applicato alle consegne, alle
-revisioni delle consegne e alle revisioni dei parametri delle gare; resta da
-applicarlo alle revisioni dei parametri dei problemi senza bloccare la
-generazione dello schema SQLite. Le transazioni coordinate per tutte le
-tipologie di evento e il replay completo della classifica restano ancora da
+revisioni dei parametri dei problemi e revisioni dei parametri delle gare,
+con vincolo di unicità `(gara, sequenza)`. Le transazioni coordinate per tutte
+le tipologie di evento e il replay completo della classifica restano ancora da
 migrare.
 
 ### Specifica preliminare del calcolo del punteggio
