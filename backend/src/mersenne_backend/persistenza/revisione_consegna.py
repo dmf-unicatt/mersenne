@@ -46,3 +46,8 @@ class RevisioneConsegna(tortoise.models.Model):
     sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+
+    class Meta:
+        """Vincoli della cronologia persistita."""
+
+        unique_together = (("gara", "sequenza"),)

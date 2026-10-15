@@ -41,6 +41,11 @@ class Consegna(tortoise.models.Model):
     tempo_gara_millisecondi = tortoise.fields.IntField()
     consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
+    class Meta:
+        """Vincoli della cronologia persistita."""
+
+        unique_together = (("gara", "sequenza"),)
+
     @property
     def tempo_gara(self) -> dt.timedelta:
         """Restituisce il tempo di gara memorizzato in millisecondi."""
