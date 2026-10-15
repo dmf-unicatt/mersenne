@@ -104,6 +104,26 @@ def test_classifica_ordina_per_punteggio_e_poi_per_squadra() -> None:
     assert [squadra_id for squadra_id, _ in classifica] == [1, 2, 3]
 
 
+def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
+    """I contributi non possono introdurre squadre non inizializzate."""
+    with pytest.raises(ValueError, match="non ha punti iniziali"):
+        contributo = (
+            mersenne_backend.dominio.punteggio.ContributiSquadraProblema
+        )
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
+            {1: 20},
+            [
+                {
+                    2: contributo(
+                        contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+                        punti_problema=0,
+                        penalita_punti_per_risposte_errate=0,
+                    )
+                }
+            ],
+        )
+
+
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
