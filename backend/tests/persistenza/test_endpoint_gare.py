@@ -1181,6 +1181,33 @@ async def test_consegne_ricevono_una_sequenza_globale_per_gara(
 
 
 @pytest.mark.anyio
+async def test_revisioni_problema_concorrenti_non_condividono_la_sequenza(
+    client: httpx.AsyncClient,
+) -> None:
+    """Richieste concorrenti ricevono sequenze diverse e consecutive."""
+    gara = await client.post("/api/gare", json={"nome": "Gara concorrente"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 42},
+    )
+    url = (
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri"
+    )
+    risposte = await asyncio.gather(
+        client.post(url, json={"risposta_corretta": 41}),
+        client.post(url, json={"risposta_corretta": 42}),
+    )
+
+    assert [risposta.status_code for risposta in risposte] == [201, 201]
+    assert sorted(risposta.json()["sequenza"] for risposta in risposte) == [
+        1,
+        2,
+    ]
+
+
+@pytest.mark.anyio
 async def test_consegne_concorrenti_non_condividono_la_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
