@@ -404,10 +404,14 @@ potranno essere aggiunti in seguito senza diventare la fonte primaria. Anche
 la cancellazione sarà dunque una revisione logica, non una cancellazione
 fisica dell'evento originario.
 
-Questa decisione non è ancora migrata nel codice: il modello `Consegna`
-  attuale registra l'evento ma non possiede ancora una sequenza globale,
-  transazioni coordinate né il modello degli eventi di revisione degli
-  inseritori.
+La sequenza globale è già persistita per consegne, revisioni delle consegne,
+revisioni dei parametri dei problemi e revisioni dei parametri delle gare.
+Il vincolo di unicità `(gara, sequenza)` è già applicato alle consegne, alle
+revisioni delle consegne e alle revisioni dei parametri delle gare; resta da
+applicarlo alle revisioni dei parametri dei problemi senza bloccare la
+generazione dello schema SQLite. Le transazioni coordinate per tutte le
+tipologie di evento e il replay completo della classifica restano ancora da
+migrare.
 
 ### Specifica preliminare del calcolo del punteggio
 
