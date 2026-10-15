@@ -130,6 +130,20 @@ def ordina_classifica(
     )
 
 
+def calcola_classifica_squadre_gara(
+    punti_iniziali_per_squadra: dict[int, int],
+    contributi_per_problema: typing.Iterable[
+        dict[int, ContributiSquadraProblema]
+    ],
+) -> list[tuple[int, ContributiSquadraGara]]:
+    """Calcola i contributi aggregati e l'ordine della classifica."""
+    contributi = calcola_contributi_squadre_gara(
+        punti_iniziali_per_squadra,
+        contributi_per_problema,
+    )
+    return ordina_classifica(contributi)
+
+
 def calcola_punti_iniziali_squadra(
     numero_problemi: int,
     punti_configurati: int | None,

@@ -124,6 +124,35 @@ def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
         )
 
 
+def test_classifica_aggrega_e_ordina_i_contributi() -> None:
+    """La classifica completa combina aggregazione e ordinamento."""
+    contributo = mersenne_backend.dominio.punteggio.ContributiSquadraProblema
+    calcola_classifica = (
+        mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara
+    )
+    classifica = calcola_classifica(
+        {1: 20, 2: 20},
+        [
+            {
+                1: contributo(
+                    contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+                    punti_problema=10,
+                    penalita_punti_per_risposte_errate=0,
+                ),
+                2: contributo(
+                    contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+                    punti_problema=30,
+                    penalita_punti_per_risposte_errate=-5,
+                ),
+            }
+        ],
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [2, 1]
+    assert classifica[0][1].punteggio_totale == 45
+    assert classifica[1][1].punteggio_totale == 30
+
+
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
