@@ -64,6 +64,15 @@ class ContributiSquadraGara:
     punti_problemi: int
     penalita_punti_per_risposte_errate: int
 
+    @property
+    def punteggio_totale(self) -> int:
+        """Somma i contributi solo per la rappresentazione del punteggio."""
+        return (
+            self.punti_iniziali
+            + self.punti_problemi
+            + self.penalita_punti_per_risposte_errate
+        )
+
 
 def calcola_punti_problema_squadra(
     valore_problema: int,

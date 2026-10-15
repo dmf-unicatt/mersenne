@@ -31,6 +31,7 @@ def test_contributi_gara_mantengono_separati_i_componenti() -> None:
     assert contributi.punti_iniziali == 20
     assert contributi.punti_problemi == 35
     assert contributi.penalita_punti_per_risposte_errate == -10
+    assert contributi.punteggio_totale == 45
 
 
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
