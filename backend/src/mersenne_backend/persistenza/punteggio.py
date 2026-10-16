@@ -56,7 +56,7 @@ async def contributi_squadre_problema(
         gara_id=gara_id
     ):
         jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
-            gara_id=gara_id, problema_id=problema_id
+            gara_id=gara_id
         )
         for evento in jolly:
             revisione = (
@@ -68,6 +68,13 @@ async def contributi_squadre_problema(
                 .order_by("-sequenza")
                 .first()
             )
+            problema_effettivo = (
+                evento.problema_id
+                if revisione is None
+                else revisione.problema_id
+            )
+            if problema_effettivo != problema_id:
+                continue
             eventi_jolly[typing.cast("int", evento.__dict__["squadra_id"])] = (
                 mersenne_backend.dominio.punteggio.EventoJollyProblema(
                     squadra_id=typing.cast(
@@ -80,11 +87,7 @@ async def contributi_squadre_problema(
                             else revisione.tempo_gara_millisecondi
                         )
                     ),
-                    sequenza=(
-                        evento.sequenza
-                        if revisione is None
-                        else revisione.sequenza
-                    ),
+                    sequenza=evento.sequenza,
                 )
             )
     return mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
