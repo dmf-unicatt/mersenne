@@ -168,6 +168,7 @@ di calcolo e non viene usata da un endpoint.
 | Serializzazione di consegne, jolly e bonus | `Evento.to_dict`, `Gara.get_consegne`, `Gara.get_jolly`, `Gara.get_bonus` | Non migrata | Nessuno |
 | Modifica di un evento | `ModificaEventoView`, `ModificaConsegnaForm`, `ModificaJollyForm`, `ModificaBonusForm` | Parziale: mersenne persiste revisioni separate di consegne e jolly, proietta l’ultima revisione del jolly nella lettura e nel replay della classifica e applica i vincoli di ruolo; mancano ancora le altre componenti storiche | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/jolly` |
 | Eliminazione di un evento | `EliminaEventoView` | Non migrata | Nessuno |
+| Chiusura definitiva della gara | Termine della gara e blocco delle modifiche degli inseritori | Parziale: mersenne persiste `terminata_il` e blocca le nuove consegne degli inseritori dopo il comando amministrativo; la modifica degli eventi e le altre regole di fine gara sono ancora da completare | `POST /api/gare/{id}/termina` |
 | Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Non migrata | Nessuno |
 
 mersenne differenzia esplicitamente la chiusura degli inserimenti jolly dalla

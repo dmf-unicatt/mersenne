@@ -159,6 +159,8 @@ class GaraRisposta(pydantic.BaseModel):
     penalita_punti_squadra_per_risposta_errata: int
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int
+    iniziata_il: dt.datetime | None
+    terminata_il: dt.datetime | None
     ultima_sequenza_evento: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -753,6 +755,34 @@ async def inizia_gara(
         await gara.save(using_db=connessione, update_fields=["iniziata_il"])
 
 
+@app.post("/api/gare/{gara_id}/termina", status_code=204)
+async def termina_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Registra la chiusura definitiva della gara."""
+    del amministratore
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        if gara.terminata_il is not None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è già terminata"
+            )
+        gara.terminata_il = dt.datetime.now(dt.UTC)
+        await gara.save(using_db=connessione, update_fields=["terminata_il"])
+
+
 @app.post("/api/gare/{gara_id}/sospendi", status_code=204)
 async def sospendi_gara(
     gara_id: int,
@@ -1113,6 +1143,15 @@ async def crea_consegna(
             .using_db(connessione)
             .get(id=gara_id)
         )
+        if (
+            gara.terminata_il is not None
+            and utente.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        ):
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="La gara è terminata per gli inseritori",
+            )
         configurazione = await (
             mersenne_backend.persistenza.revisione_gara.parametri_effettivi
         )(gara)
@@ -1203,6 +1242,15 @@ async def crea_jolly(
             .using_db(connessione)
             .get(id=gara_id)
         )
+        if (
+            gara.terminata_il is not None
+            and utente.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        ):
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="La gara è terminata per gli inseritori",
+            )
         chiusura = mersenne_backend.persistenza.jolly.FineInserimentoJolly
         if (
             utente.ruolo
@@ -1371,6 +1419,12 @@ async def revisiona_jolly(
         == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
     )
     if not amministratore:
+        gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+        if gara.terminata_il is not None:
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="La gara è terminata per gli inseritori",
+            )
         if typing.cast("int", jolly.__dict__["inseritore_id"]) != utente.id:
             raise fastapi.HTTPException(
                 status_code=403,
