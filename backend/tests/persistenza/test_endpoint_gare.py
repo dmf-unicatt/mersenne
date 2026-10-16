@@ -527,6 +527,57 @@ async def test_contatori_problema_leggibili_dall_api(
 
 
 @pytest.mark.anyio
+async def test_classifica_gara_leggibile_dall_api(
+    client: httpx.AsyncClient,
+) -> None:
+    """Espone la classifica calcolata dal replay persistito."""
+    gara = await client.post("/api/gare", json={"nome": "Gara classifica"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    squadra_id = squadra.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+    assert consegna.status_code == 201
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+
+    assert classifica.status_code == 200
+    assert classifica.json() == [
+        {
+            "posizione": 1,
+            "squadra_id": squadra_id,
+            "punti_iniziali": 10,
+            "punti_problemi": 20,
+            "penalita_punti_per_risposte_errate": 0,
+            "punteggio_totale": 30,
+        }
+    ]
+
+
+@pytest.mark.anyio
+async def test_classifica_rifiuta_gara_inesistente(
+    client: httpx.AsyncClient,
+) -> None:
+    """La classifica segnala una gara inesistente."""
+    risposta = await client.get("/api/gare/999999/classifica")
+
+    assert risposta.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_amministratore_storicizza_i_parametri_del_problema(
     client: httpx.AsyncClient,
 ) -> None:
