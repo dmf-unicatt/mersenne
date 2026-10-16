@@ -633,6 +633,43 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
 
 
 @pytest.mark.anyio
+async def test_classifica_applica_la_crescita_temporale_del_problema(
+    client: httpx.AsyncClient,
+) -> None:
+    """La classifica usa il valore maturato al tempo della consegna."""
+    gara = await client.post("/api/gare", json={"nome": "Gara temporale"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+    assert consegna.status_code == 201
+
+    modello_consegna = await mersenne_backend.persistenza.consegna.Consegna.get(
+        id=consegna.json()["id"]
+    )
+    modello_consegna.tempo_gara_millisecondi = 120_000
+    await modello_consegna.save(update_fields=["tempo_gara_millisecondi"])
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+
+    assert classifica.status_code == 200
+    assert classifica.json()[0]["punti_problemi"] == 22
+
+
+@pytest.mark.anyio
 async def test_classifica_rifiuta_gara_inesistente(
     client: httpx.AsyncClient,
 ) -> None:
