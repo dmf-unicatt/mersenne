@@ -270,6 +270,56 @@ def test_valore_problema_al_tempo_ignora_eventi_successivi() -> None:
     assert valore == 24
 
 
+def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
+    """La deriva errate limita il valore, non il tempo né la penalità."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=2),
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=3),
+            sequenza=3,
+        ),
+    ]
+
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        incremento_punti_problema_per_minuto=1,
+        incremento_punti_problema_per_risposta_errata=2,
+        deriva_errate=1,
+        penalita_punti_squadra_per_risposta_errata=10,
+    )
+    valore = (
+        mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(
+            configurazione,
+            eventi,
+            valore_iniziale=20,
+            tempo_gara=dt.timedelta(minutes=3),
+        )
+    )
+    contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
+        configurazione,
+        eventi,
+        valore_problema=20,
+    )
+
+    assert valore == 25
+    assert contributi[1].penalita_punti_per_risposte_errate == -20
+
+
 def test_valore_statico_non_aumenta_con_deriva_errate_zero() -> None:
     """La deriva errate zero lascia invariato il valore del problema."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
