@@ -23,6 +23,7 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_problema
@@ -353,6 +354,17 @@ class ContatoriProblemaRisposta(pydantic.BaseModel):
     incremento_punti_per_risposte_errate: int
     crescita_punti_per_tempo: int
     per_squadra: dict[int, ContatoriSquadraRisposta]
+
+
+class ClassificaSquadraRisposta(pydantic.BaseModel):
+    """Voce pubblica della classifica di una gara."""
+
+    posizione: int
+    squadra_id: int
+    punti_iniziali: int
+    punti_problemi: int
+    penalita_punti_per_risposte_errate: int
+    punteggio_totale: int
 
 
 class LoginDati(pydantic.BaseModel):
@@ -1209,7 +1221,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         )
     eventi_effettivi = {
         evento.id: evento
-        for evento in mersenne_backend.dominio.problema.ricalcola_correttezza(
+        for evento in mersenne_backend.dominio.problema.ricalcola_esiti(
             eventi_effettivi,
             parametri_iniziali,
             revisioni_per_problema,
@@ -1345,6 +1357,36 @@ async def elenca_contatori_problema(
             for squadra_id, contributi_squadra in contributi_per_squadra.items()
         },
     )
+
+
+@app.get(
+    "/api/gare/{gara_id}/classifica",
+    response_model=list[ClassificaSquadraRisposta],
+)
+async def elenca_classifica_gara(
+    gara_id: int,
+) -> list[ClassificaSquadraRisposta]:
+    """Restituisce la classifica pubblica calcolata dal dominio."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    classifica = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara_id
+        )
+    )
+    return [
+        ClassificaSquadraRisposta(
+            posizione=posizione,
+            squadra_id=squadra_id,
+            punti_iniziali=contributi.punti_iniziali,
+            punti_problemi=contributi.punti_problemi,
+            penalita_punti_per_risposte_errate=(
+                contributi.penalita_punti_per_risposte_errate
+            ),
+            punteggio_totale=contributi.punteggio_totale,
+        )
+        for posizione, (squadra_id, contributi) in enumerate(classifica, 1)
+    ]
 
 
 @app.post(
