@@ -11,6 +11,7 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_problema
+import mersenne_backend.persistenza.squadra
 
 
 async def contributi_squadre_problema(
@@ -49,4 +50,37 @@ async def contributi_squadre_problema(
         configurazione,
         eventi,
         parametri.valore_iniziale,
+    )
+
+
+async def classifica_squadre_gara(
+    gara_id: int,
+) -> list[tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]]:
+    """Calcola la classifica persistita usando il replay del dominio."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    configurazione = (
+        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
+            gara
+        )
+    )
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id
+    )
+    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id,
+        ospite=False,
+    )
+    punti_iniziali = {
+        squadra.id: mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(  # noqa: E501
+            len(problemi), configurazione.punti_iniziali_squadra
+        )
+        for squadra in squadre
+    }
+    contributi = [
+        await contributi_squadre_problema(gara_id, problema.id)
+        for problema in problemi
+    ]
+    return mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara(
+        punti_iniziali,
+        contributi,
     )

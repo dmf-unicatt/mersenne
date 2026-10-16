@@ -139,3 +139,12 @@ async def test_eventi_effettivi_applicano_una_revisione(
 
     assert contributi[squadra.id].contatori.risposte_corrette == 1
     assert contributi[squadra.id].punti_problema == 20
+
+    classifica = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [squadra.id]
+    assert classifica[0][1].punteggio_totale == 30
