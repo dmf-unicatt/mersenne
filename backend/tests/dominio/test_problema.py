@@ -228,6 +228,48 @@ def test_contributi_valore_problema_restano_separati() -> None:
     )
 
 
+def test_valore_problema_al_tempo_ignora_eventi_successivi() -> None:
+    """Il valore assegnato a una soluzione usa solo la cronologia precedente."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=2),
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=4),
+            sequenza=3,
+        ),
+    ]
+
+    valore = (
+        mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                incremento_punti_problema_per_minuto=1,
+                incremento_punti_problema_per_risposta_errata=2,
+                deriva_errate=None,
+            ),
+            eventi,
+            valore_iniziale=20,
+            tempo_gara=dt.timedelta(minutes=2),
+        )
+    )
+
+    assert valore == 24
+
+
 def test_valore_statico_non_aumenta_con_deriva_errate_zero() -> None:
     """La deriva errate zero lascia invariato il valore del problema."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(

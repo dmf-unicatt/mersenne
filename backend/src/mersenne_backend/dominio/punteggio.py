@@ -313,6 +313,34 @@ def calcola_contributi_valore_problema(
     )
 
 
+def calcola_valore_problema_al_tempo(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    eventi: typing.Iterable[EventoRispostaProblema],
+    valore_iniziale: int,
+    tempo_gara: dt.timedelta,
+) -> int:
+    """Calcola il valore del problema al tempo indicato nella cronologia."""
+    eventi_fino_al_tempo = [
+        evento for evento in eventi if evento.tempo_gara <= tempo_gara
+    ]
+    contatori = calcola_contatori_problema(eventi_fino_al_tempo)
+    contributi = calcola_contributi_valore_problema(
+        configurazione,
+        contatori,
+        valore_iniziale,
+        tempo_gara,
+        calcola_tempo_blocco_deriva(
+            eventi_fino_al_tempo,
+            configurazione.deriva,
+        ),
+    )
+    return (
+        contributi.valore_iniziale
+        + contributi.incremento_punti_per_risposte_errate
+        + contributi.crescita_punti_per_tempo
+    )
+
+
 def calcola_tempo_blocco_deriva(
     eventi: typing.Iterable[EventoRispostaProblema],
     deriva: int | None,
