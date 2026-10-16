@@ -18,7 +18,7 @@ Gli stati usati sono:
   comportamento, persistenza, autorizzazioni o endpoint necessari.
 - **Migrata**: il comportamento è disponibile in `mersenne` tramite un
   endpoint o un servizio equivalente, con test adeguati.
-- **Solo in Mersenne**: funzionalità introdotta nel nuovo progetto che non ha
+- **Solo in mersenne**: funzionalità introdotta nel nuovo progetto che non ha
   un corrispondente in `turing-dmf`.
 
 La verifica è stata eseguita sul codice applicativo, sui template, sugli URL,
@@ -44,12 +44,12 @@ Le quantità sono raggruppamenti funzionali, non conteggi di righe o di simboli:
 una singola voce può corrispondere a più classi, metodi, template e test.
 
 La tabella seguente elenca le funzionalità già riconoscibili in `mersenne` e
-le confronta con `turing-dmf`. “Solo in Mersenne” è usato esclusivamente per
+le confronta con `turing-dmf`. “Solo in mersenne” è usato esclusivamente per
 una funzionalità che non ha un corrispondente funzionale in Turing; non indica
 semplicemente che l'implementazione tecnica è nuova o che usa FastAPI invece
 di Django.
 
-Nel dominio Mersenne è già presente un primo replay ordinato dei contatori di
+Nel dominio mersenne è già presente un primo replay ordinato dei contatori di
 un problema (`backend/src/mersenne_backend/dominio/punteggio.py`): i contatori
 globali contano le risposte delle squadre ufficiali, mentre i contributi
 individuali conservano anche punti e penalità delle squadre ospiti. L'ordine
@@ -59,18 +59,18 @@ API; non sono ancora migrate tutte le regole storiche della classifica.
 
 | Funzionalità | Implementazione | Stato |
 |---|---|---|
-| Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in Mersenne |
+| Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in mersenne |
 | Lettura delle impostazioni da ambiente e `.env` | `backend/src/mersenne_backend/config/impostazioni.py`, funzione privata `_determina_env_file` e classe `Impostazioni` | Parziale: Turing usa una configurazione equivalente in `Turing/settings.py`, ma i campi e il caricamento non sono ancora stati confrontati uno a uno |
 | Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `ConfigurazioneGara`; `backend/main.py`, schema `GaraCreazione` | Parziale: i principali parametri, incluso il moltiplicatore del jolly, sono distinti, validati e persistiti, ma la configurazione completa non è ancora collegata a tutti gli endpoint |
 | Elenco delle gare | `backend/main.py`, funzione `elenca_gare`, endpoint `GET /api/gare` | Parzialmente migrata: manca la gestione completa del modello Django `Gara` | `GET /api/gare` |
 | Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti nome, durata, finestra di crescita validata e principali parametri di punteggio; mancano ancora avvio, sospensioni e revisione storica | `POST /api/gare` |
 | Persistenza asincrona SQLite/PostgreSQL delle gare | `persistenza.database`, configurazione Tortoise e variabili `POSTGRES_*`; SQLite in memoria è usato direttamente dai test e Compose configura PostgreSQL | Parziale: schema minimo senza tutti i campi della gara Django | Nessun endpoint aggiuntivo |
 | Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | Parziale: corrisponde al superutente creato da `engine.management.commands.createsu.Command`, ma il bootstrap e il modello dei permessi sono ancora diversi | Nessuno |
-| Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Parziale: Turing dispone di login, logout e gestione password Django; Mersenne ha per ora soltanto il login dell'utente amministratore | `POST /api/autenticazione/login` |
-| Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Parziale: Turing implementa permessi per gara e squadra con `User.can_insert_*` e `User.can_administrate`; Mersenne protegge per ora solo la creazione delle gare | `GET /api/gare`, `POST /api/gare` |
-| Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Parziale: Turing ha `is_inseritore`, `is_consegnatore` e permessi per gara; Mersenne distingue per ora amministratore e inseritore senza assegnazioni operative | `GET /api/gare`, `POST /api/gare` |
-| Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Parziale: corrisponde alla gestione utenti e ai permessi Turing; Mersenne userà l'inseritore direttamente per operare su una o più squadre, senza un ruolo separato di consegnatore | `POST /api/utenti` |
-| Associazione molti-a-molti tra inseritori e gare | Campo `Gara.inseritori`, funzioni `assegna_inseritore` e `rimuovi_inseritore` in `backend/main.py` | Parziale: corrisponde a `Gara.inseritori` e `Gara.get_squadre_inseribili` in Turing, ma Mersenne non ha ancora le azioni operative degli inseritori | `PUT /api/gare/{id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/inseritori/{nome_utente}` |
+| Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Parziale: Turing dispone di login, logout e gestione password Django; mersenne ha per ora soltanto il login dell'utente amministratore | `POST /api/autenticazione/login` |
+| Protezione degli endpoint delle gare | Dipendenza `utente_autenticato` in `backend/main.py` | Parziale: Turing implementa permessi per gara e squadra con `User.can_insert_*` e `User.can_administrate`; mersenne protegge per ora solo la creazione delle gare | `GET /api/gare`, `POST /api/gare` |
+| Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenza `amministratore_autenticato` | Parziale: Turing ha `is_inseritore`, `is_consegnatore` e permessi per gara; mersenne distingue per ora amministratore e inseritore senza assegnazioni operative | `GET /api/gare`, `POST /api/gare` |
+| Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Parziale: corrisponde alla gestione utenti e ai permessi Turing; mersenne userà l'inseritore direttamente per operare su una o più squadre, senza un ruolo separato di consegnatore | `POST /api/utenti` |
+| Associazione molti-a-molti tra inseritori e gare | Campo `Gara.inseritori`, funzioni `assegna_inseritore` e `rimuovi_inseritore` in `backend/main.py` | Parziale: corrisponde a `Gara.inseritori` e `Gara.get_squadre_inseribili` in Turing, ma mersenne non ha ancora le azioni operative degli inseritori | `PUT /api/gare/{id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/inseritori/{nome_utente}` |
 | Elenco delle gare assegnate all'utente | Funzione `elenca_gare_assegnate` in `backend/main.py` | Parziale: prepara il flusso dell'inseritore di Turing, ma non consente ancora di inserire consegne o risposte | `GET /api/gare/assegnate` |
 | Definizione e lettura dei problemi | Modello `persistenza.problema.Problema`, funzioni `crea_problema` ed `elenca_problemi` | Parziale: corrisponde a `Soluzione` e `Gara.get_problemi` di Turing; la lettura applica le revisioni storiche di nome e `valore_iniziale`, mentre l'uso storico della risposta durante il replay non è ancora completato | `GET /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi` |
 | Definizione e lettura delle squadre | Modello `persistenza.squadra.Squadra`, funzioni `crea_squadra` ed `elenca_squadre` | Parziale: corrisponde al modello `Squadra` Turing con numero, nome e ospite; manca ancora l'associazione operativa tra inseritori e squadre | `GET /api/gare/{id}/squadre`, `POST /api/gare/{id}/squadre` |
@@ -79,7 +79,7 @@ API; non sono ancora migrate tutte le regole storiche della classifica.
 | Revisione di una consegna da parte degli inseritori | Modello `persistenza.revisione_consegna.RevisioneConsegna`, funzione `revisiona_consegna` | Parziale: un inseritore può modificare solo una propria consegna relativa a una squadra assegnata, mentre solo un amministratore può registrare un'eliminazione; entrambe sono eventi separati e non alterano la consegna originaria; anche il nuovo tempo di una modifica viene limitato alla durata della gara; la coppia gara-sequenza è unica anche per le revisioni, ma il calcolo completo della classifica non considera ancora tutte le revisioni | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni` |
 | Revisione dei parametri di un problema | Modello `persistenza.revisione_problema.RevisioneParametriProblema`, funzioni `revisiona_parametri_problema`, `dominio.problema.proietta_parametri` e `ricalcola_esiti` | Parziale: l'amministratore registra modifiche parziali a nome, `risposta_corretta` e `valore_iniziale` come eventi separati, con riferimento alla versione sostituita, senza sovrascrivere il valore storico; la lettura delle consegne applica già la versione valida, ma il replay completo della classifica non è ancora migrato | `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
 
-L'endpoint di health è un'aggiunta tecnica di Mersenne e non una funzionalità
+L'endpoint di health è un'aggiunta tecnica di mersenne e non una funzionalità
 del dominio di Turing. Le altre voci della tabella hanno invece un
 corrispondente concettuale in `turing-dmf`, anche quando la migrazione è
 ancora parziale. In particolare, `ConfigurazioneGara` non è ancora la
@@ -88,16 +88,16 @@ autorizzazioni, calcolo del punteggio né endpoint completi.
 
 ## 1. Gestione della gara
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
 | Creazione completa di una gara | `engine.views.CreaGaraView`, `engine.forms.CreaGaraForm`, modello `engine.models.Gara` | Parziale: esiste solo la creazione minima di nome e parametri temporali | `POST /api/gare` |
-| Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Parziale: Mersenne espone e persiste i parametri principali, proietta in modo puro le revisioni tramite `dominio.gara.proietta_configurazione`, rimuove dalla proiezione le revisioni sostituite, consente di leggere la cronologia, impone una sequenza unica per gara e valida la coerenza delle durate; non consente ancora la modifica amministrativa completa dei parametri durante la gara | `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/revisioni-parametri` |
-| Nome e identificazione della gara | `Gara.nome`, `Gara.__str__`, URL `gara/<int:pk>` | Parziale: Mersenne persiste il nome e lo restituisce nelle risposte API, ma non ha ancora tutte le forme di identificazione e gli URL storici | `POST /api/gare`, `GET /api/gare`, `GET /api/gare/{id}` |
-| Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Parziale: Mersenne registra l'avvio una sola volta tramite un endpoint amministrativo, con transazione e blocco della riga; mancano ancora la durata effettiva e il termine automatico | `POST /api/gare/{id}/inizia` |
-| Durata della gara | `Gara.durata`, `Gara.get_ora_fine`, `Gara.get_ora_blocco` | Parziale: Mersenne persiste e valida la durata, calcola il tempo di gara saltando le sospensioni e rifiuta eventi oltre il termine; manca ancora lo stato esplicito di gara terminata | `POST /api/gare`, `POST /api/gare/{id}/inizia`, `POST /api/gare/{id}/sospendi`, `POST /api/gare/{id}/riprendi` |
-| Sospensione della gara | `Gara.sospensione`, `GaraPauseView`, `Gara.pause` nei flussi di vista | Parziale: Mersenne registra le sospensioni in ordine e protegge la transizione con una transazione e un blocco della riga; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/sospendi` |
-| Ripresa della gara | `GaraResumeView` e aggiornamento dello stato della gara | Parziale: Mersenne chiude l'ultima sospensione aperta in modo atomico; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/riprendi` |
-| Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Parziale: Mersenne rifiuta le consegne oltre la durata effettiva, incluse le revisioni dei parametri, ma non espone ancora uno stato di gara terminata né tutti i controlli automatici di Turing | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
+| Configurazione dei parametri della gara | `engine.views.GaraParametriView`, `ModificaGaraForm`, campi del modello `Gara` | Parziale: mersenne espone e persiste i parametri principali, proietta in modo puro le revisioni tramite `dominio.gara.proietta_configurazione`, rimuove dalla proiezione le revisioni sostituite, consente di leggere la cronologia, impone una sequenza unica per gara e valida la coerenza delle durate; non consente ancora la modifica amministrativa completa dei parametri durante la gara | `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/revisioni-parametri` |
+| Nome e identificazione della gara | `Gara.nome`, `Gara.__str__`, URL `gara/<int:pk>` | Parziale: mersenne persiste il nome e lo restituisce nelle risposte API, ma non ha ancora tutte le forme di identificazione e gli URL storici | `POST /api/gare`, `GET /api/gare`, `GET /api/gare/{id}` |
+| Avvio della gara | `Gara.inizio`, `Gara.get_ora_fine`, `Gara.finished`, `GaraView` | Parziale: mersenne registra l'avvio una sola volta tramite un endpoint amministrativo, con transazione e blocco della riga; mancano ancora la durata effettiva e il termine automatico | `POST /api/gare/{id}/inizia` |
+| Durata della gara | `Gara.durata`, `Gara.get_ora_fine`, `Gara.get_ora_blocco` | Parziale: mersenne persiste e valida la durata, calcola il tempo di gara saltando le sospensioni e rifiuta eventi oltre il termine; manca ancora lo stato esplicito di gara terminata | `POST /api/gare`, `POST /api/gare/{id}/inizia`, `POST /api/gare/{id}/sospendi`, `POST /api/gare/{id}/riprendi` |
+| Sospensione della gara | `Gara.sospensione`, `GaraPauseView`, `Gara.pause` nei flussi di vista | Parziale: mersenne registra le sospensioni in ordine e protegge la transizione con una transazione e un blocco della riga; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/sospendi` |
+| Ripresa della gara | `GaraResumeView` e aggiornamento dello stato della gara | Parziale: mersenne chiude l'ultima sospensione aperta in modo atomico; manca ancora la gestione completa dello stato della gara | `POST /api/gare/{id}/riprendi` |
+| Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Parziale: mersenne rifiuta le consegne oltre la durata effettiva, incluse le revisioni dei parametri, ma non espone ancora uno stato di gara terminata né tutti i controlli automatici di Turing | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
 | Riduzione/modifica del numero di problemi | `CreaGaraForm.clean`, `ModificaGaraForm`, `GaraParametriView` | Non migrata | Nessuno |
 | Reset degli eventi e dei risultati | `GaraResetView`, `Gara` e cancellazione di `Evento`/sottoclassi | Non migrata | Nessuno |
 | Cancellazione di una gara | `GaraDeleteView` | Non migrata | Nessuno |
@@ -111,19 +111,19 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 
 ## 2. Modello della gara e regole di punteggio
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Parametro `deriva` per il blocco della crescita | `Gara.n_blocco`, `Gara.get_ora_blocco`, logica in `views.py` e nei calcoli di classifica | Parziale: in Mersenne è `deriva` ed è usato dal dominio per individuare il tempo di blocco; manca ancora l'integrazione completa nella classifica | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
-| Parametro `deriva_errate` per gli errori che aumentano il problema | `Gara.k_blocco`, `Consegna`, calcolo nelle viste/classifiche | Parziale: in Mersenne è `deriva_errate` ed è usato per limitare l'incremento del valore; manca ancora l'integrazione completa nella classifica | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
-| Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Parziale: Mersenne conserva la durata della crescita e la usa nel calcolo del contributo temporale; manca ancora il replay completo di tutte le revisioni | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
-| Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Parziale: Mersenne persiste il parametro e lo usa nel calcolo dei contributi della classifica; manca ancora il default storico derivato dal numero completo di problemi | `POST /api/gare`, `GET /api/gare/{id}/classifica` |
-| Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Parziale: in Mersenne è `Problema.valore_iniziale`, è persistito per ogni problema ed è esposto separatamente nei contatori; manca ancora la classifica | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
+| Parametro `deriva` per il blocco della crescita | `Gara.n_blocco`, `Gara.get_ora_blocco`, logica in `views.py` e nei calcoli di classifica | Parziale: in mersenne è `deriva` ed è usato dal dominio per individuare il tempo di blocco; manca ancora l'integrazione completa nella classifica | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
+| Parametro `deriva_errate` per gli errori che aumentano il problema | `Gara.k_blocco`, `Consegna`, calcolo nelle viste/classifiche | Parziale: in mersenne è `deriva_errate` ed è usato per limitare l'incremento del valore; manca ancora l'integrazione completa nella classifica | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
+| Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Parziale: mersenne conserva la durata della crescita e la usa nel calcolo del contributo temporale; manca ancora il replay completo di tutte le revisioni | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
+| Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Parziale: mersenne persiste il parametro e lo usa nel calcolo dei contributi della classifica; manca ancora il default storico derivato dal numero completo di problemi | `POST /api/gare`, `GET /api/gare/{id}/classifica` |
+| Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Parziale: in mersenne è `Problema.valore_iniziale`, è persistito per ogni problema ed è esposto separatamente nei contatori; manca ancora la classifica | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Parziale: `dominio.punteggio.calcola_contributi_valore_problema` espone separatamente valore iniziale, incremento per risposte errate e crescita per tempo; mancano ancora il replay completo e la classifica | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Parziale: il dominio distingue l'incremento del valore del problema dalla penalità della squadra e limita il primo con `deriva_errate`; il replay completo delle penalità non è ancora migrato | Nessuno |
 | Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Parziale: `dominio.punteggio.calcola_tempo_blocco_deriva` individua il tempo della soluzione della squadra soglia, escludendo ospiti e duplicati; mancano ancora il replay completo e la classifica | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Non migrata | Nessuno |
 | Superbonus per soluzione completa | `Gara.super_mega_bonus`, proprietà `super_mega_bonus_array`, classifica | Non migrata | Nessuno |
-| Moltiplicazione del punteggio del jolly | `Jolly.get_valore`, classifica e test `test_jolly_doppio` | Parziale: Mersenne rappresenta il jolly come evento e applica il moltiplicatore in classifica solo dopo il comando amministrativo di fine inserimento; prima della chiusura il jolly resta modificabile e il suo effetto non è visibile, mentre l'amministratore può ancora correggerlo dopo la chiusura | In preparazione |
+| Moltiplicazione del punteggio del jolly | `Jolly.get_valore`, classifica e test `test_jolly_doppio` | Parziale: mersenne rappresenta il jolly come evento e applica il moltiplicatore in classifica solo dopo il comando amministrativo di fine inserimento; prima della chiusura il jolly resta modificabile e il suo effetto non è visibile, mentre l'amministratore può ancora correggerlo dopo la chiusura | In preparazione |
 | Spareggi della classifica | `ClassificaView`, `PuntiProblemiView`, ordinamento nei dati di classifica | Non migrata | Nessuno |
 | Modifica eccezionale dei parametri durante una gara | `GaraParametriView`, validazioni in `ModificaGaraForm`, test `test_modifica_parametri` | Non migrata | Nessuno |
 
@@ -133,33 +133,33 @@ di calcolo e non viene usata da un endpoint.
 
 ## 3. Squadre, problemi e soluzioni
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
 | Creazione e modifica delle squadre | modello `Squadra`, `SquadraForm`, `GaraSquadreView` | Non migrata | Nessuno |
 | Numero univoco della squadra nella gara | `Squadra.num`, vincolo `unique_together` | Non migrata | Nessuno |
 | Nome della squadra | `Squadra.nome`, `Squadra.get_id_nome`, `Squadra.to_dict` | Non migrata | Nessuno |
 | Squadre ospiti | `Squadra.ospite`, filtri e classifica | Parziale: compaiono nella classifica e ricevono punti e penalità propri, ma sono escluse dai contatori globali e dalle regole che dipendono da essi; mancano ancora tutte le regole storiche della classifica | `GET /api/gare/{id}/classifica`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
-| Associazione dell'inseritore alle squadre | In Turing è rappresentata da `Squadra.consegnatore`, `GaraSquadreView`, `SquadraForm`; in Mersenne sarà svolta direttamente dall'inseritore | Non migrata | Nessuno |
+| Associazione dell'inseritore alle squadre | In Turing è rappresentata da `Squadra.consegnatore`, `GaraSquadreView`, `SquadraForm`; in mersenne sarà svolta direttamente dall'inseritore | Non migrata | Nessuno |
 | Inseritori associati alla gara | `Gara.inseritori`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
-| Definizione dei problemi | modello `Soluzione`, `Gara.get_problemi`, `GaraRisposteView` | Parziale: Mersenne espone creazione e lettura dei problemi, con revisione storica dei parametri; la gestione completa durante la gara è ancora da completare | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/problemi` |
+| Definizione dei problemi | modello `Soluzione`, `Gara.get_problemi`, `GaraRisposteView` | Parziale: mersenne espone creazione e lettura dei problemi, con revisione storica dei parametri; la gestione completa durante la gara è ancora da completare | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/problemi` |
 | Nome del problema | `Soluzione.nome` | Migrata: il nome è persistito e può essere modificato tramite una revisione dei parametri | `POST /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
-| Risposta intera da 0 a 9999 | `Soluzione.risposta`, `MaxValueValidator`, `InserimentoForm` | Parziale: in Mersenne è `risposta_corretta`, validata e modificabile tramite revisione; non è esposta nella lettura pubblica dei problemi | `POST /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
-| Modifica delle risposte ufficiali | `GaraRisposteView`, `ModificaGaraForm`, storico `Soluzione.history` | Parziale: Mersenne registra `risposta_corretta` come revisione storica separata e ricalcola gli esiti delle consegne; mancano ancora le integrazioni con la classifica completa | `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
+| Risposta intera da 0 a 9999 | `Soluzione.risposta`, `MaxValueValidator`, `InserimentoForm` | Parziale: in mersenne è `risposta_corretta`, validata e modificabile tramite revisione; non è esposta nella lettura pubblica dei problemi | `POST /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
+| Modifica delle risposte ufficiali | `GaraRisposteView`, `ModificaGaraForm`, storico `Soluzione.history` | Parziale: mersenne registra `risposta_corretta` come revisione storica separata e ricalcola gli esiti delle consegne; mancano ancora le integrazioni con la classifica completa | `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
 | Validazione del problema appartenente alla gara | `Evento.clean`, `Consegna.maybe_save`, form di inserimento | Non migrata | Nessuno |
 
 ## 4. Consegne, jolly, bonus ed eventi
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Parziale: Mersenne registra risposta, squadra, problema, inseritore, istante, tempo di gara in millisecondi e sequenza globale; la lettura applica già l'ordine tempo-sequenza, ma non tutte le regole temporali | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
+| Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Parziale: mersenne registra risposta, squadra, problema, inseritore, istante, tempo di gara in millisecondi e sequenza globale; la lettura applica già l'ordine tempo-sequenza, ma non tutte le regole temporali | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
 | Registrazione dell'istante della consegna | `Evento.orario` con `auto_now_add=True` | Parziale: presente in `Consegna.consegnata_il` | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
-| Verifica della risposta corretta/errata | `Consegna.maybe_save`, confronto con `Soluzione.risposta` | Parziale: Mersenne salva il campo `corretta` e ricalcola l'esito con i parametri attivi del problema | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
+| Verifica della risposta corretta/errata | `Consegna.maybe_save`, confronto con `Soluzione.risposta` | Parziale: mersenne salva il campo `corretta` e ricalcola l'esito con i parametri attivi del problema | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
 | Numero di protocollo della consegna | `Evento.pk`, messaggio prodotto da `Consegna.maybe_save` | Non migrata | Nessuno |
 | Rifiuto di consegne prima dell'avvio | `Evento.maybe_save` | Non migrata | Nessuno |
 | Rifiuto di consegne durante la sospensione | `Evento.maybe_save` | Non migrata | Nessuno |
 | Regole sulle consegne dopo il termine | `Evento.maybe_save`, ruolo del creatore e del consegnatore | Non migrata | Nessuno |
-| Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Parziale: Mersenne rappresenta l'attivazione come evento di dominio e ne conserva tempo e sequenza; mancano persistenza ed endpoint | In preparazione |
-| Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Non adottata: in Mersenne il tempo non chiude automaticamente gli inserimenti; la disponibilità del jolly dipende dal comando esplicito di fine inserimento | In preparazione |
+| Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Parziale: mersenne rappresenta l'attivazione come evento di dominio e ne conserva tempo e sequenza; mancano persistenza ed endpoint | In preparazione |
+| Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Non adottata: in mersenne il tempo non chiude automaticamente gli inserimenti; la disponibilità del jolly dipende dal comando esplicito di fine inserimento | In preparazione |
 | Un solo jolly per squadra | `Jolly.maybe_save` | Parziale: il dominio rifiuta più attivazioni per la stessa squadra; mancano persistenza ed endpoint | In preparazione |
 | Vincolo del jolly dopo una risposta già corretta | `Jolly.maybe_save` | Parziale: il dominio verifica che l'attivazione preceda la prima risposta corretta; mancano persistenza ed endpoint | In preparazione |
 | Bonus manuale | modello `Bonus`, `ModificaBonusForm`, `Bonus.maybe_save` | Non migrata | Nessuno |
@@ -170,7 +170,7 @@ di calcolo e non viene usata da un endpoint.
 | Eliminazione di un evento | `EliminaEventoView` | Non migrata | Nessuno |
 | Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Non migrata | Nessuno |
 
-Mersenne differenzia esplicitamente la chiusura degli inserimenti jolly dalla
+mersenne differenzia esplicitamente la chiusura degli inserimenti jolly dalla
 fine della gara. Entrambe saranno comandi amministrativi: dopo la chiusura gli
 inseritori non potranno più inserire o modificare eventi, ma l'amministratore
 potrà ancora correggerli. Nel caso dei jolly, inoltre, il moltiplicatore entra
@@ -182,9 +182,9 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 
 ## 5. Classifiche, stato e visualizzazioni
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Parziale: Mersenne espone una classifica backend ordinata con punteggio iniziale, punti dei problemi e penalità; mancano le regole storiche complete | `GET /api/gare/{id}/classifica` |
+| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Parziale: mersenne espone una classifica backend ordinata con punteggio iniziale, punti dei problemi e penalità; mancano le regole storiche complete | `GET /api/gare/{id}/classifica` |
 | Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Parziale: il punteggio totale persistito è ricostruito dal replay dei contributi disponibili; mancano jolly, bonus, superbonus e spareggi | `GET /api/gare/{id}/classifica` |
 | Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Parziale: i contributi per problema sono calcolati dal dominio e usati dalla classifica, ma non comprendono ancora tutte le componenti storiche | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Parziale: i contatori globali e per squadra sono disponibili, ma non esiste ancora una proiezione completa dello stato storico della gara | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
@@ -204,23 +204,23 @@ Gli URL principali sono `classifica/<pk>/squadre`,
 
 ## 6. Utenti, ruoli e autorizzazioni
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
 | Modello utente Django esteso | `engine.models.User`, campo `gender` | Parziale: esiste `persistenza.utente.Utente`, ma manca il campo `gender` e il modello non copre ancora tutti i ruoli Turing | Nessuno |
 | Registrazione utente | `SignUpForm`, `SignUpView` | Non migrata | Nessuno |
 | Chiusura configurabile della registrazione | `SignUpClosedView`, `settings.REGISTRATION_OPEN` | Non migrata | Nessuno |
-| Login, logout e gestione password | URL `accounts/`, viste auth Django e template `registration/` | Parziale: Mersenne implementa soltanto il login con token bearer | `POST /api/autenticazione/login` |
-| Superutente/amministratore | `createsu.Command`, permessi Django, `User.can_administrate` | Parziale: Mersenne crea l'utente `admin`, ma non ha ancora l'intero sistema di permessi Django | Nessuno |
+| Login, logout e gestione password | URL `accounts/`, viste auth Django e template `registration/` | Parziale: mersenne implementa soltanto il login con token bearer | `POST /api/autenticazione/login` |
+| Superutente/amministratore | `createsu.Command`, permessi Django, `User.can_administrate` | Parziale: mersenne crea l'utente `admin`, ma non ha ancora l'intero sistema di permessi Django | Nessuno |
 | Amministratore della singola gara | `Gara.admin`, `User.can_administrate` | Non migrata | Nessuno |
-| Inseritore | `Gara.inseritori`, `User.is_inseritore` | Parziale: Mersenne ha il ruolo, ma non ancora l'associazione alle gare e le azioni operative | Nessuno |
-| Operatività dell'inseritore sulle squadre | In Turing è distribuita tra `Squadra.consegnatore`, `User.is_consegnatore` e i permessi di inserimento; in Mersenne il ruolo inseritore sostituirà il consegnatore | Non migrata | Nessuno |
+| Inseritore | `Gara.inseritori`, `User.is_inseritore` | Parziale: mersenne ha il ruolo, ma non ancora l'associazione alle gare e le azioni operative | Nessuno |
+| Operatività dell'inseritore sulle squadre | In Turing è distribuita tra `Squadra.consegnatore`, `User.is_consegnatore` e i permessi di inserimento; in mersenne il ruolo inseritore sostituirà il consegnatore | Non migrata | Nessuno |
 | Permesso di inserire per una gara | `User.can_insert_gara`, `CheckPermissionsMixin` | Non migrata | Nessuno |
 | Permesso di inserire per una squadra | `User.can_insert_squadra`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
 | Permesso di modificare/eliminare eventi | `User.can_edit_or_delete`, `ModificaEventoView`, `EliminaEventoView` | Non migrata | Nessuno |
 
 ## 7. Form, amministrazione e interfaccia web
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
 | Home e lista delle gare | `IndexView`, `context_processors.gare`, `templates/index.html` | Non migrata | Nessuno |
 | Pagina informativa | `AboutView`, `templates/about.html` | Non migrata | Nessuno |
@@ -238,7 +238,7 @@ non esiste ancora un endpoint FastAPI equivalente.
 
 ## 8. Import/export, gestione operativa e deployment
 
-| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
 | Creazione del superutente da comando | `engine.management.commands.createsu.Command` | Non migrata | Nessuno |
 | Importazione delle squadre da CSV | `engine.management.commands.load_teams.Command` | Non migrata | Nessuno |
@@ -256,7 +256,7 @@ Il sottoprogetto è una libreria separata, ma fa parte del repository e del
 comportamento operativo di `turing-dmf`. Non è una funzionalità web Django: è
 un insieme di lettori, scrittori, filtri e convertitori di giornali di gara.
 
-| Funzionalità | Implementazione | Stato | Endpoint Mersenne |
+| Funzionalità | Implementazione | Stato | Endpoint mersenne |
 |---|---|---|---|
 | Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata | Nessuno |
 | Elenco delle versioni supportate | `list_journal_versions.list_journal_versions` | Non migrata | Nessuno |
@@ -292,18 +292,18 @@ importante: il browser riceve eventi e parametri, quindi il risultato può
 essere ricostruito in modo diverso da client diversi e non è garantito dal
 database.
 
-| Logica di dominio nel frontend | File, classe e metodi | Stato in Mersenne | Implicazioni per il backend asincrono |
+| Logica di dominio nel frontend | File, classe e metodi | Stato in mersenne | Implicazioni per il backend asincrono |
 |---|---|---|---|
 | Ricostruzione dello stato della gara a partire dal payload | `client.js`, classe `Gara`, costruttore, `add_consegna`, `add_jolly`, `add_bonus` | Non migrata | Il backend dovrà leggere uno stato coerente in una transazione o da eventi ordinati, senza affidare la ricostruzione al client |
 | Avanzamento e riavvolgimento temporale degli eventi | `Gara.time`, `Gara.progress`, `Gara.update_events` | Non migrata | Il calcolo deve usare un istante server e una sequenza deterministica; letture concorrenti non devono osservare metà del ricalcolo |
 | Aggiornamento incrementale della gara | `ClassificaClient.init`, `ClassificaClient.update`; parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` e `last_update` | Non migrata | Servono cursori/eventi consistenti e una strategia asincrona per evitare duplicati o buchi durante aggiornamenti concorrenti |
 | Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Non migrata | L'istante di calcolo e il blocco della crescita devono essere calcolati dal backend, non dal tempo del browser |
-| Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Parziale | In Mersenne `deriva` e `calcola_tempo_blocco_deriva` individuano il tempo della soluzione della squadra soglia; manca ancora l'integrazione nel replay completo della gara |
-| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Parziale | In Mersenne `deriva_errate` limita l'incremento del problema alle risposte errate prima della prima risposta corretta; la penalità della squadra è un contributo distinto e il replay completo deve ancora applicare entrambi alla classifica |
+| Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Parziale | In mersenne `deriva` e `calcola_tempo_blocco_deriva` individuano il tempo della soluzione della squadra soglia; manca ancora l'integrazione nel replay completo della gara |
+| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Parziale | In mersenne `deriva_errate` limita l'incremento del problema alle risposte errate prima della prima risposta corretta; la penalità della squadra è un contributo distinto e il replay completo deve ancora applicare entrambi alla classifica |
 | Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Non migrata | Il bonus deve dipendere dalla sequenza di consegne accettate, non dall'ordine di elaborazione delle richieste asincrone |
-| Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Parziale: Mersenne conserva la risposta consegnata, l'esito, l'istante e il problema; i contributi disponibili sono ricostruiti dal replay, ma mancano ancora le componenti storiche complete | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne`, `GET /api/gare/{id}/classifica` |
-| Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Parziale: Mersenne calcola e espone per squadra la penalità negativa per tutte le risposte errate e la ricostruisce nel replay; mancano ancora le componenti storiche complete della classifica | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
-| Jolly e raddoppio del punteggio | `Risposta.is_jolly`, setter `is_jolly`, `Gara.add_jolly`, `Gara.scadenza_jolly`, `Gara.coefficiente_jolly` | Parziale: Mersenne calcola il moltiplicatore nel dominio e lo rende efficace solo dopo la chiusura degli inserimenti jolly; mancano persistenza, endpoint e integrazione nella classifica | In preparazione |
+| Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Parziale: mersenne conserva la risposta consegnata, l'esito, l'istante e il problema; i contributi disponibili sono ricostruiti dal replay, ma mancano ancora le componenti storiche complete | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne`, `GET /api/gare/{id}/classifica` |
+| Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Parziale: mersenne calcola e espone per squadra la penalità negativa per tutte le risposte errate e la ricostruisce nel replay; mancano ancora le componenti storiche complete della classifica | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
+| Jolly e raddoppio del punteggio | `Risposta.is_jolly`, setter `is_jolly`, `Gara.add_jolly`, `Gara.scadenza_jolly`, `Gara.coefficiente_jolly` | Parziale: mersenne calcola il moltiplicatore nel dominio e lo rende efficace solo dopo la chiusura degli inserimenti jolly; mancano persistenza, endpoint e integrazione nella classifica | In preparazione |
 | Punteggio per premi senza penalità | `Risposta.punteggio_per_premio` | Non migrata | Va esposto come derivazione del punteggio persistito, non come valore calcolato dal client |
 | Bonus manuali | `Squadra.aggiungi_bonus_manuale`, `Squadra.rimuovi_bonus_manuale`, `Bonus` | Non migrata | Inserimento, modifica e cancellazione devono essere autorizzati e atomici rispetto alla classifica |
 | Superbonus per soluzione completa | `Squadra.aggiungi_risposta`, `Squadra.rimuovi_risposta`, `_en_plein_bonus`, `Gara.en_plein_bonus` | Non migrata | Il passaggio a soluzione completa modifica lo stato globale della gara: non può essere calcolato indipendentemente da più worker |
@@ -314,7 +314,7 @@ Il regolamento non tratta tutte le risposte errate nello stesso modo. La
 penalità della squadra deve essere applicata a ogni risposta errata valida,
 anche quando la squadra aveva già fornito una risposta corretta. L'aumento del
 valore del problema è invece regolato da un parametro separato: nel progetto
-storico questo parametro è `Gara.k_blocco`; in Mersenne sarà `deriva_errate`.
+storico questo parametro è `Gara.k_blocco`; in mersenne sarà `deriva_errate`.
 I valori nullo e zero hanno una
 semantica propria e non devono essere sostituiti automaticamente da un semplice
 contatore di tutte le risposte errate.
@@ -334,7 +334,7 @@ soltanto gli errori precedenti alla prima risposta corretta. Gli errori
 successivi continuano a essere penalizzati senza aumentare il valore del
 problema.
 | Punteggio totale della squadra | `Squadra.punteggio` | Parziale: `persistenza.punteggio.classifica_squadre_gara` ricostruisce il punteggio iniziale, i punti dei problemi e le penalità dal replay; mancano ancora tutte le componenti storiche del punteggio | `GET /api/gare/{id}/classifica` |
-| Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Parziale: Mersenne espone una prima classifica backend con ordinamento deterministico; mancano jolly, bonus, spareggi storici e tutte le regole complete | `GET /api/gare/{id}/classifica` |
+| Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Parziale: mersenne espone una prima classifica backend con ordinamento deterministico; mancano jolly, bonus, spareggi storici e tutte le regole complete | `GET /api/gare/{id}/classifica` |
 | Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Non migrata | L'ordinamento deve essere identico su SQLite e PostgreSQL e non dipendere dall'ordine casuale delle query |
 | Punteggi aggregati per problema | `Gara.punti_problemi` e `Problema.punti_base`/`bonus` | Parziale: i contatori e i contributi per problema sono esposti, ma non includono ancora tutte le componenti storiche | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Posizioni storiche per replay | `Gara.get_classifica_posizioni`, `passato_consegne_posizioni`, `futuro_consegne_posizioni` | Non migrata | Il replay richiede snapshot o ricalcolo deterministico; mantenere liste mutabili nel processo web non è sufficiente |

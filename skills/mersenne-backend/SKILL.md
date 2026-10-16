@@ -5,7 +5,7 @@ description: Sviluppa il backend FastAPI minimale per una gara matematica a squa
 
 <!-- SPDX-License-Identifier: MIT -->
 
-# Backend Mersenne
+# Backend mersenne
 
 Questa skill guida l'evoluzione incrementale del backend per gare matematiche a
 squadre. Il progetto deve rimanere piccolo, leggibile e privo di dipendenze
@@ -34,6 +34,9 @@ esterne non necessarie.
 - Concentrarsi prima sul backend; non introdurre un frontend complesso o un
   template full-stack.
 - Usare codice e commenti in italiano.
+- Scrivere sempre `mersenne` con la `m` minuscola, anche nella prosa e nella
+  documentazione; non usare la grafia con la maiuscola per riferirsi al
+  progetto.
 - Il controllo `prek` deve rifiutare nei file testuali le parole che iniziano
   con `giust` o `sbagliat`, così la terminologia degli esiti resta uniforme.
 - Per l'esito delle risposte usare sempre `corretto`, `corretta` e parole
@@ -70,7 +73,7 @@ esterne non necessarie.
   nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
   confronto con Turing.
 - Nell'inventario distinguere sempre tra funzionalità di dominio e dettagli
-  tecnici: usare "Solo in Mersenne" soltanto quando non esiste un
+  tecnici: usare "Solo in mersenne" soltanto quando non esiste un
   corrispondente funzionale in Turing, non quando cambia il framework o il
   gestore della persistenza.
 - La gestione utenti deve distinguere accesso pubblico in lettura, inseritori
