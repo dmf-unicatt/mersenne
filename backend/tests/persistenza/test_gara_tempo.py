@@ -16,6 +16,7 @@ import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_consegna
+import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -81,7 +82,7 @@ async def test_eventi_effettivi_applicano_una_revisione(
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara,
         nome="Problema",
-        risposta_corretta=42,
+        risposta_corretta=41,
     )
     consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
         gara=gara,
@@ -104,9 +105,16 @@ async def test_eventi_effettivi_applicano_una_revisione(
             mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.MODIFICA
         ),
         risposta_consegnata=42,
-        corretta=True,
+        corretta=False,
         sequenza=2,
         tempo_gara_millisecondi=2_000,
+    )
+    await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.create(  # noqa: E501
+        gara=gara,
+        problema=problema,
+        inseritore=utente,
+        risposta_corretta=42,
+        sequenza=3,
     )
 
     eventi = await mersenne_backend.persistenza.consegna.eventi_effettivi_gara(
@@ -115,7 +123,7 @@ async def test_eventi_effettivi_applicano_una_revisione(
 
     assert len(eventi) == 1
     assert eventi[0].risposta_consegnata == 42
-    assert eventi[0].corretta
+    assert not eventi[0].corretta
     assert eventi[0].tempo_gara == dt.timedelta(milliseconds=2_000)
 
     eventi_ricalcolati = await mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(  # noqa: E501
