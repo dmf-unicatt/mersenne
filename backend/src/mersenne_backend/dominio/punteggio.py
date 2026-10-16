@@ -285,24 +285,42 @@ def calcola_contributi_squadra_problema(
     eventi: typing.Iterable[EventoRispostaProblema],
     squadra_id: int,
     valore_problema: int,
+    evento_jolly: EventoJollyProblema | None = None,
 ) -> ContributiSquadraProblema:
-    """Valuta i contatori e la penalità di una squadra per un problema."""
-    eventi_squadra = (
+    """Valuta i contributi tenendo conto del momento di scelta del jolly."""
+    eventi_squadra = [
         evento for evento in eventi if evento.squadra_id == squadra_id
-    )
+    ]
     contatori = calcola_contatori_per_squadra(eventi_squadra).get(
         squadra_id, ContatoriProblema()
     )
+    moltiplicatore_punti = 1
+    if (
+        evento_jolly is not None
+        and contatori.tempo_prima_risposta_corretta is not None
+        and evento_jolly.tempo_gara <= contatori.tempo_prima_risposta_corretta
+    ):
+        moltiplicatore_punti = 2
+    penalita = 0
+    for evento in eventi_squadra:
+        if not evento.corretta:
+            moltiplicatore_penalita = (
+                2
+                if evento_jolly is not None
+                and evento.tempo_gara >= evento_jolly.tempo_gara
+                else 1
+            )
+            penalita -= (
+                configurazione.penalita_punti_squadra_per_risposta_errata
+                * moltiplicatore_penalita
+            )
     return ContributiSquadraProblema(
         contatori=contatori,
         punti_problema=calcola_punti_problema_squadra(
             valore_problema, contatori
-        ),
-        penalita_punti_per_risposte_errate=(
-            calcola_penalita_punti_squadra_per_risposte_errate(
-                configurazione, contatori
-            )
-        ),
+        )
+        * moltiplicatore_punti,
+        penalita_punti_per_risposte_errate=penalita,
     )
 
 

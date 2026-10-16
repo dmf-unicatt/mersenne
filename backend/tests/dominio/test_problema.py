@@ -190,8 +190,8 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
             squadra_id=2,
             corretta=False,
             ospite=False,
-            tempo_gara=dt.timedelta(minutes=2),
-            sequenza=2,
+            tempo_gara=dt.timedelta(minutes=4),
+            sequenza=4,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=2,
@@ -527,6 +527,52 @@ def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
     assert contributi[1].punti_problema == 21
     assert contributi[2].contatori.risposte_corrette == 1
     assert contributi[2].punti_problema == 22
+
+
+def test_jolly_moltiplica_solo_gli_eventi_successivi() -> None:
+    """Il jolly moltiplica solo le risposte successive alla scelta."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=2),
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=False,
+            ospite=False,
+            tempo_gara=dt.timedelta(minutes=3),
+            sequenza=3,
+        ),
+    ]
+
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                incremento_punti_problema_per_risposta_errata=0,
+            ),
+            eventi,
+            squadra_id=1,
+            valore_problema=20,
+            evento_jolly=mersenne_backend.dominio.punteggio.EventoJollyProblema(
+                squadra_id=1,
+                tempo_gara=dt.timedelta(minutes=2),
+                sequenza=2,
+            ),
+        )
+    )
+
+    assert contributi.punti_problema == 40
+    assert contributi.penalita_punti_per_risposte_errate == -30
 
 
 def test_punti_problema_squadra_sono_assegnati_alla_risposta_corretta() -> None:
