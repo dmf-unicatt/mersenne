@@ -15,6 +15,7 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
@@ -131,3 +132,10 @@ async def test_eventi_effettivi_applicano_una_revisione(
     )
 
     assert eventi_ricalcolati[0].corretta
+
+    contributi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problema(  # noqa: E501
+        gara.id, problema.id
+    )
+
+    assert contributi[squadra.id].contatori.risposte_corrette == 1
+    assert contributi[squadra.id].punti_problema == 20
