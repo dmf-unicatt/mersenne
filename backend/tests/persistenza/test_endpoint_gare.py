@@ -578,6 +578,26 @@ async def test_classifica_rifiuta_gara_inesistente(
 
 
 @pytest.mark.anyio
+async def test_classifica_leggibile_senza_autenticazione(
+    client: httpx.AsyncClient,
+) -> None:
+    """La classifica è disponibile in sola lettura senza token."""
+    gara = await client.post("/api/gare", json={"nome": "Gara pubblica"})
+    gara_id = gara.json()["id"]
+    lettore = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app),
+        base_url="http://test",
+    )
+    try:
+        risposta = await lettore.get(f"/api/gare/{gara_id}/classifica")
+    finally:
+        await lettore.aclose()
+
+    assert risposta.status_code == 200
+    assert risposta.json() == []
+
+
+@pytest.mark.anyio
 async def test_amministratore_storicizza_i_parametri_del_problema(
     client: httpx.AsyncClient,
 ) -> None:
