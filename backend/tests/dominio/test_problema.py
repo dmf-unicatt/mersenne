@@ -323,8 +323,8 @@ def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
     assert contributi.penalita_punti_per_risposte_errate == -10
 
 
-def test_contributi_problema_per_squadra_escludono_le_ospiti() -> None:
-    """Il replay per problema non include le squadre ospiti."""
+def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
+    """Il replay per problema assegna i punti anche alle squadre ospiti."""
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=1,
@@ -348,9 +348,11 @@ def test_contributi_problema_per_squadra_escludono_le_ospiti() -> None:
         valore_problema=20,
     )
 
-    assert set(contributi) == {1}
+    assert set(contributi) == {1, 2}
     assert contributi[1].contatori.risposte_corrette == 1
     assert contributi[1].punti_problema == 20
+    assert contributi[2].contatori.risposte_corrette == 1
+    assert contributi[2].punti_problema == 20
 
 
 def test_punti_problema_squadra_sono_assegnati_alla_risposta_corretta() -> None:
@@ -439,6 +441,37 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
         risposte_corrette=1,
         risposte_errate=0,
     )
+
+
+def test_contributi_problema_includono_le_risposte_ospiti() -> None:
+    """Le squadre ospiti ricevono i propri punti e penalità."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=False,
+            ospite=True,
+            tempo_gara=dt.timedelta(minutes=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=True,
+            tempo_gara=dt.timedelta(minutes=2),
+            sequenza=2,
+        ),
+    ]
+
+    contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
+        mersenne_backend.dominio.gara.ConfigurazioneGara(),
+        eventi,
+        valore_problema=20,
+    )
+
+    assert contributi[1].contatori.risposte_corrette == 1
+    assert contributi[1].contatori.risposte_errate == 1
+    assert contributi[1].punti_problema == 20
+    assert contributi[1].penalita_punti_per_risposte_errate == -10
 
 
 def test_contatori_da_consegne_filtrano_il_problema() -> None:

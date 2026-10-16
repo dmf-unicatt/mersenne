@@ -340,7 +340,7 @@ def calcola_contatori_problema(
     prima risposta corretta incrementa il contatore delle corrette. Le
     risposte ospiti non modificano i contatori della gara.
     """
-    per_squadra = calcola_contatori_per_squadra(eventi)
+    per_squadra = calcola_contatori_per_squadra(eventi, includi_ospiti=False)
     return ContatoriProblema(
         risposte_corrette=sum(
             contatori.risposte_corrette for contatori in per_squadra.values()
@@ -357,13 +357,14 @@ def calcola_contatori_problema(
 
 def calcola_contatori_per_squadra(
     eventi: typing.Iterable[EventoRispostaProblema],
+    includi_ospiti: bool = True,
 ) -> dict[int, ContatoriProblema]:
-    """Calcola i contatori indipendenti di ogni squadra non ospite."""
+    """Calcola i contatori indipendenti delle squadre richieste."""
     risultati: dict[int, ContatoriProblema] = {}
     for evento in sorted(
         eventi, key=lambda evento: (evento.tempo_gara, evento.sequenza)
     ):
-        if evento.ospite:
+        if evento.ospite and not includi_ospiti:
             continue
         contatori = risultati.setdefault(evento.squadra_id, ContatoriProblema())
         if evento.corretta:

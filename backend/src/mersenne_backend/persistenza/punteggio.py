@@ -67,8 +67,7 @@ async def classifica_squadre_gara(
         gara_id=gara_id
     )
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
-        gara_id=gara_id,
-        ospite=False,
+        gara_id=gara_id
     )
     punti_iniziali = {
         squadra.id: mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(  # noqa: E501

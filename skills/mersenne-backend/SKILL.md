@@ -145,8 +145,10 @@ esterne non necessarie.
   modificare retroattivamente l'interpretazione degli eventi precedenti.
 - Il calcolo progressivo della classifica deve essere costruito come replay
   puro degli eventi ordinati per sequenza. Per i primi contatori di un problema,
-  gli errori di una squadra si contano fino alla prima risposta corretta; le
-  risposte ospiti non contribuiscono ai contatori.
+  gli errori di una squadra si contano fino alla prima risposta corretta. Le
+  squadre ospiti compaiono nella classifica e ricevono i propri punti e
+  penalità, ma non contribuiscono ai contatori globali né alle regole che da
+  essi dipendono, come deriva, incrementi globali, bonus ordinati e superbonus.
 - La sequenza identifica la revisione tecnica dell'evento, non il suo ordine
   logico. Ogni evento deve avere anche un tempo di gara nel formato
   `ora:minuti`; il replay deve ordinare gli eventi per questo tempo. In fase di
