@@ -9,6 +9,7 @@ import asyncio
 import datetime as dt
 import importlib.util
 import pathlib
+import socket
 import typing
 import urllib.parse
 
@@ -104,6 +105,20 @@ async def database(
     """Inizializza il database scelto dall'opzione pytest."""
     scelta = request.config.getoption("database")
     url_postgres = _url_database_postgres()
+    if url_postgres is not None:
+        parti_postgres = urllib.parse.urlsplit(url_postgres)
+        try:
+            socket.getaddrinfo(
+                parti_postgres.hostname,
+                parti_postgres.port or 5432,
+                type=socket.SOCK_STREAM,
+            )
+        except OSError as errore:
+            if scelta == "postgres":
+                raise RuntimeError(
+                    "PostgreSQL richiesto ma l'host non è raggiungibile"
+                ) from errore
+            url_postgres = None
     if scelta == "sqlite" and url_postgres is not None:
         raise RuntimeError(
             "È stato richiesto SQLite, ma la configurazione indica PostgreSQL"
@@ -565,6 +580,56 @@ async def test_classifica_gara_leggibile_dall_api(
             "punteggio_totale": 30,
         }
     ]
+
+
+@pytest.mark.anyio
+async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
+    client: httpx.AsyncClient,
+) -> None:
+    """La squadra ospite ha punti propri ma non altera i contatori globali."""
+    gara = await client.post("/api/gare", json={"nome": "Gara ospiti"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra", "ospite": False},
+    )
+    ospite = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 2, "nome": "Ospite", "ospite": True},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+
+    for squadra_id in (squadra.json()["id"], ospite.json()["id"]):
+        consegna = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": 42,
+            },
+        )
+        assert consegna.status_code == 201
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert classifica.status_code == 200
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    assert set(righe) == {squadra.json()["id"], ospite.json()["id"]}
+    assert righe[ospite.json()["id"]]["punteggio_totale"] == 30
+
+    contatori = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+    )
+    assert contatori.status_code == 200
+    assert contatori.json()["risposte_corrette"] == 1
+    assert (
+        contatori.json()["per_squadra"][str(ospite.json()["id"])][
+            "risposte_corrette"
+        ]
+        == 1
+    )
 
 
 @pytest.mark.anyio
