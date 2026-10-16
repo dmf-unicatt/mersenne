@@ -36,6 +36,7 @@ class ContatoriProblema:
     risposte_errate: int = 0
     risposte_errate_prima_della_prima_risposta_corretta: int = 0
     sequenza_prima_risposta_corretta: int | None = None
+    tempo_prima_risposta_corretta: dt.timedelta | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -374,6 +375,7 @@ def calcola_contatori_per_squadra(
                 contatori,
                 risposte_corrette=1,
                 sequenza_prima_risposta_corretta=evento.sequenza,
+                tempo_prima_risposta_corretta=evento.tempo_gara,
             )
         else:
             risultati[evento.squadra_id] = dataclasses.replace(

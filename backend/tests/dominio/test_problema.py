@@ -143,6 +143,7 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
             risposte_errate=2,
             risposte_errate_prima_della_prima_risposta_corretta=0,
             sequenza_prima_risposta_corretta=3,
+            tempo_prima_risposta_corretta=dt.timedelta(minutes=1),
         ),
         2: mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_corrette=0,
