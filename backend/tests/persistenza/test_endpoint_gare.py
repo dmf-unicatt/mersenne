@@ -833,10 +833,10 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
 
 
 @pytest.mark.anyio
-async def test_consegna_squadra_ospite_esclusa_dai_contatori(
+async def test_consegna_squadra_ospite_esclusa_dai_contatori_globali(
     client: httpx.AsyncClient,
 ) -> None:
-    """Una risposta corretta ospite non modifica i contatori della gara."""
+    """Una risposta ospite non modifica i contatori globali della gara."""
     gara = await client.post("/api/gare", json={"nome": "Gara ospite"})
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
@@ -860,7 +860,13 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori(
 
     assert contatori.json()["risposte_corrette"] == 0
     assert contatori.json()["risposte_errate"] == 0
-    assert contatori.json()["per_squadra"] == {}
+    assert contatori.json()["per_squadra"][str(squadra.json()["id"])] == {
+        "risposte_corrette": 1,
+        "risposte_errate": 0,
+        "punti_problema": 20,
+        "penalita_punti_per_risposte_errate": 0,
+        "sequenza_prima_risposta_corretta": 1,
+    }
 
 
 @pytest.mark.anyio
