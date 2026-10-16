@@ -282,8 +282,10 @@ fine della gara. Prima della chiusura il jolly può essere inserito o modificato
 dall'inseritore, ma il suo moltiplicatore non deve ancora comparire in
 classifica. Dopo la chiusura gli inseritori non possono più modificare i jolly,
 mentre l'amministratore può ancora correggerli e il moltiplicatore è visibile.
-La futura chiusura della gara seguirà la stessa regola: bloccherà gli
-inseritori, senza bloccare le modifiche dell'amministratore.
+La chiusura definitiva della gara è registrata nel campo `terminata_il` dal
+comando amministrativo `POST /api/gare/{id}/termina`. Blocca nuove consegne e
+nuovi jolly, oltre alle loro modifiche, per gli inseritori, senza bloccare le
+correzioni dell'amministratore.
 
 La persistenza del jolly e del comando di fine inserimento deve mantenere due
 eventi distinti: il primo contiene squadra, problema, inseritore, tempo e
