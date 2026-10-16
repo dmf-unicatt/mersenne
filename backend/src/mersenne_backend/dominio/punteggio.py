@@ -295,10 +295,19 @@ def calcola_contributi_squadra_problema(
         squadra_id, ContatoriProblema()
     )
     moltiplicatore_punti = 1
+    prima_risposta_corretta = min(
+        (evento for evento in eventi_squadra if evento.corretta),
+        key=lambda evento: (evento.tempo_gara, evento.sequenza),
+        default=None,
+    )
     if (
         evento_jolly is not None
-        and contatori.tempo_prima_risposta_corretta is not None
-        and evento_jolly.tempo_gara <= contatori.tempo_prima_risposta_corretta
+        and prima_risposta_corretta is not None
+        and (evento_jolly.tempo_gara, evento_jolly.sequenza)
+        <= (
+            prima_risposta_corretta.tempo_gara,
+            prima_risposta_corretta.sequenza,
+        )
     ):
         moltiplicatore_punti = 2
     penalita = 0
@@ -307,7 +316,8 @@ def calcola_contributi_squadra_problema(
             moltiplicatore_penalita = (
                 2
                 if evento_jolly is not None
-                and evento.tempo_gara >= evento_jolly.tempo_gara
+                and (evento.tempo_gara, evento.sequenza)
+                >= (evento_jolly.tempo_gara, evento_jolly.sequenza)
                 else 1
             )
             penalita -= (

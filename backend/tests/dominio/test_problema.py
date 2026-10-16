@@ -323,8 +323,8 @@ def test_valore_problema_al_tempo_ignora_eventi_successivi() -> None:
             squadra_id=1,
             corretta=True,
             ospite=False,
-            tempo_gara=dt.timedelta(minutes=2),
-            sequenza=2,
+            tempo_gara=dt.timedelta(minutes=3),
+            sequenza=3,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=2,
@@ -365,15 +365,15 @@ def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
             squadra_id=1,
             corretta=True,
             ospite=False,
-            tempo_gara=dt.timedelta(minutes=2),
-            sequenza=2,
+            tempo_gara=dt.timedelta(minutes=4),
+            sequenza=4,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=1,
             corretta=False,
             ospite=False,
             tempo_gara=dt.timedelta(minutes=3),
-            sequenza=3,
+            sequenza=4,
         ),
     ]
 
@@ -543,8 +543,8 @@ def test_jolly_moltiplica_solo_gli_eventi_successivi() -> None:
             squadra_id=1,
             corretta=True,
             ospite=False,
-            tempo_gara=dt.timedelta(minutes=2),
-            sequenza=2,
+            tempo_gara=dt.timedelta(minutes=4),
+            sequenza=4,
         ),
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=1,
@@ -565,7 +565,7 @@ def test_jolly_moltiplica_solo_gli_eventi_successivi() -> None:
             valore_problema=20,
             evento_jolly=mersenne_backend.dominio.punteggio.EventoJollyProblema(
                 squadra_id=1,
-                tempo_gara=dt.timedelta(minutes=2),
+                tempo_gara=dt.timedelta(minutes=3),
                 sequenza=2,
             ),
         )
