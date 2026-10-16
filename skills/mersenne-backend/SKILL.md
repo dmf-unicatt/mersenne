@@ -285,6 +285,10 @@ mentre l'amministratore può ancora correggerli e il moltiplicatore è visibile.
 La futura chiusura della gara seguirà la stessa regola: bloccherà gli
 inseritori, senza bloccare le modifiche dell'amministratore.
 
+La persistenza del jolly e del comando di fine inserimento deve mantenere due
+eventi distinti: il primo contiene squadra, problema, inseritore, tempo e
+sequenza; il secondo identifica l'amministratore e la sequenza della chiusura.
+
 ## Metodo di lavoro
 
 1. Prima leggere il codice esistente e i regolamenti pertinenti.
