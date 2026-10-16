@@ -1776,6 +1776,18 @@ async def revisiona_consegna(
             detail="Inseritore non autorizzato a modificare questa consegna",
         )
     if (
+        inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        and (
+            await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+        ).terminata_il
+        is not None
+    ):
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail="La gara è terminata per gli inseritori",
+        )
+    if (
         dati.tipo
         is (
             mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.ELIMINAZIONE

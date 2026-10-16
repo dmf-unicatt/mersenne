@@ -582,6 +582,11 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
             json={"problema_id": problema_id},
         )
         assert revisione_jolly_dopo_chiusura.status_code == 409
+        revisione_consegna_dopo_chiusura = await inseritore_client.post(
+            f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+            json={"tipo": "modifica", "risposta_consegnata": 42},
+        )
+        assert revisione_consegna_dopo_chiusura.status_code == 409
         revisione_amministratore = await client.post(
             f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
             json={"tipo": "modifica", "risposta_consegnata": 42},
