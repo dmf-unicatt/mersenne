@@ -665,6 +665,56 @@ async def test_classifica_gara_leggibile_dall_api(
 
 
 @pytest.mark.anyio
+async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il jolly moltiplica solo i punti e le penalità successive alla scelta."""
+    gara = await client.post("/api/gare", json={"nome": "Gara jolly eventi"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    squadra_id = squadra.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    problema_id = problema.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+
+    prima_risposta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+        json={"problema_id": problema_id, "risposta_consegnata": 41},
+    )
+    assert prima_risposta.status_code == 201
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/jolly",
+        json={"problema_id": problema_id},
+    )
+    assert jolly.status_code == 201
+    seconda_risposta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+        json={"problema_id": problema_id, "risposta_consegnata": 40},
+    )
+    assert seconda_risposta.status_code == 201
+    risposta_corretta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+        json={"problema_id": problema_id, "risposta_consegnata": 42},
+    )
+    assert risposta_corretta.status_code == 201
+    assert (
+        await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
+    ).status_code == 204
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+
+    assert classifica.status_code == 200
+    assert classifica.json()[0]["punti_problemi"] == 40
+    assert classifica.json()[0]["penalita_punti_per_risposte_errate"] == -30
+
+
+@pytest.mark.anyio
 async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
     client: httpx.AsyncClient,
 ) -> None:
