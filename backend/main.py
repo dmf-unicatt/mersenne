@@ -27,6 +27,7 @@ import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_gara
+import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
@@ -327,6 +328,26 @@ class JollyRisposta(pydantic.BaseModel):
     creato_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneJollyCreazione(pydantic.BaseModel):
+    """Dati necessari per modificare un jolly."""
+
+    problema_id: int = pydantic.Field(ge=1)
+    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
+
+
+class RevisioneJollyRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una revisione del jolly."""
+
+    id: int
+    gara_id: int
+    jolly_id: int
+    inseritore_id: int
+    problema_id: int
+    tempo_gara: dt.timedelta
+    sequenza: int
+    creata_il: typing.Any
 
 
 class RevisioneConsegnaCreazione(pydantic.BaseModel):
@@ -1295,6 +1316,87 @@ async def elenca_jolly(gara_id: int) -> list[JollyRisposta]:
         )
         for evento in jolly
     ]
+
+
+@app.post(
+    "/api/gare/{gara_id}/jolly/{jolly_id}/revisioni",
+    response_model=RevisioneJollyRisposta,
+    status_code=201,
+)
+async def revisiona_jolly(
+    gara_id: int,
+    jolly_id: int,
+    dati: RevisioneJollyCreazione,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(inseritore_operativo),
+    ],
+) -> RevisioneJollyRisposta:
+    """Registra una modifica del jolly senza cancellare l'evento originale."""
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
+        id=jolly_id, gara_id=gara_id
+    )
+    if jolly is None:
+        raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
+    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
+        id=dati.problema_id, gara_id=gara_id
+    )
+    if problema is None:
+        raise fastapi.HTTPException(
+            status_code=404, detail="Problema non trovato"
+        )
+    amministratore = (
+        utente.ruolo
+        == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    )
+    if not amministratore:
+        if typing.cast("int", jolly.__dict__["inseritore_id"]) != utente.id:
+            raise fastapi.HTTPException(
+                status_code=403,
+                detail="Inseritore non autorizzato a modificare questo jolly",
+            )
+        if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
+            gara_id=gara_id
+        ):
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="Gli inserimenti dei jolly sono terminati",
+            )
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get(id=gara_id)
+        )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        )
+        revisione = await (
+            mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(
+                using_db=connessione,
+                gara_id=gara_id,
+                jolly_id=jolly_id,
+                inseritore_id=utente.id,
+                problema_id=dati.problema_id,
+                tempo_gara_millisecondi=(
+                    jolly.tempo_gara_millisecondi
+                    if dati.tempo_gara_millisecondi is None
+                    else dati.tempo_gara_millisecondi
+                ),
+                sequenza=gara.ultima_sequenza_evento,
+            )
+        )
+    return RevisioneJollyRisposta(
+        id=revisione.id,
+        gara_id=gara_id,
+        jolly_id=jolly_id,
+        inseritore_id=utente.id,
+        problema_id=revisione.problema_id,
+        tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
+        sequenza=revisione.sequenza,
+        creata_il=revisione.creata_il,
+    )
 
 
 @app.get(
