@@ -229,10 +229,13 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
-        json={"problema_id": problema["id"]},
+        json={"problema_id": problema["id"], "tempo_gara_millisecondi": 1234},
     )
     assert revisione.status_code == 201
     assert revisione.json()["jolly_id"] == jolly.json()["id"]
+    elenco_revisionato = await client.get(f"/api/gare/{gara_id}/jolly")
+    assert elenco_revisionato.status_code == 200
+    assert elenco_revisionato.json()[0]["tempo_gara"] == "PT1.234S"
 
     seconda_chiusura = await client.post(
         f"/api/gare/{gara_id}/fine-inserimenti-jolly"

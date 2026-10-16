@@ -166,7 +166,7 @@ di calcolo e non viene usata da un endpoint.
 | Validazione della squadra per ogni evento | `Evento.clean`, `Bonus.clean` | Non migrata | Nessuno |
 | Tipo dinamico dell'evento | `KnowsChild`, `Evento.subclass`, `as_child`, `fill_subclass` | Non migrata | Nessuno |
 | Serializzazione di consegne, jolly e bonus | `Evento.to_dict`, `Gara.get_consegne`, `Gara.get_jolly`, `Gara.get_bonus` | Non migrata | Nessuno |
-| Modifica di un evento | `ModificaEventoView`, `ModificaConsegnaForm`, `ModificaJollyForm`, `ModificaBonusForm` | Parziale: mersenne persiste revisioni separate di consegne e jolly e applica i vincoli di ruolo per la modifica del jolly; manca ancora la proiezione della revisione del jolly | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni` |
+| Modifica di un evento | `ModificaEventoView`, `ModificaConsegnaForm`, `ModificaJollyForm`, `ModificaBonusForm` | Parziale: mersenne persiste revisioni separate di consegne e jolly, proietta l’ultima revisione del jolly nella lettura e applica i vincoli di ruolo; manca ancora l’integrazione della proiezione nel calcolo della classifica | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/jolly` |
 | Eliminazione di un evento | `EliminaEventoView` | Non migrata | Nessuno |
 | Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Non migrata | Nessuno |
 

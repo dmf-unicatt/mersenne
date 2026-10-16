@@ -1301,21 +1301,42 @@ async def elenca_jolly(gara_id: int) -> list[JollyRisposta]:
     jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
         gara_id=gara_id
     ).order_by("sequenza")
-    return [
-        JollyRisposta(
-            id=evento.id,
-            gara_id=gara_id,
-            squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
-            problema_id=evento.problema_id,
-            inseritore_id=typing.cast("int", evento.__dict__["inseritore_id"]),
-            tempo_gara=dt.timedelta(
-                milliseconds=evento.tempo_gara_millisecondi
-            ),
-            sequenza=evento.sequenza,
-            creato_il=evento.creato_il,
+    risultato = []
+    for evento in jolly:
+        revisione = (
+            await (
+                mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                    jolly_id=evento.id
+                )
+            )
+            .order_by("-sequenza")
+            .first()
         )
-        for evento in jolly
-    ]
+        risultato.append(
+            JollyRisposta(
+                id=evento.id,
+                gara_id=gara_id,
+                squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
+                problema_id=(
+                    evento.problema_id
+                    if revisione is None
+                    else revisione.problema_id
+                ),
+                inseritore_id=typing.cast(
+                    "int", evento.__dict__["inseritore_id"]
+                ),
+                tempo_gara=dt.timedelta(
+                    milliseconds=(
+                        evento.tempo_gara_millisecondi
+                        if revisione is None
+                        else revisione.tempo_gara_millisecondi
+                    )
+                ),
+                sequenza=evento.sequenza,
+                creato_il=evento.creato_il,
+            )
+        )
+    return risultato
 
 
 @app.post(
