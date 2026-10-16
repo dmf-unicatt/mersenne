@@ -393,9 +393,9 @@ def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
 
     assert set(contributi) == {1, 2}
     assert contributi[1].contatori.risposte_corrette == 1
-    assert contributi[1].punti_problema == 20
+    assert contributi[1].punti_problema == 21
     assert contributi[2].contatori.risposte_corrette == 1
-    assert contributi[2].punti_problema == 20
+    assert contributi[2].punti_problema == 22
 
 
 def test_punti_problema_squadra_sono_assegnati_alla_risposta_corretta() -> None:
@@ -513,7 +513,7 @@ def test_contributi_problema_includono_le_risposte_ospiti() -> None:
 
     assert contributi[1].contatori.risposte_corrette == 1
     assert contributi[1].contatori.risposte_errate == 1
-    assert contributi[1].punti_problema == 20
+    assert contributi[1].punti_problema == 22
     assert contributi[1].penalita_punti_per_risposte_errate == -10
 
 

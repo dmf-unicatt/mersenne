@@ -251,15 +251,26 @@ def calcola_contributi_squadre(
     eventi: typing.Iterable[EventoRispostaProblema],
     valore_problema: int,
 ) -> dict[int, ContributiSquadraProblema]:
-    """Valuta un problema per tutte le squadre non ospiti presenti."""
+    """Valuta un problema per tutte le squadre presenti."""
     eventi = list(eventi)
     squadre = calcola_contatori_per_squadra(eventi)
-    return {
-        squadra_id: calcola_contributi_squadra_problema(
-            configurazione, eventi, squadra_id, valore_problema
+    contributi: dict[int, ContributiSquadraProblema] = {}
+    for squadra_id, contatori in squadre.items():
+        valore = valore_problema
+        if contatori.tempo_prima_risposta_corretta is not None:
+            valore = calcola_valore_problema_al_tempo(
+                configurazione,
+                eventi,
+                valore_problema,
+                contatori.tempo_prima_risposta_corretta,
+            )
+        contributi[squadra_id] = calcola_contributi_squadra_problema(
+            configurazione,
+            eventi,
+            squadra_id,
+            valore,
         )
-        for squadra_id in squadre
-    }
+    return contributi
 
 
 def calcola_incremento_temporale_problema(
