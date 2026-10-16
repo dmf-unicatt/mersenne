@@ -29,6 +29,22 @@ class EventoRispostaProblema:
 
 
 @dataclasses.dataclass(frozen=True)
+class EventoJollyProblema:
+    """Attivazione del jolly di una squadra per un problema."""
+
+    squadra_id: int
+    tempo_gara: dt.timedelta
+    sequenza: int
+
+
+@dataclasses.dataclass(frozen=True)
+class EventoFineInserimentoJolly:
+    """Comando amministrativo che chiude gli inserimenti dei jolly."""
+
+    sequenza: int
+
+
+@dataclasses.dataclass(frozen=True)
 class ContatoriProblema:
     """Contatori derivati dalle risposte non ospiti di un problema."""
 
@@ -81,6 +97,50 @@ def calcola_punti_problema_squadra(
 ) -> int:
     """Restituisce il valore del problema se la squadra lo ha risolto."""
     return valore_problema if contatori.risposte_corrette else 0
+
+
+def calcola_moltiplicatore_jolly_squadra(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    eventi_jolly: typing.Iterable[EventoJollyProblema],
+    squadra_id: int,
+    tempo_prima_risposta_corretta: dt.timedelta | None,
+    inserimento_jolly_terminato: bool,
+) -> int:
+    """Restituisce il moltiplicatore del jolly se la squadra lo ha attivato.
+
+    Il jolly deve precedere la prima risposta corretta della squadra. La
+    cronologia può contenere al massimo un'attivazione per la squadra. Il
+    relativo effetto entra nel punteggio soltanto dopo la chiusura degli
+    inserimenti.
+    """
+    eventi_squadra = sorted(
+        (evento for evento in eventi_jolly if evento.squadra_id == squadra_id),
+        key=lambda evento: (evento.tempo_gara, evento.sequenza),
+    )
+    if len(eventi_squadra) > 1:
+        raise ValueError("Una squadra non può attivare più di un jolly")
+    if not eventi_squadra:
+        return 1
+    if not inserimento_jolly_terminato:
+        return 1
+
+    evento = eventi_squadra[0]
+    if (
+        tempo_prima_risposta_corretta is not None
+        and evento.tempo_gara >= tempo_prima_risposta_corretta
+    ):
+        raise ValueError(
+            "Il jolly deve essere attivato prima della prima risposta corretta"
+        )
+    return configurazione.moltiplicatore_jolly
+
+
+def inseritore_puo_modificare_jolly(
+    inserimento_jolly_terminato: bool,
+    amministratore: bool,
+) -> bool:
+    """Indica se un utente può inserire o modificare un jolly."""
+    return amministratore or not inserimento_jolly_terminato
 
 
 def calcola_contributi_gara(

@@ -88,6 +88,87 @@ def test_esito_usa_revisione_parametro_retroattiva() -> None:
     assert [consegna.corretta for consegna in risultato] == [True, True]
 
 
+def test_jolly_valido_prima_della_prima_risposta_corretta() -> None:
+    """Il jolly è valido se precede la prima risposta corretta."""
+    risultato = (
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                moltiplicatore_jolly=3
+            ),
+            [
+                mersenne_backend.dominio.punteggio.EventoJollyProblema(
+                    squadra_id=7,
+                    tempo_gara=dt.timedelta(minutes=2),
+                    sequenza=1,
+                )
+            ],
+            squadra_id=7,
+            tempo_prima_risposta_corretta=dt.timedelta(minutes=5),
+            inserimento_jolly_terminato=True,
+        )
+    )
+
+    assert risultato == 3
+
+
+def test_jolly_valido_anche_dopo_dieci_minuti() -> None:
+    """Il tempo non chiude automaticamente gli inserimenti dei jolly."""
+    risultato = (
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(),
+            [
+                mersenne_backend.dominio.punteggio.EventoJollyProblema(
+                    squadra_id=7,
+                    tempo_gara=dt.timedelta(minutes=10, seconds=1),
+                    sequenza=1,
+                )
+            ],
+            squadra_id=7,
+            tempo_prima_risposta_corretta=None,
+            inserimento_jolly_terminato=True,
+        )
+    )
+
+    assert risultato == 2
+
+
+def test_jolly_non_modifica_il_punteggio_prima_della_chiusura() -> None:
+    """Prima della chiusura il jolly non produce ancora il moltiplicatore."""
+    risultato = (
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(
+                moltiplicatore_jolly=3
+            ),
+            [
+                mersenne_backend.dominio.punteggio.EventoJollyProblema(
+                    squadra_id=7,
+                    tempo_gara=dt.timedelta(minutes=2),
+                    sequenza=1,
+                )
+            ],
+            squadra_id=7,
+            tempo_prima_risposta_corretta=None,
+            inserimento_jolly_terminato=False,
+        )
+    )
+
+    assert risultato == 1
+
+
+def test_fine_inserimento_jolly_blocca_solo_l_inseritore() -> None:
+    """Dopo la chiusura solo l'amministratore può modificare un jolly."""
+    assert not (
+        mersenne_backend.dominio.punteggio.inseritore_puo_modificare_jolly(
+            inserimento_jolly_terminato=True,
+            amministratore=False,
+        )
+    )
+    assert mersenne_backend.dominio.punteggio.inseritore_puo_modificare_jolly(
+        inserimento_jolly_terminato=True,
+        amministratore=True,
+    )
+
+
 def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
     """Il tempo di gara prevale sulla sequenza registrata."""
     eventi = [

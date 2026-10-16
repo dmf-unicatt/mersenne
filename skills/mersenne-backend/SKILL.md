@@ -274,6 +274,14 @@ spareggio.
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 
+La chiusura degli inserimenti jolly è un evento amministrativo distinto dalla
+fine della gara. Prima della chiusura il jolly può essere inserito o modificato
+dall'inseritore, ma il suo moltiplicatore non deve ancora comparire in
+classifica. Dopo la chiusura gli inseritori non possono più modificare i jolly,
+mentre l'amministratore può ancora correggerli e il moltiplicatore è visibile.
+La futura chiusura della gara seguirà la stessa regola: bloccherà gli
+inseritori, senza bloccare le modifiche dell'amministratore.
+
 ## Metodo di lavoro
 
 1. Prima leggere il codice esistente e i regolamenti pertinenti.

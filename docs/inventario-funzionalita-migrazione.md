@@ -123,7 +123,7 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 | Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Parziale: `dominio.punteggio.calcola_tempo_blocco_deriva` individua il tempo della soluzione della squadra soglia, escludendo ospiti e duplicati; mancano ancora il replay completo e la classifica | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Non migrata | Nessuno |
 | Superbonus per soluzione completa | `Gara.super_mega_bonus`, proprietà `super_mega_bonus_array`, classifica | Non migrata | Nessuno |
-| Moltiplicazione del punteggio del jolly | `Jolly.get_valore`, classifica e test `test_jolly_doppio` | Non migrata | Nessuno |
+| Moltiplicazione del punteggio del jolly | `Jolly.get_valore`, classifica e test `test_jolly_doppio` | Parziale: Mersenne rappresenta il jolly come evento e applica il moltiplicatore in classifica solo dopo il comando amministrativo di fine inserimento; prima della chiusura il jolly resta modificabile e il suo effetto non è visibile, mentre l'amministratore può ancora correggerlo dopo la chiusura | In preparazione |
 | Spareggi della classifica | `ClassificaView`, `PuntiProblemiView`, ordinamento nei dati di classifica | Non migrata | Nessuno |
 | Modifica eccezionale dei parametri durante una gara | `GaraParametriView`, validazioni in `ModificaGaraForm`, test `test_modifica_parametri` | Non migrata | Nessuno |
 
@@ -159,7 +159,7 @@ di calcolo e non viene usata da un endpoint.
 | Rifiuto di consegne durante la sospensione | `Evento.maybe_save` | Non migrata | Nessuno |
 | Regole sulle consegne dopo il termine | `Evento.maybe_save`, ruolo del creatore e del consegnatore | Non migrata | Nessuno |
 | Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Non migrata | Nessuno |
-| Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Non migrata | Nessuno |
+| Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Non adottata: in Mersenne il tempo non chiude automaticamente gli inserimenti; la disponibilità del jolly dipende dal comando esplicito di fine inserimento | In preparazione |
 | Un solo jolly per squadra | `Jolly.maybe_save` | Non migrata | Nessuno |
 | Vincolo del jolly dopo una risposta già corretta | `Jolly.maybe_save` | Non migrata | Nessuno |
 | Bonus manuale | modello `Bonus`, `ModificaBonusForm`, `Bonus.maybe_save` | Non migrata | Nessuno |
@@ -169,6 +169,13 @@ di calcolo e non viene usata da un endpoint.
 | Modifica di un evento | `ModificaEventoView`, `ModificaConsegnaForm`, `ModificaJollyForm`, `ModificaBonusForm` | Non migrata | Nessuno |
 | Eliminazione di un evento | `EliminaEventoView` | Non migrata | Nessuno |
 | Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Non migrata | Nessuno |
+
+Mersenne differenzia esplicitamente la chiusura degli inserimenti jolly dalla
+fine della gara. Entrambe saranno comandi amministrativi: dopo la chiusura gli
+inseritori non potranno più inserire o modificare eventi, ma l'amministratore
+potrà ancora correggerli. Nel caso dei jolly, inoltre, il moltiplicatore entra
+nella classifica solo dopo la chiusura degli inserimenti. La stessa regola di
+autorizzazione sarà applicata alla futura chiusura della gara.
 
 Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 `evento/<pk>/modifica` e `evento/<pk>/elimina`.
