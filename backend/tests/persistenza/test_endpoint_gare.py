@@ -178,6 +178,55 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
     assert gara["incremento_punti_problema_per_risposta_errata"] == 2
     assert gara["penalita_punti_squadra_per_risposta_errata"] == 10
 
+
+@pytest.mark.anyio
+async def test_amministratore_inserisce_e_chiude_i_jolly(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'amministratore può chiudere e poi correggere gli inserimenti."""
+    gara = (await client.post("/api/gare", json={"nome": "Gara jolly"})).json()
+    gara_id = gara["id"]
+    problema = (
+        await client.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra_uno = (
+        await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": 1, "nome": "Uno"},
+        )
+    ).json()
+    squadra_due = (
+        await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": 2, "nome": "Due"},
+        )
+    ).json()
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_uno['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly.status_code == 201
+    assert jolly.json()["problema_id"] == problema["id"]
+
+    chiusura = await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
+    assert chiusura.status_code == 204
+
+    jolly_amministratore = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_due['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly_amministratore.status_code == 201
+
+    seconda_chiusura = await client.post(
+        f"/api/gare/{gara_id}/fine-inserimenti-jolly"
+    )
+    assert seconda_chiusura.status_code == 409
+
     elenco = await client.get("/api/gare")
 
     assert elenco.status_code == 200

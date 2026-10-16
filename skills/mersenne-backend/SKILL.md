@@ -288,6 +288,8 @@ inseritori, senza bloccare le modifiche dell'amministratore.
 La persistenza del jolly e del comando di fine inserimento deve mantenere due
 eventi distinti: il primo contiene squadra, problema, inseritore, tempo e
 sequenza; il secondo identifica l'amministratore e la sequenza della chiusura.
+Gli endpoint devono applicare il blocco agli inseritori soltanto dopo la
+chiusura, lasciando all'amministratore la possibilità di correggere i jolly.
 
 ## Metodo di lavoro
 
