@@ -1274,6 +1274,34 @@ async def termina_inserimenti_jolly(
 
 
 @app.get(
+    "/api/gare/{gara_id}/jolly",
+    response_model=list[JollyRisposta],
+)
+async def elenca_jolly(gara_id: int) -> list[JollyRisposta]:
+    """Elenca i jolly registrati nell'ordine della cronologia."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    return [
+        JollyRisposta(
+            id=evento.id,
+            gara_id=gara_id,
+            squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
+            problema_id=evento.problema_id,
+            inseritore_id=typing.cast("int", evento.__dict__["inseritore_id"]),
+            tempo_gara=dt.timedelta(
+                milliseconds=evento.tempo_gara_millisecondi
+            ),
+            sequenza=evento.sequenza,
+            creato_il=evento.creato_il,
+        )
+        for evento in jolly
+    ]
+
+
+@app.get(
     "/api/gare/{gara_id}/consegne",
     response_model=list[ConsegnaRisposta],
 )

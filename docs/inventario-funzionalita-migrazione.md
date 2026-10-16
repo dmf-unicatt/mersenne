@@ -158,7 +158,7 @@ di calcolo e non viene usata da un endpoint.
 | Rifiuto di consegne prima dell'avvio | `Evento.maybe_save` | Non migrata | Nessuno |
 | Rifiuto di consegne durante la sospensione | `Evento.maybe_save` | Non migrata | Nessuno |
 | Regole sulle consegne dopo il termine | `Evento.maybe_save`, ruolo del creatore e del consegnatore | Non migrata | Nessuno |
-| Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Parziale: mersenne rappresenta e persiste l'attivazione con squadra, problema, tempo e sequenza; l'endpoint di inserimento esiste, ma mancano revisione e proiezione della cronologia | `POST /api/gare/{id}/squadre/{squadra_id}/jolly` |
+| Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Parziale: mersenne rappresenta e persiste l'attivazione con squadra, problema, tempo e sequenza; gli endpoint di inserimento e lettura esistono, ma mancano revisione e proiezione della cronologia | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `GET /api/gare/{id}/jolly` |
 | Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Non adottata: in mersenne il tempo non chiude automaticamente gli inserimenti; la disponibilità del jolly dipende dal comando esplicito di fine inserimento | In preparazione |
 | Un solo jolly per squadra | `Jolly.maybe_save` | Parziale: il dominio rifiuta più attivazioni per la stessa squadra; mancano persistenza ed endpoint | In preparazione |
 | Vincolo del jolly dopo una risposta già corretta | `Jolly.maybe_save` | Parziale: il dominio verifica che l'attivazione preceda la prima risposta corretta; mancano persistenza ed endpoint | In preparazione |
