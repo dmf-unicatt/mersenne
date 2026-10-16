@@ -290,6 +290,8 @@ eventi distinti: il primo contiene squadra, problema, inseritore, tempo e
 sequenza; il secondo identifica l'amministratore e la sequenza della chiusura.
 Gli endpoint devono applicare il blocco agli inseritori soltanto dopo la
 chiusura, lasciando all'amministratore la possibilità di correggere i jolly.
+Le modifiche dei jolly devono essere eventi separati dall'attivazione
+originaria e devono conservare problema, tempo e sequenza della revisione.
 
 ## Metodo di lavoro
 
