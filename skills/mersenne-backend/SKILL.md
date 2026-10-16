@@ -293,6 +293,11 @@ chiusura, lasciando all'amministratore la possibilità di correggere i jolly.
 Le modifiche dei jolly devono essere eventi separati dall'attivazione
 originaria e devono conservare problema, tempo e sequenza della revisione.
 
+Il controllo `riferimenti-qualificati` di `prek` analizza l'AST Python: rifiuta
+assegnazioni a nomi `modulo_*` o `modello_*` quando il valore è un riferimento
+a modulo o classe, ma ammette i risultati di chiamate che creano o recuperano
+oggetti. Non aggirare il controllo con alias equivalenti.
+
 ## Metodo di lavoro
 
 1. Prima leggere il codice esistente e i regolamenti pertinenti.

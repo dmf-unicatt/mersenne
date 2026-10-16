@@ -876,9 +876,7 @@ async def revisiona_parametri_problema(
             detail="Problema non trovato",
         )
     if dati.sostituisce_id is not None:
-        modulo_revisione = mersenne_backend.persistenza.revisione_problema
-        modello_revisione = modulo_revisione.RevisioneParametriProblema
-        precedente = await modello_revisione.get_or_none(
+        precedente = await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.get_or_none(  # noqa: E501
             id=dati.sostituisce_id,
             problema_id=problema_id,
             gara_id=gara_id,
@@ -899,9 +897,7 @@ async def revisiona_parametri_problema(
             using_db=connessione,
             update_fields=["ultima_sequenza_evento"],
         )
-        modulo_revisione = mersenne_backend.persistenza.revisione_problema
-        modello_revisione = modulo_revisione.RevisioneParametriProblema
-        revisione = await modello_revisione.create(
+        revisione = await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.create(  # noqa: E501
             using_db=connessione,
             gara_id=gara_id,
             problema_id=problema_id,
@@ -1317,12 +1313,9 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         .order_by("tempo_gara_millisecondi", "sequenza")
         .prefetch_related("squadra", "problema")
     )
-    modello_revisione = (
-        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
-    )
-    revisioni = await modello_revisione.filter(gara_id=gara_id).order_by(
-        "sequenza"
-    )
+    revisioni = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.filter(  # noqa: E501
+        gara_id=gara_id
+    ).order_by("sequenza")
     eventi = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=consegna.id,
@@ -1364,11 +1357,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     )
-    modulo_revisione_problema = mersenne_backend.persistenza.revisione_problema
-    modello_revisione_problema = (
-        modulo_revisione_problema.RevisioneParametriProblema
-    )
-    revisioni_problemi = await modello_revisione_problema.filter(
+    revisioni_problemi = await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.filter(  # noqa: E501
         gara_id=gara_id
     ).order_by("sequenza")
     parametri_iniziali = {
@@ -1444,9 +1433,7 @@ async def elenca_contatori_problema(
             detail="Problema non trovato",
         )
     gara = await problema.gara
-    modulo_revisione = mersenne_backend.persistenza.revisione_problema
-    modello_revisione = modulo_revisione.RevisioneParametriProblema
-    revisioni = await modello_revisione.filter(
+    revisioni = await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.filter(  # noqa: E501
         problema_id=problema_id
     ).order_by("sequenza")
     for revisione in revisioni:
@@ -1663,10 +1650,7 @@ async def revisiona_consegna(
             using_db=connessione,
             update_fields=["ultima_sequenza_evento"],
         )
-        modello_revisione = (
-            mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
-        )
-        revisione = await modello_revisione.create(
+        revisione = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.create(  # noqa: E501
             using_db=connessione,
             gara_id=gara_id,
             consegna_id=consegna_id,

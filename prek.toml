@@ -49,6 +49,13 @@ hooks = [
         exclude = "^prek.toml$"
     },
     {
+        id = "riferimenti-qualificati",
+        name = "Rifiuta alias locali di moduli e classi",
+        entry = "python skills/mersenne-backend/verifica-riferimenti-qualificati.py",
+        language = "system",
+        types = ["python"]
+    },
+    {
         id = "echo",
         name = "Elenca file modificati",
         entry = "echo",

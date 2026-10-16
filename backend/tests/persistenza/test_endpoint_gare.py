@@ -711,11 +711,11 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     )
     assert consegna.status_code == 201
 
-    modello_consegna = await mersenne_backend.persistenza.consegna.Consegna.get(
+    consegna_persistita = await mersenne_backend.persistenza.consegna.Consegna.get(
         id=consegna.json()["id"]
     )
-    modello_consegna.tempo_gara_millisecondi = 120_000
-    await modello_consegna.save(update_fields=["tempo_gara_millisecondi"])
+    consegna_persistita.tempo_gara_millisecondi = 120_000
+    await consegna_persistita.save(update_fields=["tempo_gara_millisecondi"])
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica")
 
@@ -1060,10 +1060,10 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     gara = await client.post("/api/gare", json={"nome": "Gara incremento"})
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
-    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    modello_gara.deriva_errate = 1
-    modello_gara.incremento_punti_problema_per_risposta_errata = 5
-    await modello_gara.save(
+    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    gara_persistita.deriva_errate = 1
+    gara_persistita.incremento_punti_problema_per_risposta_errata = 5
+    await gara_persistita.save(
         update_fields=[
             "deriva_errate",
             "incremento_punti_problema_per_risposta_errata",
@@ -1104,9 +1104,9 @@ async def test_contatori_calcolano_la_crescita_temporale(
     gara = await client.post("/api/gare", json={"nome": "Gara temporale"})
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
-    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    modello_gara.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)
-    await modello_gara.save(update_fields=["iniziata_il"])
+    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    gara_persistita.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)
+    await gara_persistita.save(update_fields=["iniziata_il"])
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema temporale", "risposta_corretta": 42},
@@ -1128,11 +1128,11 @@ async def test_contatori_bloccano_la_crescita_con_la_deriva(
     gara = await client.post("/api/gare", json={"nome": "Gara deriva"})
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
-    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    modello_gara.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(
+    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    gara_persistita.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(
         minutes=10
     )
-    await modello_gara.save(update_fields=["iniziata_il"])
+    await gara_persistita.save(update_fields=["iniziata_il"])
     squadre = []
     for numero in (1, 2):
         squadra = await client.post(
@@ -1542,9 +1542,9 @@ async def test_consegna_rifiutata_dopo_la_durata_della_gara(
     )
     assert revisione.status_code == 201
     await client.post(f"/api/gare/{gara_id}/inizia")
-    modello_gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    modello_gara.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)
-    await modello_gara.save(update_fields=["iniziata_il"])
+    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    gara_persistita.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)
+    await gara_persistita.save(update_fields=["iniziata_il"])
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},

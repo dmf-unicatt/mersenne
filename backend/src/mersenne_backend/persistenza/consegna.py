@@ -66,10 +66,9 @@ async def eventi_effettivi_gara(
     consegne = await Consegna.filter(gara_id=gara_id).prefetch_related(
         "squadra"
     )
-    modello_revisioni = (
-        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+    revisioni = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.filter(  # noqa: E501
+        gara_id=gara_id
     )
-    revisioni = await modello_revisioni.filter(gara_id=gara_id)
     eventi = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=consegna.id,
