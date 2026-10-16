@@ -86,7 +86,7 @@ def proietta_parametri(
     return risultato
 
 
-def ricalcola_correttezza(
+def ricalcola_esiti(
     consegne: typing.Iterable[mersenne_backend.dominio.consegna.ConsegnaEvento],
     parametri_iniziali: dict[int, ParametriProblema],
     revisioni: typing.Mapping[int, typing.Iterable[RevisioneParametri]],

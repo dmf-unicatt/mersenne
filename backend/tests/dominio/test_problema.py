@@ -47,7 +47,7 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
     )
 
 
-def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
+def test_esito_usa_revisione_parametro_retroattiva() -> None:
     """Una revisione del parametro può correggere eventi precedenti."""
     consegne = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
@@ -79,7 +79,7 @@ def test_correttezza_usa_revisione_parametro_retroattiva() -> None:
         ]
     }
 
-    risultato = mersenne_backend.dominio.problema.ricalcola_correttezza(
+    risultato = mersenne_backend.dominio.problema.ricalcola_esiti(
         consegne,
         {1: mersenne_backend.dominio.problema.ParametriProblema("P", 41, 20)},
         revisioni,
@@ -273,12 +273,9 @@ def test_deriva_errate_none_non_limita_gli_incrementi() -> None:
     )
 
 
-def test_penalita_squadra_considera_anche_errori_dopo_la_correttezza() -> None:
+def test_penalita_include_errori_dopo_risposta_corretta() -> None:
     """La penalità comprende ogni risposta errata della squadra."""
-    modulo_punteggio = mersenne_backend.dominio.punteggio
-    calcola_penalita = (
-        modulo_punteggio.calcola_penalita_punti_squadra_per_risposte_errate
-    )
+    calcola_penalita = mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate  # noqa: E501
     penalita = calcola_penalita(
         mersenne_backend.dominio.gara.ConfigurazioneGara(
             penalita_punti_squadra_per_risposta_errata=10,
@@ -357,7 +354,7 @@ def test_contributi_problema_per_squadra_escludono_le_ospiti() -> None:
 
 
 def test_punti_problema_squadra_sono_assegnati_alla_risposta_corretta() -> None:
-    """Il valore del problema entra nel punteggio solo dopo la correttezza."""
+    """Il valore del problema entra nel punteggio dopo una risposta corretta."""
     assert (
         mersenne_backend.dominio.punteggio.calcola_punti_problema_squadra(
             24,
@@ -485,7 +482,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
     )
 
 
-def test_contatori_usano_la_correttezza_ricalcolata() -> None:
+def test_contatori_usano_lesito_ricalcolato() -> None:
     """Una revisione retroattiva aggiorna i contatori del problema."""
     consegne = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
@@ -517,10 +514,8 @@ def test_contatori_usano_la_correttezza_ricalcolata() -> None:
         ]
     }
 
-    consegne_ricalcolate = (
-        mersenne_backend.dominio.problema.ricalcola_correttezza(
-            consegne, parametri, revisioni
-        )
+    consegne_ricalcolate = mersenne_backend.dominio.problema.ricalcola_esiti(
+        consegne, parametri, revisioni
     )
 
     assert mersenne_backend.dominio.punteggio.calcola_contatori_da_consegne(

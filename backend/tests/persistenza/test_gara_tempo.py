@@ -117,3 +117,9 @@ async def test_eventi_effettivi_applicano_una_revisione(
     assert eventi[0].risposta_consegnata == 42
     assert eventi[0].corretta
     assert eventi[0].tempo_gara == dt.timedelta(milliseconds=2_000)
+
+    eventi_ricalcolati = await mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(  # noqa: E501
+        gara.id
+    )
+
+    assert eventi_ricalcolati[0].corretta

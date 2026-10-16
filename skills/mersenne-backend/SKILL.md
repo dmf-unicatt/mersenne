@@ -36,8 +36,8 @@ esterne non necessarie.
 - Usare codice e commenti in italiano.
 - Il controllo `prek` deve rifiutare nei file testuali le parole che iniziano
   con `giust` o `sbagliat`, così la terminologia degli esiti resta uniforme.
-- Per l'esito delle risposte usare sempre `corretto`, `corretta`,
-  `correttezza` e parole derivate; non usare `giusto` o parole derivate.
+- Per l'esito delle risposte usare sempre `corretto`, `corretta` e parole
+  derivate; non usare `giusto` o parole derivate.
   Usare sempre `errato`, `errata`, `errate` e parole derivate; non usare
   `sbagliato` o parole derivate. La terminologia vale per campi, endpoint,
   test e documentazione.
@@ -46,7 +46,10 @@ esterne non necessarie.
   pubblica in `__init__.py`, e niente alias non convenzionali. È vietato anche
   creare assegnazioni locali del tipo `modulo_punteggio =
   mersenne_backend.xyz` per abbreviare un nome qualificato: usare il modulo
-  importato direttamente o scegliere un nome di funzione adeguato.
+  importato direttamente o scegliere un nome di funzione adeguato. Non usare
+  neppure `getattr` per aggirare questa regola o per abbreviare riferimenti:
+  mantenere il riferimento qualificato completo. Se il riferimento supera la
+  lunghezza Ruff, usare `# noqa: E501` soltanto sulla riga interessata.
 - Preferire un gestore di database completamente asincrono. Incapsulare la
   persistenza in un modulo piccolo, così le operazioni di gara che richiedono
   coerenza possono essere gestite con transazioni esplicite.
@@ -137,7 +140,7 @@ esterne non necessarie.
   può essere retroattiva senza introdurre una sequenza di efficacia separata.
 - La proiezione dei parametri storici deve essere una funzione pura di dominio,
   cumulativa e ordinata per sequenza, separata dall'accesso al database.
-- La correttezza delle consegne in lettura deve essere ricalcolata usando la
+- L'esito delle consegne in lettura deve essere ricalcolato usando la
   proiezione attiva dei parametri; una revisione dei parametri può quindi
   modificare retroattivamente l'interpretazione degli eventi precedenti.
 - Il calcolo progressivo della classifica deve essere costruito come replay
