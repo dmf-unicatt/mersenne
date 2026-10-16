@@ -248,6 +248,11 @@ esterne non necessarie.
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire
   se la configurazione non è coerente o il database richiesto non è disponibile;
   non devono trasformare il caso in uno skip.
+- Nell'ambiente Codex i test asincroni con SQLite/Tortoise possono bloccarsi
+  per l'isolamento dei thread del sandbox, anche quando il venv è corretto.
+  In questo caso eseguire pytest e gli hook prek fuori dal sandbox, usando
+  comunque il venv del progetto; non modificare il codice per aggirare il
+  problema ambientale.
 - Non introdurre cache, replica, code o interfacce real-time prima che una
   funzionalità concreta le renda necessarie. L'autenticazione è ora
   necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in

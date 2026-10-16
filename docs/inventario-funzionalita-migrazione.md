@@ -50,11 +50,12 @@ semplicemente che l'implementazione tecnica è nuova o che usa FastAPI invece
 di Django.
 
 Nel dominio Mersenne è già presente un primo replay ordinato dei contatori di
-un problema (`backend/src/mersenne_backend/dominio/punteggio.py`): conta la
-prima risposta corretta e tutte le risposte errate di ciascuna squadra,
-escludendo le squadre ospiti. L'ordine autorevole usa il `tempo_gara`, con la
-`sequenza` come spareggio a parità di tempo. La classifica completa, tuttavia,
-non è ancora migrata.
+un problema (`backend/src/mersenne_backend/dominio/punteggio.py`): i contatori
+globali contano le risposte delle squadre ufficiali, mentre i contributi
+individuali conservano anche punti e penalità delle squadre ospiti. L'ordine
+autorevole usa il `tempo_gara`, con la `sequenza` come spareggio a parità di
+tempo. È inoltre disponibile una prima classifica persistita e leggibile via
+API; non sono ancora migrate tutte le regole storiche della classifica.
 
 | Funzionalità | Implementazione | Stato |
 |---|---|---|
@@ -137,7 +138,7 @@ di calcolo e non viene usata da un endpoint.
 | Creazione e modifica delle squadre | modello `Squadra`, `SquadraForm`, `GaraSquadreView` | Non migrata | Nessuno |
 | Numero univoco della squadra nella gara | `Squadra.num`, vincolo `unique_together` | Non migrata | Nessuno |
 | Nome della squadra | `Squadra.nome`, `Squadra.get_id_nome`, `Squadra.to_dict` | Non migrata | Nessuno |
-| Squadre ospiti | `Squadra.ospite`, filtri e classifica | Non migrata | Nessuno |
+| Squadre ospiti | `Squadra.ospite`, filtri e classifica | Parziale: compaiono nella classifica e ricevono punti e penalità propri, ma sono escluse dai contatori globali e dalle regole che dipendono da essi; mancano ancora tutte le regole storiche della classifica | `GET /api/gare/{id}/classifica`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Associazione dell'inseritore alle squadre | In Turing è rappresentata da `Squadra.consegnatore`, `GaraSquadreView`, `SquadraForm`; in Mersenne sarà svolta direttamente dall'inseritore | Non migrata | Nessuno |
 | Inseritori associati alla gara | `Gara.inseritori`, `Gara.get_squadre_inseribili` | Non migrata | Nessuno |
 | Definizione dei problemi | modello `Soluzione`, `Gara.get_problemi`, `GaraRisposteView` | Parziale: Mersenne espone creazione e lettura dei problemi, con revisione storica dei parametri; la gestione completa durante la gara è ancora da completare | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/problemi` |
@@ -176,10 +177,10 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint Mersenne |
 |---|---|---|---|
-| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Non migrata | Nessuno |
-| Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Non migrata | Nessuno |
-| Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Non migrata | Nessuno |
-| Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Non migrata | Nessuno |
+| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Parziale: Mersenne espone una classifica backend ordinata con punteggio iniziale, punti dei problemi e penalità; mancano le regole storiche complete | `GET /api/gare/{id}/classifica` |
+| Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Parziale: il punteggio totale persistito è ricostruito dal replay dei contributi disponibili; mancano jolly, bonus, superbonus e spareggi | `GET /api/gare/{id}/classifica` |
+| Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Parziale: i contributi per problema sono calcolati dal dominio e usati dalla classifica, ma non comprendono ancora tutte le componenti storiche | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
+| Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Parziale: i contatori globali e per squadra sono disponibili, ma non esiste ancora una proiezione completa dello stato storico della gara | `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Contatori di risposte corrette ed errate per problema | calcolo nella classifica e stato dei problemi | Parziale: replay puro in `dominio.punteggio`, con contatori globali che ignorano le squadre ospiti e contributi individuali che invece conservano i loro punti e penalità; `persistenza.punteggio.contributi_squadre_problema` e `classifica_squadre_gara` collegano il replay ai dati persistiti; è disponibile la lettura pubblica della classifica, ma mancano ancora tutte le regole della classifica storica | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Valore statico del problema in base agli errori | `Problema.punti_base` e aggiornamento per errori | Parziale: `calcola_valore_statico_problema` applica punteggio iniziale e incremento per errori; mancano crescita temporale e blocchi | Nessuno |
 | Vista unificata | `UnicaView`, template `classifiche/unica.html` | Non migrata | Nessuno |
@@ -293,8 +294,8 @@ database.
 | Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Parziale | In Mersenne `deriva` e `calcola_tempo_blocco_deriva` individuano il tempo della soluzione della squadra soglia; manca ancora l'integrazione nel replay completo della gara |
 | Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Parziale | In Mersenne `deriva_errate` limita l'incremento del problema alle risposte errate prima della prima risposta corretta; la penalità della squadra è un contributo distinto e il replay completo deve ancora applicare entrambi alla classifica |
 | Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Non migrata | Il bonus deve dipendere dalla sequenza di consegne accettate, non dall'ordine di elaborazione delle richieste asincrone |
-| Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Non migrata | Il backend deve conservare `risposta_consegnata`, esito, istante e riferimento al problema per poter ricalcolare il risultato |
-| Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Parziale: Mersenne calcola e espone per squadra la penalità negativa per tutte le risposte errate e la ricostruisce nel replay puro del problema; manca ancora la classifica globale | La penalità deve essere applicata una sola volta per consegna valida e rimanere ricostruibile dagli eventi |
+| Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Parziale: Mersenne conserva la risposta consegnata, l'esito, l'istante e il problema; i contributi disponibili sono ricostruiti dal replay, ma mancano ancora le componenti storiche complete | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne`, `GET /api/gare/{id}/classifica` |
+| Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Parziale: Mersenne calcola e espone per squadra la penalità negativa per tutte le risposte errate e la ricostruisce nel replay; mancano ancora le componenti storiche complete della classifica | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Jolly e raddoppio del punteggio | `Risposta.is_jolly`, setter `is_jolly`, `Gara.add_jolly`, `Gara.scadenza_jolly`, `Gara.coefficiente_jolly` | Non migrata | Scelta del jolly e consegne concorrenti richiedono vincoli database e transazioni; il raddoppio va calcolato server-side |
 | Punteggio per premi senza penalità | `Risposta.punteggio_per_premio` | Non migrata | Va esposto come derivazione del punteggio persistito, non come valore calcolato dal client |
 | Bonus manuali | `Squadra.aggiungi_bonus_manuale`, `Squadra.rimuovi_bonus_manuale`, `Bonus` | Non migrata | Inserimento, modifica e cancellazione devono essere autorizzati e atomici rispetto alla classifica |
@@ -325,10 +326,10 @@ penalità, ma non fanno avanzare la soglia. Per ogni squadra si considerano
 soltanto gli errori precedenti alla prima risposta corretta. Gli errori
 successivi continuano a essere penalizzati senza aumentare il valore del
 problema.
-| Punteggio totale della squadra | `Squadra.punteggio` | Non migrata | Il backend deve definire se calcolare al volo, materializzare o ricostruire da eventi; la scelta deve restare deterministica |
-| Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Non migrata | Devono essere backend rule-of-record: punteggio totale, jolly, vettore dei punteggi per problema e ID di spareggio |
+| Punteggio totale della squadra | `Squadra.punteggio` | Parziale: `persistenza.punteggio.classifica_squadre_gara` ricostruisce il punteggio iniziale, i punti dei problemi e le penalità dal replay; mancano ancora tutte le componenti storiche del punteggio | `GET /api/gare/{id}/classifica` |
+| Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Parziale: Mersenne espone una prima classifica backend con ordinamento deterministico; mancano jolly, bonus, spareggi storici e tutte le regole complete | `GET /api/gare/{id}/classifica` |
 | Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Non migrata | L'ordinamento deve essere identico su SQLite e PostgreSQL e non dipendere dall'ordine casuale delle query |
-| Punteggi aggregati per problema | `Gara.punti_problemi` e `Problema.punti_base`/`bonus` | Non migrata | La risposta API dovrà derivare gli aggregati dallo stesso snapshot della classifica |
+| Punteggi aggregati per problema | `Gara.punti_problemi` e `Problema.punti_base`/`bonus` | Parziale: i contatori e i contributi per problema sono esposti, ma non includono ancora tutte le componenti storiche | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Posizioni storiche per replay | `Gara.get_classifica_posizioni`, `passato_consegne_posizioni`, `futuro_consegne_posizioni` | Non migrata | Il replay richiede snapshot o ricalcolo deterministico; mantenere liste mutabili nel processo web non è sufficiente |
 | Ora server e traslazione del replay | `ServerDate`, `ServerDateWithOffset`, `ServerDateWithoutOffset` nei template `classifiche/class_template.html` | Non migrata | Il backend deve essere l'unica fonte dell'ora e deve validare gli intervalli di replay |
 | Normalizzazione degli eventi oltre il termine | costruttori `Consegna` e `Bonus`, che spostano gli eventi oltre `gara.fine` alla fine della gara | Non migrata | La regola deve essere applicata quando l'evento viene scritto, dentro una transazione, non soltanto durante la visualizzazione |
