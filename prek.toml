@@ -41,6 +41,14 @@ hooks = [
         exclude = "^(prek.toml|skills/mersenne-backend/SKILL.md)$"
     },
     {
+        id = "grafia-mersenne-minuscola",
+        name = "Rifiuta la grafia maiuscola di mersenne",
+        entry = '''bash -c 'if grep -nH -I -E "\\bMersenne\\b" "$@"; then exit 1; fi' --''',
+        language = "system",
+        types = ["text"],
+        exclude = "^prek.toml$"
+    },
+    {
         id = "echo",
         name = "Elenca file modificati",
         entry = "echo",
