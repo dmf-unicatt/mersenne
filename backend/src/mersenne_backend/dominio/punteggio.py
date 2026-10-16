@@ -328,6 +328,7 @@ def calcola_contributi_squadre(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     eventi: typing.Iterable[EventoRispostaProblema],
     valore_problema: int,
+    eventi_jolly: dict[int, EventoJollyProblema] | None = None,
 ) -> dict[int, ContributiSquadraProblema]:
     """Valuta un problema per tutte le squadre presenti."""
     eventi = list(eventi)
@@ -347,6 +348,7 @@ def calcola_contributi_squadre(
             eventi,
             squadra_id,
             valore,
+            None if eventi_jolly is None else eventi_jolly.get(squadra_id),
         )
     return contributi
 

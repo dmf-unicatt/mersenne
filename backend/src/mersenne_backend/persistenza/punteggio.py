@@ -5,11 +5,16 @@
 # SPDX-License-Identifier: MIT
 """Calcolo persistente dei contributi di un problema."""
 
+import datetime as dt
+import typing
+
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_gara
+import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
 
@@ -46,10 +51,47 @@ async def contributi_squadre_problema(
         for consegna in consegne
         if consegna.problema_id == problema_id
     ]
+    eventi_jolly = {}
+    if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
+        gara_id=gara_id
+    ):
+        jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
+            gara_id=gara_id, problema_id=problema_id
+        )
+        for evento in jolly:
+            revisione = (
+                await (
+                    mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                        jolly_id=evento.id
+                    )
+                )
+                .order_by("-sequenza")
+                .first()
+            )
+            eventi_jolly[typing.cast("int", evento.__dict__["squadra_id"])] = (
+                mersenne_backend.dominio.punteggio.EventoJollyProblema(
+                    squadra_id=typing.cast(
+                        "int", evento.__dict__["squadra_id"]
+                    ),
+                    tempo_gara=dt.timedelta(
+                        milliseconds=(
+                            evento.tempo_gara_millisecondi
+                            if revisione is None
+                            else revisione.tempo_gara_millisecondi
+                        )
+                    ),
+                    sequenza=(
+                        evento.sequenza
+                        if revisione is None
+                        else revisione.sequenza
+                    ),
+                )
+            )
     return mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
         configurazione,
         eventi,
         parametri.valore_iniziale,
+        eventi_jolly,
     )
 
 

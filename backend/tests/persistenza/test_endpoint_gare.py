@@ -622,6 +622,14 @@ async def test_classifica_gara_leggibile_dall_api(
         json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/jolly",
+        json={"problema_id": problema.json()["id"]},
+    )
+    assert jolly.status_code == 201
+    assert (
+        await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
+    ).status_code == 204
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
         json={
@@ -639,9 +647,9 @@ async def test_classifica_gara_leggibile_dall_api(
             "posizione": 1,
             "squadra_id": squadra_id,
             "punti_iniziali": 10,
-            "punti_problemi": 20,
+            "punti_problemi": 40,
             "penalita_punti_per_risposte_errate": 0,
-            "punteggio_totale": 30,
+            "punteggio_totale": 50,
         }
     ]
 
