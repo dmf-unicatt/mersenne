@@ -6,9 +6,33 @@
 """Verifica il tempo di gara derivato dalla persistenza."""
 
 import datetime as dt
+import typing
+
+import pytest
+import tortoise
 
 import mersenne_backend.persistenza.consegna
+import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.revisione_consegna
+import mersenne_backend.persistenza.squadra
+import mersenne_backend.persistenza.utente
+
+
+@pytest.fixture
+async def database() -> typing.AsyncGenerator[None]:
+    """Prepara un database SQLite isolato per il test."""
+    await tortoise.Tortoise.init(
+        config=mersenne_backend.persistenza.database.configurazione_database(
+            "sqlite://:memory:"
+        )
+    )
+    await tortoise.Tortoise.generate_schemas(safe=True)
+    try:
+        yield
+    finally:
+        await tortoise.Tortoise.close_connections()
 
 
 def test_tempo_di_gara_derivato_da_inizio_e_sospensioni() -> None:
@@ -36,3 +60,60 @@ def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
     )
 
     assert consegna.tempo_gara == dt.timedelta(milliseconds=1234)
+
+
+@pytest.mark.anyio
+async def test_eventi_effettivi_applicano_una_revisione(
+    database: None,
+) -> None:
+    """Il caricamento applica la revisione e conserva il tempo modificato."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        nome="Problema",
+        risposta_corretta=42,
+    )
+    consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problema,
+        inseritore=utente,
+        risposta_consegnata=10,
+        corretta=False,
+        sequenza=1,
+        tempo_gara_millisecondi=1_000,
+    )
+    revisione = (
+        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+    )
+    await revisione.create(
+        gara=gara,
+        consegna=consegna,
+        inseritore=utente,
+        tipo=(
+            mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.MODIFICA
+        ),
+        risposta_consegnata=42,
+        corretta=True,
+        sequenza=2,
+        tempo_gara_millisecondi=2_000,
+    )
+
+    eventi = await mersenne_backend.persistenza.consegna.eventi_effettivi_gara(
+        gara.id
+    )
+
+    assert len(eventi) == 1
+    assert eventi[0].risposta_consegnata == 42
+    assert eventi[0].corretta
+    assert eventi[0].tempo_gara == dt.timedelta(milliseconds=2_000)
