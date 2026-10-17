@@ -1632,6 +1632,8 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
     consegne = await client.get(f"/api/gare/{gara_id}/consegne")
 
     assert consegne.json()[0]["corretta"] is True
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
 
 
 @pytest.mark.anyio
