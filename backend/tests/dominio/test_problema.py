@@ -25,13 +25,16 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
         [
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=1,
+                num=None,
                 nome=None,
                 risposta_corretta=42,
                 valore_iniziale=None,
                 sequenza=2,
+                sostituisce_id=None,
             ),
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=2,
+                num=None,
                 nome="Nuovo problema",
                 risposta_corretta=None,
                 valore_iniziale=25,
@@ -61,11 +64,12 @@ def test_proiezione_revisiona_numero_del_problema() -> None:
         [
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=1,
+                num=2,
                 nome=None,
                 risposta_corretta=None,
                 valore_iniziale=None,
                 sequenza=2,
-                num=2,
+                sostituisce_id=None,
             )
         ],
     )
@@ -97,10 +101,12 @@ def test_esito_usa_revisione_parametro_retroattiva() -> None:
         1: [
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=1,
+                num=None,
                 nome=None,
                 risposta_corretta=42,
                 valore_iniziale=None,
                 sequenza=2,
+                sostituisce_id=None,
             )
         ]
     }
@@ -797,10 +803,12 @@ def test_contatori_usano_lesito_ricalcolato() -> None:
         1: [
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=1,
+                num=None,
                 nome=None,
                 risposta_corretta=42,
                 valore_iniziale=None,
                 sequenza=2,
+                sostituisce_id=None,
             )
         ]
     }

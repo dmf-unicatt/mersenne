@@ -30,12 +30,12 @@ class RevisioneParametri:
     """Modifica parziale e ordinata dei parametri."""
 
     id: int
+    num: int | None
     nome: str | None
     risposta_corretta: int | None
     valore_iniziale: int | None
     sequenza: int
-    num: int | None = None
-    sostituisce_id: int | None = None
+    sostituisce_id: int | None
 
 
 def proietta_parametri(

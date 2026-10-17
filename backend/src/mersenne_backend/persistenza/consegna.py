@@ -135,6 +135,7 @@ async def eventi_con_esiti_effettivi_gara(
         revisione_dominio = (
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=revisione.id,
+                num=None,
                 nome=revisione.nome,
                 risposta_corretta=revisione.risposta_corretta,
                 valore_iniziale=revisione.valore_iniziale,
