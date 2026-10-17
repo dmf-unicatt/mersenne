@@ -14,6 +14,7 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
@@ -161,9 +162,15 @@ async def classifica_squadre_gara(
         )
     )
     for bonus in bonus_eventi:
-        bonus_manuali[typing.cast("int", bonus.__dict__["squadra_id"])] += (
-            bonus.punti
+        revisione = (
+            await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
+                bonus_id=bonus.id
+            )
+            .order_by("-sequenza")
+            .first()
         )
+        punti = bonus.punti if revisione is None else revisione.punti
+        bonus_manuali[typing.cast("int", bonus.__dict__["squadra_id"])] += punti
     contributi_squadre = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
             punti_iniziali,

@@ -1474,21 +1474,36 @@ async def elenca_bonus_manuali(gara_id: int) -> list[BonusManualeRisposta]:
             gara_id=gara_id
         ).order_by("sequenza")
     )
-    return [
-        BonusManualeRisposta(
-            id=evento.id,
-            gara_id=gara_id,
-            squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
-            inseritore_id=typing.cast("int", evento.__dict__["inseritore_id"]),
-            punti=evento.punti,
-            tempo_gara=dt.timedelta(
-                milliseconds=evento.tempo_gara_millisecondi
-            ),
-            sequenza=evento.sequenza,
-            creato_il=evento.creato_il,
+    risultato = []
+    for evento in bonus:
+        revisione = (
+            await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
+                bonus_id=evento.id
+            )
+            .order_by("-sequenza")
+            .first()
         )
-        for evento in bonus
-    ]
+        punti = evento.punti if revisione is None else revisione.punti
+        tempo_gara_millisecondi = (
+            evento.tempo_gara_millisecondi
+            if revisione is None
+            else revisione.tempo_gara_millisecondi
+        )
+        risultato.append(
+            BonusManualeRisposta(
+                id=evento.id,
+                gara_id=gara_id,
+                squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
+                inseritore_id=typing.cast(
+                    "int", evento.__dict__["inseritore_id"]
+                ),
+                punti=punti,
+                tempo_gara=dt.timedelta(milliseconds=tempo_gara_millisecondi),
+                sequenza=evento.sequenza,
+                creato_il=evento.creato_il,
+            )
+        )
+    return risultato
 
 
 @app.post(
