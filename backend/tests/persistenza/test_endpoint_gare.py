@@ -1637,6 +1637,38 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
 
 
 @pytest.mark.anyio
+async def test_eliminazione_consegna_rimuove_superbonus(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'eliminazione di una consegna rimuove il superbonus derivato."""
+    gara = await client.post("/api/gare", json={"nome": "Gara eliminazione"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
+    )
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
+
+    eliminazione = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "eliminazione"},
+    )
+    assert eliminazione.status_code == 201
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 0
+
+
+@pytest.mark.anyio
 async def test_consegne_ricevono_una_sequenza_globale_per_gara(
     client: httpx.AsyncClient,
 ) -> None:
