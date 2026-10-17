@@ -397,6 +397,7 @@ class RevisioneBonusManualeRisposta(pydantic.BaseModel):
     gara_id: int
     bonus_id: int
     inseritore_id: int
+    tipo: mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale  # noqa: E501
     punti: int
     tempo_gara: dt.timedelta
     sequenza: int
@@ -1565,6 +1566,7 @@ async def revisiona_bonus_manuale(
             gara_id=gara_id,
             bonus_id=bonus_id,
             inseritore_id=amministratore.id,
+            tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
             punti=dati.punti,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
             sequenza=gara.ultima_sequenza_evento,
@@ -1574,6 +1576,7 @@ async def revisiona_bonus_manuale(
         gara_id=gara_id,
         bonus_id=bonus_id,
         inseritore_id=amministratore.id,
+        tipo=revisione.tipo,
         punti=revisione.punti,
         tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
         sequenza=revisione.sequenza,

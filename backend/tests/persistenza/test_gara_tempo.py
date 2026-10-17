@@ -221,6 +221,7 @@ async def test_revisione_bonus_manuale_persistita_separatamente(
         gara=gara,
         bonus=bonus,
         inseritore=utente,
+        tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
         punti=-50,
         tempo_gara_millisecondi=234567,
         sequenza=2,
