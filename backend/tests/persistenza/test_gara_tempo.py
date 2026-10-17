@@ -20,6 +20,7 @@ import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
+import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -233,3 +234,23 @@ async def test_revisione_bonus_manuale_persistita_separatamente(
     assert revisione.punti == -50
     assert revisione.tempo_gara_millisecondi == 234567
     assert revisione.sequenza == 2
+
+
+@pytest.mark.anyio
+async def test_sequenza_gara_inizia_da_zero(database: None) -> None:
+    """La sequenza tecnica è separata dalla gara e parte da zero."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    sequenza = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
+            gara=gara
+        )
+    )
+
+    assert sequenza.ultima == 0
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+            gara_id=gara.id
+        ).count()
+        == 1
+    )
