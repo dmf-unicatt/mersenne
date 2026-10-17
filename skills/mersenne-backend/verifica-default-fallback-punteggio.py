@@ -28,6 +28,17 @@ def controlla_file(percorso: pathlib.Path) -> list[str]:
     albero = ast.parse(percorso.read_text(encoding="utf-8"), str(percorso))
     errori: list[str] = []
     for nodo in ast.walk(albero):
+        if (
+            isinstance(nodo, ast.AnnAssign)
+            and isinstance(nodo.target, ast.Name)
+            and nodo.target.id == "num"
+            and percorso.name == "problema.py"
+        ):
+            if nodo.value is not None:
+                errori.append(
+                    f"{percorso}:{nodo.lineno}: il campo num del dominio "
+                    "deve essere obbligatorio e non può avere un default"
+                )
         if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
             argomenti = [
                 *nodo.args.posonlyargs,
@@ -66,7 +77,7 @@ def main() -> int:
     errori = []
     for nome in sys.argv[1:]:
         percorso = pathlib.Path(nome)
-        if percorso.name == "punteggio.py":
+        if percorso.name in ("punteggio.py", "problema.py"):
             errori.extend(controlla_file(percorso))
     if errori:
         print("\n".join(errori))
