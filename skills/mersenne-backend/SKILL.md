@@ -149,6 +149,13 @@ esterne non necessarie.
   i lettori del modello: API, autorizzazioni, contatori e classifica devono
   usare lo stato effettivo proiettato e non leggere direttamente i campi
   originari ignorando le revisioni.
+- Dopo la creazione, i modelli che contengono dati capaci di modificare la
+  classifica non possono essere sovrascritti né salvati in-place. Ogni modifica
+  deve essere un evento o una revisione separata. Anche il contatore tecnico
+  `Gara.ultima_sequenza_evento` e i campi `iniziata_il`, `sospensioni` e
+  `terminata_il` sono soltanto soluzioni transitorie: devono essere trasferiti
+  in modelli separati, rispettivamente per la sequenza tecnica e per gli eventi
+  di stato della gara.
 - Le letture delle consegne devono proiettare lo stato effettivo applicando le
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento
