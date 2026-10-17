@@ -130,23 +130,22 @@ def test_configurazione_ammette_punti_iniziali_squadra() -> None:
     assert configurazione.punti_iniziali_squadra == 19
 
 
-@pytest.mark.parametrize(
-    "campo, valore",
-    [
-        ("durata_secondi", -1),
-        ("durata_crescita_secondi", 7201),
-        ("incremento_punti_problema_per_minuto", -1),
-        ("deriva", 0),
-        ("moltiplicatore_jolly", 0),
-    ],
-)
-def test_configurazione_rifiuta_valori_non_validi(
-    campo: str,
-    valore: int,
-) -> None:
+def test_configurazione_rifiuta_valori_non_validi() -> None:
     """I parametri incompatibili con il dominio vengono rifiutati."""
     with pytest.raises(ValueError):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(**{campo: valore})
+        mersenne_backend.dominio.gara.ConfigurazioneGara(durata_secondi=-1)
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.ConfigurazioneGara(
+            durata_crescita_secondi=7201
+        )
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.ConfigurazioneGara(
+            incremento_punti_problema_per_minuto=-1
+        )
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.ConfigurazioneGara(deriva=0)
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.ConfigurazioneGara(moltiplicatore_jolly=0)
 
 
 def test_configurazione_rifiuta_deriva_errate_negativa() -> None:
