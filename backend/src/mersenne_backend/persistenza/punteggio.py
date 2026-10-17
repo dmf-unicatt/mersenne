@@ -18,6 +18,7 @@ import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
+import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.squadra
 
 
@@ -135,7 +136,18 @@ async def classifica_squadre_gara(
             gara_id
         )
     )
-    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
+    ospiti = {}
+    for squadra in squadre:
+        (
+            _,
+            _,
+            ospite,
+        ) = await (
+            mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(
+                squadra
+            )
+        )
+        ospiti[squadra.id] = ospite
     eventi_per_problema: dict[
         int, list[mersenne_backend.dominio.punteggio.EventoRispostaProblema]
     ] = {problema.id: [] for problema in problemi}

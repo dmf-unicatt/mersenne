@@ -1198,6 +1198,15 @@ async def revisiona_parametri_squadra(
         raise fastapi.HTTPException(
             status_code=404, detail="Squadra non trovata"
         )
+    (
+        num_corrente,
+        nome_corrente,
+        ospite_corrente,
+    ) = await (
+        mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(
+            squadra
+        )
+    )
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -1205,7 +1214,7 @@ async def revisiona_parametri_squadra(
             .get(id=gara_id)
         )
         altra_squadra = None
-        if dati.num is not None and dati.num != squadra.num:
+        if dati.num is not None and dati.num != num_corrente:
             altra_squadra = await (
                 mersenne_backend.persistenza.squadra.Squadra.select_for_update()
                 .using_db(connessione)
@@ -1233,7 +1242,7 @@ async def revisiona_parametri_squadra(
             update_fields=["ultima_sequenza_evento"],
         )
         if altra_squadra is not None:
-            numero_originale = squadra.num
+            numero_originale = num_corrente
             await (
                 mersenne_backend.persistenza.revisione_squadra.RevisioneParametriSquadra.create
             )(
@@ -1264,9 +1273,9 @@ async def revisiona_parametri_squadra(
         )
     return SquadraRisposta(
         id=squadra.id,
-        num=dati.num if dati.num is not None else squadra.num,
-        nome=dati.nome if dati.nome is not None else squadra.nome,
-        ospite=dati.ospite if dati.ospite is not None else squadra.ospite,
+        num=dati.num if dati.num is not None else num_corrente,
+        nome=dati.nome if dati.nome is not None else nome_corrente,
+        ospite=dati.ospite if dati.ospite is not None else ospite_corrente,
     )
 
 
@@ -2248,6 +2257,17 @@ async def elenca_consegne(
     revisioni = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.filter(  # noqa: E501
         gara_id=gara_id
     ).order_by("sequenza")
+    ospiti = {}
+    for consegna in consegne:
+        if consegna.squadra.id not in ospiti:
+            (
+                _,
+                _,
+                ospite,
+            ) = await mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(  # noqa: E501
+                consegna.squadra
+            )
+            ospiti[consegna.squadra.id] = ospite
     eventi = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=consegna.id,
@@ -2259,7 +2279,7 @@ async def elenca_consegne(
                 milliseconds=consegna.tempo_gara_millisecondi
             ),
             squadra_id=consegna.squadra.id,
-            ospite=consegna.squadra.ospite,
+            ospite=ospiti[consegna.squadra.id],
         )
         for consegna in consegne
     ]
@@ -2408,7 +2428,18 @@ async def elenca_contatori_problema(
         gara_id=gara_id,
         id__in={consegna.squadra_id for consegna in consegne},
     )
-    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
+    ospiti = {}
+    for squadra in squadre:
+        (
+            _,
+            _,
+            ospite,
+        ) = await (
+            mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(
+                squadra
+            )
+        )
+        ospiti[squadra.id] = ospite
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=consegna.squadra_id,
