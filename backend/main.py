@@ -431,6 +431,7 @@ class ClassificaSquadraRisposta(pydantic.BaseModel):
     punti_problemi: int
     penalita_punti_per_risposte_errate: int
     bonus_punti_per_ordine_risposte_corrette: int
+    bonus_punti_per_soluzione_completa: int
     punteggio_totale: int
 
 
@@ -1773,6 +1774,9 @@ async def elenca_classifica_gara(
             ),
             bonus_punti_per_ordine_risposte_corrette=(
                 contributi.bonus_punti_per_ordine_risposte_corrette
+            ),
+            bonus_punti_per_soluzione_completa=(
+                contributi.bonus_punti_per_soluzione_completa
             ),
             punteggio_totale=contributi.punteggio_totale,
         )

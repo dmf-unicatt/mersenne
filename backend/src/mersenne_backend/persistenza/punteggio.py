@@ -124,8 +124,37 @@ async def classifica_squadre_gara(
         await contributi_squadre_problema(gara_id, problema.id)
         for problema in problemi
     ]
+    consegne = await (
+        mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(
+            gara_id
+        )
+    )
+    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
+    eventi_per_problema: dict[
+        int, list[mersenne_backend.dominio.punteggio.EventoRispostaProblema]
+    ] = {problema.id: [] for problema in problemi}
+    for consegna in consegne:
+        eventi_per_problema[consegna.problema_id].append(
+            mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+                squadra_id=consegna.squadra_id,
+                corretta=consegna.corretta,
+                ospite=ospiti[consegna.squadra_id],
+                tempo_gara=consegna.tempo_gara,
+                sequenza=consegna.sequenza,
+            )
+        )
+    superbonus = {
+        squadra.id: (
+            mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+                configurazione,
+                eventi_per_problema,
+                squadra.id,
+            )
+        )
+        for squadra in squadre
+    }
     return mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara(
         punti_iniziali,
         contributi,
-        {squadra.id: 0 for squadra in squadre},
+        superbonus,
     )

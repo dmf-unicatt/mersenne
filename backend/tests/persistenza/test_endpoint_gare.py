@@ -697,7 +697,8 @@ async def test_classifica_gara_leggibile_dall_api(
             "punti_problemi": 40,
             "penalita_punti_per_risposte_errate": 0,
             "bonus_punti_per_ordine_risposte_corrette": 20,
-            "punteggio_totale": 70,
+            "bonus_punti_per_soluzione_completa": 50,
+            "punteggio_totale": 120,
         }
     ]
 
@@ -798,7 +799,13 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
         righe[ospite.json()["id"]]["bonus_punti_per_ordine_risposte_corrette"]
         == 15
     )
-    assert righe[ospite.json()["id"]]["punteggio_totale"] == 45
+    assert (
+        righe[squadra.json()["id"]]["bonus_punti_per_soluzione_completa"] == 50
+    )
+    assert (
+        righe[ospite.json()["id"]]["bonus_punti_per_soluzione_completa"] == 40
+    )
+    assert righe[ospite.json()["id"]]["punteggio_totale"] == 85
 
     contatori = await client.get(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"

@@ -287,7 +287,7 @@ classifica.
 Il superbonus usa invece `bonus_punti_per_soluzione_completa`, persistito nella
 gara e nelle revisioni dei parametri: una squadra deve avere una risposta
 corretta per ogni problema e l'ordine è determinato dal tempo di completamento
-dell'ultimo problema.
+dell'ultimo problema; il contributo è poi passato separatamente alla classifica.
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 
