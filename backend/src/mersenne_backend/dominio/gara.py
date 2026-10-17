@@ -76,6 +76,13 @@ class ConfigurazioneGara:
     deriva_errate: int | None = 0
     incremento_punti_problema_per_risposta_errata: int = 2
     penalita_punti_squadra_per_risposta_errata: int = 10
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] = (
+        20,
+        15,
+        10,
+        5,
+        3,
+    )
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int = 2
 
@@ -107,3 +114,8 @@ class ConfigurazioneGara:
             )
         if self.moltiplicatore_jolly < 1:
             raise ValueError("Il moltiplicatore del jolly deve essere positivo")
+        if any(
+            valore < 0
+            for valore in self.bonus_punti_per_ordine_risposte_corrette
+        ):
+            raise ValueError("I bonus non possono essere negativi")

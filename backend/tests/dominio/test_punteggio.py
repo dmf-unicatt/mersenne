@@ -13,6 +13,89 @@ import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.punteggio
 
 
+def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
+    """Gli ospiti ricevono il bonus senza consumare una posizione ufficiale."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=10,
+            corretta=True,
+            ospite=True,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(seconds=3),
+            sequenza=3,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(seconds=4),
+            sequenza=4,
+        ),
+    ]
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        bonus_punti_per_ordine_risposte_corrette=(20, 15, 10)
+    )
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
+            configurazione, eventi, 10
+        )
+        == 20
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
+            configurazione, eventi, 1
+        )
+        == 20
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
+            configurazione, eventi, 2
+        )
+        == 15
+    )
+
+
+def test_bonus_per_risposta_corretta_non_si_assegna_due_volte() -> None:
+    """Una seconda risposta corretta della stessa squadra non dà bonus."""
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=2,
+        ),
+    ]
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(), eventi, 1
+        )
+        == 20
+    )
+
+
 def test_contributi_gara_mantengono_separati_i_componenti() -> None:
     """L'aggregazione non somma componenti con significati diversi."""
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_gara(

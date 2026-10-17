@@ -274,6 +274,10 @@ consegne registrate. Deve tenere conto di: crescita temporale del valore,
 penalità per risposte errate, bonus per l'ordine delle risposte corrette,
 raddoppio del jolly, valore iniziale del problema, superbonus e criteri di
 spareggio.
+I bonus ordinati sono configurati in
+`bonus_punti_per_ordine_risposte_corrette`; l'ordine usa tempo di gara e
+sequenza. Le squadre ospiti ricevono il bonus senza consumare una posizione
+delle squadre ufficiali.
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 

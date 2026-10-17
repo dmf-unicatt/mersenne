@@ -280,6 +280,42 @@ def calcola_penalita_punti_squadra_per_risposte_errate(
     )
 
 
+def calcola_bonus_per_risposta_corretta(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    eventi: typing.Iterable[EventoRispostaProblema],
+    squadra_id: int,
+) -> int:
+    """Calcola il bonus assegnato alla squadra in base all'ordine.
+
+    Si considera soltanto la prima risposta corretta di ogni squadra non
+    ospite. Le risposte delle squadre ospiti assegnano loro il bonus della
+    posizione corrente, ma non fanno avanzare l'ordine delle squadre ufficiali.
+    """
+    squadre_ufficiali: list[int] = []
+    bonus_squadre_ospiti: dict[int, int] = {}
+    for evento in sorted(
+        eventi, key=lambda evento: (evento.tempo_gara, evento.sequenza)
+    ):
+        if not evento.corretta:
+            continue
+        posizione = len(squadre_ufficiali)
+        bonus = (
+            configurazione.bonus_punti_per_ordine_risposte_corrette[posizione]
+            if posizione
+            < len(configurazione.bonus_punti_per_ordine_risposte_corrette)
+            else 0
+        )
+        if evento.ospite:
+            bonus_squadre_ospiti.setdefault(evento.squadra_id, bonus)
+            continue
+        if evento.squadra_id in squadre_ufficiali:
+            continue
+        squadre_ufficiali.append(evento.squadra_id)
+        if evento.squadra_id == squadra_id:
+            return bonus
+    return bonus_squadre_ospiti.get(squadra_id, 0)
+
+
 def calcola_contributi_squadra_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     eventi: typing.Iterable[EventoRispostaProblema],
