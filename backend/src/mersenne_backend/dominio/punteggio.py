@@ -96,6 +96,15 @@ class ContributiSquadraGara:
         )
 
 
+@dataclasses.dataclass(frozen=True)
+class DatiSpareggioSquadra:
+    """Contributi distinti usati per risolvere una parità."""
+
+    punteggio_jolly: int
+    punteggi_risposte_corrette: tuple[int, ...]
+    punteggi_problemi: tuple[int, ...]
+
+
 def calcola_punti_problema_squadra(
     valore_problema: int,
     contatori: ContatoriProblema,
@@ -203,6 +212,41 @@ def ordina_classifica(
         contributi_per_squadra.items(),
         key=lambda elemento: (-elemento[1].punteggio_totale, elemento[0]),
     )
+
+
+def ordina_classifica_con_spareggi(
+    contributi_per_squadra: dict[int, ContributiSquadraGara],
+    dati_spareggio_per_squadra: typing.Mapping[int, DatiSpareggioSquadra],
+    criteri_spareggio: tuple[str, ...],
+) -> list[tuple[int, ContributiSquadraGara]]:
+    """Ordina la classifica applicando i criteri configurati."""
+    if set(contributi_per_squadra) != set(dati_spareggio_per_squadra):
+        raise ValueError("I dati di spareggio devono coprire tutte le squadre")
+
+    def chiave(
+        squadra: tuple[int, ContributiSquadraGara],
+    ) -> tuple[typing.Any, ...]:
+        squadra_id, contributi = squadra
+        dati = dati_spareggio_per_squadra[squadra_id]
+        valori: list[typing.Any] = [-contributi.punteggio_totale]
+        for criterio in criteri_spareggio:
+            if criterio == "punteggio_jolly":
+                valori.append(-dati.punteggio_jolly)
+            elif criterio == "punteggi_risposte_corrette":
+                valori.append(
+                    tuple(-valore for valore in dati.punteggi_risposte_corrette)
+                )
+            elif criterio == "punteggi_problemi":
+                valori.append(
+                    tuple(-valore for valore in dati.punteggi_problemi)
+                )
+            elif criterio == "numero_squadra":
+                valori.append(squadra_id)
+            else:
+                raise ValueError("Criterio di spareggio non supportato")
+        return tuple(valori)
+
+    return sorted(contributi_per_squadra.items(), key=chiave)
 
 
 def calcola_classifica_squadre_gara(
