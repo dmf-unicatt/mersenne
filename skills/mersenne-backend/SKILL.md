@@ -25,7 +25,9 @@ esterne non necessarie.
   una frase sintetica che descriva il lavoro svolto e concludersi con una
   frase del tipo: "Questo commit è stato realizzato con l'assistenza del
   modello GPT-5.6 Luna.". Sostituire modello, versione e variante con quelli
-  effettivamente utilizzati.
+  effettivamente utilizzati. Controllare anche gli apostrofi italiani nei
+  messaggi di commit: usare forme come "l'inventario", "l'aggiornamento" e
+  "dell'assistenza" quando grammaticalmente necessarie, senza ometterli.
 - Codice, test, documentazione e skill che appartengono alla stessa modifica
   devono essere inclusi nello stesso commit. Non creare commit separati per
   correggere la documentazione di una modifica appena implementata; se la
