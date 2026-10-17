@@ -626,7 +626,15 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
                 f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
                 json={"problema_id": problema_id},
             )
+            eliminazione_non_assegnato = await client_non_assegnato.delete(
+                f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}"
+            )
         assert revisione_non_assegnato.status_code == 403
+        assert eliminazione_non_assegnato.status_code == 403
+        eliminazione_inseritore = await inseritore_client.delete(
+            f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}"
+        )
+        assert eliminazione_inseritore.status_code == 403
         chiusura = await client.post(f"/api/gare/{gara_id}/termina")
         assert chiusura.status_code == 204
         consegna_dopo_chiusura = await inseritore_client.post(
