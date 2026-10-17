@@ -1249,7 +1249,12 @@ async def crea_consegna(
                 status_code=409,
                 detail="La gara è terminata per gli inseritori",
             )
-        if gara.sospensioni and gara.sospensioni[-1][1] is None:
+        if (
+            gara.sospensioni
+            and gara.sospensioni[-1][1] is None
+            and utente.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
@@ -1352,7 +1357,12 @@ async def crea_jolly(
                 status_code=409,
                 detail="La gara è terminata per gli inseritori",
             )
-        if gara.sospensioni and gara.sospensioni[-1][1] is None:
+        if (
+            gara.sospensioni
+            and gara.sospensioni[-1][1] is None
+            and utente.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
@@ -1435,10 +1445,6 @@ async def crea_bonus_manuale(
         if gara is None:
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
-            )
-        if gara.sospensioni and gara.sospensioni[-1][1] is None:
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara è attualmente sospesa"
             )
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = gara.tempo_di_gara(creato_il)

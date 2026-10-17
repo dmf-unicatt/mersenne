@@ -631,10 +631,10 @@ async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
 
 
 @pytest.mark.anyio
-async def test_consegna_rifiutata_durante_la_sospensione(
+async def test_amministratore_puo_inserire_consegna_durante_la_sospensione(
     client: httpx.AsyncClient,
 ) -> None:
-    """Non si possono registrare consegne durante una sospensione."""
+    """L'amministratore può registrare consegne durante una sospensione."""
     gara = await client.post("/api/gare", json={"nome": "Gara sospesa"})
     gara_id = gara.json()["id"]
     squadra = await client.post(
@@ -658,14 +658,12 @@ async def test_consegna_rifiutata_durante_la_sospensione(
         },
     )
 
-    assert risposta.status_code == 409
-    assert risposta.json()["detail"] == "La gara è attualmente sospesa"
+    assert risposta.status_code == 201
     bonus = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/bonus-manuali",
         json={"punti": -10},
     )
-    assert bonus.status_code == 409
-    assert bonus.json()["detail"] == "La gara è attualmente sospesa"
+    assert bonus.status_code == 201
     assert (
         await client.post(f"/api/gare/{gara_id}/riprendi")
     ).status_code == 204
@@ -705,6 +703,12 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     assert (
         await client.post(f"/api/gare/{gara_id}/termina")
     ).status_code == 204
+    nuovo_bonus = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+        json={"punti": -25},
+    )
+    assert nuovo_bonus.status_code == 201
+    assert nuovo_bonus.json()["punti"] == -25
     revisione = await client.post(
         f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni",
         json={"punti": -50},
@@ -713,11 +717,18 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     assert revisione.json()["punti"] == -50
     assert revisione.json()["tempo_gara"] == bonus.json()["tempo_gara"]
     elenco_revisionato = await client.get(f"/api/gare/{gara_id}/bonus-manuali")
-    assert elenco_revisionato.json()[0]["punti"] == -50
+    assert {elemento["punti"] for elemento in elenco_revisionato.json()} == {
+        -50,
+        -25,
+    }
     eliminazione = await client.delete(
         f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}"
     )
     assert eliminazione.status_code == 204
+    eliminazione_nuovo = await client.delete(
+        f"/api/gare/{gara_id}/bonus-manuali/{nuovo_bonus.json()['id']}"
+    )
+    assert eliminazione_nuovo.status_code == 204
     assert (await client.get(f"/api/gare/{gara_id}/bonus-manuali")).json() == []
     cronologia = await client.get(
         f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni"
