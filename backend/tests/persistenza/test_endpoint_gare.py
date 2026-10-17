@@ -1080,6 +1080,9 @@ async def test_classifica_gara_leggibile_dall_api(
             "bonus_punti_per_soluzione_completa": 50,
             "bonus_manuali": -7,
             "punteggio_totale": 113,
+            "premio_assegnato": False,
+            "premio_problema_id": None,
+            "punteggio_premio": None,
         }
     ]
 
@@ -1148,6 +1151,56 @@ async def test_gara_persiste_e_revisiona_il_criterio_dei_premi(
     assert revisione.status_code == 201
     gare = await client.get("/api/gare")
     assert gare.json()[0]["criterio_assegnazione_premi"] is None
+
+
+@pytest.mark.anyio
+async def test_classifica_assegna_il_premio_esclusa_la_prima(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il premio identifica squadra, problema e punteggio della risposta."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara premio",
+            "criterio_assegnazione_premi": (
+                "migliore_risposta_esclusa_prima_classificata"
+            ),
+        },
+    )
+    gara_id = gara.json()["id"]
+    squadre = []
+    for numero in (1, 2):
+        squadra = await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": numero, "nome": f"Squadra {numero}"},
+        )
+        squadre.append(squadra.json()["id"])
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={
+            "nome": "Problema premio",
+            "risposta_corretta": 42,
+            "valore_iniziale": 10,
+        },
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    for squadra_id in squadre:
+        consegna = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": 42,
+            },
+        )
+        assert consegna.status_code == 201
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+
+    assert righe[squadre[0]]["premio_assegnato"] is False
+    assert righe[squadre[1]]["premio_assegnato"] is True
+    assert righe[squadre[1]]["premio_problema_id"] == problema.json()["id"]
+    assert righe[squadre[1]]["punteggio_premio"] == 25
 
 
 @pytest.mark.anyio

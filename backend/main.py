@@ -532,6 +532,9 @@ class ClassificaSquadraRisposta(pydantic.BaseModel):
     bonus_punti_per_soluzione_completa: int
     bonus_manuali: int
     punteggio_totale: int
+    premio_assegnato: bool
+    premio_problema_id: int | None
+    punteggio_premio: int | None
 
 
 class LoginDati(pydantic.BaseModel):
@@ -2685,6 +2688,9 @@ async def elenca_classifica_gara(
             gara_id
         )
     )
+    premi = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
+        gara_id, classifica
+    )
     return [
         ClassificaSquadraRisposta(
             posizione=posizione,
@@ -2702,6 +2708,13 @@ async def elenca_classifica_gara(
             ),
             bonus_manuali=contributi.bonus_manuali,
             punteggio_totale=contributi.punteggio_totale,
+            premio_assegnato=squadra_id in premi,
+            premio_problema_id=(
+                None if squadra_id not in premi else premi[squadra_id][0]
+            ),
+            punteggio_premio=(
+                None if squadra_id not in premi else premi[squadra_id][1]
+            ),
         )
         for posizione, (squadra_id, contributi) in enumerate(classifica, 1)
     ]

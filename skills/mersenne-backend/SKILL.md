@@ -131,7 +131,9 @@ esterne non necessarie.
   `durata_oscuramento` esprime la durata della finestra finale: per esempio,
   5 minuti significa oscurare al pubblico gli aggiornamenti della classifica
   negli ultimi 5 minuti della gara, senza oscurarli a inseritori e
-  amministratore.
+  amministratore. Dopo la registrazione dell'evento esplicito `TERMINE`, la
+  classifica finale torna visibile al pubblico; il termine della gara è quindi
+  anche l'evento autorevole di pubblicazione finale.
 - Usare sempre i termini inseritore/inseritori, evitando il termine giuria.
   Un inseritore può registrare una modifica solo a una consegna inserita da
   lui stesso e relativa a una squadra a lui assegnata, mentre solo un

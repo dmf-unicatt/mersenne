@@ -354,3 +354,63 @@ async def classifica_squadre_gara(
         dati_spareggio,
         criteri_spareggio,
     )
+
+
+async def premi_migliore_risposta_esclusa_prima_classificata(
+    gara_id: int,
+    classifica: list[
+        tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
+    ],
+) -> dict[int, tuple[int, int]]:
+    """Restituisce problema e punteggio del premio eventualmente assegnato."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    configurazione = (
+        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
+            gara
+        )
+    )
+    if configurazione.criterio_assegnazione_premi is None:
+        return {}
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id
+    )
+    candidati: dict[int, tuple[int, int, dt.timedelta, int]] = {}
+    for problema in problemi:
+        contributi = await contributi_squadre_problema(gara_id, problema.id)
+        for squadra_id, contributo in contributi.items():
+            tempo = contributo.contatori.tempo_prima_risposta_corretta
+            sequenza = contributo.contatori.sequenza_prima_risposta_corretta
+            if tempo is None or sequenza is None:
+                continue
+            punteggio = (
+                contributo.punti_problema
+                + contributo.bonus_punti_per_ordine_risposte_corrette
+            )
+            candidato = (
+                problema.id,
+                punteggio,
+                tempo,
+                sequenza,
+            )
+            precedente = candidati.get(squadra_id)
+            if precedente is None or (
+                punteggio > precedente[1]
+                or (
+                    punteggio == precedente[1]
+                    and (candidato[2], candidato[3])
+                    < (precedente[2], precedente[3])
+                )
+            ):
+                candidati[squadra_id] = candidato
+    candidati.pop(classifica[0][0], None)
+    if not candidati:
+        return {}
+    vincitore = min(
+        candidati,
+        key=lambda squadra_id: (
+            -candidati[squadra_id][1],
+            candidati[squadra_id][2],
+            candidati[squadra_id][3],
+        ),
+    )
+    return {vincitore: (candidati[vincitore][0], candidati[vincitore][1])}
