@@ -430,6 +430,7 @@ class RevisioneJollyRisposta(pydantic.BaseModel):
     gara_id: int
     jolly_id: int
     inseritore_id: int | None
+    tipo: mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly
     problema_id: int
     tempo_gara: dt.timedelta
     sequenza: int
@@ -1793,6 +1794,10 @@ async def elenca_jolly(
             .order_by("-sequenza")
             .first()
         )
+        if revisione is not None and revisione.tipo == (
+            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+        ):
+            continue
         risultato.append(
             JollyRisposta(
                 id=evento.id,
@@ -1869,6 +1874,14 @@ async def revisiona_jolly(
                 status_code=403,
                 detail="Inseritore non autorizzato a modificare questo jolly",
             )
+        if not await mersenne_backend.persistenza.squadra.Squadra.filter(
+            id=typing.cast("int", jolly.__dict__["squadra_id"]),
+            inseritori=utente,
+        ).exists():
+            raise fastapi.HTTPException(
+                status_code=403,
+                detail="Inseritore non assegnato alla squadra del jolly",
+            )
         if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
             gara_id=gara_id
         ):
@@ -1886,31 +1899,98 @@ async def revisiona_jolly(
         await gara.save(
             using_db=connessione, update_fields=["ultima_sequenza_evento"]
         )
-        revisione = await (
-            mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(
-                using_db=connessione,
-                gara_id=gara_id,
-                jolly_id=jolly_id,
-                inseritore_id=utente.id,
-                problema_id=dati.problema_id,
-                tempo_gara_millisecondi=(
-                    jolly.tempo_gara_millisecondi
-                    if dati.tempo_gara_millisecondi is None
-                    else dati.tempo_gara_millisecondi
-                ),
-                sequenza=gara.ultima_sequenza_evento,
-            )
+        revisione = await mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(  # noqa: E501
+            using_db=connessione,
+            gara_id=gara_id,
+            jolly_id=jolly_id,
+            inseritore_id=utente.id,
+            tipo=mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.MODIFICA,
+            problema_id=dati.problema_id,
+            tempo_gara_millisecondi=(
+                jolly.tempo_gara_millisecondi
+                if dati.tempo_gara_millisecondi is None
+                else dati.tempo_gara_millisecondi
+            ),
+            sequenza=gara.ultima_sequenza_evento,
         )
     return RevisioneJollyRisposta(
         id=revisione.id,
         gara_id=gara_id,
         jolly_id=jolly_id,
         inseritore_id=utente.id,
+        tipo=revisione.tipo,
         problema_id=revisione.problema_id,
         tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
         sequenza=revisione.sequenza,
         creata_il=revisione.creata_il,
     )
+
+
+@app.delete(
+    "/api/gare/{gara_id}/jolly/{jolly_id}",
+    status_code=204,
+)
+async def elimina_jolly(
+    gara_id: int,
+    jolly_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Registra l'eliminazione amministrativa di un jolly."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
+            id=jolly_id, gara_id=gara_id
+        )
+        if jolly is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Jolly non trovato"
+            )
+        precedente = await (
+            mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                jolly_id=jolly_id
+            )
+            .order_by("-sequenza")
+            .first()
+        )
+        if precedente is not None and precedente.tipo == (
+            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+        ):
+            raise fastapi.HTTPException(
+                status_code=409, detail="Il jolly è già eliminato"
+            )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        )
+        await mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(  # noqa: E501
+            using_db=connessione,
+            gara_id=gara_id,
+            jolly_id=jolly_id,
+            inseritore_id=amministratore.id,
+            tipo=mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE,
+            problema_id=(
+                jolly.problema_id
+                if precedente is None
+                else precedente.problema_id
+            ),
+            tempo_gara_millisecondi=(
+                jolly.tempo_gara_millisecondi
+                if precedente is None
+                else precedente.tempo_gara_millisecondi
+            ),
+            sequenza=gara.ultima_sequenza_evento,
+        )
 
 
 @app.get(
@@ -1948,6 +2028,7 @@ async def elenca_revisioni_jolly(
                 if mostra_dati_riservati
                 else None
             ),
+            tipo=revisione.tipo,
             problema_id=revisione.problema_id,
             tempo_gara=dt.timedelta(
                 milliseconds=revisione.tempo_gara_millisecondi

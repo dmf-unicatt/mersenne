@@ -5,8 +5,17 @@
 # SPDX-License-Identifier: MIT
 """Revisioni storiche delle scelte di jolly."""
 
+import enum
+
 import tortoise.fields
 import tortoise.models
+
+
+class TipoRevisioneJolly(enum.StrEnum):
+    """Operazione applicata alla scelta originaria del jolly."""
+
+    MODIFICA = "modifica"
+    ELIMINAZIONE = "eliminazione"
 
 
 class RevisioneJolly(tortoise.models.Model):
@@ -27,6 +36,10 @@ class RevisioneJolly(tortoise.models.Model):
         "modelli.Utente",
         related_name="revisioni_jolly_effettuate",
         on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
+    tipo = tortoise.fields.CharEnumField(
+        TipoRevisioneJolly,
+        max_length=20,
     )
     problema_id = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField()

@@ -117,10 +117,15 @@ esterne non necessarie.
 - Usare sempre i termini inseritore/inseritori, evitando il termine giuria.
   Un inseritore può registrare una modifica solo a una consegna inserita da
   lui stesso e relativa a una squadra a lui assegnata, mentre solo un
-  amministratore può registrare una eliminazione. La revisione deve
+  amministratore può registrare una eliminazione, anche quando l'inseritore è
+  l'autore dell'evento. La revisione deve
   conservare l'evento originario senza modificarlo e usare la stessa sequenza
   globale della gara; il calcolo della classifica dovrà applicarla solo dopo
   aver ricostruito lo stato effettivo degli eventi.
+- L'eliminazione di un jolly deve essere logica: `DELETE
+  /api/gare/{id}/jolly/{jolly_id}` crea una revisione di tipo eliminazione,
+  accessibile solo all'amministratore. La lettura e il punteggio devono
+  escludere il jolly eliminato senza cancellare l'evento originario.
 - Le letture delle consegne devono proiettare lo stato effettivo applicando le
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento

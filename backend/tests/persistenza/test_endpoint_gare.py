@@ -271,6 +271,21 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
         )
     assert cronologia_pubblica.status_code == 200
     assert cronologia_pubblica.json()[0]["inseritore_id"] is None
+    eliminazione = await client.delete(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}"
+    )
+    assert eliminazione.status_code == 204
+    assert [
+        evento["id"]
+        for evento in (await client.get(f"/api/gare/{gara_id}/jolly")).json()
+    ] == [jolly_amministratore.json()["id"]]
+    cronologia_finale = await client.get(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni"
+    )
+    assert [evento["tipo"] for evento in cronologia_finale.json()] == [
+        "modifica",
+        "eliminazione",
+    ]
 
     seconda_chiusura = await client.post(
         f"/api/gare/{gara_id}/fine-inserimenti-jolly"
@@ -590,6 +605,28 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
             json={"problema_id": problema_id},
         )
         assert jolly.status_code == 201
+        await main.crea_utente(
+            main.UtenteCreazione(
+                nome_utente="inseritore-jolly-non-assegnato",
+                password="password",
+            ),
+            amministratore,
+        )
+        token_non_assegnato = mersenne_backend.persistenza.utente.crea_token(
+            "inseritore-jolly-non-assegnato",
+            main.impostazioni.ADMIN_PASSWORD,
+            3600,
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=main.app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {token_non_assegnato}"},
+        ) as client_non_assegnato:
+            revisione_non_assegnato = await client_non_assegnato.post(
+                f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
+                json={"problema_id": problema_id},
+            )
+        assert revisione_non_assegnato.status_code == 403
         chiusura = await client.post(f"/api/gare/{gara_id}/termina")
         assert chiusura.status_code == 204
         consegna_dopo_chiusura = await inseritore_client.post(

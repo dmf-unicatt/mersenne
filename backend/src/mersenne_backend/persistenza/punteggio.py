@@ -70,6 +70,10 @@ async def contributi_squadre_problema(
                 .order_by("-sequenza")
                 .first()
             )
+            if revisione is not None and revisione.tipo == (
+                mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+            ):
+                continue
             problema_effettivo = (
                 evento.problema_id
                 if revisione is None
@@ -205,6 +209,10 @@ async def classifica_squadre_gara(
                 .order_by("-sequenza")
                 .first()
             )
+            if revisione is not None and revisione.tipo == (
+                mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+            ):
+                continue
             problema_jolly_per_squadra[
                 typing.cast("int", evento.__dict__["squadra_id"])
             ] = (
