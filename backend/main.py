@@ -2690,10 +2690,48 @@ async def elenca_contatori_problema(
 )
 async def elenca_classifica_gara(
     gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
 ) -> list[ClassificaSquadraRisposta]:
     """Restituisce la classifica pubblica calcolata dal dominio."""
-    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    amministratore_o_inseritore = utente is not None and utente.ruolo in {
+        mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+        mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    }
+    if not amministratore_o_inseritore:
+        parametri = await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(  # noqa: E501
+            gara
+        )
+        if parametri.durata_oscuramento_secondi > 0:
+            cronologia = await mersenne_backend.persistenza.stato_gara.cronologia_dominio(  # noqa: E501
+                gara_id
+            )
+            terminata = await mersenne_backend.persistenza.stato_gara.attualmente_terminata(  # noqa: E501
+                gara_id
+            )
+            tempo_di_gara = (
+                mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                    cronologia, dt.datetime.now(dt.UTC)
+                )
+            )
+            if (
+                tempo_di_gara is not None
+                and not terminata
+                and tempo_di_gara.total_seconds()
+                >= parametri.durata_secondi
+                - parametri.durata_oscuramento_secondi
+            ):
+                raise fastapi.HTTPException(
+                    status_code=409,
+                    detail=(
+                        "La classifica è temporaneamente oscurata al pubblico"
+                    ),
+                )
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
             gara_id

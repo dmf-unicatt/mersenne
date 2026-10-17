@@ -131,7 +131,8 @@ esterne non necessarie.
   `durata_oscuramento_secondi` esprime la durata della finestra finale: per
   esempio, 300 secondi significa oscurare al pubblico gli aggiornamenti della classifica
   negli ultimi 5 minuti della gara, senza oscurarli a inseritori e
-  amministratore. Dopo la registrazione dell'evento esplicito `TERMINE`, la
+  amministratore. L'endpoint pubblico risponde `409` durante l'oscuramento;
+  prima dell'avvio la classifica resta visibile. Dopo la registrazione dell'evento esplicito `TERMINE`, la
   classifica finale torna visibile al pubblico; il termine della gara è quindi
   anche l'evento autorevole di pubblicazione finale.
 - Usare sempre i termini inseritore/inseritori, evitando il termine giuria.

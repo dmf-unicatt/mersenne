@@ -513,6 +513,81 @@ async def test_durata_oscuramento_parametro_revisionabile(
 
 
 @pytest.mark.anyio
+async def test_classifica_oscurata_al_pubblico_fino_al_termine(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il termine rende pubblica la classifica precedentemente oscurata."""
+    creazione = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara con classifica oscurata",
+            "durata_secondi": 60,
+            "durata_crescita_secondi": 60,
+            "durata_oscuramento_secondi": 60,
+        },
+    )
+    gara_id = creazione.json()["id"]
+    prima_dell_avvio = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert prima_dell_avvio.status_code == 200
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        oscurata = await client_pubblico.get(f"/api/gare/{gara_id}/classifica")
+    assert oscurata.status_code == 409
+
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-classifica",
+            password="password",
+        ),
+        amministratore,
+    )
+    token_inseritore = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-classifica", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token_inseritore}"},
+    ) as client_inseritore:
+        risposta_inseritore = await client_inseritore.get(
+            f"/api/gare/{gara_id}/classifica"
+        )
+    assert risposta_inseritore.status_code == 200
+
+    assert (
+        await client.post(f"/api/gare/{gara_id}/sospendi")
+    ).status_code == 204
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        durante_sospensione = await client_pubblico.get(
+            f"/api/gare/{gara_id}/classifica"
+        )
+    assert durante_sospensione.status_code == 409
+
+    assert (
+        await client.post(f"/api/gare/{gara_id}/termina")
+    ).status_code == 204
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        pubblicata = await client_pubblico.get(
+            f"/api/gare/{gara_id}/classifica"
+        )
+    assert pubblicata.status_code == 200
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_problema_e_lettura_pubblica(
     client: httpx.AsyncClient,
 ) -> None:
