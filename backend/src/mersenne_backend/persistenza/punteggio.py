@@ -153,8 +153,87 @@ async def classifica_squadre_gara(
         )
         for squadra in squadre
     }
-    return mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara(
-        punti_iniziali,
-        contributi,
-        superbonus,
+    contributi_squadre = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
+            punti_iniziali,
+            contributi,
+            superbonus,
+        )
+    )
+    problema_jolly_per_squadra: dict[int, int] = {}
+    if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
+        gara_id=gara_id
+    ):
+        jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
+            gara_id=gara_id
+        )
+        for evento in jolly:
+            revisione = (
+                await (
+                    mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                        jolly_id=evento.id
+                    )
+                )
+                .order_by("-sequenza")
+                .first()
+            )
+            problema_jolly_per_squadra[
+                typing.cast("int", evento.__dict__["squadra_id"])
+            ] = (
+                evento.problema_id
+                if revisione is None
+                else revisione.problema_id
+            )
+    dati_spareggio: dict[
+        int, mersenne_backend.dominio.punteggio.DatiSpareggioSquadra
+    ] = {}
+    for squadra in squadre:
+        contributi_problemi_squadra = [
+            contributi_problema[squadra.id]
+            for contributi_problema in contributi
+        ]
+        punteggi_problemi = tuple(
+            sorted(
+                (
+                    contributo.punti_problema
+                    + contributo.penalita_punti_per_risposte_errate
+                    + contributo.bonus_punti_per_ordine_risposte_corrette
+                    for contributo in contributi_problemi_squadra
+                ),
+                reverse=True,
+            )
+        )
+        problema_jolly = problema_jolly_per_squadra.get(squadra.id)
+        punteggio_jolly = 0
+        if problema_jolly is not None:
+            posizione_problema = next(
+                indice
+                for indice, problema in enumerate(problemi)
+                if problema.id == problema_jolly
+            )
+            contributo_jolly = contributi_problemi_squadra[posizione_problema]
+            punteggio_jolly = (
+                contributo_jolly.punti_problema
+                + contributo_jolly.penalita_punti_per_risposte_errate
+                + contributo_jolly.bonus_punti_per_ordine_risposte_corrette
+            )
+        dati_spareggio[squadra.id] = (
+            mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+                punteggio_jolly=punteggio_jolly,
+                punteggi_risposte_corrette=(),
+                punteggi_problemi=punteggi_problemi,
+            )
+        )
+    criteri_spareggio = configurazione.criteri_spareggio
+    if criteri_spareggio is None:
+        criteri_spareggio = ("numero_squadra",)
+    if "punteggi_risposte_corrette" in criteri_spareggio:
+        raise ValueError(
+            "I punteggi delle singole risposte corrette "
+            "non sono ancora disponibili"
+        )
+    return mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+        contributi_squadre,
+        dati_spareggio,
+        criteri_spareggio,
     )
