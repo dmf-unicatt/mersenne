@@ -199,7 +199,6 @@ class GaraRisposta(pydantic.BaseModel):
     moltiplicatore_jolly: int
     iniziata_il: dt.datetime | None
     terminata_il: dt.datetime | None
-    ultima_sequenza_evento: int
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -825,10 +824,10 @@ async def revisiona_parametri_gara(
                     status_code=404,
                     detail="La revisione sostituita non appartiene alla gara",
                 )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione,
-            update_fields=["ultima_sequenza_evento"],
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         revisione = await (
             mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara
@@ -836,7 +835,7 @@ async def revisiona_parametri_gara(
             using_db=connessione,
             gara_id=gara_id,
             inseritore_id=amministratore.id,
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
             sostituisce_id=dati.sostituisce_id,
             campi_modificati=campi_modificati,
             **valori,
@@ -1089,11 +1088,6 @@ async def revisiona_parametri_problema(
                 detail="La revisione sostituita non appartiene al problema",
             )
     async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get(id=gara_id)
-        )
         parametri_correnti = await (
             mersenne_backend.persistenza.revisione_problema.parametri_effettivi(
                 problema
@@ -1122,7 +1116,11 @@ async def revisiona_parametri_problema(
                         "Il numero deve appartenere alla numerazione corrente"
                     ),
                 )
-        gara.ultima_sequenza_evento += 1
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
         if altro_problema is not None:
             await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.create(  # noqa: E501
                 using_db=connessione,
@@ -1130,12 +1128,12 @@ async def revisiona_parametri_problema(
                 problema_id=altro_problema.id,
                 inseritore_id=amministratore.id,
                 num=parametri_correnti.num,
-                sequenza=gara.ultima_sequenza_evento,
+                sequenza=sequenza,
             )
-            gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione,
-            update_fields=["ultima_sequenza_evento"],
+        sequenza = await (
+            mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         revisione = await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.create(  # noqa: E501
             using_db=connessione,
@@ -1147,7 +1145,7 @@ async def revisiona_parametri_problema(
             risposta_corretta=dati.risposta_corretta,
             valore_iniziale=dati.valore_iniziale,
             sostituisce_id=dati.sostituisce_id,
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
         )
     return RevisioneParametriProblemaRisposta.model_validate(revisione)
 
@@ -1266,11 +1264,6 @@ async def revisiona_parametri_squadra(
             )
         )[0]
     async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get(id=gara_id)
-        )
         altra_squadra = None
         if dati.num is not None and dati.num != num_corrente:
             altra_id = next(
@@ -1302,12 +1295,12 @@ async def revisiona_parametri_squadra(
                         "Il numero deve appartenere alla numerazione corrente"
                     ),
                 )
-        gara.ultima_sequenza_evento += 1
-        sequenza = gara.ultima_sequenza_evento
-        await gara.save(
-            using_db=connessione,
-            update_fields=["ultima_sequenza_evento"],
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
+        sequenza_altra = sequenza
         if altra_squadra is not None:
             numero_originale = num_corrente
             await (
@@ -1318,14 +1311,13 @@ async def revisiona_parametri_squadra(
                 squadra_id=altra_squadra.id,
                 amministratore_id=amministratore.id,
                 num=numero_originale,
-                sequenza=sequenza,
+                sequenza=sequenza_altra,
             )
-            gara.ultima_sequenza_evento += 1
-            sequenza = gara.ultima_sequenza_evento
-            await gara.save(
-                using_db=connessione,
-                update_fields=["ultima_sequenza_evento"],
+        sequenza = await (
+            mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
             )
+        )
         await (
             mersenne_backend.persistenza.revisione_squadra.RevisioneParametriSquadra.create
         )(
@@ -1498,10 +1490,10 @@ async def crea_consegna(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione,
-            update_fields=["ultima_sequenza_evento"],
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         parametri = await (
             mersenne_backend.persistenza.revisione_problema.parametri_effettivi(
@@ -1523,7 +1515,7 @@ async def crea_consegna(
             inseritore_id=utente.id,
             risposta_consegnata=dati.risposta_consegnata,
             corretta=dati.risposta_consegnata == parametri.risposta_corretta,
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
             tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
             consegnata_il=consegnata_il,
         )
@@ -1634,9 +1626,10 @@ async def crea_jolly(
                     "risposta corretta"
                 ),
             )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = gara.tempo_di_gara(creato_il)
@@ -1651,7 +1644,7 @@ async def crea_jolly(
             problema_id=dati.problema_id,
             inseritore_id=utente.id,
             tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
             creato_il=creato_il,
         )
     return JollyRisposta(
@@ -1703,9 +1696,10 @@ async def crea_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è ancora iniziata"
             )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         bonus = await (
             mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
@@ -1714,7 +1708,7 @@ async def crea_bonus_manuale(
                 squadra_id=squadra_id,
                 inseritore_id=amministratore.id,
                 punti=dati.punti,
-                sequenza=gara.ultima_sequenza_evento,
+                sequenza=sequenza,
                 tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
                 creato_il=creato_il,
             )
@@ -1841,9 +1835,10 @@ async def revisiona_bonus_manuale(
                 else precedente.tempo_gara_millisecondi
             )
         )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         revisione = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
             using_db=connessione,
@@ -1853,7 +1848,7 @@ async def revisiona_bonus_manuale(
             tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
             punti=dati.punti,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
         )
     return RevisioneBonusManualeRisposta(
         id=revisione.id,
@@ -1949,9 +1944,10 @@ async def elimina_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Bonus manuale non trovato"
             )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
             using_db=connessione,
@@ -1961,7 +1957,7 @@ async def elimina_bonus_manuale(
             tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE,
             punti=None,
             tempo_gara_millisecondi=None,
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
         )
 
 
@@ -1991,15 +1987,16 @@ async def termina_inserimenti_jolly(
                 status_code=409,
                 detail="Gli inserimenti dei jolly sono già terminati",
             )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         await mersenne_backend.persistenza.jolly.FineInserimentoJolly.create(
             using_db=connessione,
             gara_id=gara_id,
             amministratore_id=amministratore.id,
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
         )
 
 
@@ -2154,9 +2151,10 @@ async def revisiona_jolly(
             .using_db(connessione)
             .get(id=gara_id)
         )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         revisione = await mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(  # noqa: E501
             using_db=connessione,
@@ -2170,7 +2168,7 @@ async def revisiona_jolly(
                 if dati.tempo_gara_millisecondi is None
                 else dati.tempo_gara_millisecondi
             ),
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
         )
     return RevisioneJollyRisposta(
         id=revisione.id,
@@ -2228,9 +2226,10 @@ async def elimina_jolly(
             raise fastapi.HTTPException(
                 status_code=409, detail="Il jolly è già eliminato"
             )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         await mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(  # noqa: E501
             using_db=connessione,
@@ -2248,7 +2247,7 @@ async def elimina_jolly(
                 if precedente is None
                 else precedente.tempo_gara_millisecondi
             ),
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
         )
 
 
@@ -2714,10 +2713,10 @@ async def revisiona_consegna(
             .using_db(connessione)
             .get(id=gara_id)
         )
-        gara.ultima_sequenza_evento += 1
-        await gara.save(
-            using_db=connessione,
-            update_fields=["ultima_sequenza_evento"],
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
         )
         revisione = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.create(  # noqa: E501
             using_db=connessione,
@@ -2727,7 +2726,7 @@ async def revisiona_consegna(
             tipo=dati.tipo,
             risposta_consegnata=dati.risposta_consegnata,
             corretta=corretta,
-            sequenza=gara.ultima_sequenza_evento,
+            sequenza=sequenza,
             tempo_gara_millisecondi=dati.tempo_gara_millisecondi,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)

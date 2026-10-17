@@ -50,7 +50,6 @@ class Gara(tortoise.models.Model):
     iniziata_il = tortoise.fields.DatetimeField(null=True)
     terminata_il = tortoise.fields.DatetimeField(null=True)
     sospensioni = tortoise.fields.JSONField(default=list)
-    ultima_sequenza_evento = tortoise.fields.IntField(default=0)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
     inseritori = tortoise.fields.ManyToManyField(
         "modelli.Utente",
