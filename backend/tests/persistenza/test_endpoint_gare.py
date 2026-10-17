@@ -22,6 +22,7 @@ import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.sequenza_gara
@@ -1334,6 +1335,57 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
 
     assert classifica.status_code == 200
     assert classifica.json()[0]["punti_problemi"] == 22
+
+
+@pytest.mark.anyio
+async def test_classifica_ordina_i_problemi_con_i_numeri_revisionati(
+    client: httpx.AsyncClient,
+) -> None:
+    """La classifica ordina i punteggi con i numeri effettivi dei problemi."""
+    gara = await client.post(
+        "/api/gare",
+        json={"nome": "Gara numeri problemi"},
+    )
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problemi = []
+    for numero, risposta, valore in ((1, 41, 10), (2, 42, 20)):
+        problema = await client.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={
+                "nome": f"Problema {numero}",
+                "risposta_corretta": risposta,
+                "valore_iniziale": valore,
+            },
+        )
+        problemi.append((problema.json(), risposta))
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    for problema, risposta in problemi:
+        consegna = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+            json={
+                "problema_id": problema["id"],
+                "risposta_consegnata": risposta,
+            },
+        )
+        assert consegna.status_code == 201
+    for (problema, _), numero in zip(problemi, (2, 1), strict=True):
+        revisione = await client.post(
+            f"/api/gare/{gara_id}/problemi/{problema['id']}/revisioni-parametri",
+            json={"num": numero},
+        )
+        assert revisione.status_code == 201
+
+    classifica = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara_id
+        )
+    )
+
+    assert classifica[0][1].punti_problemi == 30
 
 
 @pytest.mark.anyio

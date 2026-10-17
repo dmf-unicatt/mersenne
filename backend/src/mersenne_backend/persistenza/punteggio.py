@@ -134,7 +134,16 @@ async def classifica_squadre_gara(
     )
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
-    ).order_by("num")
+    )
+    numeri_problemi = {
+        problema.id: (
+            await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
+                problema
+            )
+        ).num
+        for problema in problemi
+    }
+    problemi.sort(key=lambda problema: numeri_problemi[problema.id])
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
         gara_id=gara_id
     )
