@@ -44,9 +44,10 @@ async def database() -> typing.AsyncGenerator[None]:
 
 @pytest.mark.anyio
 async def test_tempo_di_gara_derivato_dagli_stati_e_dalle_sospensioni(
-    _database: None,
+    database: None,
 ) -> None:
     """Il tempo esclude la sospensione memorizzata nella cronologia."""
+    del database
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara temporale"

@@ -339,6 +339,14 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
         mersenne_backend.persistenza.stato_gara.TipoStatoGara.RIPRESA,
     ]
 
+    assert await client.post(f"/api/gare/{gara_id}/termina")
+    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    assert stati[-1].tipo is (
+        mersenne_backend.persistenza.stato_gara.TipoStatoGara.TERMINE
+    )
+
 
 @pytest.mark.anyio
 async def test_ciclo_di_vita_rifiuta_transizioni_incoerenti(
