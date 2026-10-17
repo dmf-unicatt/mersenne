@@ -398,8 +398,8 @@ class RevisioneBonusManualeRisposta(pydantic.BaseModel):
     bonus_id: int
     inseritore_id: int
     tipo: mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale  # noqa: E501
-    punti: int
-    tempo_gara: dt.timedelta
+    punti: int | None
+    tempo_gara: dt.timedelta | None
     sequenza: int
     creata_il: typing.Any
 
@@ -1588,6 +1588,48 @@ async def revisiona_bonus_manuale(
         sequenza=revisione.sequenza,
         creata_il=revisione.creata_il,
     )
+
+
+@app.get(
+    "/api/gare/{gara_id}/bonus-manuali/{bonus_id}/revisioni",
+    response_model=list[RevisioneBonusManualeRisposta],
+)
+async def elenca_revisioni_bonus_manuale(
+    gara_id: int,
+    bonus_id: int,
+) -> list[RevisioneBonusManualeRisposta]:
+    """Elenca tutte le revisioni storiche di un bonus manuale."""
+    if not await mersenne_backend.persistenza.bonus_manuale.BonusManuale.exists(
+        id=bonus_id, gara_id=gara_id
+    ):
+        raise fastapi.HTTPException(
+            status_code=404, detail="Bonus manuale non trovato"
+        )
+    revisioni = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
+        gara_id=gara_id, bonus_id=bonus_id
+    ).order_by("sequenza")
+    return [
+        RevisioneBonusManualeRisposta(
+            id=revisione.id,
+            gara_id=gara_id,
+            bonus_id=bonus_id,
+            inseritore_id=typing.cast(
+                "int", revisione.__dict__["inseritore_id"]
+            ),
+            tipo=revisione.tipo,
+            punti=revisione.punti,
+            tempo_gara=(
+                None
+                if revisione.tempo_gara_millisecondi is None
+                else dt.timedelta(
+                    milliseconds=revisione.tempo_gara_millisecondi
+                )
+            ),
+            sequenza=revisione.sequenza,
+            creata_il=revisione.creata_il,
+        )
+        for revisione in revisioni
+    ]
 
 
 @app.delete(

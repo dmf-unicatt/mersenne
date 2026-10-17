@@ -639,6 +639,14 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     )
     assert eliminazione.status_code == 204
     assert (await client.get(f"/api/gare/{gara_id}/bonus-manuali")).json() == []
+    cronologia = await client.get(
+        f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni"
+    )
+    assert cronologia.status_code == 200
+    assert [revisione["tipo"] for revisione in cronologia.json()] == [
+        "modifica",
+        "eliminazione",
+    ]
     classifica = await client.get(f"/api/gare/{gara_id}/classifica")
     assert classifica.json()[0]["bonus_manuali"] == 0
 
