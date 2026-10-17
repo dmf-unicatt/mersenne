@@ -567,6 +567,7 @@ async def elenca_gare() -> list[GaraRisposta]:
                     "bonus_punti_per_soluzione_completa": (
                         parametri.bonus_punti_per_soluzione_completa
                     ),
+                    "criteri_spareggio": parametri.criteri_spareggio,
                     "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
                     "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
                 }
@@ -625,6 +626,7 @@ async def elenca_gare_assegnate(
                     "bonus_punti_per_soluzione_completa": (
                         parametri.bonus_punti_per_soluzione_completa
                     ),
+                    "criteri_spareggio": parametri.criteri_spareggio,
                     "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
                     "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
                 }

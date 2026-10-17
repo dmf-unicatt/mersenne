@@ -705,6 +705,41 @@ async def test_classifica_gara_leggibile_dall_api(
 
 
 @pytest.mark.anyio
+async def test_gara_persiste_e_revisiona_i_criteri_spareggio(
+    client: httpx.AsyncClient,
+) -> None:
+    """I criteri di spareggio sono configurabili e storicizzati."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara spareggi",
+            "criteri_spareggio": [
+                "punteggi_problemi",
+                "punteggio_jolly",
+                "numero_squadra",
+            ],
+        },
+    )
+    gara_id = gara.json()["id"]
+
+    assert gara.status_code == 201
+    assert gara.json()["criteri_spareggio"] == [
+        "punteggi_problemi",
+        "punteggio_jolly",
+        "numero_squadra",
+    ]
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"criteri_spareggio": ["numero_squadra"]},
+    )
+
+    assert revisione.status_code == 201
+    gare = await client.get("/api/gare")
+    assert gare.json()[0]["criteri_spareggio"] == ["numero_squadra"]
+
+
+@pytest.mark.anyio
 async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
     client: httpx.AsyncClient,
 ) -> None:
