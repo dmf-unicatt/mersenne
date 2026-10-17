@@ -153,11 +153,9 @@ esterne non necessarie.
   originari ignorando le revisioni.
 - Dopo la creazione, i modelli che contengono dati capaci di modificare la
   classifica non possono essere sovrascritti né salvati in-place. Ogni modifica
-  deve essere un evento o una revisione separata. Anche il contatore tecnico
-  `Gara.ultima_sequenza_evento` e i campi `iniziata_il`, `sospensioni` e
-  `terminata_il` sono soltanto soluzioni transitorie: devono essere trasferiti
-  in modelli separati, rispettivamente per la sequenza tecnica e per gli eventi
-  di stato della gara.
+  deve essere un evento o una revisione separata. Il contatore tecnico della
+  sequenza è in `SequenzaGara`, mentre avvio, sospensioni, riprese e termine
+  sono eventi immutabili di `StatoGara`, separati da `Gara`.
 - Le letture delle consegne devono proiettare lo stato effettivo applicando le
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento
@@ -212,18 +210,19 @@ esterne non necessarie.
 - Il tempo di gara è obbligatorio negli eventi di dominio: un evento privo del
   tempo calcolato è invalido e non deve entrare nel replay.
 - In persistenza il tempo di gara non viene memorizzato: si derivano gli eventi
-  da `consegnata_il`, `iniziata_il` e dalla lista JSON delle `sospensioni` della
-  gara. La rappresentazione persistita deve mantenere l'ordine crescente e
-  ammettere una fine nulla soltanto nell'ultima coppia.
+  da `consegnata_il` e dalla cronologia immutabile `StatoGara`, che contiene
+  avvio, sospensioni, riprese e termine. La rappresentazione persistita deve
+  mantenere l'ordine crescente e ammettere una sospensione aperta soltanto
+  nell'ultimo stato pertinente.
 - La proiezione delle consegne deve calcolare il tempo per ogni riga persistita
   prima di costruire l'evento di dominio; una consegna di una gara non iniziata
   è un'incoerenza e deve essere rifiutata, non trasformata in un tempo nullo.
-- L'avvio della gara deve memorizzare una sola volta `iniziata_il`; un secondo
+- L'avvio della gara deve creare una sola volta uno stato `AVVIO`; un secondo
   avvio deve essere rifiutato. Le consegne possono essere registrate soltanto
   dopo questo passaggio.
-- La sospensione apre l'ultima coppia con fine nulla; la ripresa chiude quella
-  coppia. Entrambe richiedono una gara iniziata, non permettono due sospensioni
-  aperte e sono operazioni amministrative.
+- La sospensione crea uno stato `SOSPENSIONE` e la ripresa crea uno stato
+  `RIPRESA`. Entrambe richiedono una gara iniziata, non permettono due
+  sospensioni aperte e sono operazioni amministrative.
 - `Consegna.tempo_gara_millisecondi` è il valore storico calcolato
   all'inserimento; `RevisioneConsegna.tempo_gara_millisecondi` è nullo per
   mantenere il tempo
@@ -359,12 +358,12 @@ esporre l'identificativo dell'inseritore agli utenti non autenticati.
 Il vincolo che il jolly preceda la prima risposta corretta vale per gli
 inseritori; l'amministratore può registrare o correggere il jolly anche dopo
 quella risposta, quando serve per una correzione amministrativa.
-La chiusura definitiva della gara è registrata nel campo `terminata_il` dal
+La chiusura definitiva della gara è registrata con uno stato `TERMINE` dal
 comando amministrativo `POST /api/gare/{id}/termina`. Dopo la chiusura gli
 inseritori non possono creare, modificare o eliminare eventi; l'amministratore
 può invece continuare ad aggiungere, revisionare o eliminare eventi esistenti.
 La durata nominale serve al cronometro, ma non blocca gli inserimenti: fino a
-`terminata_il` anche gli inseritori possono terminare le registrazioni. La
+lo stato `TERMINE` anche gli inseritori possono terminare le registrazioni. La
 stessa libertà amministrativa vale durante una sospensione. In ogni caso, il
 controllo del tempo di gara impedisce a chiunque di creare un evento prima
 dell'inizio della gara.
