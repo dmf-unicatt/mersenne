@@ -631,6 +631,38 @@ async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
 
 
 @pytest.mark.anyio
+async def test_consegna_rifiutata_durante_la_sospensione(
+    client: httpx.AsyncClient,
+) -> None:
+    """Non si possono registrare consegne durante una sospensione."""
+    gara = await client.post("/api/gare", json={"nome": "Gara sospesa"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    assert (
+        await client.post(f"/api/gare/{gara_id}/sospendi")
+    ).status_code == 204
+
+    risposta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+
+    assert risposta.status_code == 409
+    assert risposta.json()["detail"] == "La gara è attualmente sospesa"
+
+
+@pytest.mark.anyio
 async def test_solo_amministratore_inserisce_bonus_manuale(
     client: httpx.AsyncClient,
 ) -> None:

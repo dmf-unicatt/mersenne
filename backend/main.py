@@ -1249,6 +1249,10 @@ async def crea_consegna(
                 status_code=409,
                 detail="La gara è terminata per gli inseritori",
             )
+        if gara.sospensioni and gara.sospensioni[-1][1] is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
+            )
         configurazione = await (
             mersenne_backend.persistenza.revisione_gara.parametri_effettivi
         )(gara)
