@@ -2176,14 +2176,39 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema 1", "risposta_corretta": 42},
     )
-
-    risposta = await client.post(
-        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
     )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-durata",
+            password="password",
+        ),
+        amministratore,
+    )
+    await client.put(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/inseritori/"
+        "inseritore-durata"
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-durata", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    inseritore_client = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    try:
+        risposta = await inseritore_client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": 42,
+            },
+        )
+    finally:
+        await inseritore_client.aclose()
 
     assert risposta.status_code == 201
 
