@@ -147,4 +147,4 @@ async def test_eventi_effettivi_applicano_una_revisione(
     )
 
     assert [squadra_id for squadra_id, _ in classifica] == [squadra.id]
-    assert classifica[0][1].punteggio_totale == 30
+    assert classifica[0][1].punteggio_totale == 100

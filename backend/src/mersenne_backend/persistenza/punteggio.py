@@ -233,6 +233,7 @@ async def classifica_squadre_gara(
         contributi_problemi_squadra = [
             contributi_problema[squadra.id]
             for contributi_problema in contributi
+            if squadra.id in contributi_problema
         ]
         punteggi_problemi = tuple(
             sorted(
