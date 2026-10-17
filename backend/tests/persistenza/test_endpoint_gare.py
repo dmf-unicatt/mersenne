@@ -809,10 +809,10 @@ async def test_eventi_rifiutati_se_dati_di_un_altra_gara(
 
 
 @pytest.mark.anyio
-async def test_amministratore_puo_inserire_consegna_durante_la_sospensione(
+async def test_amministratore_puo_inserire_eventi_durante_la_sospensione(
     client: httpx.AsyncClient,
 ) -> None:
-    """L'amministratore può registrare consegne durante una sospensione."""
+    """L'amministratore può inserire eventi durante una sospensione."""
     gara = await client.post("/api/gare", json={"nome": "Gara sospesa"})
     gara_id = gara.json()["id"]
     squadra = await client.post(
@@ -837,6 +837,11 @@ async def test_amministratore_puo_inserire_consegna_durante_la_sospensione(
     )
 
     assert risposta.status_code == 201
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/jolly",
+        json={"problema_id": problema.json()["id"]},
+    )
+    assert jolly.status_code == 201
     bonus = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/bonus-manuali",
         json={"punti": -10},
