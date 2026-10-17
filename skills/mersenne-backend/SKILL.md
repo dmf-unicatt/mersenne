@@ -105,10 +105,10 @@ esterne non necessarie.
   eventi ordinati e di una configurazione immutabile della gara.
 - Prima di introdurre snapshot o cache, preferire il ricalcolo dalla
   cronologia completa dopo una lettura coerente. Gli eventi che modificano una
-  classifica già registrata devono restare immutabili: ogni modifica o
-  eliminazione autorizzata dagli inseritori deve diventare un nuovo evento di
-  revisione, con riferimento all'evento originario, autore, istante e
-  sequenza propri. La cancellazione deve essere logica, mai fisica.
+  classifica già registrata devono restare immutabili: ogni modifica deve
+  diventare un nuovo evento di revisione, con riferimento all'evento
+  originario, autore, istante e sequenza propri. Anche ogni eliminazione,
+  riservata all'amministratore, deve essere logica e mai fisica.
 - Solo dopo aver completato la migrazione si lavorerà su export incrementali
   della gara in formato JSON e journal: JSON avrà sia un nuovo formato per
   mersenne sia un formato compatibile con le implementazioni storiche. Nella
@@ -126,6 +126,9 @@ esterne non necessarie.
   /api/gare/{id}/jolly/{jolly_id}` crea una revisione di tipo eliminazione,
   accessibile solo all'amministratore. La lettura e il punteggio devono
   escludere il jolly eliminato senza cancellare l'evento originario.
+- Le revisioni dei parametri della gara e dei problemi non si eliminano:
+  una nuova revisione può sostituire logicamente una revisione precedente
+  tramite `sostituisce_id`, conservando entrambe nella cronologia.
 - Le letture delle consegne devono proiettare lo stato effettivo applicando le
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento
