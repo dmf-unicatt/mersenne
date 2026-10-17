@@ -43,11 +43,26 @@ async def contributi_squadre_problema(
     consegne = await mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(  # noqa: E501
         gara_id
     )
+    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id
+    )
+    ospiti = {}
+    for squadra in squadre:
+        (
+            _,
+            _,
+            ospite,
+        ) = await (
+            mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(
+                squadra
+            )
+        )
+        ospiti[squadra.id] = ospite
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
             squadra_id=consegna.squadra_id,
             corretta=consegna.corretta,
-            ospite=consegna.ospite,
+            ospite=ospiti[consegna.squadra_id],
             tempo_gara=consegna.tempo_gara,
             sequenza=consegna.sequenza,
         )

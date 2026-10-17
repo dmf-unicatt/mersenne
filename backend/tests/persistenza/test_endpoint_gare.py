@@ -1235,6 +1235,32 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
         ]
         == 1
     )
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/squadre/{ospite.json()['id']}"
+        "/revisioni-parametri",
+        json={"ospite": False},
+    )
+    assert revisione.status_code == 201
+    classifica_revisionata = await client.get(f"/api/gare/{gara_id}/classifica")
+    righe_revisionate = {
+        riga["squadra_id"]: riga for riga in classifica_revisionata.json()
+    }
+    assert (
+        righe_revisionate[ospite.json()["id"]][
+            "bonus_punti_per_ordine_risposte_corrette"
+        ]
+        == 15
+    )
+    assert (
+        righe_revisionate[ospite.json()["id"]][
+            "bonus_punti_per_soluzione_completa"
+        ]
+        == 40
+    )
+    contatori_revisionati = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
+    )
+    assert contatori_revisionati.json()["risposte_corrette"] == 2
 
 
 @pytest.mark.anyio
