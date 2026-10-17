@@ -224,6 +224,16 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     assert [evento["id"] for evento in elenco_jolly.json()] == [
         jolly.json()["id"]
     ]
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        elenco_jolly_pubblico = await client_pubblico.get(
+            f"/api/gare/{gara_id}/jolly"
+        )
+    assert elenco_jolly_pubblico.status_code == 200
+    assert elenco_jolly_pubblico.json()[0]["inseritore_id"] is None
 
     chiusura = await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
     assert chiusura.status_code == 204

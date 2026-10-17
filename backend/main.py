@@ -366,7 +366,7 @@ class JollyRisposta(pydantic.BaseModel):
     gara_id: int
     squadra_id: int
     problema_id: int
-    inseritore_id: int
+    inseritore_id: int | None
     tempo_gara: dt.timedelta
     sequenza: int
     creato_il: typing.Any
@@ -1752,13 +1752,20 @@ async def termina_inserimenti_jolly(
     "/api/gare/{gara_id}/jolly",
     response_model=list[JollyRisposta],
 )
-async def elenca_jolly(gara_id: int) -> list[JollyRisposta]:
+async def elenca_jolly(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[JollyRisposta]:
     """Elenca i jolly registrati nell'ordine della cronologia."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
         gara_id=gara_id
     ).order_by("sequenza")
+    mostra_dati_riservati = utente is not None
     risultato = []
     for evento in jolly:
         revisione = (
@@ -1780,8 +1787,10 @@ async def elenca_jolly(gara_id: int) -> list[JollyRisposta]:
                     if revisione is None
                     else revisione.problema_id
                 ),
-                inseritore_id=typing.cast(
-                    "int", evento.__dict__["inseritore_id"]
+                inseritore_id=(
+                    typing.cast("int", evento.__dict__["inseritore_id"])
+                    if mostra_dati_riservati
+                    else None
                 ),
                 tempo_gara=dt.timedelta(
                     milliseconds=(
