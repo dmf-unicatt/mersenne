@@ -648,6 +648,7 @@ async def test_contatori_problema_leggibili_dall_api(
         "risposte_errate": 1,
         "punti_problema": 20,
         "penalita_punti_per_risposte_errate": -10,
+        "bonus_punti_per_ordine_risposte_corrette": 20,
         "sequenza_prima_risposta_corretta": 2,
     }
 
@@ -1011,6 +1012,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
         "risposte_errate": 0,
         "punti_problema": 30,
         "penalita_punti_per_risposte_errate": 0,
+        "bonus_punti_per_ordine_risposte_corrette": 20,
         "sequenza_prima_risposta_corretta": 1,
     }
 
@@ -1092,6 +1094,7 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori_globali(
         "risposte_errate": 0,
         "punti_problema": 20,
         "penalita_punti_per_risposte_errate": 0,
+        "bonus_punti_per_ordine_risposte_corrette": 20,
         "sequenza_prima_risposta_corretta": 1,
     }
 
