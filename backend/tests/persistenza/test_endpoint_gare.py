@@ -26,6 +26,7 @@ import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
+import mersenne_backend.persistenza.stato_gara
 import mersenne_backend.persistenza.utente
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
@@ -312,18 +313,31 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
     gara_id = creazione.json()["id"]
 
     assert await client.post(f"/api/gare/{gara_id}/inizia")
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    assert gara.iniziata_il is not None
-    assert gara.sospensioni == []
+    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    assert [stato.tipo for stato in stati] == [
+        mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO
+    ]
 
     assert await client.post(f"/api/gare/{gara_id}/sospendi")
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    assert len(gara.sospensioni) == 1
-    assert gara.sospensioni[0][1] is None
+    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    assert [stato.tipo for stato in stati] == [
+        mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        mersenne_backend.persistenza.stato_gara.TipoStatoGara.SOSPENSIONE,
+    ]
 
     assert await client.post(f"/api/gare/{gara_id}/riprendi")
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    assert gara.sospensioni[0][1] is not None
+    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    assert [stato.tipo for stato in stati] == [
+        mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        mersenne_backend.persistenza.stato_gara.TipoStatoGara.SOSPENSIONE,
+        mersenne_backend.persistenza.stato_gara.TipoStatoGara.RIPRESA,
+    ]
 
 
 @pytest.mark.anyio
@@ -995,7 +1009,7 @@ async def test_contatori_problema_leggibili_dall_api(
         "punti_problema": 20,
         "penalita_punti_per_risposte_errate": -10,
         "bonus_punti_per_ordine_risposte_corrette": 20,
-        "sequenza_prima_risposta_corretta": 2,
+        "sequenza_prima_risposta_corretta": 3,
     }
 
 
@@ -1462,7 +1476,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
         "punti_problema": 30,
         "penalita_punti_per_risposte_errate": 0,
         "bonus_punti_per_ordine_risposte_corrette": 20,
-        "sequenza_prima_risposta_corretta": 1,
+        "sequenza_prima_risposta_corretta": 2,
     }
 
 
@@ -1544,7 +1558,7 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori_globali(
         "punti_problema": 20,
         "penalita_punti_per_risposte_errate": 0,
         "bonus_punti_per_ordine_risposte_corrette": 20,
-        "sequenza_prima_risposta_corretta": 1,
+        "sequenza_prima_risposta_corretta": 2,
     }
 
 
@@ -1693,14 +1707,12 @@ async def test_contatori_calcolano_la_crescita_temporale(
     """Il valore temporale cresce con i minuti effettivi di gara."""
     gara = await client.post("/api/gare", json={"nome": "Gara temporale"})
     gara_id = gara.json()["id"]
-    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
-    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(
-        id=gara_id
+    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
+        sequenza=1,
     )
-    gara_persistita.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(
-        minutes=2
-    )
-    await gara_persistita.save(update_fields=["iniziata_il"])
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema temporale", "risposta_corretta": 42},
@@ -1721,14 +1733,12 @@ async def test_contatori_bloccano_la_crescita_con_la_deriva(
     """La crescita si ferma alla soluzione della squadra soglia."""
     gara = await client.post("/api/gare", json={"nome": "Gara deriva"})
     gara_id = gara.json()["id"]
-    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
-    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(
-        id=gara_id
+    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=10),
+        sequenza=1,
     )
-    gara_persistita.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(
-        minutes=10
-    )
-    await gara_persistita.save(update_fields=["iniziata_il"])
     squadre = []
     for numero in (1, 2):
         squadra = await client.post(
@@ -1978,7 +1988,7 @@ async def test_eventi_di_tipi_diversi_condividono_la_sequenza_della_gara(
 
     assert revisione_gara.json()["sequenza"] == 1
     assert revisione_problema.json()["sequenza"] == 2
-    assert consegna.json()["sequenza"] == 3
+    assert consegna.json()["sequenza"] == 4
 
 
 @pytest.mark.anyio
@@ -2159,8 +2169,8 @@ async def test_consegne_ricevono_una_sequenza_globale_per_gara(
 
     assert prima.status_code == 201
     assert seconda.status_code == 201
-    assert prima.json()["sequenza"] == 1
-    assert seconda.json()["sequenza"] == 2
+    assert prima.json()["sequenza"] == 2
+    assert seconda.json()["sequenza"] == 3
 
 
 @pytest.mark.anyio
@@ -2215,9 +2225,9 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
 
     assert all(risposta.status_code == 201 for risposta in risposte)
     assert sorted(risposta.json()["sequenza"] for risposta in risposte) == [
-        1,
         2,
         3,
+        4,
     ]
 
 
@@ -2236,14 +2246,12 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         json={"durata_secondi": 60, "durata_crescita_secondi": 30},
     )
     assert revisione.status_code == 201
-    await client.post(f"/api/gare/{gara_id}/inizia")
-    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(
-        id=gara_id
+    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
+        sequenza=1,
     )
-    gara_persistita.iniziata_il = dt.datetime.now(dt.UTC) - dt.timedelta(
-        minutes=2
-    )
-    await gara_persistita.save(update_fields=["iniziata_il"])
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -2345,7 +2353,7 @@ async def test_lettura_consegne_usa_il_tempo_di_gara(
     elenco = await client.get(f"/api/gare/{gara_id}/consegne")
 
     assert elenco.status_code == 200
-    assert [consegna["sequenza"] for consegna in elenco.json()] == [1, 2]
+    assert [consegna["sequenza"] for consegna in elenco.json()] == [2, 3]
 
 
 @pytest.mark.anyio
@@ -2375,7 +2383,7 @@ async def test_inseritore_registra_una_revisione_separata(
     )
 
     assert revisione.status_code == 201
-    assert revisione.json()["sequenza"] == 2
+    assert revisione.json()["sequenza"] == 3
     assert revisione.json()["corretta"] is True
     assert consegna.json()["corretta"] is False
     cronologia = await client.get(

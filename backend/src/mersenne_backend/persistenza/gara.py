@@ -7,13 +7,8 @@
 
 from __future__ import annotations
 
-import datetime as dt
-import typing
-
 import tortoise.fields
 import tortoise.models
-
-import mersenne_backend.dominio.tempo
 
 
 class Gara(tortoise.models.Model):
@@ -47,41 +42,8 @@ class Gara(tortoise.models.Model):
     )
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(default=2)
-    iniziata_il = tortoise.fields.DatetimeField(null=True)
-    terminata_il = tortoise.fields.DatetimeField(null=True)
-    sospensioni = tortoise.fields.JSONField(default=list)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
     inseritori = tortoise.fields.ManyToManyField(
         "modelli.Utente",
         related_name="gare_inserite",
     )
-
-    def cronologia_dominio(
-        self,
-    ) -> mersenne_backend.dominio.tempo.CronologiaGara:
-        """Converte la cronologia JSON nella rappresentazione del dominio."""
-        sospensioni: list[mersenne_backend.dominio.tempo.SospensioneGara] = []
-        for dati in typing.cast("list[list[str | None]]", self.sospensioni):
-            inizio, fine = dati
-            if inizio is None:
-                raise ValueError("L'inizio della sospensione è obbligatorio")
-            sospensioni.append(
-                mersenne_backend.dominio.tempo.SospensioneGara(
-                    inizio=dt.datetime.fromisoformat(inizio),
-                    fine=(
-                        dt.datetime.fromisoformat(fine)
-                        if fine is not None
-                        else None
-                    ),
-                )
-            )
-        return mersenne_backend.dominio.tempo.CronologiaGara(
-            inizio=self.iniziata_il,
-            sospensioni=tuple(sospensioni),
-        )
-
-    def tempo_di_gara(self, consegnata_il: dt.datetime) -> dt.timedelta | None:
-        """Calcola il tempo effettivo di gara per una consegna."""
-        return mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            self.cronologia_dominio(), consegnata_il
-        )

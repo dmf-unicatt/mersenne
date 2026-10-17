@@ -10,6 +10,8 @@ import enum
 import tortoise.fields
 import tortoise.models
 
+import mersenne_backend.dominio.tempo
+
 
 class TipoStatoGara(enum.StrEnum):
     """Transizione temporale registrata per una gara."""
@@ -38,3 +40,56 @@ class StatoGara(tortoise.models.Model):
         """Vincoli della cronologia degli stati della gara."""
 
         unique_together = (("gara", "sequenza"),)
+
+
+async def cronologia_dominio(
+    gara_id: int,
+) -> mersenne_backend.dominio.tempo.CronologiaGara:
+    """Ricostruisce la cronologia temporale immutabile della gara."""
+    stati = await StatoGara.filter(gara_id=gara_id).order_by("sequenza")
+    inizio = None
+    sospensioni: list[mersenne_backend.dominio.tempo.SospensioneGara] = []
+    for stato in stati:
+        if stato.tipo is TipoStatoGara.AVVIO:
+            inizio = stato.avvenuto_il
+        elif stato.tipo is TipoStatoGara.SOSPENSIONE:
+            sospensioni.append(
+                mersenne_backend.dominio.tempo.SospensioneGara(
+                    inizio=stato.avvenuto_il,
+                    fine=None,
+                )
+            )
+        elif stato.tipo is TipoStatoGara.RIPRESA:
+            if not sospensioni or sospensioni[-1].fine is not None:
+                raise ValueError("La ripresa non corrisponde a una sospensione")
+            sospensione = sospensioni[-1]
+            sospensioni[-1] = mersenne_backend.dominio.tempo.SospensioneGara(
+                inizio=sospensione.inizio,
+                fine=stato.avvenuto_il,
+            )
+    return mersenne_backend.dominio.tempo.CronologiaGara(
+        inizio=inizio,
+        sospensioni=tuple(sospensioni),
+    )
+
+
+async def attualmente_terminata(gara_id: int) -> bool:
+    """Indica se nella cronologia è stata registrata la fine della gara."""
+    return await StatoGara.filter(
+        gara_id=gara_id,
+        tipo=TipoStatoGara.TERMINE,
+    ).exists()
+
+
+async def attualmente_sospesa(gara_id: int) -> bool:
+    """Indica se l'ultimo stato di sospensione non è ancora stato ripreso."""
+    cronologia = await cronologia_dominio(gara_id)
+    return (
+        bool(cronologia.sospensioni) and cronologia.sospensioni[-1].fine is None
+    )
+
+
+async def attualmente_iniziata(gara_id: int) -> bool:
+    """Indica se nella cronologia è stato registrato l'avvio della gara."""
+    cronologia = await cronologia_dominio(gara_id)
+    return cronologia.inizio is not None

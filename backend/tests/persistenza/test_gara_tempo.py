@@ -11,6 +11,7 @@ import typing
 import pytest
 import tortoise
 
+import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
@@ -22,6 +23,7 @@ import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
+import mersenne_backend.persistenza.stato_gara
 import mersenne_backend.persistenza.utente
 
 
@@ -40,22 +42,42 @@ async def database() -> typing.AsyncGenerator[None]:
         await tortoise.Tortoise.close_connections()
 
 
-def test_tempo_di_gara_derivato_da_inizio_e_sospensioni() -> None:
-    """Il tempo esclude la sospensione memorizzata nella gara."""
+@pytest.mark.anyio
+async def test_tempo_di_gara_derivato_dagli_stati_e_dalle_sospensioni(
+    _database: None,
+) -> None:
+    """Il tempo esclude la sospensione memorizzata nella cronologia."""
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    gara = mersenne_backend.persistenza.gara.Gara(
-        iniziata_il=inizio,
-        sospensioni=[
-            [
-                (inizio + dt.timedelta(minutes=10)).isoformat(),
-                (inizio + dt.timedelta(minutes=20)).isoformat(),
-            ]
-        ],
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara temporale"
+    )
+    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        gara_id=gara.id,
+        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        gara_id=gara.id,
+        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.SOSPENSIONE,
+        avvenuto_il=inizio + dt.timedelta(minutes=10),
+        sequenza=2,
+    )
+    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        gara_id=gara.id,
+        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.RIPRESA,
+        avvenuto_il=inizio + dt.timedelta(minutes=20),
+        sequenza=3,
+    )
+    cronologia = (
+        await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
+            gara.id
+        )
     )
 
-    assert gara.tempo_di_gara(inizio + dt.timedelta(minutes=30)) == (
-        dt.timedelta(minutes=20)
-    )
+    assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, inizio + dt.timedelta(minutes=30)
+    ) == (dt.timedelta(minutes=20))
 
 
 def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
