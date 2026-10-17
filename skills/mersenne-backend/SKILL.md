@@ -139,6 +139,9 @@ esterne non necessarie.
 - Le revisioni dei parametri della gara e dei problemi non si eliminano:
   una nuova revisione può sostituire logicamente una revisione precedente
   tramite `sostituisce_id`, conservando entrambe nella cronologia.
+- I problemi hanno una numerazione esplicita persistita. La creazione assegna
+  il numero successivo in coda; modifica e scambio dei numeri dovranno essere
+  gestiti tramite revisioni, senza sovrascrivere la cronologia.
 - Le letture delle consegne devono proiettare lo stato effettivo applicando le
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento

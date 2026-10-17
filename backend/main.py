@@ -274,6 +274,7 @@ class ProblemaRisposta(pydantic.BaseModel):
 
     id: int
     gara_id: int
+    num: int
     nome: str
     valore_iniziale: int
 
@@ -967,7 +968,7 @@ async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
-    ).order_by("id")
+    ).order_by("num")
     risultato: list[ProblemaRisposta] = []
     for problema in problemi:
         parametri = await (
@@ -1003,8 +1004,15 @@ async def crea_problema(
     del amministratore
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    numero_successivo = (
+        await mersenne_backend.persistenza.problema.Problema.filter(
+            gara_id=gara_id
+        ).count()
+        + 1
+    )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara_id=gara_id,
+        num=numero_successivo,
         nome=dati.nome,
         risposta_corretta=dati.risposta_corretta,
         valore_iniziale=dati.valore_iniziale,

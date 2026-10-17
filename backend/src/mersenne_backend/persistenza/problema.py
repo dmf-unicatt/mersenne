@@ -18,6 +18,12 @@ class Problema(tortoise.models.Model):
         related_name="problemi",
         on_delete=tortoise.fields.OnDelete.CASCADE,
     )
+    num = tortoise.fields.SmallIntField()
     nome = tortoise.fields.CharField(max_length=200)
     risposta_corretta = tortoise.fields.IntField()
     valore_iniziale = tortoise.fields.IntField(default=20)
+
+    class Meta:
+        """Vincoli del problema nella singola gara."""
+
+        unique_together = (("gara", "num"),)
