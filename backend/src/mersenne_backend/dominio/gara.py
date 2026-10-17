@@ -26,6 +26,7 @@ class RevisioneConfigurazioneGara:
     penalita_punti_squadra_per_risposta_errata: int | None = None
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
     bonus_punti_per_soluzione_completa: tuple[int, ...] | None = None
+    criteri_spareggio: tuple[str, ...] | None = None
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int | None = None
 
@@ -92,7 +93,7 @@ class ConfigurazioneGara:
         20,
         10,
     )
-    criteri_spareggio: tuple[str, ...] = (
+    criteri_spareggio: tuple[str, ...] | None = (
         "punteggio_jolly",
         "punteggi_problemi",
         "numero_squadra",
@@ -102,6 +103,8 @@ class ConfigurazioneGara:
 
     def __post_init__(self) -> None:
         """Controlla i vincoli minimi della configurazione."""
+        if self.criteri_spareggio is None:
+            self.criteri_spareggio = ("numero_squadra",)
         campi_non_negativi = (
             self.durata_secondi,
             self.durata_crescita_secondi,

@@ -114,6 +114,15 @@ def test_configurazione_rifiuta_criterio_di_spareggio_non_supportato() -> None:
         )
 
 
+def test_criteri_spareggio_usano_numero_squadra_se_assenti() -> None:
+    """Un'assenza esplicita dei criteri usa un ordine deterministico."""
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        criteri_spareggio=None
+    )
+
+    assert configurazione.criteri_spareggio == ("numero_squadra",)
+
+
 def test_configurazione_rifiuta_criteri_di_spareggio_ripetuti() -> None:
     """Ogni criterio di spareggio può comparire una sola volta."""
     with pytest.raises(ValueError, match="non possono ripetersi"):
