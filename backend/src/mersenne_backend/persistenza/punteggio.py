@@ -9,6 +9,7 @@ import datetime as dt
 import typing
 
 import mersenne_backend.dominio.punteggio
+import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
@@ -153,11 +154,22 @@ async def classifica_squadre_gara(
         )
         for squadra in squadre
     }
+    bonus_manuali = {squadra.id: 0 for squadra in squadre}
+    bonus_eventi = await (
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
+            gara_id=gara_id
+        )
+    )
+    for bonus in bonus_eventi:
+        bonus_manuali[typing.cast("int", bonus.__dict__["squadra_id"])] += (
+            bonus.punti
+        )
     contributi_squadre = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
             punti_iniziali,
             contributi,
             superbonus,
+            bonus_manuali,
         )
     )
     problema_jolly_per_squadra: dict[int, int] = {}
