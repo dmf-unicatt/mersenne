@@ -417,6 +417,7 @@ def calcola_punteggi_risposte_corrette(
             eventi,
             valore_iniziale,
             evento.tempo_gara,
+            evento.sequenza,
         )
         bonus = calcola_bonus_per_risposta_corretta(
             configurazione,
@@ -562,11 +563,20 @@ def calcola_contributi_squadre(
     for squadra_id, contatori in squadre.items():
         valore = valore_problema
         if contatori.tempo_prima_risposta_corretta is not None:
+            evento_prima_risposta_corretta = next(
+                evento
+                for evento in sorted(
+                    eventi,
+                    key=lambda evento: (evento.tempo_gara, evento.sequenza),
+                )
+                if evento.squadra_id == squadra_id and evento.corretta
+            )
             valore = calcola_valore_problema_al_tempo(
                 configurazione,
                 eventi,
                 valore_problema,
                 contatori.tempo_prima_risposta_corretta,
+                evento_prima_risposta_corretta.sequenza,
             )
         contributi[squadra_id] = calcola_contributi_squadra_problema(
             configurazione,
@@ -634,10 +644,13 @@ def calcola_valore_problema_al_tempo(
     eventi: typing.Iterable[EventoRispostaProblema],
     valore_iniziale: int,
     tempo_gara: dt.timedelta,
+    sequenza: int,
 ) -> int:
     """Calcola il valore del problema al tempo indicato nella cronologia."""
     eventi_fino_al_tempo = [
-        evento for evento in eventi if evento.tempo_gara <= tempo_gara
+        evento
+        for evento in eventi
+        if (evento.tempo_gara, evento.sequenza) <= (tempo_gara, sequenza)
     ]
     contatori = calcola_contatori_problema(eventi_fino_al_tempo)
     contributi = calcola_contributi_valore_problema(
