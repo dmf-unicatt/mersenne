@@ -135,7 +135,7 @@ di calcolo e non viene usata da un endpoint.
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Creazione e modifica delle squadre | modello `Squadra`, `SquadraForm`, `GaraSquadreView` | Parziale: mersenne consente la creazione con numerazione consecutiva, ma la modifica storica di numero, nome e stato ospite non è ancora migrata | `POST /api/gare/{id}/squadre`, `GET /api/gare/{id}/squadre` |
+| Creazione e modifica delle squadre | modello `Squadra`, `SquadraForm`, `GaraSquadreView` | Parziale: mersenne consente la creazione con numerazione consecutiva e dispone della struttura persistente per le revisioni, ma mancano ancora proiezione ed endpoint di modifica | `POST /api/gare/{id}/squadre`, `GET /api/gare/{id}/squadre` |
 | Numero univoco e consecutivo della squadra nella gara | `Squadra.num`, vincolo `unique_together` | Parziale: la creazione richiede il numero successivo; mancano ancora revisioni e scambi di numeri | `POST /api/gare/{id}/squadre` |
 | Nome della squadra | `Squadra.nome`, `Squadra.get_id_nome`, `Squadra.to_dict` | Parziale: il nome è persistito e restituito dall'API; la modifica tramite revisione non è ancora migrata | `POST /api/gare/{id}/squadre`, `GET /api/gare/{id}/squadre` |
 | Squadre ospiti | `Squadra.ospite`, filtri e classifica | Parziale: compaiono nella classifica e ricevono punti e penalità propri, ma sono escluse dai contatori globali e dalle regole che dipendono da essi; mancano ancora tutte le regole storiche della classifica | `GET /api/gare/{id}/classifica`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |

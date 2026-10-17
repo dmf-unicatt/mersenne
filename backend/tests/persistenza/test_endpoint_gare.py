@@ -509,8 +509,25 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
         json={"num": 2, "nome": "Squadra 2"},
     )
     assert seconda_squadra.status_code == 201
+    scambio = await client.post(
+        f"/api/gare/{gara_id}/squadre/{risposta.json()['id']}"
+        "/revisioni-parametri",
+        json={"num": 2, "nome": "Squadra 1 aggiornata"},
+    )
+    assert scambio.status_code == 201
+    assert scambio.json()["num"] == 2
+    assert scambio.json()["nome"] == "Squadra 1 aggiornata"
     elenco = await client.get(f"/api/gare/{gara_id}/squadre")
     assert [squadra["num"] for squadra in elenco.json()] == [1, 2]
+    assert {squadra["nome"] for squadra in elenco.json()} == {
+        "Squadra 1 aggiornata",
+        "Squadra 2",
+    }
+    record_originario = await mersenne_backend.persistenza.squadra.Squadra.get(
+        id=risposta.json()["id"]
+    )
+    assert record_originario.num == 1
+    assert record_originario.nome == "Squadra 1"
 
 
 @pytest.mark.anyio

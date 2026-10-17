@@ -142,6 +142,9 @@ esterne non necessarie.
 - I problemi hanno una numerazione esplicita persistita. La creazione assegna
   il numero successivo in coda; modifica e scambio dei numeri dovranno essere
   gestiti tramite revisioni, senza sovrascrivere la cronologia.
+- Anche i parametri delle squadre devono essere modificati tramite revisioni
+  persistite. Lo scambio di numeri richiede una transazione e deve lasciare
+  leggibile la cronologia delle modifiche.
 - Le letture delle consegne devono proiettare lo stato effettivo applicando le
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento

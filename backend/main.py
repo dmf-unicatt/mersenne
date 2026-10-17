@@ -31,6 +31,7 @@ import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
+import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -317,6 +318,31 @@ class SquadraCreazione(pydantic.BaseModel):
     num: int = pydantic.Field(ge=1)
     nome: str = pydantic.Field(min_length=1, max_length=200)
     ospite: bool = False
+
+
+class RevisioneParametriSquadraCreazione(pydantic.BaseModel):
+    """Parametri amministrativi da modificare in una squadra."""
+
+    num: int | None = pydantic.Field(default=None, ge=1)
+    nome: str | None = pydantic.Field(
+        default=None, min_length=1, max_length=200
+    )
+    ospite: bool | None = None
+
+    @pydantic.model_validator(mode="after")
+    def verifica_campo_modificato(
+        self,
+    ) -> "RevisioneParametriSquadraCreazione":
+        """Richiede almeno un campo non nullo da modificare."""
+        if not self.model_fields_set:
+            raise ValueError("La modifica deve indicare almeno un campo")
+        if "num" in self.model_fields_set and self.num is None:
+            raise ValueError("Il numero non può essere nullo")
+        if "nome" in self.model_fields_set and self.nome is None:
+            raise ValueError("Il nome non può essere nullo")
+        if "ospite" in self.model_fields_set and self.ospite is None:
+            raise ValueError("Lo stato ospite non può essere nullo")
+        return self
 
 
 class SquadraRisposta(pydantic.BaseModel):
@@ -1090,8 +1116,24 @@ async def elenca_squadre(gara_id: int) -> list[SquadraRisposta]:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
         gara_id=gara_id
-    ).order_by("num")
-    return [SquadraRisposta.model_validate(squadra) for squadra in squadre]
+    )
+    risultato = []
+    for squadra in squadre:
+        (
+            num,
+            nome,
+            ospite,
+        ) = await (
+            mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(
+                squadra
+            )
+        )
+        risultato.append(
+            SquadraRisposta.model_validate(squadra).model_copy(
+                update={"num": num, "nome": nome, "ospite": ospite}
+            )
+        )
+    return sorted(risultato, key=lambda squadra: squadra.num)
 
 
 @app.post(
@@ -1132,6 +1174,100 @@ async def crea_squadra(
         ospite=dati.ospite,
     )
     return SquadraRisposta.model_validate(squadra)
+
+
+@app.post(
+    "/api/gare/{gara_id}/squadre/{squadra_id}/revisioni-parametri",
+    response_model=SquadraRisposta,
+    status_code=201,
+)
+async def revisiona_parametri_squadra(
+    gara_id: int,
+    squadra_id: int,
+    dati: RevisioneParametriSquadraCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> SquadraRisposta:
+    """Registra una modifica amministrativa di una squadra."""
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
+        id=squadra_id, gara_id=gara_id
+    )
+    if squadra is None:
+        raise fastapi.HTTPException(
+            status_code=404, detail="Squadra non trovata"
+        )
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get(id=gara_id)
+        )
+        altra_squadra = None
+        if dati.num is not None and dati.num != squadra.num:
+            altra_squadra = await (
+                mersenne_backend.persistenza.squadra.Squadra.select_for_update()
+                .using_db(connessione)
+                .get_or_none(gara_id=gara_id, num=dati.num)
+            )
+            if (
+                altra_squadra is None
+                and dati.num
+                > await mersenne_backend.persistenza.squadra.Squadra.filter(
+                    gara_id=gara_id
+                )
+                .using_db(connessione)
+                .count()
+            ):
+                raise fastapi.HTTPException(
+                    status_code=422,
+                    detail=(
+                        "Il numero deve appartenere alla numerazione corrente"
+                    ),
+                )
+        gara.ultima_sequenza_evento += 1
+        sequenza = gara.ultima_sequenza_evento
+        await gara.save(
+            using_db=connessione,
+            update_fields=["ultima_sequenza_evento"],
+        )
+        if altra_squadra is not None:
+            numero_originale = squadra.num
+            await (
+                mersenne_backend.persistenza.revisione_squadra.RevisioneParametriSquadra.create
+            )(
+                using_db=connessione,
+                gara_id=gara_id,
+                squadra_id=altra_squadra.id,
+                amministratore_id=amministratore.id,
+                num=numero_originale,
+                sequenza=sequenza,
+            )
+            gara.ultima_sequenza_evento += 1
+            sequenza = gara.ultima_sequenza_evento
+            await gara.save(
+                using_db=connessione,
+                update_fields=["ultima_sequenza_evento"],
+            )
+        await (
+            mersenne_backend.persistenza.revisione_squadra.RevisioneParametriSquadra.create
+        )(
+            using_db=connessione,
+            gara_id=gara_id,
+            squadra_id=squadra.id,
+            amministratore_id=amministratore.id,
+            num=dati.num if "num" in dati.model_fields_set else None,
+            nome=dati.nome if "nome" in dati.model_fields_set else None,
+            ospite=dati.ospite if "ospite" in dati.model_fields_set else None,
+            sequenza=sequenza,
+        )
+    return SquadraRisposta(
+        id=squadra.id,
+        num=dati.num if dati.num is not None else squadra.num,
+        nome=dati.nome if dati.nome is not None else squadra.nome,
+        ospite=dati.ospite if dati.ospite is not None else squadra.ospite,
+    )
 
 
 @app.put(
