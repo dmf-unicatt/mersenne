@@ -24,6 +24,7 @@ import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
+import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -178,6 +179,12 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
     assert gara["deriva_errate"] == 0
     assert gara["incremento_punti_problema_per_risposta_errata"] == 2
     assert gara["penalita_punti_squadra_per_risposta_errata"] == 10
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+            gara_id=gara["id"]
+        ).count()
+        == 1
+    )
 
 
 @pytest.mark.anyio

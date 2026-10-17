@@ -32,6 +32,7 @@ import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.revisione_squadra
+import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 
@@ -754,6 +755,9 @@ async def crea_gara(
         criteri_spareggio=list(dati.criteri_spareggio),
         punti_iniziali_squadra=dati.punti_iniziali_squadra,
         moltiplicatore_jolly=dati.moltiplicatore_jolly,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
+        gara=gara,
     )
     return GaraRisposta.model_validate(gara)
 
