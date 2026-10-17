@@ -2308,7 +2308,7 @@ async def elenca_consegne(
     )
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
-    )
+    ).order_by("num")
     revisioni_problemi = await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.filter(  # noqa: E501
         gara_id=gara_id
     ).order_by("sequenza")

@@ -113,7 +113,7 @@ async def eventi_con_esiti_effettivi_gara(
     eventi = await eventi_effettivi_gara(gara_id)
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
-    )
+    ).order_by("num")
     parametri_iniziali = {
         problema.id: mersenne_backend.dominio.problema.ParametriProblema(
             nome=problema.nome,
