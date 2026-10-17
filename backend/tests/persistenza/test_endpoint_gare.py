@@ -603,6 +603,34 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
 
 
 @pytest.mark.anyio
+async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Non si possono registrare consegne prima dell'avvio della gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara non iniziata"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 42},
+    )
+
+    risposta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+
+    assert risposta.status_code == 409
+    assert risposta.json()["detail"] == "La gara non è ancora iniziata"
+
+
+@pytest.mark.anyio
 async def test_solo_amministratore_inserisce_bonus_manuale(
     client: httpx.AsyncClient,
 ) -> None:
