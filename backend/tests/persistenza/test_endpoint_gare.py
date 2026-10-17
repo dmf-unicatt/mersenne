@@ -1912,6 +1912,61 @@ async def test_revisione_consegna_ricalcola_bonus_ordinato(
 
 
 @pytest.mark.anyio
+async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'ordine dei bonus segue il tempo modificato della consegna."""
+    gara = await client.post("/api/gare", json={"nome": "Gara tempi bonus"})
+    gara_id = gara.json()["id"]
+    squadra_uno = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    squadra_due = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 2, "nome": "Squadra 2"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    consegna_uno = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_uno.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
+    )
+    await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_due.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna_uno.json()['id']}/revisioni",
+        json={
+            "tipo": "modifica",
+            "risposta_consegnata": 42,
+            "tempo_gara_millisecondi": 120_000,
+        },
+    )
+    assert revisione.status_code == 201
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    assert (
+        righe[squadra_uno.json()["id"]][
+            "bonus_punti_per_ordine_risposte_corrette"
+        ]
+        == 15
+    )
+    assert (
+        righe[squadra_due.json()["id"]][
+            "bonus_punti_per_ordine_risposte_corrette"
+        ]
+        == 20
+    )
+
+
+@pytest.mark.anyio
 async def test_revisioni_consegna_non_condividono_la_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
