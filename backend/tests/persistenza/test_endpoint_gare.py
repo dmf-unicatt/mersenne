@@ -660,6 +660,17 @@ async def test_consegna_rifiutata_durante_la_sospensione(
 
     assert risposta.status_code == 409
     assert risposta.json()["detail"] == "La gara è attualmente sospesa"
+    assert (
+        await client.post(f"/api/gare/{gara_id}/riprendi")
+    ).status_code == 204
+    ripresa = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+    assert ripresa.status_code == 201
 
 
 @pytest.mark.anyio
