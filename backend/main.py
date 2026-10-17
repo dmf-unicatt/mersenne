@@ -343,7 +343,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     gara_id: int
     squadra_id: int
     problema_id: int
-    inseritore_id: int
+    inseritore_id: int | None
     risposta_consegnata: int | None
     corretta: bool
     tempo_gara: dt.timedelta
@@ -1995,7 +1995,7 @@ async def elenca_consegne(
         )
     }
     risultato: list[ConsegnaRisposta] = []
-    mostra_risposta = utente is not None
+    mostra_dati_riservati = utente is not None
     for consegna in consegne:
         evento = eventi_effettivi.get(consegna.id)
         if evento is None:
@@ -2004,7 +2004,14 @@ async def elenca_consegne(
             ConsegnaRisposta.model_validate(consegna).model_copy(
                 update={
                     "risposta_consegnata": (
-                        evento.risposta_consegnata if mostra_risposta else None
+                        evento.risposta_consegnata
+                        if mostra_dati_riservati
+                        else None
+                    ),
+                    "inseritore_id": (
+                        typing.cast("int", consegna.__dict__["inseritore_id"])
+                        if mostra_dati_riservati
+                        else None
                     ),
                     "corretta": evento.corretta,
                     "tempo_gara": evento.tempo_gara,
@@ -2325,13 +2332,20 @@ async def elenca_revisioni_consegna(
         .order_by("sequenza")
         .all()
     )
-    mostra_risposta = utente is not None
+    mostra_dati_riservati = utente is not None
     return [
         RevisioneConsegnaRisposta.model_validate(revisione).model_copy(
             update={
+                "inseritore_id": (
+                    typing.cast("int", revisione.__dict__["inseritore_id"])
+                    if mostra_dati_riservati
+                    else None
+                ),
                 "risposta_consegnata": (
-                    revisione.risposta_consegnata if mostra_risposta else None
-                )
+                    revisione.risposta_consegnata
+                    if mostra_dati_riservati
+                    else None
+                ),
             }
         )
         for revisione in revisioni

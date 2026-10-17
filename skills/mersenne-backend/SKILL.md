@@ -122,8 +122,10 @@ esterne non necessarie.
   originario deve comunque restare leggibile per il replay storico.
 - Nelle letture pubbliche delle consegne l'esito `corretta` può essere esposto,
   ma `risposta_consegnata` è un dato sensibile e deve essere restituito solo
-  agli utenti autenticati con ruolo inseritore o amministratore. La stessa
-  protezione vale per le cronologie delle revisioni.
+  agli utenti autenticati con ruolo inseritore o amministratore. Anche
+  `inseritore_id` è un dato operativo riservato e non deve essere esposto nelle
+  letture pubbliche. La stessa protezione vale per le cronologie delle
+  revisioni.
 - La proiezione delle revisioni deve vivere in una funzione pura di dominio,
   separata dall'endpoint e dal gestore async del database, così da poterla
   riusare nel calcolo della classifica e testare senza connessioni.
