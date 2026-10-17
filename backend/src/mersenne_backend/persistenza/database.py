@@ -37,6 +37,7 @@ def configurazione_database(url: str) -> dict[str, object]:
                     "mersenne_backend.persistenza.revisione_squadra",
                     "mersenne_backend.persistenza.sequenza_gara",
                     "mersenne_backend.persistenza.squadra",
+                    "mersenne_backend.persistenza.stato_gara",
                     "mersenne_backend.persistenza.utente",
                 ],
                 "default_connection": "default",
