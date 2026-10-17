@@ -631,6 +631,49 @@ async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
 
 
 @pytest.mark.anyio
+async def test_eventi_rifiutati_se_dati_di_un_altra_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Rifiuta eventi che mescolano dati appartenenti a gare diverse."""
+    prima_gara = await client.post("/api/gare", json={"nome": "Prima gara"})
+    seconda_gara = await client.post("/api/gare", json={"nome": "Seconda gara"})
+    prima_gara_id = prima_gara.json()["id"]
+    seconda_gara_id = seconda_gara.json()["id"]
+    assert (
+        await client.post(f"/api/gare/{prima_gara_id}/inizia")
+    ).status_code == 204
+    assert (
+        await client.post(f"/api/gare/{seconda_gara_id}/inizia")
+    ).status_code == 204
+    squadra = await client.post(
+        f"/api/gare/{seconda_gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    problema = await client.post(
+        f"/api/gare/{prima_gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    squadra_id = squadra.json()["id"]
+    problema_id = problema.json()["id"]
+
+    consegna = await client.post(
+        f"/api/gare/{seconda_gara_id}/squadre/{squadra_id}/consegne",
+        json={"problema_id": problema_id, "risposta_consegnata": 42},
+    )
+    assert consegna.status_code == 404
+    jolly = await client.post(
+        f"/api/gare/{seconda_gara_id}/squadre/{squadra_id}/jolly",
+        json={"problema_id": problema_id},
+    )
+    assert jolly.status_code == 404
+    bonus = await client.post(
+        f"/api/gare/{prima_gara_id}/squadre/{squadra_id}/bonus-manuali",
+        json={"punti": 10},
+    )
+    assert bonus.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_amministratore_puo_inserire_consegna_durante_la_sospensione(
     client: httpx.AsyncClient,
 ) -> None:
