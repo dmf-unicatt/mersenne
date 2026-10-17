@@ -18,6 +18,7 @@ import httpx
 import pytest
 import tortoise.exceptions
 
+import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
@@ -597,6 +598,54 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
             json={"problema_id": problema_id},
         )
         assert revisione_jolly_amministratore.status_code == 201
+    finally:
+        await inseritore_client.aclose()
+
+
+@pytest.mark.anyio
+async def test_solo_amministratore_inserisce_bonus_manuale(
+    client: httpx.AsyncClient,
+) -> None:
+    """Riserva all'amministratore l'inserimento dei bonus manuali."""
+    gara = await client.post("/api/gare", json={"nome": "Gara bonus manuale"})
+    gara_id = gara.json()["id"]
+    assert await client.post(f"/api/gare/{gara_id}/inizia")
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    squadra_id = squadra.json()["id"]
+
+    bonus = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+        json={"punti": -75},
+    )
+    assert bonus.status_code == 201
+    assert bonus.json()["punti"] == -75
+
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-bonus", password="password"
+        ),
+        amministratore,
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-bonus", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    inseritore_client = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    try:
+        negato = await inseritore_client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+            json={"punti": -50},
+        )
+        assert negato.status_code == 403
     finally:
         await inseritore_client.aclose()
 

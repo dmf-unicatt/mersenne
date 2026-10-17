@@ -19,6 +19,7 @@ import mersenne_backend.config
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
+import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
@@ -353,6 +354,27 @@ class JollyRisposta(pydantic.BaseModel):
     squadra_id: int
     problema_id: int
     inseritore_id: int
+    tempo_gara: dt.timedelta
+    sequenza: int
+    creato_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class BonusManualeCreazione(pydantic.BaseModel):
+    """Dati necessari per assegnare un bonus manuale."""
+
+    punti: int
+
+
+class BonusManualeRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di un bonus manuale."""
+
+    id: int
+    gara_id: int
+    squadra_id: int
+    inseritore_id: int
+    punti: int
     tempo_gara: dt.timedelta
     sequenza: int
     creato_il: typing.Any
@@ -1349,6 +1371,71 @@ async def crea_jolly(
         tempo_gara=dt.timedelta(milliseconds=jolly.tempo_gara_millisecondi),
         sequenza=jolly.sequenza,
         creato_il=jolly.creato_il,
+    )
+
+
+@app.post(
+    "/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+    response_model=BonusManualeRisposta,
+    status_code=201,
+)
+async def crea_bonus_manuale(
+    gara_id: int,
+    squadra_id: int,
+    dati: BonusManualeCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> BonusManualeRisposta:
+    """Assegna un bonus manuale alla squadra come amministratore."""
+    if not await mersenne_backend.persistenza.squadra.Squadra.exists(
+        id=squadra_id, gara_id=gara_id
+    ):
+        raise fastapi.HTTPException(
+            status_code=404, detail="Squadra non trovata"
+        )
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        creato_il = dt.datetime.now(dt.UTC)
+        tempo_gara = gara.tempo_di_gara(creato_il)
+        if tempo_gara is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara non è ancora iniziata"
+            )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        )
+        bonus = await (
+            mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
+                using_db=connessione,
+                gara_id=gara_id,
+                squadra_id=squadra_id,
+                inseritore_id=amministratore.id,
+                punti=dati.punti,
+                sequenza=gara.ultima_sequenza_evento,
+                tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
+                creato_il=creato_il,
+            )
+        )
+    return BonusManualeRisposta(
+        id=bonus.id,
+        gara_id=gara_id,
+        squadra_id=squadra_id,
+        inseritore_id=amministratore.id,
+        punti=bonus.punti,
+        tempo_gara=dt.timedelta(milliseconds=bonus.tempo_gara_millisecondi),
+        sequenza=bonus.sequenza,
+        creato_il=bonus.creato_il,
     )
 
 
