@@ -29,6 +29,7 @@ class RevisioneConfigurazioneGara:
     criteri_spareggio: tuple[str, ...] | None = None
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int | None = None
+    criterio_assegnazione_premi: str | None = None
 
     def __post_init__(self) -> None:
         """Controlla che i nomi dei campi modificati siano supportati."""
@@ -100,6 +101,7 @@ class ConfigurazioneGara:
     )
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int = 2
+    criterio_assegnazione_premi: str | None = None
 
     def __post_init__(self) -> None:
         """Controlla i vincoli minimi della configurazione."""
@@ -131,6 +133,11 @@ class ConfigurazioneGara:
             )
         if self.moltiplicatore_jolly < 1:
             raise ValueError("Il moltiplicatore del jolly deve essere positivo")
+        if self.criterio_assegnazione_premi not in {
+            None,
+            "migliore_risposta_esclusa_prima_classificata",
+        }:
+            raise ValueError("Criterio di assegnazione premi non supportato")
         if any(
             valore < 0
             for valore in self.bonus_punti_per_ordine_risposte_corrette

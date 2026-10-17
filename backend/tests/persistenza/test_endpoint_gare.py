@@ -1120,6 +1120,37 @@ async def test_gara_persiste_e_revisiona_i_criteri_spareggio(
 
 
 @pytest.mark.anyio
+async def test_gara_persiste_e_revisiona_il_criterio_dei_premi(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il criterio dei premi è opzionale e revisionabile."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara premi",
+            "criterio_assegnazione_premi": (
+                "migliore_risposta_esclusa_prima_classificata"
+            ),
+        },
+    )
+    assert gara.status_code == 201
+    gara_id = gara.json()["id"]
+    assert (
+        gara.json()["criterio_assegnazione_premi"]
+        == "migliore_risposta_esclusa_prima_classificata"
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"criterio_assegnazione_premi": None},
+    )
+
+    assert revisione.status_code == 201
+    gare = await client.get("/api/gare")
+    assert gare.json()[0]["criterio_assegnazione_premi"] is None
+
+
+@pytest.mark.anyio
 async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
     client: httpx.AsyncClient,
 ) -> None:

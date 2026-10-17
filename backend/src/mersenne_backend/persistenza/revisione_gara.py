@@ -44,6 +44,9 @@ class RevisioneParametriGara(tortoise.models.Model):
     criteri_spareggio = tortoise.fields.JSONField(null=True)
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(null=True)
+    criterio_assegnazione_premi = tortoise.fields.CharField(
+        max_length=64, null=True
+    )
     campi_modificati = tortoise.fields.JSONField(default=list)
     sequenza = tortoise.fields.IntField()
     sostituisce = tortoise.fields.ForeignKeyField(
@@ -87,6 +90,7 @@ async def parametri_effettivi(
         criteri_spareggio=tuple(gara.criteri_spareggio),
         punti_iniziali_squadra=gara.punti_iniziali_squadra,
         moltiplicatore_jolly=gara.moltiplicatore_jolly,
+        criterio_assegnazione_premi=gara.criterio_assegnazione_premi,
     )
     revisioni = await RevisioneParametriGara.filter(gara_id=gara.id).order_by(
         "sequenza"
@@ -134,6 +138,7 @@ async def parametri_effettivi(
                 ),
                 punti_iniziali_squadra=revisione.punti_iniziali_squadra,
                 moltiplicatore_jolly=revisione.moltiplicatore_jolly,
+                criterio_assegnazione_premi=revisione.criterio_assegnazione_premi,
             )
         )
     return mersenne_backend.dominio.gara.proietta_configurazione(

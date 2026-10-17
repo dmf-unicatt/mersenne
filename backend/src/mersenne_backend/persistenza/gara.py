@@ -42,6 +42,9 @@ class Gara(tortoise.models.Model):
     )
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(default=2)
+    criterio_assegnazione_premi = tortoise.fields.CharField(
+        max_length=64, null=True
+    )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
     inseritori = tortoise.fields.ManyToManyField(
         "modelli.Utente",

@@ -171,6 +171,7 @@ class GaraCreazione(pydantic.BaseModel):
     )
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int = pydantic.Field(default=2, ge=1)
+    criterio_assegnazione_premi: str | None = None
 
     @pydantic.model_validator(mode="after")
     def verifica_durata_crescita(self) -> "GaraCreazione":
@@ -199,6 +200,7 @@ class GaraRisposta(pydantic.BaseModel):
     criteri_spareggio: tuple[str, ...]
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int
+    criterio_assegnazione_premi: str | None
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -224,6 +226,7 @@ class RevisioneParametriGaraCreazione(pydantic.BaseModel):
     criteri_spareggio: tuple[str, ...] | None = None
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int | None = pydantic.Field(default=None, ge=1)
+    criterio_assegnazione_premi: str | None = None
     sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
 
     @pydantic.model_validator(mode="after")
@@ -254,6 +257,7 @@ class RevisioneParametriGaraRisposta(pydantic.BaseModel):
     criteri_spareggio: tuple[str, ...] | None
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int | None
+    criterio_assegnazione_premi: str | None
     campi_modificati: list[str]
     sequenza: int
     sostituisce_id: int | None
@@ -657,6 +661,9 @@ async def elenca_gare() -> list[GaraRisposta]:
                     "criteri_spareggio": parametri.criteri_spareggio,
                     "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
                     "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
+                    "criterio_assegnazione_premi": (
+                        parametri.criterio_assegnazione_premi
+                    ),
                 }
             )
         )
@@ -716,6 +723,9 @@ async def elenca_gare_assegnate(
                     "criteri_spareggio": parametri.criteri_spareggio,
                     "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
                     "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
+                    "criterio_assegnazione_premi": (
+                        parametri.criterio_assegnazione_premi
+                    ),
                 }
             )
         )
@@ -754,6 +764,7 @@ async def crea_gara(
         criteri_spareggio=list(dati.criteri_spareggio),
         punti_iniziali_squadra=dati.punti_iniziali_squadra,
         moltiplicatore_jolly=dati.moltiplicatore_jolly,
+        criterio_assegnazione_premi=dati.criterio_assegnazione_premi,
     )
     await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
         gara=gara,
