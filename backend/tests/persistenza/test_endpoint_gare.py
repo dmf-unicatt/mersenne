@@ -625,6 +625,13 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     elenco = await client.get(f"/api/gare/{gara_id}/bonus-manuali")
     assert elenco.status_code == 200
     assert elenco.json()[0]["sequenza"] == bonus.json()["sequenza"]
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni",
+        json={"punti": -50},
+    )
+    assert revisione.status_code == 201
+    assert revisione.json()["punti"] == -50
+    assert revisione.json()["tempo_gara"] == bonus.json()["tempo_gara"]
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"

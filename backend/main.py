@@ -26,6 +26,7 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
+import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
@@ -380,6 +381,26 @@ class BonusManualeRisposta(pydantic.BaseModel):
     creato_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneBonusManualeCreazione(pydantic.BaseModel):
+    """Dati necessari per modificare un bonus manuale."""
+
+    punti: int
+    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
+
+
+class RevisioneBonusManualeRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una revisione di bonus manuale."""
+
+    id: int
+    gara_id: int
+    bonus_id: int
+    inseritore_id: int
+    punti: int
+    tempo_gara: dt.timedelta
+    sequenza: int
+    creata_il: typing.Any
 
 
 class RevisioneJollyCreazione(pydantic.BaseModel):
@@ -1468,6 +1489,81 @@ async def elenca_bonus_manuali(gara_id: int) -> list[BonusManualeRisposta]:
         )
         for evento in bonus
     ]
+
+
+@app.post(
+    "/api/gare/{gara_id}/bonus-manuali/{bonus_id}/revisioni",
+    response_model=RevisioneBonusManualeRisposta,
+    status_code=201,
+)
+async def revisiona_bonus_manuale(
+    gara_id: int,
+    bonus_id: int,
+    dati: RevisioneBonusManualeCreazione,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> RevisioneBonusManualeRisposta:
+    """Modifica un bonus manuale con un nuovo evento amministrativo."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        bonus = await (
+            mersenne_backend.persistenza.bonus_manuale.BonusManuale.get_or_none(
+                id=bonus_id, gara_id=gara_id
+            )
+        )
+        if bonus is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Bonus manuale non trovato"
+            )
+        precedente = await (
+            mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(
+                bonus_id=bonus_id
+            )
+            .order_by("-sequenza")
+            .first()
+        )
+        tempo_gara_millisecondi = (
+            dati.tempo_gara_millisecondi
+            if dati.tempo_gara_millisecondi is not None
+            else (
+                bonus.tempo_gara_millisecondi
+                if precedente is None
+                else precedente.tempo_gara_millisecondi
+            )
+        )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        )
+        revisione = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+            using_db=connessione,
+            gara_id=gara_id,
+            bonus_id=bonus_id,
+            inseritore_id=amministratore.id,
+            punti=dati.punti,
+            tempo_gara_millisecondi=tempo_gara_millisecondi,
+            sequenza=gara.ultima_sequenza_evento,
+        )
+    return RevisioneBonusManualeRisposta(
+        id=revisione.id,
+        gara_id=gara_id,
+        bonus_id=bonus_id,
+        inseritore_id=amministratore.id,
+        punti=revisione.punti,
+        tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
+        sequenza=revisione.sequenza,
+        creata_il=revisione.creata_il,
+    )
 
 
 @app.post("/api/gare/{gara_id}/fine-inserimenti-jolly", status_code=204)
