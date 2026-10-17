@@ -387,6 +387,7 @@ class ContatoriSquadraRisposta(pydantic.BaseModel):
     punti_problema: int
     penalita_punti_per_risposte_errate: int
     sequenza_prima_risposta_corretta: int | None
+    bonus_punti_per_ordine_risposte_corrette: int
 
 
 class ContatoriProblemaRisposta(pydantic.BaseModel):
@@ -409,6 +410,7 @@ class ClassificaSquadraRisposta(pydantic.BaseModel):
     punti_iniziali: int
     punti_problemi: int
     penalita_punti_per_risposte_errate: int
+    bonus_punti_per_ordine_risposte_corrette: int
     punteggio_totale: int
 
 
@@ -1697,6 +1699,9 @@ async def elenca_contatori_problema(
                     "penalita_punti_per_risposte_errate": (
                         contributi_squadra.penalita_punti_per_risposte_errate
                     ),
+                    "bonus_punti_per_ordine_risposte_corrette": (
+                        contributi_squadra.bonus_punti_per_ordine_risposte_corrette
+                    ),
                 }
             )
             for squadra_id, contributi_squadra in contributi_per_squadra.items()
@@ -1727,6 +1732,9 @@ async def elenca_classifica_gara(
             punti_problemi=contributi.punti_problemi,
             penalita_punti_per_risposte_errate=(
                 contributi.penalita_punti_per_risposte_errate
+            ),
+            bonus_punti_per_ordine_risposte_corrette=(
+                contributi.bonus_punti_per_ordine_risposte_corrette
             ),
             punteggio_totale=contributi.punteggio_totale,
         )

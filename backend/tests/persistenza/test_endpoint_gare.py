@@ -696,7 +696,8 @@ async def test_classifica_gara_leggibile_dall_api(
             "punti_iniziali": 10,
             "punti_problemi": 40,
             "penalita_punti_per_risposte_errate": 0,
-            "punteggio_totale": 50,
+            "bonus_punti_per_ordine_risposte_corrette": 20,
+            "punteggio_totale": 70,
         }
     ]
 
@@ -748,6 +749,9 @@ async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
 
     assert classifica.status_code == 200
     assert classifica.json()[0]["punti_problemi"] == 40
+    assert (
+        classifica.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == 20
+    )
     assert classifica.json()[0]["penalita_punti_per_risposte_errate"] == -30
 
 
@@ -786,7 +790,15 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
     assert classifica.status_code == 200
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
     assert set(righe) == {squadra.json()["id"], ospite.json()["id"]}
-    assert righe[ospite.json()["id"]]["punteggio_totale"] == 30
+    assert (
+        righe[squadra.json()["id"]]["bonus_punti_per_ordine_risposte_corrette"]
+        == 20
+    )
+    assert (
+        righe[ospite.json()["id"]]["bonus_punti_per_ordine_risposte_corrette"]
+        == 15
+    )
+    assert righe[ospite.json()["id"]]["punteggio_totale"] == 45
 
     contatori = await client.get(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/contatori"
