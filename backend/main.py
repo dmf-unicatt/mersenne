@@ -101,6 +101,18 @@ async def utente_autenticato(
     return utente
 
 
+async def utente_autenticato_se_presente(
+    credenziali: typing.Annotated[
+        fastapi.security.HTTPAuthorizationCredentials | None,
+        fastapi.Depends(sicurezza_bearer),
+    ],
+) -> mersenne_backend.persistenza.utente.Utente | None:
+    """Restituisce l'utente autenticato, se il token è presente."""
+    if credenziali is None:
+        return None
+    return await utente_autenticato(credenziali)
+
+
 async def amministratore_autenticato(
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
@@ -332,7 +344,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     squadra_id: int
     problema_id: int
     inseritore_id: int
-    risposta_consegnata: int
+    risposta_consegnata: int | None
     corretta: bool
     tempo_gara: dt.timedelta
     sequenza: int
@@ -1880,7 +1892,13 @@ async def revisiona_jolly(
     "/api/gare/{gara_id}/consegne",
     response_model=list[ConsegnaRisposta],
 )
-async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
+async def elenca_consegne(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[ConsegnaRisposta]:
     """Restituisce le consegne nell'ordine autorevole della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
@@ -1977,6 +1995,7 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         )
     }
     risultato: list[ConsegnaRisposta] = []
+    mostra_risposta = utente is not None
     for consegna in consegne:
         evento = eventi_effettivi.get(consegna.id)
         if evento is None:
@@ -1984,7 +2003,9 @@ async def elenca_consegne(gara_id: int) -> list[ConsegnaRisposta]:
         risultato.append(
             ConsegnaRisposta.model_validate(consegna).model_copy(
                 update={
-                    "risposta_consegnata": evento.risposta_consegnata,
+                    "risposta_consegnata": (
+                        evento.risposta_consegnata if mostra_risposta else None
+                    ),
                     "corretta": evento.corretta,
                     "tempo_gara": evento.tempo_gara,
                 }
@@ -2040,7 +2061,7 @@ async def elenca_contatori_problema(
         ],
     )
 
-    consegne = await elenca_consegne(gara_id)
+    consegne = await elenca_consegne(gara_id, None)
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
         gara_id=gara_id,
         id__in={consegna.squadra_id for consegna in consegne},
@@ -2272,6 +2293,49 @@ async def revisiona_consegna(
             tempo_gara_millisecondi=dati.tempo_gara_millisecondi,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
+
+
+@app.get(
+    "/api/gare/{gara_id}/consegne/{consegna_id}/revisioni",
+    response_model=list[RevisioneConsegnaRisposta],
+)
+async def elenca_revisioni_consegna(
+    gara_id: int,
+    consegna_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[RevisioneConsegnaRisposta]:
+    """Elenca le revisioni della consegna nell'ordine della cronologia."""
+    consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
+        id=consegna_id,
+        gara_id=gara_id,
+    )
+    if consegna is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Consegna non trovata",
+        )
+    revisioni = await (
+        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.filter(
+            gara_id=gara_id,
+            consegna_id=consegna_id,
+        )
+        .order_by("sequenza")
+        .all()
+    )
+    mostra_risposta = utente is not None
+    return [
+        RevisioneConsegnaRisposta.model_validate(revisione).model_copy(
+            update={
+                "risposta_consegnata": (
+                    revisione.risposta_consegnata if mostra_risposta else None
+                )
+            }
+        )
+        for revisione in revisioni
+    ]
 
 
 @app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)

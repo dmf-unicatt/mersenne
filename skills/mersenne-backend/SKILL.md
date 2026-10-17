@@ -120,6 +120,10 @@ esterne non necessarie.
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento
   originario deve comunque restare leggibile per il replay storico.
+- Nelle letture pubbliche delle consegne l'esito `corretta` può essere esposto,
+  ma `risposta_consegnata` è un dato sensibile e deve essere restituito solo
+  agli utenti autenticati con ruolo inseritore o amministratore. La stessa
+  protezione vale per le cronologie delle revisioni.
 - La proiezione delle revisioni deve vivere in una funzione pura di dominio,
   separata dall'endpoint e dal gestore async del database, così da poterla
   riusare nel calcolo della classifica e testare senza connessioni.

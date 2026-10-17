@@ -2126,6 +2126,11 @@ async def test_inseritore_registra_una_revisione_separata(
     assert revisione.json()["sequenza"] == 2
     assert revisione.json()["corretta"] is True
     assert consegna.json()["corretta"] is False
+    cronologia = await client.get(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni"
+    )
+    assert cronologia.status_code == 200
+    assert cronologia.json()[0]["id"] == revisione.json()["id"]
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
@@ -2163,12 +2168,35 @@ async def test_inseritore_registra_una_revisione_separata(
     lettura = await client.get(f"/api/gare/{gara_id}/consegne")
     assert lettura.json()[0]["risposta_consegnata"] == 42
     assert lettura.json()[0]["corretta"] is True
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        lettura_pubblica = await client_pubblico.get(
+            f"/api/gare/{gara_id}/consegne"
+        )
+        cronologia_pubblica = await client_pubblico.get(
+            f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni"
+        )
+    assert lettura_pubblica.status_code == 200
+    assert lettura_pubblica.json()[0]["risposta_consegnata"] is None
+    assert lettura_pubblica.json()[0]["corretta"] is True
+    assert cronologia_pubblica.status_code == 200
+    assert cronologia_pubblica.json()[0]["risposta_consegnata"] is None
 
     eliminazione_amministratore = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
         json={"tipo": "eliminazione"},
     )
     assert eliminazione_amministratore.status_code == 201
+    cronologia_finale = await client.get(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni"
+    )
+    assert [elemento["tipo"] for elemento in cronologia_finale.json()] == [
+        "modifica",
+        "eliminazione",
+    ]
     assert (await client.get(f"/api/gare/{gara_id}/consegne")).json() == []
 
 
