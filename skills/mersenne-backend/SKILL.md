@@ -306,9 +306,13 @@ dall'inseritore, ma il suo moltiplicatore non deve ancora comparire in
 classifica. Dopo la chiusura gli inseritori non possono più modificare i jolly,
 mentre l'amministratore può ancora correggerli e il moltiplicatore è visibile.
 La chiusura definitiva della gara è registrata nel campo `terminata_il` dal
-comando amministrativo `POST /api/gare/{id}/termina`. Blocca nuove consegne e
-nuovi jolly, oltre alle loro modifiche, per gli inseritori, senza bloccare le
-correzioni dell'amministratore.
+comando amministrativo `POST /api/gare/{id}/termina`. Blocca nuovi inserimenti
+e modifiche degli eventi per gli inseritori, senza bloccare le correzioni
+dell'amministratore.
+
+Durante una sospensione non si può creare alcun nuovo evento — consegna,
+jolly o bonus manuale — nemmeno come amministratore; le revisioni
+amministrative degli eventi già registrati restano invece possibili.
 
 Il bonus manuale è un evento riservato all'amministratore: un inseritore non
 può inserirlo, modificarlo o eliminarlo. Deve conservare gara, squadra,

@@ -1352,6 +1352,10 @@ async def crea_jolly(
                 status_code=409,
                 detail="La gara è terminata per gli inseritori",
             )
+        if gara.sospensioni and gara.sospensioni[-1][1] is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
+            )
         chiusura = mersenne_backend.persistenza.jolly.FineInserimentoJolly
         if (
             utente.ruolo
@@ -1431,6 +1435,10 @@ async def crea_bonus_manuale(
         if gara is None:
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
+            )
+        if gara.sospensioni and gara.sospensioni[-1][1] is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
             )
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = gara.tempo_di_gara(creato_il)
@@ -1809,6 +1817,10 @@ async def revisiona_jolly(
                 status_code=409,
                 detail="La gara è terminata per gli inseritori",
             )
+        if gara.sospensioni and gara.sospensioni[-1][1] is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
+            )
         if typing.cast("int", jolly.__dict__["inseritore_id"]) != utente.id:
             raise fastapi.HTTPException(
                 status_code=403,
@@ -2181,6 +2193,15 @@ async def revisiona_consegna(
             status_code=409,
             detail="La gara è terminata per gli inseritori",
         )
+    if (
+        inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+        if gara.sospensioni and gara.sospensioni[-1][1] is None:
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
+            )
     if (
         dati.tipo
         is (

@@ -660,6 +660,12 @@ async def test_consegna_rifiutata_durante_la_sospensione(
 
     assert risposta.status_code == 409
     assert risposta.json()["detail"] == "La gara è attualmente sospesa"
+    bonus = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/bonus-manuali",
+        json={"punti": -10},
+    )
+    assert bonus.status_code == 409
+    assert bonus.json()["detail"] == "La gara è attualmente sospesa"
     assert (
         await client.post(f"/api/gare/{gara_id}/riprendi")
     ).status_code == 204
@@ -696,6 +702,9 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     elenco = await client.get(f"/api/gare/{gara_id}/bonus-manuali")
     assert elenco.status_code == 200
     assert elenco.json()[0]["sequenza"] == bonus.json()["sequenza"]
+    assert (
+        await client.post(f"/api/gare/{gara_id}/termina")
+    ).status_code == 204
     revisione = await client.post(
         f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni",
         json={"punti": -50},
