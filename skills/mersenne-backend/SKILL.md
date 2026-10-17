@@ -103,6 +103,12 @@ esterne non necessarie.
   alle regole temporali, mentre la sequenza risolve le parità e rende
   riproducibile il replay. La classifica deve essere una funzione pura degli
   eventi ordinati e di una configurazione immutabile della gara.
+- La crescita temporale della deriva è un evento automatico virtuale: non si
+  devono persistere eventi periodici né avviare un cronometro per crearli. Il
+  backend deve calcolare il punteggio usando il proprio orologio e la
+  cronologia temporale persistita. Eventuali aggiornamenti live del frontend
+  devono sincronizzarsi con l'orologio del backend tramite timestamp o
+  notifiche server, senza rendere l'orologio del frontend autorevole.
 - Prima di introdurre snapshot o cache, preferire il ricalcolo dalla
   cronologia completa dopo una lettura coerente. Gli eventi che modificano una
   classifica già registrata devono restare immutabili: ogni modifica deve
