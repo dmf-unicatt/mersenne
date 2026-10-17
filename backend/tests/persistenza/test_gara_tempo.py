@@ -17,6 +17,7 @@ import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
+import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.squadra
@@ -186,3 +187,47 @@ async def test_bonus_manuale_persistito_con_sequenza_gara(
     assert bonus.punti == -98
     assert bonus.sequenza == 1
     assert bonus.tempo_gara_millisecondi == 123456
+
+
+@pytest.mark.anyio
+async def test_revisione_bonus_manuale_persistita_separatamente(
+    database: None,
+) -> None:
+    """Una modifica del bonus conserva un evento storico separato."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="amministratore",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+    bonus = (
+        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
+            gara=gara,
+            squadra=squadra,
+            inseritore=utente,
+            punti=-98,
+            sequenza=1,
+            tempo_gara_millisecondi=123456,
+        )
+    )
+
+    revisione = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+        gara=gara,
+        bonus=bonus,
+        inseritore=utente,
+        punti=-50,
+        tempo_gara_millisecondi=234567,
+        sequenza=2,
+    )
+
+    await revisione.fetch_related("bonus")
+    assert revisione.bonus.id == bonus.id
+    assert revisione.punti == -50
+    assert revisione.tempo_gara_millisecondi == 234567
+    assert revisione.sequenza == 2
