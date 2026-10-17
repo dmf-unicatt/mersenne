@@ -99,6 +99,27 @@ def test_configurazione_predefinita_della_disfida() -> None:
     assert configurazione.incremento_punti_problema_per_minuto == 1
     assert configurazione.deriva == 2
     assert configurazione.deriva_errate == 0
+    assert configurazione.criteri_spareggio == (
+        "punteggio_jolly",
+        "punteggi_problemi",
+        "numero_squadra",
+    )
+
+
+def test_configurazione_rifiuta_criterio_di_spareggio_non_supportato() -> None:
+    """Un criterio sconosciuto non può entrare nella configurazione."""
+    with pytest.raises(ValueError, match="Criterio di spareggio"):
+        mersenne_backend.dominio.gara.ConfigurazioneGara(
+            criteri_spareggio=("sorteggio",)
+        )
+
+
+def test_configurazione_rifiuta_criteri_di_spareggio_ripetuti() -> None:
+    """Ogni criterio di spareggio può comparire una sola volta."""
+    with pytest.raises(ValueError, match="non possono ripetersi"):
+        mersenne_backend.dominio.gara.ConfigurazioneGara(
+            criteri_spareggio=("numero_squadra", "numero_squadra")
+        )
 
 
 def test_configurazione_puo_cambiare() -> None:

@@ -92,6 +92,11 @@ class ConfigurazioneGara:
         20,
         10,
     )
+    criteri_spareggio: tuple[str, ...] = (
+        "punteggio_jolly",
+        "punteggi_problemi",
+        "numero_squadra",
+    )
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int = 2
 
@@ -132,3 +137,18 @@ class ConfigurazioneGara:
             valore < 0 for valore in self.bonus_punti_per_soluzione_completa
         ):
             raise ValueError("I bonus non possono essere negativi")
+        criteri_spareggio_supportati = frozenset(
+            {
+                "punteggio_jolly",
+                "punteggi_risposte_corrette",
+                "punteggi_problemi",
+                "numero_squadra",
+            }
+        )
+        if any(
+            criterio not in criteri_spareggio_supportati
+            for criterio in self.criteri_spareggio
+        ):
+            raise ValueError("Criterio di spareggio non supportato")
+        if len(set(self.criteri_spareggio)) != len(self.criteri_spareggio):
+            raise ValueError("I criteri di spareggio non possono ripetersi")
