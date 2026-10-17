@@ -45,6 +45,15 @@ class EventoFineInserimentoJolly:
 
 
 @dataclasses.dataclass(frozen=True)
+class EventoBonusManuale:
+    """Assegnazione o rimozione di punti manuali a una squadra."""
+
+    squadra_id: int
+    punti: int
+    sequenza: int
+
+
+@dataclasses.dataclass(frozen=True)
 class ContatoriProblema:
     """Contatori derivati dalle risposte non ospiti di un problema."""
 

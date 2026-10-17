@@ -513,3 +513,16 @@ def test_calcola_punteggi_delle_risposte_corrette() -> None:
     )
 
     assert punteggi == {1: (60,), 2: (55,)}
+
+
+def test_evento_bonus_manuale_conserva_squadra_punti_e_sequenza() -> None:
+    """Il bonus manuale è un evento distinto della cronologia."""
+    evento = mersenne_backend.dominio.punteggio.EventoBonusManuale(
+        squadra_id=4,
+        punti=-98,
+        sequenza=12,
+    )
+
+    assert evento.squadra_id == 4
+    assert evento.punti == -98
+    assert evento.sequenza == 12
