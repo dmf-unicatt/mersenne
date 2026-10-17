@@ -71,6 +71,7 @@ class ContributiSquadraProblema:
     contatori: ContatoriProblema
     punti_problema: int
     penalita_punti_per_risposte_errate: int
+    bonus_punti_per_ordine_risposte_corrette: int
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,6 +81,7 @@ class ContributiSquadraGara:
     punti_iniziali: int
     punti_problemi: int
     penalita_punti_per_risposte_errate: int
+    bonus_punti_per_ordine_risposte_corrette: int
 
     @property
     def punteggio_totale(self) -> int:
@@ -87,6 +89,7 @@ class ContributiSquadraGara:
         return (
             self.punti_iniziali
             + self.punti_problemi
+            + self.bonus_punti_per_ordine_risposte_corrette
             + self.penalita_punti_per_risposte_errate
         )
 
@@ -152,6 +155,10 @@ def calcola_contributi_gara(
     return ContributiSquadraGara(
         punti_iniziali=punti_iniziali,
         punti_problemi=sum(problema.punti_problema for problema in problemi),
+        bonus_punti_per_ordine_risposte_corrette=sum(
+            problema.bonus_punti_per_ordine_risposte_corrette
+            for problema in problemi
+        ),
         penalita_punti_per_risposte_errate=sum(
             problema.penalita_punti_per_risposte_errate for problema in problemi
         ),
@@ -324,6 +331,9 @@ def calcola_contributi_squadra_problema(
     evento_jolly: EventoJollyProblema | None = None,
 ) -> ContributiSquadraProblema:
     """Valuta i contributi tenendo conto del momento di scelta del jolly."""
+    # La cronologia è un Iterable, quindi la materializziamo per poterla
+    # attraversare più volte senza perdere gli eventi di un generatore.
+    eventi = list(eventi)
     eventi_squadra = [
         evento for evento in eventi if evento.squadra_id == squadra_id
     ]
@@ -360,12 +370,16 @@ def calcola_contributi_squadra_problema(
                 configurazione.penalita_punti_squadra_per_risposta_errata
                 * moltiplicatore_penalita
             )
+    bonus = calcola_bonus_per_risposta_corretta(
+        configurazione, eventi, squadra_id
+    )
     return ContributiSquadraProblema(
         contatori=contatori,
         punti_problema=calcola_punti_problema_squadra(
             valore_problema, contatori
         )
         * moltiplicatore_punti,
+        bonus_punti_per_ordine_risposte_corrette=bonus,
         penalita_punti_per_risposte_errate=penalita,
     )
 

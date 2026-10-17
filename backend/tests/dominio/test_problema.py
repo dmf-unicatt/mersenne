@@ -604,11 +604,13 @@ def test_contributi_squadra_gara_mantengono_separati_i_componenti() -> None:
                 contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                 punti_problema=20,
                 penalita_punti_per_risposte_errate=-10,
+                bonus_punti_per_ordine_risposte_corrette=0,
             ),
             mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
                 contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                 punti_problema=24,
                 penalita_punti_per_risposte_errate=-20,
+                bonus_punti_per_ordine_risposte_corrette=0,
             ),
         ],
     )
@@ -618,6 +620,7 @@ def test_contributi_squadra_gara_mantengono_separati_i_componenti() -> None:
             punti_iniziali=50,
             punti_problemi=44,
             penalita_punti_per_risposte_errate=-30,
+            bonus_punti_per_ordine_risposte_corrette=0,
         )
     )
 

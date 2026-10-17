@@ -96,6 +96,29 @@ def test_bonus_per_risposta_corretta_non_si_assegna_due_volte() -> None:
     )
 
 
+def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
+    """Il bonus ordinato resta separato dagli altri contributi."""
+    evento = mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        squadra_id=1,
+        corretta=True,
+        ospite=False,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=1,
+    )
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
+            mersenne_backend.dominio.gara.ConfigurazioneGara(),
+            [evento],
+            1,
+            20,
+        )
+    )
+
+    assert contributi.punti_problema == 20
+    assert contributi.bonus_punti_per_ordine_risposte_corrette == 20
+    assert contributi.penalita_punti_per_risposte_errate == 0
+
+
 def test_contributi_gara_mantengono_separati_i_componenti() -> None:
     """L'aggregazione non somma componenti con significati diversi."""
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_gara(
@@ -107,6 +130,7 @@ def test_contributi_gara_mantengono_separati_i_componenti() -> None:
                 ),
                 punti_problema=35,
                 penalita_punti_per_risposte_errate=-10,
+                bonus_punti_per_ordine_risposte_corrette=0,
             )
         ],
     )
@@ -132,11 +156,13 @@ def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
                     ),
                     punti_problema=35,
                     penalita_punti_per_risposte_errate=-10,
+                    bonus_punti_per_ordine_risposte_corrette=0,
                 ),
                 2: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
                     contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                     punti_problema=0,
                     penalita_punti_per_risposte_errate=-20,
+                    bonus_punti_per_ordine_risposte_corrette=0,
                 ),
             },
             {
@@ -146,6 +172,7 @@ def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
                     ),
                     punti_problema=40,
                     penalita_punti_per_risposte_errate=0,
+                    bonus_punti_per_ordine_risposte_corrette=0,
                 ),
             },
         ],
@@ -167,16 +194,19 @@ def test_classifica_ordina_per_punteggio_e_poi_per_squadra() -> None:
             punti_iniziali=20,
             punti_problemi=30,
             penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
         ),
         1: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
             punti_iniziali=20,
             punti_problemi=40,
             penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
         ),
         2: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
             punti_iniziali=20,
             punti_problemi=30,
             penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
         ),
     }
 
@@ -201,6 +231,7 @@ def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
                         contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                         punti_problema=0,
                         penalita_punti_per_risposte_errate=0,
+                        bonus_punti_per_ordine_risposte_corrette=0,
                     )
                 }
             ],
@@ -221,11 +252,13 @@ def test_classifica_aggrega_e_ordina_i_contributi() -> None:
                     contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                     punti_problema=10,
                     penalita_punti_per_risposte_errate=0,
+                    bonus_punti_per_ordine_risposte_corrette=0,
                 ),
                 2: contributo(
                     contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                     punti_problema=30,
                     penalita_punti_per_risposte_errate=-5,
+                    bonus_punti_per_ordine_risposte_corrette=0,
                 ),
             }
         ],
