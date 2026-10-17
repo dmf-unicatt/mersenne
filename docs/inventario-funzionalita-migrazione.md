@@ -472,6 +472,12 @@ invalidazione. Non sarà sufficiente memorizzare soltanto la classifica finale:
 una revisione di un evento o dei parametri deve poter invalidare gli stati
 successivi senza perdere la cronologia immutabile.
 
+Dopo il completamento della migrazione si lavorerà inoltre su export
+incrementali in formato JSON e journal. Il JSON avrà un nuovo formato per
+mersenne e un formato compatibile con le implementazioni storiche. Nella
+stessa fase futura si potrà duplicare ogni endpoint per operare su una gara
+clone, mantenendo separati i dati e la cronologia della gara originale.
+
 La prima implementazione del punteggio dovrà essere una funzione pura di
 dominio, con test delle transizioni una alla volta. In seguito potrà essere
 usata sia per il replay completo sia per l'aggiornamento incrementale, purché

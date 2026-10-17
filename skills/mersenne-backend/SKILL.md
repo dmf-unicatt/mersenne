@@ -109,6 +109,11 @@ esterne non necessarie.
   eliminazione autorizzata dagli inseritori deve diventare un nuovo evento di
   revisione, con riferimento all'evento originario, autore, istante e
   sequenza propri. La cancellazione deve essere logica, mai fisica.
+- Solo dopo aver completato la migrazione si lavorerà su export incrementali
+  della gara in formato JSON e journal: JSON avrà sia un nuovo formato per
+  mersenne sia un formato compatibile con le implementazioni storiche. Nella
+  stessa fase futura si potrà duplicare ciascun endpoint per operare su una
+  gara clone, mantenendo separati gara originale, cronologia ed eventi clonati.
 - Usare sempre i termini inseritore/inseritori, evitando il termine giuria.
   Un inseritore può registrare una modifica solo a una consegna inserita da
   lui stesso e relativa a una squadra a lui assegnata, mentre solo un
