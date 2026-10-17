@@ -377,6 +377,45 @@ def test_classifica_con_spareggi_usa_i_punteggi_delle_risposte() -> None:
     assert [squadra_id for squadra_id, _ in classifica] == [1, 2]
 
 
+def test_classifica_con_spareggi_usa_numero_squadra_revisionato() -> None:
+    """A parità usa il numero corrente, non l'identificativo persistente."""
+    contributi = {
+        squadra_id: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=100,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        )
+        for squadra_id in (1, 2)
+    }
+    dati = {
+        1: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=0,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=2,
+        ),
+        2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=0,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=1,
+        ),
+    }
+
+    classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            contributi,
+            dati,
+            ("numero_squadra",),
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [2, 1]
+
+
 def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
     """I contributi non possono introdurre squadre non inizializzate."""
     with pytest.raises(ValueError, match="non ha punti iniziali"):
