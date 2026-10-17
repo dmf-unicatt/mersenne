@@ -323,6 +323,54 @@ def calcola_bonus_per_risposta_corretta(
     return bonus_squadre_ospiti.get(squadra_id, 0)
 
 
+def calcola_bonus_per_soluzione_completa(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    eventi_per_problema: typing.Mapping[
+        int, typing.Iterable[EventoRispostaProblema]
+    ],
+    squadra_id: int,
+) -> int:
+    """Calcola il superbonus per una squadra che ha risolto ogni problema."""
+    eventi_materializzati = {
+        problema_id: list(eventi)
+        for problema_id, eventi in eventi_per_problema.items()
+    }
+    if not eventi_materializzati:
+        return 0
+    squadre = {
+        evento.squadra_id
+        for eventi in eventi_materializzati.values()
+        for evento in eventi
+    }
+    tempi_completamento: dict[int, tuple[dt.timedelta, int]] = {}
+    for id_squadra in squadre:
+        tempi_problemi = []
+        for eventi in eventi_materializzati.values():
+            risposte_corrette = [
+                evento.tempo_gara
+                for evento in eventi
+                if evento.squadra_id == id_squadra and evento.corretta
+            ]
+            if not risposte_corrette:
+                break
+            tempi_problemi.append(min(risposte_corrette))
+        if len(tempi_problemi) == len(eventi_materializzati):
+            tempi_completamento[id_squadra] = (
+                max(tempi_problemi),
+                id_squadra,
+            )
+    ordine = sorted(
+        tempi_completamento,
+        key=lambda id_squadra: tempi_completamento[id_squadra],
+    )
+    if squadra_id not in ordine:
+        return 0
+    posizione = ordine.index(squadra_id)
+    if posizione >= len(configurazione.bonus_punti_per_soluzione_completa):
+        return 0
+    return configurazione.bonus_punti_per_soluzione_completa[posizione]
+
+
 def calcola_contributi_squadra_problema(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     eventi: typing.Iterable[EventoRispostaProblema],

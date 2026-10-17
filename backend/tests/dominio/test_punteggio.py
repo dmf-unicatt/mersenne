@@ -119,6 +119,35 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
     assert contributi.penalita_punti_per_risposte_errate == 0
 
 
+def test_bonus_per_soluzione_completa_richiede_tutti_i_problemi() -> None:
+    """Il superbonus non compare finché manca una soluzione corretta."""
+    evento = mersenne_backend.dominio.punteggio.EventoRispostaProblema
+    eventi = {
+        1: [
+            evento(1, True, False, dt.timedelta(seconds=1), 1),
+            evento(2, True, False, dt.timedelta(seconds=2), 2),
+        ],
+        2: [
+            evento(1, True, False, dt.timedelta(seconds=3), 3),
+            evento(2, True, False, dt.timedelta(seconds=4), 4),
+        ],
+    }
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            configurazione, eventi, 1
+        )
+        == 50
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            configurazione, {1: eventi[1], 2: []}, 1
+        )
+        == 0
+    )
+
+
 def test_contributi_gara_mantengono_separati_i_componenti() -> None:
     """L'aggregazione non somma componenti con significati diversi."""
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_gara(

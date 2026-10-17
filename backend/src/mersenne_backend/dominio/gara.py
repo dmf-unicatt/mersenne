@@ -84,6 +84,13 @@ class ConfigurazioneGara:
         5,
         3,
     )
+    bonus_punti_per_soluzione_completa: tuple[int, ...] = (
+        50,
+        40,
+        30,
+        20,
+        10,
+    )
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int = 2
 
@@ -118,5 +125,9 @@ class ConfigurazioneGara:
         if any(
             valore < 0
             for valore in self.bonus_punti_per_ordine_risposte_corrette
+        ):
+            raise ValueError("I bonus non possono essere negativi")
+        if any(
+            valore < 0 for valore in self.bonus_punti_per_soluzione_completa
         ):
             raise ValueError("I bonus non possono essere negativi")

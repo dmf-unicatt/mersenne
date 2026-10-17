@@ -280,6 +280,9 @@ sequenza. Le squadre ospiti ricevono il bonus senza consumare una posizione
 delle squadre ufficiali. Il parametro è persistito nella gara e nelle
 revisioni dei parametri, non duplicato in costanti del calcolo della
 classifica.
+Il superbonus usa invece `bonus_punti_per_soluzione_completa`: una squadra
+deve avere una risposta corretta per ogni problema e l'ordine è determinato
+dal tempo di completamento dell'ultimo problema.
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 
