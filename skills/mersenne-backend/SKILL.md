@@ -114,6 +114,16 @@ esterne non necessarie.
   mersenne sia un formato compatibile con le implementazioni storiche. Nella
   stessa fase futura si potrà duplicare ciascun endpoint per operare su una
   gara clone, mantenendo separati gara originale, cronologia ed eventi clonati.
+- Prima di iniziare cache, export incrementali o altre attività successive alla
+  migrazione, verificare e implementare l'oscuramento della classifica: il
+  pubblico non deve ricevere nuovi aggiornamenti, mentre inseritori e
+  amministratore devono continuare a vedere la classifica aggiornata. La
+  regola va confrontata con i regolamenti e con il comportamento di turing-dmf
+  prima di scegliere la forma definitiva dell'endpoint. L'opzione di gara
+  `durata_oscuramento` esprime la durata della finestra finale: per esempio,
+  5 minuti significa oscurare al pubblico gli aggiornamenti della classifica
+  negli ultimi 5 minuti della gara, senza oscurarli a inseritori e
+  amministratore.
 - Usare sempre i termini inseritore/inseritori, evitando il termine giuria.
   Un inseritore può registrare una modifica solo a una consegna inserita da
   lui stesso e relativa a una squadra a lui assegnata, mentre solo un
