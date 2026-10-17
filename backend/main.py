@@ -1368,11 +1368,12 @@ async def revisiona_parametri_squadra(
                 num=numero_originale,
                 sequenza=sequenza_altra,
             )
-        sequenza = await (
-            mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
+        if altra_squadra is not None:
+            sequenza = await (
+                mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                    gara_id, connessione
+                )
             )
-        )
         await (
             mersenne_backend.persistenza.revisione_squadra.RevisioneParametriSquadra.create
         )(
