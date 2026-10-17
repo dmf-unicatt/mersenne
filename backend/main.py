@@ -1271,9 +1271,6 @@ async def crea_consegna(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
-        configurazione = await (
-            mersenne_backend.persistenza.revisione_gara.parametri_effettivi
-        )(gara)
         gara.ultima_sequenza_evento += 1
         await gara.save(
             using_db=connessione,
@@ -1290,11 +1287,6 @@ async def crea_consegna(
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="La gara non è ancora iniziata",
-            )
-        if tempo_gara.total_seconds() > configurazione.durata_secondi:
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail="La durata della gara è terminata",
             )
         consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
             using_db=connessione,
@@ -1395,6 +1387,25 @@ async def crea_jolly(
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="La squadra ha già un jolly",
+            )
+        consegne_effettive = await mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(  # noqa: E501
+            gara_id
+        )
+        if any(
+            consegna.squadra_id == squadra_id
+            and consegna.problema_id == dati.problema_id
+            and consegna.corretta
+            for consegna in consegne_effettive
+        ) and (
+            utente.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        ):
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail=(
+                    "Il jolly deve essere scelto prima della prima "
+                    "risposta corretta"
+                ),
             )
         gara.ultima_sequenza_evento += 1
         await gara.save(
@@ -1853,6 +1864,27 @@ async def revisiona_jolly(
     if problema is None:
         raise fastapi.HTTPException(
             status_code=404, detail="Problema non trovato"
+        )
+    consegne_effettive = await (
+        mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(
+            gara_id
+        )
+    )
+    if any(
+        consegna.squadra_id == typing.cast("int", jolly.__dict__["squadra_id"])
+        and consegna.problema_id == dati.problema_id
+        and consegna.corretta
+        for consegna in consegne_effettive
+    ) and (
+        utente.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail=(
+                "Il jolly deve essere scelto prima della prima "
+                "risposta corretta"
+            ),
         )
     amministratore = (
         utente.ruolo
@@ -2407,15 +2439,6 @@ async def revisiona_consegna(
             raise fastapi.HTTPException(
                 status_code=422,
                 detail="Una modifica deve contenere una risposta",
-            )
-        gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-        if (
-            dati.tempo_gara_millisecondi is not None
-            and dati.tempo_gara_millisecondi > gara.durata_secondi * 1000
-        ):
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail="Il tempo della consegna supera la durata della gara",
             )
         problema = await consegna.problema
         corretta = dati.risposta_consegnata == problema.risposta_corretta

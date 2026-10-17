@@ -327,12 +327,17 @@ modificare i jolly, mentre l'amministratore può ancora inserire un jolly per
 una squadra senza jolly e correggere quelli esistenti; il moltiplicatore è
 visibile. La cronologia delle revisioni è leggibile pubblicamente, ma non deve
 esporre l'identificativo dell'inseritore agli utenti non autenticati.
+Il vincolo che il jolly preceda la prima risposta corretta vale per gli
+inseritori; l'amministratore può registrare o correggere il jolly anche dopo
+quella risposta, quando serve per una correzione amministrativa.
 La chiusura definitiva della gara è registrata nel campo `terminata_il` dal
 comando amministrativo `POST /api/gare/{id}/termina`. Dopo la chiusura gli
 inseritori non possono creare, modificare o eliminare eventi; l'amministratore
 può invece continuare ad aggiungere, revisionare o eliminare eventi esistenti.
-La stessa libertà amministrativa vale durante una sospensione. In ogni caso,
-il controllo del tempo di gara impedisce a chiunque di creare un evento prima
+La durata nominale serve al cronometro, ma non blocca gli inserimenti: fino a
+`terminata_il` anche gli inseritori possono terminare le registrazioni. La
+stessa libertà amministrativa vale durante una sospensione. In ogni caso, il
+controllo del tempo di gara impedisce a chiunque di creare un evento prima
 dell'inizio della gara.
 
 Durante una sospensione gli inseritori non possono creare nuovi eventi —

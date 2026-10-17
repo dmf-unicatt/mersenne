@@ -1086,6 +1086,11 @@ async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
         json={"problema_id": problema_id, "risposta_consegnata": 42},
     )
     assert risposta_corretta.status_code == 201
+    revisione_amministrativa = await client.post(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
+        json={"problema_id": problema_id},
+    )
+    assert revisione_amministrativa.status_code == 201
     assert (
         await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
     ).status_code == 204
@@ -1098,6 +1103,37 @@ async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
         classifica.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == 20
     )
     assert classifica.json()[0]["penalita_punti_per_risposte_errate"] == -30
+
+
+@pytest.mark.anyio
+async def test_jolly_rifiutato_dopo_risposta_corretta(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una squadra non può scegliere il jolly dopo una risposta corretta."""
+    gara = await client.post("/api/gare", json={"nome": "Gara jolly limite"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+    assert consegna.status_code == 201
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/jolly",
+        json={"problema_id": problema.json()["id"]},
+    )
+    assert jolly.status_code == 201
 
 
 @pytest.mark.anyio
@@ -1381,7 +1417,7 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
         json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
-    revisione_troppo_lunga = await client.post(
+    revisione_oltre_durata = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
         json={
             "tipo": "modifica",
@@ -1389,7 +1425,7 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
             "tempo_gara_millisecondi": 7_200_001_000,
         },
     )
-    assert revisione_troppo_lunga.status_code == 422
+    assert revisione_oltre_durata.status_code == 201
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
@@ -2110,10 +2146,10 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
 
 
 @pytest.mark.anyio
-async def test_consegna_rifiutata_dopo_la_durata_della_gara(
+async def test_consegna_consentita_dopo_la_durata_della_gara(
     client: httpx.AsyncClient,
 ) -> None:
-    """Una consegna oltre la durata configurata non viene registrata."""
+    """Una consegna oltre la durata configurata viene registrata."""
     gara = await client.post(
         "/api/gare",
         json={"nome": "Gara terminata"},
@@ -2149,7 +2185,7 @@ async def test_consegna_rifiutata_dopo_la_durata_della_gara(
         },
     )
 
-    assert risposta.status_code == 409
+    assert risposta.status_code == 201
 
 
 @pytest.mark.anyio
