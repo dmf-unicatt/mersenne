@@ -738,6 +738,11 @@ async def test_classifica_gara_leggibile_dall_api(
         },
     )
     assert consegna.status_code == 201
+    bonus = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+        json={"punti": -7},
+    )
+    assert bonus.status_code == 201
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica")
 
@@ -751,7 +756,8 @@ async def test_classifica_gara_leggibile_dall_api(
             "penalita_punti_per_risposte_errate": 0,
             "bonus_punti_per_ordine_risposte_corrette": 20,
             "bonus_punti_per_soluzione_completa": 50,
-            "punteggio_totale": 120,
+            "bonus_manuali": -7,
+            "punteggio_totale": 113,
         }
     ]
 
