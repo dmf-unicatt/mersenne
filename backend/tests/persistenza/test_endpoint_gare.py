@@ -1408,6 +1408,31 @@ async def test_revisione_parametri_gara_modifica_bonus_ordinati(
         4,
     ]
 
+
+@pytest.mark.anyio
+async def test_revisione_parametri_gara_modifica_superbonus(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il superbonus è persistito e modificabile tramite revisione."""
+    gara = await client.post("/api/gare", json={"nome": "Gara superbonus"})
+    gara_id = gara.json()["id"]
+    assert gara.json()["bonus_punti_per_soluzione_completa"] == [
+        50,
+        40,
+        30,
+        20,
+        10,
+    ]
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"bonus_punti_per_soluzione_completa": [60, 45]},
+    )
+
+    assert revisione.status_code == 201
+    gare = await client.get("/api/gare")
+    assert gare.json()[0]["bonus_punti_per_soluzione_completa"] == [60, 45]
+
     revisione_altra_gara = await client.post(
         "/api/gare",
         json={"nome": "Altra gara"},

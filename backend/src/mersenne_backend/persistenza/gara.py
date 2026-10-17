@@ -35,6 +35,9 @@ class Gara(tortoise.models.Model):
     bonus_punti_per_ordine_risposte_corrette = tortoise.fields.JSONField(
         default=lambda: [20, 15, 10, 5, 3]
     )
+    bonus_punti_per_soluzione_completa = tortoise.fields.JSONField(
+        default=lambda: [50, 40, 30, 20, 10]
+    )
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(default=2)
     iniziata_il = tortoise.fields.DatetimeField(null=True)
