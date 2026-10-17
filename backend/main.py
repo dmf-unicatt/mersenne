@@ -146,6 +146,11 @@ class GaraCreazione(pydantic.BaseModel):
         20,
         10,
     )
+    criteri_spareggio: tuple[str, ...] = (
+        "punteggio_jolly",
+        "punteggi_problemi",
+        "numero_squadra",
+    )
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int = pydantic.Field(default=2, ge=1)
 
@@ -173,6 +178,7 @@ class GaraRisposta(pydantic.BaseModel):
     penalita_punti_squadra_per_risposta_errata: int
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...]
     bonus_punti_per_soluzione_completa: tuple[int, ...]
+    criteri_spareggio: tuple[str, ...]
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int
     iniziata_il: dt.datetime | None
@@ -200,6 +206,7 @@ class RevisioneParametriGaraCreazione(pydantic.BaseModel):
     )
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
     bonus_punti_per_soluzione_completa: tuple[int, ...] | None = None
+    criteri_spareggio: tuple[str, ...] | None = None
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int | None = pydantic.Field(default=None, ge=1)
     sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
@@ -229,6 +236,7 @@ class RevisioneParametriGaraRisposta(pydantic.BaseModel):
     penalita_punti_squadra_per_risposta_errata: int | None
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None
     bonus_punti_per_soluzione_completa: tuple[int, ...] | None
+    criteri_spareggio: tuple[str, ...] | None
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int | None
     campi_modificati: list[str]
@@ -654,6 +662,7 @@ async def crea_gara(
         bonus_punti_per_soluzione_completa=(
             list(dati.bonus_punti_per_soluzione_completa)
         ),
+        criteri_spareggio=list(dati.criteri_spareggio),
         punti_iniziali_squadra=dati.punti_iniziali_squadra,
         moltiplicatore_jolly=dati.moltiplicatore_jolly,
     )

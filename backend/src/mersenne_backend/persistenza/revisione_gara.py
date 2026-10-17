@@ -41,6 +41,7 @@ class RevisioneParametriGara(tortoise.models.Model):
         null=True
     )
     bonus_punti_per_soluzione_completa = tortoise.fields.JSONField(null=True)
+    criteri_spareggio = tortoise.fields.JSONField(null=True)
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(null=True)
     campi_modificati = tortoise.fields.JSONField(default=list)
@@ -83,6 +84,7 @@ async def parametri_effettivi(
         bonus_punti_per_soluzione_completa=tuple(
             gara.bonus_punti_per_soluzione_completa
         ),
+        criteri_spareggio=tuple(gara.criteri_spareggio),
         punti_iniziali_squadra=gara.punti_iniziali_squadra,
         moltiplicatore_jolly=gara.moltiplicatore_jolly,
     )
@@ -124,6 +126,11 @@ async def parametri_effettivi(
                     None
                     if revisione.bonus_punti_per_soluzione_completa is None
                     else tuple(revisione.bonus_punti_per_soluzione_completa)
+                ),
+                criteri_spareggio=(
+                    None
+                    if revisione.criteri_spareggio is None
+                    else tuple(revisione.criteri_spareggio)
                 ),
                 punti_iniziali_squadra=revisione.punti_iniziali_squadra,
                 moltiplicatore_jolly=revisione.moltiplicatore_jolly,
