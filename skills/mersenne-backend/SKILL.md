@@ -39,6 +39,10 @@ esterne non necessarie.
   progetto.
 - Il controllo `prek` deve rifiutare nei file testuali le parole che iniziano
   con `giust` o `sbagliat`, così la terminologia degli esiti resta uniforme.
+- Il controllo `default-fallback-punteggio` deve impedire nel modulo del
+  punteggio default numerici o nulli per contributi e fallback `.get(..., 0)` o
+  `.get(..., None)`. La verifica è generale e non deve essere limitata a un
+  solo tipo di bonus.
 - Per l'esito delle risposte usare sempre `corretto`, `corretta` e parole
   derivate; non usare `giusto` o parole derivate.
   Usare sempre `errato`, `errata`, `errate` e parole derivate; non usare

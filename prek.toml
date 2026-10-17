@@ -56,6 +56,14 @@ hooks = [
         types = ["python"]
     },
     {
+        id = "default-fallback-punteggio",
+        name = "Rifiuta default e fallback impliciti nel punteggio",
+        entry = "python skills/mersenne-backend/verifica-default-fallback-punteggio.py",
+        language = "system",
+        types = ["python"],
+        files = "^backend/src/mersenne_backend/dominio/punteggio\\.py$"
+    },
+    {
         id = "echo",
         name = "Elenca file modificati",
         entry = "echo",

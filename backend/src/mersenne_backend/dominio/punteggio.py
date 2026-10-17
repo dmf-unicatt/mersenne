@@ -329,7 +329,9 @@ def calcola_bonus_per_risposta_corretta(
         squadre_ufficiali.append(evento.squadra_id)
         if evento.squadra_id == squadra_id:
             return bonus
-    return bonus_squadre_ospiti.get(squadra_id, 0)
+    if squadra_id not in bonus_squadre_ospiti:
+        return 0
+    return bonus_squadre_ospiti[squadra_id]
 
 
 def calcola_bonus_per_soluzione_completa(
