@@ -24,6 +24,7 @@ class RevisioneConfigurazioneGara:
     deriva_errate: int | None = None
     incremento_punti_problema_per_risposta_errata: int | None = None
     penalita_punti_squadra_per_risposta_errata: int | None = None
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int | None = None
 

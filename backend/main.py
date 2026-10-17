@@ -132,6 +132,13 @@ class GaraCreazione(pydantic.BaseModel):
     penalita_punti_squadra_per_risposta_errata: int = pydantic.Field(
         default=10, ge=0
     )
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] = (
+        20,
+        15,
+        10,
+        5,
+        3,
+    )
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int = pydantic.Field(default=2, ge=1)
 
@@ -157,6 +164,7 @@ class GaraRisposta(pydantic.BaseModel):
     deriva_errate: int | None
     incremento_punti_problema_per_risposta_errata: int
     penalita_punti_squadra_per_risposta_errata: int
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...]
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int
     iniziata_il: dt.datetime | None
@@ -182,6 +190,7 @@ class RevisioneParametriGaraCreazione(pydantic.BaseModel):
     penalita_punti_squadra_per_risposta_errata: int | None = pydantic.Field(
         default=None, ge=0
     )
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int | None = pydantic.Field(default=None, ge=1)
     sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
@@ -209,6 +218,7 @@ class RevisioneParametriGaraRisposta(pydantic.BaseModel):
     deriva_errate: int | None
     incremento_punti_problema_per_risposta_errata: int | None
     penalita_punti_squadra_per_risposta_errata: int | None
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None
     punti_iniziali_squadra: int | None
     moltiplicatore_jolly: int | None
     campi_modificati: list[str]
@@ -532,6 +542,9 @@ async def elenca_gare() -> list[GaraRisposta]:
                     "penalita_punti_squadra_per_risposta_errata": (
                         parametri.penalita_punti_squadra_per_risposta_errata
                     ),
+                    "bonus_punti_per_ordine_risposte_corrette": (
+                        parametri.bonus_punti_per_ordine_risposte_corrette
+                    ),
                     "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
                     "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
                 }
@@ -584,6 +597,9 @@ async def elenca_gare_assegnate(
                     "penalita_punti_squadra_per_risposta_errata": (
                         parametri.penalita_punti_squadra_per_risposta_errata
                     ),
+                    "bonus_punti_per_ordine_risposte_corrette": (
+                        parametri.bonus_punti_per_ordine_risposte_corrette
+                    ),
                     "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
                     "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
                 }
@@ -614,6 +630,9 @@ async def crea_gara(
         ),
         penalita_punti_squadra_per_risposta_errata=(
             dati.penalita_punti_squadra_per_risposta_errata
+        ),
+        bonus_punti_per_ordine_risposte_corrette=(
+            list(dati.bonus_punti_per_ordine_risposte_corrette)
         ),
         punti_iniziali_squadra=dati.punti_iniziali_squadra,
         moltiplicatore_jolly=dati.moltiplicatore_jolly,

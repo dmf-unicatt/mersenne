@@ -277,7 +277,9 @@ spareggio.
 I bonus ordinati sono configurati in
 `bonus_punti_per_ordine_risposte_corrette`; l'ordine usa tempo di gara e
 sequenza. Le squadre ospiti ricevono il bonus senza consumare una posizione
-delle squadre ufficiali.
+delle squadre ufficiali. Il parametro è persistito nella gara e nelle
+revisioni dei parametri, non duplicato in costanti del calcolo della
+classifica.
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 

@@ -1374,6 +1374,40 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
     assert gara_revisionata.json()[0]["deriva_errate"] == 0
     assert gara_revisionata.json()[0]["moltiplicatore_jolly"] == 4
 
+
+@pytest.mark.anyio
+async def test_revisione_parametri_gara_modifica_bonus_ordinati(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il parametro dei bonus ordinati è persistito e revisionabile."""
+    gara = await client.post("/api/gare", json={"nome": "Gara bonus"})
+    gara_id = gara.json()["id"]
+    assert gara.json()["bonus_punti_per_ordine_risposte_corrette"] == [
+        20,
+        15,
+        10,
+        5,
+        3,
+    ]
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"bonus_punti_per_ordine_risposte_corrette": [12, 8, 4]},
+    )
+
+    assert revisione.status_code == 201
+    assert revisione.json()["bonus_punti_per_ordine_risposte_corrette"] == [
+        12,
+        8,
+        4,
+    ]
+    gare = await client.get("/api/gare")
+    assert gare.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == [
+        12,
+        8,
+        4,
+    ]
+
     revisione_altra_gara = await client.post(
         "/api/gare",
         json={"nome": "Altra gara"},

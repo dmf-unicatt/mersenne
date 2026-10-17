@@ -37,6 +37,9 @@ class RevisioneParametriGara(tortoise.models.Model):
     penalita_punti_squadra_per_risposta_errata = tortoise.fields.IntField(
         null=True
     )
+    bonus_punti_per_ordine_risposte_corrette = tortoise.fields.JSONField(
+        null=True
+    )
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(null=True)
     campi_modificati = tortoise.fields.JSONField(default=list)
@@ -73,6 +76,9 @@ async def parametri_effettivi(
         penalita_punti_squadra_per_risposta_errata=(
             gara.penalita_punti_squadra_per_risposta_errata
         ),
+        bonus_punti_per_ordine_risposte_corrette=tuple(
+            gara.bonus_punti_per_ordine_risposte_corrette
+        ),
         punti_iniziali_squadra=gara.punti_iniziali_squadra,
         moltiplicatore_jolly=gara.moltiplicatore_jolly,
     )
@@ -101,6 +107,14 @@ async def parametri_effettivi(
                 ),
                 penalita_punti_squadra_per_risposta_errata=(
                     revisione.penalita_punti_squadra_per_risposta_errata
+                ),
+                bonus_punti_per_ordine_risposte_corrette=(
+                    None
+                    if revisione.bonus_punti_per_ordine_risposte_corrette
+                    is None
+                    else tuple(
+                        revisione.bonus_punti_per_ordine_risposte_corrette
+                    )
                 ),
                 punti_iniziali_squadra=revisione.punti_iniziali_squadra,
                 moltiplicatore_jolly=revisione.moltiplicatore_jolly,
