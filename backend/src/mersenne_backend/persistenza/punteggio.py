@@ -46,10 +46,11 @@ async def contributi_squadre_problema(
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
         gara_id=gara_id
     )
+    numeri = {}
     ospiti = {}
     for squadra in squadre:
         (
-            _,
+            num,
             _,
             ospite,
         ) = await (
@@ -57,6 +58,7 @@ async def contributi_squadre_problema(
                 squadra
             )
         )
+        numeri[squadra.id] = num
         ospiti[squadra.id] = ospite
     eventi = [
         mersenne_backend.dominio.punteggio.EventoRispostaProblema(
@@ -151,10 +153,11 @@ async def classifica_squadre_gara(
             gara_id
         )
     )
+    numeri = {}
     ospiti = {}
     for squadra in squadre:
         (
-            _,
+            num,
             _,
             ospite,
         ) = await (
@@ -162,6 +165,7 @@ async def classifica_squadre_gara(
                 squadra
             )
         )
+        numeri[squadra.id] = num
         ospiti[squadra.id] = ospite
     eventi_per_problema: dict[
         int, list[mersenne_backend.dominio.punteggio.EventoRispostaProblema]
@@ -330,6 +334,7 @@ async def classifica_squadre_gara(
                     )
                 ),
                 punteggi_problemi=punteggi_problemi,
+                numero_squadra=numeri[squadra.id],
             )
         )
     criteri_spareggio = configurazione.criteri_spareggio

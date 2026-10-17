@@ -114,6 +114,7 @@ class DatiSpareggioSquadra:
     punteggio_jolly: int
     punteggi_risposte_corrette: tuple[int, ...]
     punteggi_problemi: tuple[int, ...]
+    numero_squadra: int
 
 
 def calcola_punti_problema_squadra(
@@ -256,7 +257,7 @@ def ordina_classifica_con_spareggi(
                     tuple(-valore for valore in dati.punteggi_problemi)
                 )
             elif criterio == "numero_squadra":
-                valori.append(squadra_id)
+                valori.append(dati.numero_squadra)
             else:
                 raise ValueError("Criterio di spareggio non supportato")
         return tuple(valori)

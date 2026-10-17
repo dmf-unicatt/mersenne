@@ -313,11 +313,13 @@ def test_classifica_con_spareggi_usa_il_punteggio_jolly() -> None:
             punteggio_jolly=30,
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
+            numero_squadra=1,
         ),
         2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
             punteggio_jolly=20,
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
+            numero_squadra=2,
         ),
     }
 
@@ -350,11 +352,13 @@ def test_classifica_con_spareggi_usa_i_punteggi_delle_risposte() -> None:
             punteggio_jolly=20,
             punteggi_risposte_corrette=(45, 30),
             punteggi_problemi=(),
+            numero_squadra=1,
         ),
         2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
             punteggio_jolly=20,
             punteggi_risposte_corrette=(40, 35),
             punteggi_problemi=(),
+            numero_squadra=2,
         ),
     }
 
