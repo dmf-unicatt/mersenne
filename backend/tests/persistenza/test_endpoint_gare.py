@@ -2118,6 +2118,50 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
 
 
 @pytest.mark.anyio
+async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una revisione dei parametri ricalcola la classifica storica."""
+    gara = await client.post("/api/gare", json={"nome": "Gara parametri"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 41},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+    assert consegna.status_code == 201
+
+    classifica_iniziale = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert (
+        classifica_iniziale.json()[0]["penalita_punti_per_risposte_errate"]
+        == -10
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"penalita_punti_squadra_per_risposta_errata": 25},
+    )
+    assert revisione.status_code == 201
+
+    classifica_revisionata = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert (
+        classifica_revisionata.json()[0]["penalita_punti_per_risposte_errate"]
+        == -25
+    )
+
+
+@pytest.mark.anyio
 async def test_eliminazione_consegna_rimuove_superbonus(
     client: httpx.AsyncClient,
 ) -> None:
