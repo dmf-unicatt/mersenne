@@ -1207,6 +1207,18 @@ async def revisiona_parametri_squadra(
             squadra
         )
     )
+    tutte_le_squadre = (
+        await mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=gara_id
+        )
+    )
+    numeri_effettivi = {}
+    for elemento in tutte_le_squadre:
+        numeri_effettivi[elemento.id] = (
+            await mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(  # noqa: E501
+                elemento
+            )
+        )[0]
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -1215,11 +1227,20 @@ async def revisiona_parametri_squadra(
         )
         altra_squadra = None
         if dati.num is not None and dati.num != num_corrente:
-            altra_squadra = await (
-                mersenne_backend.persistenza.squadra.Squadra.select_for_update()
-                .using_db(connessione)
-                .get_or_none(gara_id=gara_id, num=dati.num)
+            altra_id = next(
+                (
+                    elemento_id
+                    for elemento_id, numero in numeri_effettivi.items()
+                    if numero == dati.num and elemento_id != squadra_id
+                ),
+                None,
             )
+            if altra_id is not None:
+                altra_squadra = await (
+                    mersenne_backend.persistenza.squadra.Squadra.select_for_update()
+                    .using_db(connessione)
+                    .get(id=altra_id)
+                )
             if (
                 altra_squadra is None
                 and dati.num
