@@ -2077,6 +2077,12 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
     consegne = await client.get(f"/api/gare/{gara_id}/consegne")
 
     assert consegne.json()[0]["corretta"] is True
+    revisione_consegna = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 42},
+    )
+    assert revisione_consegna.status_code == 201
+    assert revisione_consegna.json()["corretta"] is True
     classifica = await client.get(f"/api/gare/{gara_id}/classifica")
     assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
 

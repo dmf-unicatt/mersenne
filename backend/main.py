@@ -2644,7 +2644,10 @@ async def revisiona_consegna(
                 detail="Una modifica deve contenere una risposta",
             )
         problema = await consegna.problema
-        corretta = dati.risposta_consegnata == problema.risposta_corretta
+        parametri = await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
+            problema
+        )
+        corretta = dati.risposta_consegnata == parametri.risposta_corretta
     else:
         if (
             dati.risposta_consegnata is not None
