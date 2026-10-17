@@ -340,7 +340,7 @@ problema.
 | Punteggi aggregati per problema | `Gara.punti_problemi` e `Problema.punti_base`/`bonus` | Parziale: i contatori e i contributi per problema sono esposti, ma non includono ancora tutte le componenti storiche | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Posizioni storiche per replay | `Gara.get_classifica_posizioni`, `passato_consegne_posizioni`, `futuro_consegne_posizioni` | Non migrata | Il replay richiede snapshot o ricalcolo deterministico; mantenere liste mutabili nel processo web non è sufficiente |
 | Ora server e traslazione del replay | `ServerDate`, `ServerDateWithOffset`, `ServerDateWithoutOffset` nei template `classifiche/class_template.html` | Non migrata | Il backend deve essere l'unica fonte dell'ora e deve validare gli intervalli di replay |
-| Normalizzazione degli eventi oltre il termine | costruttori `Consegna` e `Bonus`, che spostano gli eventi oltre `gara.fine` alla fine della gara | Non migrata | La regola deve essere applicata quando l'evento viene scritto, dentro una transazione, non soltanto durante la visualizzazione |
+| Normalizzazione degli eventi oltre il termine | costruttori `Consegna` e `Bonus`, che spostano gli eventi oltre `gara.fine` alla fine della gara | Differenza intenzionale: in mersenne la durata nominale limita la crescita del punteggio ma non chiude la gara; le consegne successive sono ammesse fino al comando esplicito di chiusura e conservano il loro tempo reale | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/termina` |
 
 ### Conseguenze per la migrazione
 
