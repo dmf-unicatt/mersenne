@@ -30,6 +30,7 @@ class BonusManuale(tortoise.models.Model):
     )
     punti = tortoise.fields.SmallIntField()
     sequenza = tortoise.fields.IntField()
+    tempo_gara_millisecondi = tortoise.fields.BigIntField()
     creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
     class Meta:

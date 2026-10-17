@@ -175,6 +175,7 @@ async def test_bonus_manuale_persistito_con_sequenza_gara(
             inseritore=utente,
             punti=-98,
             sequenza=1,
+            tempo_gara_millisecondi=123456,
         )
     )
 
@@ -184,3 +185,4 @@ async def test_bonus_manuale_persistito_con_sequenza_gara(
     assert bonus.inseritore.id == utente.id
     assert bonus.punti == -98
     assert bonus.sequenza == 1
+    assert bonus.tempo_gara_millisecondi == 123456

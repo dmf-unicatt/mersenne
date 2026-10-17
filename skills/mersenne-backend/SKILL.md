@@ -310,6 +310,10 @@ comando amministrativo `POST /api/gare/{id}/termina`. Blocca nuove consegne e
 nuovi jolly, oltre alle loro modifiche, per gli inseritori, senza bloccare le
 correzioni dell'amministratore.
 
+Il bonus manuale è un evento riservato all'amministratore: un inseritore non
+può inserirlo, modificarlo o eliminarlo. Deve conservare gara, squadra,
+amministratore, punti, tempo di gara e sequenza.
+
 La persistenza del jolly e del comando di fine inserimento deve mantenere due
 eventi distinti: il primo contiene squadra, problema, inseritore, tempo e
 sequenza; il secondo identifica l'amministratore e la sequenza della chiusura.
