@@ -2207,10 +2207,19 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
                 "risposta_consegnata": 42,
             },
         )
+        revisione = await inseritore_client.post(
+            f"/api/gare/{gara_id}/consegne/{risposta.json()['id']}/revisioni",
+            json={
+                "tipo": "modifica",
+                "risposta_consegnata": 41,
+                "tempo_gara_millisecondi": 7_200_001_000,
+            },
+        )
     finally:
         await inseritore_client.aclose()
 
     assert risposta.status_code == 201
+    assert revisione.status_code == 201
 
 
 @pytest.mark.anyio
