@@ -1999,6 +1999,71 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
 
 
 @pytest.mark.anyio
+async def test_revisione_tempo_ricalcola_superbonus(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il superbonus segue il tempo modificato dell'ultimo problema."""
+    gara = await client.post(
+        "/api/gare", json={"nome": "Gara tempi superbonus"}
+    )
+    gara_id = gara.json()["id"]
+    squadra_uno = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    squadra_due = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 2, "nome": "Squadra 2"},
+    )
+    problemi = [
+        await client.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={"nome": f"Problema {numero}", "risposta_corretta": 42},
+        )
+        for numero in (1, 2)
+    ]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    consegne: dict[int, httpx.Response] = {}
+    for squadra in (squadra_uno, squadra_due):
+        for problema in problemi:
+            consegne[
+                squadra.json()["id"] * 10 + problema.json()["id"]
+            ] = await client.post(
+                f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+                json={
+                    "problema_id": problema.json()["id"],
+                    "risposta_consegnata": 42,
+                },
+            )
+
+    consegna_finale_uno = consegne[
+        squadra_uno.json()["id"] * 10 + problemi[1].json()["id"]
+    ]
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/consegne/"
+        f"{consegna_finale_uno.json()['id']}"
+        "/revisioni",
+        json={
+            "tipo": "modifica",
+            "risposta_consegnata": 42,
+            "tempo_gara_millisecondi": 120_000,
+        },
+    )
+    assert revisione.status_code == 201
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    assert (
+        righe[squadra_uno.json()["id"]]["bonus_punti_per_soluzione_completa"]
+        == 40
+    )
+    assert (
+        righe[squadra_due.json()["id"]]["bonus_punti_per_soluzione_completa"]
+        == 50
+    )
+
+
+@pytest.mark.anyio
 async def test_revisioni_consegna_non_condividono_la_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
