@@ -11,6 +11,7 @@ import typing
 import pytest
 import tortoise
 
+import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
@@ -148,3 +149,38 @@ async def test_eventi_effettivi_applicano_una_revisione(
 
     assert [squadra_id for squadra_id, _ in classifica] == [squadra.id]
     assert classifica[0][1].punteggio_totale == 100
+
+
+@pytest.mark.anyio
+async def test_bonus_manuale_persistito_con_sequenza_gara(
+    database: None,
+) -> None:
+    """Il bonus manuale conserva i riferimenti dell'evento di gara."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+
+    bonus = (
+        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
+            gara=gara,
+            squadra=squadra,
+            inseritore=utente,
+            punti=-98,
+            sequenza=1,
+        )
+    )
+
+    await bonus.fetch_related("gara", "squadra", "inseritore")
+    assert bonus.gara.id == gara.id
+    assert bonus.squadra.id == squadra.id
+    assert bonus.inseritore.id == utente.id
+    assert bonus.punti == -98
+    assert bonus.sequenza == 1
