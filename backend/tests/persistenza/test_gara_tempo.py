@@ -84,6 +84,7 @@ async def test_eventi_effettivi_applicano_una_revisione(
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara,
+        num=1,
         nome="Problema",
         risposta_corretta=41,
     )
