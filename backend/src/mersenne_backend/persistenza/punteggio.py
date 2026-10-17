@@ -169,6 +169,12 @@ async def classifica_squadre_gara(
             .order_by("-sequenza")
             .first()
         )
+        if (
+            revisione is not None
+            and revisione.tipo
+            == mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE  # noqa: E501
+        ):
+            continue
         punti = bonus.punti if revisione is None else revisione.punti
         bonus_manuali[typing.cast("int", bonus.__dict__["squadra_id"])] += punti
     contributi_squadre = (

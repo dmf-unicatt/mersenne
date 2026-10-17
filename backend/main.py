@@ -1484,6 +1484,12 @@ async def elenca_bonus_manuali(gara_id: int) -> list[BonusManualeRisposta]:
             .order_by("-sequenza")
             .first()
         )
+        if (
+            revisione is not None
+            and revisione.tipo
+            == mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE  # noqa: E501
+        ):
+            continue
         punti = evento.punti if revisione is None else revisione.punti
         tempo_gara_millisecondi = (
             evento.tempo_gara_millisecondi
@@ -1582,6 +1588,54 @@ async def revisiona_bonus_manuale(
         sequenza=revisione.sequenza,
         creata_il=revisione.creata_il,
     )
+
+
+@app.delete(
+    "/api/gare/{gara_id}/bonus-manuali/{bonus_id}",
+    status_code=204,
+)
+async def elimina_bonus_manuale(
+    gara_id: int,
+    bonus_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Registra l'eliminazione amministrativa di un bonus manuale."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        bonus_esistente = await (
+            mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
+                id=bonus_id, gara_id=gara_id
+            ).exists()
+        )
+        if not bonus_esistente:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Bonus manuale non trovato"
+            )
+        gara.ultima_sequenza_evento += 1
+        await gara.save(
+            using_db=connessione, update_fields=["ultima_sequenza_evento"]
+        )
+        await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+            using_db=connessione,
+            gara_id=gara_id,
+            bonus_id=bonus_id,
+            inseritore_id=amministratore.id,
+            tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE,
+            punti=None,
+            tempo_gara_millisecondi=None,
+            sequenza=gara.ultima_sequenza_evento,
+        )
 
 
 @app.post("/api/gare/{gara_id}/fine-inserimenti-jolly", status_code=204)
