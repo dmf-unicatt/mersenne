@@ -665,6 +665,15 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
             json={"punti": -50},
         )
         assert negato.status_code == 403
+        revisione_negata = await inseritore_client.post(
+            f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni",
+            json={"punti": -25},
+        )
+        assert revisione_negata.status_code == 403
+        eliminazione_negata = await inseritore_client.delete(
+            f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}"
+        )
+        assert eliminazione_negata.status_code == 403
     finally:
         await inseritore_client.aclose()
 
