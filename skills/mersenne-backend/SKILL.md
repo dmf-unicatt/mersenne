@@ -128,8 +128,8 @@ esterne non necessarie.
   amministratore devono continuare a vedere la classifica aggiornata. La
   regola va confrontata con i regolamenti e con il comportamento di turing-dmf
   prima di scegliere la forma definitiva dell'endpoint. L'opzione di gara
-  `durata_oscuramento` esprime la durata della finestra finale: per esempio,
-  5 minuti significa oscurare al pubblico gli aggiornamenti della classifica
+  `durata_oscuramento_secondi` esprime la durata della finestra finale: per
+  esempio, 300 secondi significa oscurare al pubblico gli aggiornamenti della classifica
   negli ultimi 5 minuti della gara, senza oscurarli a inseritori e
   amministratore. Dopo la registrazione dell'evento esplicito `TERMINE`, la
   classifica finale torna visibile al pubblico; il termine della gara è quindi
@@ -142,6 +142,9 @@ esterne non necessarie.
   conservare l'evento originario senza modificarlo e usare la stessa sequenza
   globale della gara; il calcolo della classifica dovrà applicarla solo dopo
   aver ricostruito lo stato effettivo degli eventi.
+- Non usare `e_` nei nomi delle funzioni come abbreviazione di "è"; usare
+  invece un nome esplicito, per esempio `attualmente_` quando si descrive lo
+  stato corrente.
 - L'eliminazione di un jolly deve essere logica: `DELETE
   /api/gare/{id}/jolly/{jolly_id}` crea una revisione di tipo eliminazione,
   accessibile solo all'amministratore. La lettura e il punteggio devono

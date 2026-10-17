@@ -28,6 +28,7 @@ class RevisioneParametriGara(tortoise.models.Model):
     )
     durata_secondi = tortoise.fields.IntField(null=True)
     durata_crescita_secondi = tortoise.fields.IntField(null=True)
+    durata_oscuramento_secondi = tortoise.fields.IntField(null=True)
     incremento_punti_problema_per_minuto = tortoise.fields.IntField(null=True)
     deriva = tortoise.fields.IntField(null=True)
     deriva_errate = tortoise.fields.IntField(null=True)
@@ -70,6 +71,7 @@ async def parametri_effettivi(
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
         durata_secondi=gara.durata_secondi,
         durata_crescita_secondi=gara.durata_crescita_secondi,
+        durata_oscuramento_secondi=gara.durata_oscuramento_secondi,
         incremento_punti_problema_per_minuto=(
             gara.incremento_punti_problema_per_minuto
         ),
@@ -107,6 +109,7 @@ async def parametri_effettivi(
                 campi_modificati=tuple(revisione.campi_modificati),
                 durata_secondi=revisione.durata_secondi,
                 durata_crescita_secondi=revisione.durata_crescita_secondi,
+                durata_oscuramento_secondi=revisione.durata_oscuramento_secondi,
                 incremento_punti_problema_per_minuto=(
                     revisione.incremento_punti_problema_per_minuto
                 ),

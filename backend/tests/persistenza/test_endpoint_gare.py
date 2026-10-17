@@ -486,6 +486,33 @@ async def test_gare_assegnate_separate_per_ruolo(
 
 
 @pytest.mark.anyio
+async def test_durata_oscuramento_parametro_revisionabile(
+    client: httpx.AsyncClient,
+) -> None:
+    """La durata dell'oscuramento è esposta e può essere revisionata."""
+    creazione = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara con oscuramento",
+            "durata_oscuramento_secondi": 300,
+        },
+    )
+    assert creazione.status_code == 201
+    gara_id = creazione.json()["id"]
+    assert creazione.json()["durata_oscuramento_secondi"] == 300
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"durata_oscuramento_secondi": 0},
+    )
+    assert revisione.status_code == 201
+
+    elenco = await client.get("/api/gare")
+    gara = next(gara for gara in elenco.json() if gara["id"] == gara_id)
+    assert gara["durata_oscuramento_secondi"] == 0
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_problema_e_lettura_pubblica(
     client: httpx.AsyncClient,
 ) -> None:

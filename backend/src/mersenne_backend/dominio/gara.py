@@ -19,6 +19,7 @@ class RevisioneConfigurazioneGara:
     campi_modificati: tuple[str, ...]
     durata_secondi: int | None = None
     durata_crescita_secondi: int | None = None
+    durata_oscuramento_secondi: int | None = None
     incremento_punti_problema_per_minuto: int | None = None
     deriva: int | None = None
     deriva_errate: int | None = None
@@ -75,6 +76,7 @@ class ConfigurazioneGara:
 
     durata_secondi: int = 120 * 60
     durata_crescita_secondi: int = 100 * 60
+    durata_oscuramento_secondi: int = 0
     incremento_punti_problema_per_minuto: int = 1
     deriva: int | None = 2
     deriva_errate: int | None = 0
@@ -110,6 +112,7 @@ class ConfigurazioneGara:
         campi_non_negativi = (
             self.durata_secondi,
             self.durata_crescita_secondi,
+            self.durata_oscuramento_secondi,
             self.incremento_punti_problema_per_minuto,
             self.incremento_punti_problema_per_risposta_errata,
             self.penalita_punti_squadra_per_risposta_errata,
