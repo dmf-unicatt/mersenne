@@ -386,7 +386,7 @@ class BonusManualeRisposta(pydantic.BaseModel):
     id: int
     gara_id: int
     squadra_id: int
-    inseritore_id: int
+    inseritore_id: int | None
     punti: int
     tempo_gara: dt.timedelta
     sequenza: int
@@ -408,7 +408,7 @@ class RevisioneBonusManualeRisposta(pydantic.BaseModel):
     id: int
     gara_id: int
     bonus_id: int
-    inseritore_id: int
+    inseritore_id: int | None
     tipo: mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale  # noqa: E501
     punti: int | None
     tempo_gara: dt.timedelta | None
@@ -1496,7 +1496,13 @@ async def crea_bonus_manuale(
     "/api/gare/{gara_id}/bonus-manuali",
     response_model=list[BonusManualeRisposta],
 )
-async def elenca_bonus_manuali(gara_id: int) -> list[BonusManualeRisposta]:
+async def elenca_bonus_manuali(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[BonusManualeRisposta]:
     """Elenca i bonus manuali nell'ordine della cronologia."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
@@ -1505,6 +1511,7 @@ async def elenca_bonus_manuali(gara_id: int) -> list[BonusManualeRisposta]:
             gara_id=gara_id
         ).order_by("sequenza")
     )
+    mostra_dati_riservati = utente is not None
     risultato = []
     for evento in bonus:
         revisione = (
@@ -1531,8 +1538,10 @@ async def elenca_bonus_manuali(gara_id: int) -> list[BonusManualeRisposta]:
                 id=evento.id,
                 gara_id=gara_id,
                 squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
-                inseritore_id=typing.cast(
-                    "int", evento.__dict__["inseritore_id"]
+                inseritore_id=(
+                    typing.cast("int", evento.__dict__["inseritore_id"])
+                    if mostra_dati_riservati
+                    else None
                 ),
                 punti=punti,
                 tempo_gara=dt.timedelta(milliseconds=tempo_gara_millisecondi),
@@ -1627,6 +1636,10 @@ async def revisiona_bonus_manuale(
 async def elenca_revisioni_bonus_manuale(
     gara_id: int,
     bonus_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
 ) -> list[RevisioneBonusManualeRisposta]:
     """Elenca tutte le revisioni storiche di un bonus manuale."""
     if not await mersenne_backend.persistenza.bonus_manuale.BonusManuale.exists(
@@ -1638,13 +1651,16 @@ async def elenca_revisioni_bonus_manuale(
     revisioni = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
         gara_id=gara_id, bonus_id=bonus_id
     ).order_by("sequenza")
+    mostra_dati_riservati = utente is not None
     return [
         RevisioneBonusManualeRisposta(
             id=revisione.id,
             gara_id=gara_id,
             bonus_id=bonus_id,
-            inseritore_id=typing.cast(
-                "int", revisione.__dict__["inseritore_id"]
+            inseritore_id=(
+                typing.cast("int", revisione.__dict__["inseritore_id"])
+                if mostra_dati_riservati
+                else None
             ),
             tipo=revisione.tipo,
             punti=revisione.punti,

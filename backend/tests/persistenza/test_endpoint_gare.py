@@ -753,6 +753,20 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     elenco = await client.get(f"/api/gare/{gara_id}/bonus-manuali")
     assert elenco.status_code == 200
     assert elenco.json()[0]["sequenza"] == bonus.json()["sequenza"]
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        elenco_pubblico = await client_pubblico.get(
+            f"/api/gare/{gara_id}/bonus-manuali"
+        )
+        cronologia_pubblica = await client_pubblico.get(
+            f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni"
+        )
+    assert elenco_pubblico.status_code == 200
+    assert elenco_pubblico.json()[0]["inseritore_id"] is None
+    assert cronologia_pubblica.status_code == 200
     assert (
         await client.post(f"/api/gare/{gara_id}/termina")
     ).status_code == 204

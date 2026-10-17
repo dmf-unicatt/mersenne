@@ -124,8 +124,8 @@ esterne non necessarie.
   ma `risposta_consegnata` è un dato sensibile e deve essere restituito solo
   agli utenti autenticati con ruolo inseritore o amministratore. Anche
   `inseritore_id` è un dato operativo riservato e non deve essere esposto nelle
-  letture pubbliche delle consegne e dei jolly. La stessa protezione vale per
-  le cronologie delle revisioni.
+  letture pubbliche delle consegne, dei jolly e dei bonus manuali. La stessa
+  protezione vale per le cronologie delle revisioni.
 - La proiezione delle revisioni deve vivere in una funzione pura di dominio,
   separata dall'endpoint e dal gestore async del database, così da poterla
   riusare nel calcolo della classifica e testare senza connessioni.
