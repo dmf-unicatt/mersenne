@@ -116,6 +116,7 @@ async def eventi_con_esiti_effettivi_gara(
     ).order_by("num")
     parametri_iniziali = {
         problema.id: mersenne_backend.dominio.problema.ParametriProblema(
+            num=problema.num,
             nome=problema.nome,
             risposta_corretta=problema.risposta_corretta,
             valore_iniziale=problema.valore_iniziale,

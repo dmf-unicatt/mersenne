@@ -285,6 +285,7 @@ class ProblemaRisposta(pydantic.BaseModel):
 class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
     """Parametri da modificare in un problema."""
 
+    num: int | None = pydantic.Field(default=None, ge=1)
     nome: str | None = pydantic.Field(
         default=None,
         min_length=1,
@@ -302,6 +303,7 @@ class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
     gara_id: int
     problema_id: int
     inseritore_id: int
+    num: int | None
     nome: str | None
     risposta_corretta: int | None
     valore_iniziale: int | None
@@ -1005,6 +1007,7 @@ async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
         risultato.append(
             ProblemaRisposta.model_validate(problema).model_copy(
                 update={
+                    "num": parametri.num,
                     "nome": parametri.nome,
                     "valore_iniziale": parametri.valore_iniziale,
                 }
@@ -1087,7 +1090,45 @@ async def revisiona_parametri_problema(
             .using_db(connessione)
             .get(id=gara_id)
         )
+        parametri_correnti = await (
+            mersenne_backend.persistenza.revisione_problema.parametri_effettivi(
+                problema
+            )
+        )
+        altro_problema = None
+        if dati.num is not None and dati.num != parametri_correnti.num:
+            problemi = (
+                await mersenne_backend.persistenza.problema.Problema.filter(
+                    gara_id=gara_id
+                ).using_db(connessione)
+            )
+            for elemento in problemi:
+                if elemento.id == problema_id:
+                    continue
+                parametri_elemento = await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
+                    elemento
+                )
+                if parametri_elemento.num == dati.num:
+                    altro_problema = elemento
+                    break
+            if altro_problema is None and dati.num > len(problemi):
+                raise fastapi.HTTPException(
+                    status_code=422,
+                    detail=(
+                        "Il numero deve appartenere alla numerazione corrente"
+                    ),
+                )
         gara.ultima_sequenza_evento += 1
+        if altro_problema is not None:
+            await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.create(  # noqa: E501
+                using_db=connessione,
+                gara_id=gara_id,
+                problema_id=altro_problema.id,
+                inseritore_id=amministratore.id,
+                num=parametri_correnti.num,
+                sequenza=gara.ultima_sequenza_evento,
+            )
+            gara.ultima_sequenza_evento += 1
         await gara.save(
             using_db=connessione,
             update_fields=["ultima_sequenza_evento"],
@@ -1097,6 +1138,7 @@ async def revisiona_parametri_problema(
             gara_id=gara_id,
             problema_id=problema_id,
             inseritore_id=amministratore.id,
+            num=dati.num,
             nome=dati.nome,
             risposta_corretta=dati.risposta_corretta,
             valore_iniziale=dati.valore_iniziale,
@@ -2335,6 +2377,7 @@ async def elenca_consegne(
     ).order_by("sequenza")
     parametri_iniziali = {
         problema.id: mersenne_backend.dominio.problema.ParametriProblema(
+            num=problema.num,
             nome=problema.nome,
             risposta_corretta=problema.risposta_corretta,
             valore_iniziale=problema.valore_iniziale,
@@ -2351,6 +2394,7 @@ async def elenca_consegne(
         revisioni_per_problema.setdefault(problema_revisionato.id, []).append(
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=revisione.id,
+                num=revisione.num,
                 nome=revisione.nome,
                 risposta_corretta=revisione.risposta_corretta,
                 valore_iniziale=revisione.valore_iniziale,
@@ -2423,6 +2467,7 @@ async def elenca_contatori_problema(
         await revisione.fetch_related("sostituisce")
     parametri = mersenne_backend.dominio.problema.proietta_parametri(
         mersenne_backend.dominio.problema.ParametriProblema(
+            num=problema.num,
             nome=problema.nome,
             risposta_corretta=problema.risposta_corretta,
             valore_iniziale=problema.valore_iniziale,
@@ -2430,6 +2475,7 @@ async def elenca_contatori_problema(
         [
             mersenne_backend.dominio.problema.RevisioneParametri(
                 id=revisione.id,
+                num=revisione.num,
                 nome=revisione.nome,
                 risposta_corretta=revisione.risposta_corretta,
                 valore_iniziale=revisione.valore_iniziale,

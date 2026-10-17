@@ -140,8 +140,10 @@ esterne non necessarie.
   una nuova revisione può sostituire logicamente una revisione precedente
   tramite `sostituisce_id`, conservando entrambe nella cronologia.
 - I problemi hanno una numerazione esplicita persistita. La creazione assegna
-  il numero successivo in coda; modifica e scambio dei numeri dovranno essere
-  gestiti tramite revisioni, senza sovrascrivere la cronologia.
+  il numero successivo in coda; modifica e scambio dei numeri sono gestiti
+  tramite revisioni, senza sovrascrivere la cronologia. I numeri devono restare
+  consecutivi: un nuovo problema può essere aggiunto solo in coda e una
+  modifica può soltanto scambiare il numero con un problema esistente.
 - Anche i parametri delle squadre devono essere modificati tramite revisioni
   persistite. Lo scambio di numeri richiede una transazione e deve lasciare
   leggibile la cronologia delle modifiche.

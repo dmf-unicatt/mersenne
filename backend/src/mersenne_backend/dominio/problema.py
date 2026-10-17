@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 class ParametriProblema:
     """Parametri effettivi di un problema a un punto della cronologia."""
 
+    num: int
     nome: str
     risposta_corretta: int
     valore_iniziale: int
@@ -33,6 +34,7 @@ class RevisioneParametri:
     risposta_corretta: int | None
     valore_iniziale: int | None
     sequenza: int
+    num: int | None = None
     sostituisce_id: int | None = None
 
 
@@ -49,6 +51,11 @@ def proietta_parametri(
             if precedente is not None:
                 revisione = dataclasses.replace(
                     revisione,
+                    num=(
+                        precedente.num
+                        if revisione.num is None
+                        else revisione.num
+                    ),
                     nome=(
                         precedente.nome
                         if revisione.nome is None
@@ -71,6 +78,7 @@ def proietta_parametri(
     ):
         risultato = dataclasses.replace(
             risultato,
+            num=risultato.num if revisione.num is None else revisione.num,
             nome=risultato.nome if revisione.nome is None else revisione.nome,
             risposta_corretta=(
                 risultato.risposta_corretta

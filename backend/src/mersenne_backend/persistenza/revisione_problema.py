@@ -31,6 +31,7 @@ class RevisioneParametriProblema(tortoise.models.Model):
         related_name="revisioni_risposte_problemi_effettuate",
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
+    num = tortoise.fields.SmallIntField(null=True)
     nome = tortoise.fields.CharField(max_length=200, null=True)
     risposta_corretta = tortoise.fields.IntField(null=True)
     valore_iniziale = tortoise.fields.IntField(null=True)
@@ -62,6 +63,7 @@ async def parametri_effettivi(
         sostituita = revisione.sostituisce
         revisioni_dominio.append(
             mersenne_backend.dominio.problema.RevisioneParametri(
+                num=revisione.num,
                 nome=revisione.nome,
                 risposta_corretta=revisione.risposta_corretta,
                 valore_iniziale=revisione.valore_iniziale,
@@ -72,6 +74,7 @@ async def parametri_effettivi(
         )
     return mersenne_backend.dominio.problema.proietta_parametri(
         mersenne_backend.dominio.problema.ParametriProblema(
+            num=problema.num,
             nome=problema.nome,
             risposta_corretta=problema.risposta_corretta,
             valore_iniziale=problema.valore_iniziale,
