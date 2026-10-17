@@ -309,8 +309,11 @@ punteggio totale aggregato.
 La chiusura degli inserimenti jolly è un evento amministrativo distinto dalla
 fine della gara. Prima della chiusura il jolly può essere inserito o modificato
 dall'inseritore, ma il suo moltiplicatore non deve ancora comparire in
-classifica. Dopo la chiusura gli inseritori non possono più modificare i jolly,
-mentre l'amministratore può ancora correggerli e il moltiplicatore è visibile.
+classifica. Dopo la chiusura gli inseritori non possono più inserire o
+modificare i jolly, mentre l'amministratore può ancora inserire un jolly per
+una squadra senza jolly e correggere quelli esistenti; il moltiplicatore è
+visibile. La cronologia delle revisioni è leggibile pubblicamente, ma non deve
+esporre l'identificativo dell'inseritore agli utenti non autenticati.
 La chiusura definitiva della gara è registrata nel campo `terminata_il` dal
 comando amministrativo `POST /api/gare/{id}/termina`. Dopo la chiusura gli
 inseritori non possono creare, modificare o eliminare eventi; l'amministratore

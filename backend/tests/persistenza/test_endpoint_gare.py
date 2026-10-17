@@ -257,6 +257,20 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     assert elenco_revisionato.status_code == 200
     assert elenco_revisionato.json()[0]["problema_id"] == secondo_problema["id"]
     assert elenco_revisionato.json()[0]["tempo_gara"] == "PT1.234S"
+    cronologia = await client.get(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni"
+    )
+    assert cronologia.status_code == 200
+    assert cronologia.json()[0]["inseritore_id"] == 1
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        cronologia_pubblica = await client_pubblico.get(
+            f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni"
+        )
+    assert cronologia_pubblica.status_code == 200
+    assert cronologia_pubblica.json()[0]["inseritore_id"] is None
 
     seconda_chiusura = await client.post(
         f"/api/gare/{gara_id}/fine-inserimenti-jolly"

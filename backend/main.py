@@ -429,7 +429,7 @@ class RevisioneJollyRisposta(pydantic.BaseModel):
     id: int
     gara_id: int
     jolly_id: int
-    inseritore_id: int
+    inseritore_id: int | None
     problema_id: int
     tempo_gara: dt.timedelta
     sequenza: int
@@ -1911,6 +1911,52 @@ async def revisiona_jolly(
         sequenza=revisione.sequenza,
         creata_il=revisione.creata_il,
     )
+
+
+@app.get(
+    "/api/gare/{gara_id}/jolly/{jolly_id}/revisioni",
+    response_model=list[RevisioneJollyRisposta],
+)
+async def elenca_revisioni_jolly(
+    gara_id: int,
+    jolly_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[RevisioneJollyRisposta]:
+    """Elenca le revisioni del jolly nell'ordine della cronologia."""
+    if not await mersenne_backend.persistenza.jolly.Jolly.exists(
+        id=jolly_id, gara_id=gara_id
+    ):
+        raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
+    revisioni = await (
+        mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+            gara_id=gara_id, jolly_id=jolly_id
+        )
+        .order_by("sequenza")
+        .all()
+    )
+    mostra_dati_riservati = utente is not None
+    return [
+        RevisioneJollyRisposta(
+            id=revisione.id,
+            gara_id=gara_id,
+            jolly_id=jolly_id,
+            inseritore_id=(
+                typing.cast("int", revisione.__dict__["inseritore_id"])
+                if mostra_dati_riservati
+                else None
+            ),
+            problema_id=revisione.problema_id,
+            tempo_gara=dt.timedelta(
+                milliseconds=revisione.tempo_gara_millisecondi
+            ),
+            sequenza=revisione.sequenza,
+            creata_il=revisione.creata_il,
+        )
+        for revisione in revisioni
+    ]
 
 
 @app.get(
