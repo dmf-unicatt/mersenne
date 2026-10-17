@@ -686,7 +686,6 @@ async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema 1", "risposta_corretta": 42},
     )
-
     risposta = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
         json={
@@ -2176,6 +2175,10 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema 1", "risposta_corretta": 42},
     )
+    secondo_problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 2", "risposta_corretta": 43},
+    )
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
@@ -2215,11 +2218,30 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
                 "tempo_gara_millisecondi": 7_200_001_000,
             },
         )
+        jolly = await inseritore_client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/jolly",
+            json={"problema_id": secondo_problema.json()["id"]},
+        )
+        seconda_squadra = await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": 2, "nome": "Squadra 2"},
+        )
+        await client.put(
+            f"/api/gare/{gara_id}/squadre/{seconda_squadra.json()['id']}/inseritori/"
+            "inseritore-durata"
+        )
+        await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
+        jolly_dopo_chiusura = await inseritore_client.post(
+            f"/api/gare/{gara_id}/squadre/{seconda_squadra.json()['id']}/jolly",
+            json={"problema_id": secondo_problema.json()["id"]},
+        )
     finally:
         await inseritore_client.aclose()
 
     assert risposta.status_code == 201
     assert revisione.status_code == 201
+    assert jolly.status_code == 201
+    assert jolly_dopo_chiusura.status_code == 409
 
 
 @pytest.mark.anyio
