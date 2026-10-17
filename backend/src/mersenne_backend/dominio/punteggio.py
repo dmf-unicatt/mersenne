@@ -378,6 +378,50 @@ def calcola_bonus_per_risposta_corretta(
     return bonus_squadre_ospiti[squadra_id]
 
 
+def calcola_punteggi_risposte_corrette(
+    configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
+    eventi: typing.Iterable[EventoRispostaProblema],
+    valore_iniziale: int,
+    eventi_jolly: typing.Mapping[int, EventoJollyProblema],
+) -> dict[int, tuple[int, ...]]:
+    """Calcola i punteggi delle prime risposte corrette delle squadre."""
+    eventi = list(eventi)
+    risultati: dict[int, list[int]] = {}
+    risposte_corrette: set[int] = set()
+    for evento in sorted(
+        eventi, key=lambda evento: (evento.tempo_gara, evento.sequenza)
+    ):
+        if not evento.corretta or evento.squadra_id in risposte_corrette:
+            continue
+        risposte_corrette.add(evento.squadra_id)
+        valore = calcola_valore_problema_al_tempo(
+            configurazione,
+            eventi,
+            valore_iniziale,
+            evento.tempo_gara,
+        )
+        bonus = calcola_bonus_per_risposta_corretta(
+            configurazione,
+            eventi,
+            evento.squadra_id,
+        )
+        evento_jolly = eventi_jolly.get(evento.squadra_id)
+        moltiplicatore = (
+            configurazione.moltiplicatore_jolly
+            if evento_jolly is not None
+            and (evento_jolly.tempo_gara, evento_jolly.sequenza)
+            <= (evento.tempo_gara, evento.sequenza)
+            else 1
+        )
+        risultati.setdefault(evento.squadra_id, []).append(
+            (valore + bonus) * moltiplicatore
+        )
+    return {
+        squadra_id: tuple(punteggi)
+        for squadra_id, punteggi in risultati.items()
+    }
+
+
 def calcola_bonus_per_soluzione_completa(
     configurazione: mersenne_backend.dominio.gara.ConfigurazioneGara,
     eventi_per_problema: typing.Mapping[

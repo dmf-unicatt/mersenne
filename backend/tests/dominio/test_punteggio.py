@@ -438,3 +438,38 @@ def test_crescita_temporale_rifiuta_tempo_negativo(
             mersenne_backend.dominio.gara.ConfigurazioneGara(),
             tempo_gara,
         )
+
+
+def test_calcola_punteggi_delle_risposte_corrette() -> None:
+    """Calcola i punteggi individuali usati dallo spareggio di Cesenatico."""
+    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+        incremento_punti_problema_per_minuto=0,
+        incremento_punti_problema_per_risposta_errata=0,
+    )
+    eventi = [
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=1,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(seconds=10),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+            squadra_id=2,
+            corretta=True,
+            ospite=False,
+            tempo_gara=dt.timedelta(seconds=20),
+            sequenza=2,
+        ),
+    ]
+
+    punteggi = (
+        mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(
+            configurazione,
+            eventi,
+            40,
+            {},
+        )
+    )
+
+    assert punteggi == {1: (60,), 2: (55,)}
