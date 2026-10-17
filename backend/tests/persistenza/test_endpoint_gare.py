@@ -639,6 +639,8 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     )
     assert eliminazione.status_code == 204
     assert (await client.get(f"/api/gare/{gara_id}/bonus-manuali")).json() == []
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    assert classifica.json()[0]["bonus_manuali"] == 0
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
