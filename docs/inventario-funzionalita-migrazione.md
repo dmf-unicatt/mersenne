@@ -135,9 +135,9 @@ di calcolo e non viene usata da un endpoint.
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Creazione e modifica delle squadre | modello `Squadra`, `SquadraForm`, `GaraSquadreView` | Non migrata | Nessuno |
-| Numero univoco della squadra nella gara | `Squadra.num`, vincolo `unique_together` | Non migrata | Nessuno |
-| Nome della squadra | `Squadra.nome`, `Squadra.get_id_nome`, `Squadra.to_dict` | Non migrata | Nessuno |
+| Creazione e modifica delle squadre | modello `Squadra`, `SquadraForm`, `GaraSquadreView` | Parziale: mersenne consente la creazione con numerazione consecutiva, ma la modifica storica di numero, nome e stato ospite non è ancora migrata | `POST /api/gare/{id}/squadre`, `GET /api/gare/{id}/squadre` |
+| Numero univoco e consecutivo della squadra nella gara | `Squadra.num`, vincolo `unique_together` | Parziale: la creazione richiede il numero successivo; mancano ancora revisioni e scambi di numeri | `POST /api/gare/{id}/squadre` |
+| Nome della squadra | `Squadra.nome`, `Squadra.get_id_nome`, `Squadra.to_dict` | Parziale: il nome è persistito e restituito dall'API; la modifica tramite revisione non è ancora migrata | `POST /api/gare/{id}/squadre`, `GET /api/gare/{id}/squadre` |
 | Squadre ospiti | `Squadra.ospite`, filtri e classifica | Parziale: compaiono nella classifica e ricevono punti e penalità propri, ma sono escluse dai contatori globali e dalle regole che dipendono da essi; mancano ancora tutte le regole storiche della classifica | `GET /api/gare/{id}/classifica`, `GET /api/gare/{id}/problemi/{problema_id}/contatori` |
 | Associazione dell'inseritore alle squadre | In Turing è rappresentata da `Squadra.consegnatore`, `GaraSquadreView`, `SquadraForm`; in mersenne è una relazione many-to-many tra squadra e inseritore | Migrata: l'amministratore può associare o rimuovere più inseritori per squadra | `PUT /api/gare/{id}/squadre/{squadra_id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/squadre/{squadra_id}/inseritori/{nome_utente}` |
 | Inseritori associati alla gara | `Gara.inseritori`, `Gara.get_squadre_inseribili` | Migrata: l'amministratore può associare o rimuovere inseritori alla gara e l'API elenca le gare assegnate | `PUT /api/gare/{id}/inseritori/{nome_utente}`, `DELETE /api/gare/{id}/inseritori/{nome_utente}`, `GET /api/gare/assegnate` |

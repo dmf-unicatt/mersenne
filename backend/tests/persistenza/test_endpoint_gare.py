@@ -496,14 +496,19 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
     )
 
     assert risposta.status_code == 201
-    duplicata = await client.post(
+    numerazione_non_consecutiva = await client.post(
         f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra duplicata"},
+        json={"num": 3, "nome": "Squadra non consecutiva"},
     )
 
-    assert duplicata.status_code == 409
+    assert numerazione_non_consecutiva.status_code == 422
+    seconda_squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 2, "nome": "Squadra 2"},
+    )
+    assert seconda_squadra.status_code == 201
     elenco = await client.get(f"/api/gare/{gara_id}/squadre")
-    assert elenco.json()[0]["nome"] == "Squadra 1"
+    assert [squadra["num"] for squadra in elenco.json()] == [1, 2]
 
 
 @pytest.mark.anyio

@@ -1103,12 +1103,19 @@ async def crea_squadra(
     del amministratore
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    if await mersenne_backend.persistenza.squadra.Squadra.exists(
-        gara_id=gara_id, num=dati.num
-    ):
+    numero_successivo = (
+        await mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=gara_id
+        ).count()
+        + 1
+    )
+    if dati.num != numero_successivo:
         raise fastapi.HTTPException(
-            status_code=409,
-            detail="Il numero è già usato nella gara",
+            status_code=422,
+            detail=(
+                "Una nuova squadra deve avere il numero "
+                f"successivo, cioè {numero_successivo}"
+            ),
         )
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
         gara_id=gara_id,
