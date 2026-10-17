@@ -82,6 +82,7 @@ class ContributiSquadraGara:
     punti_problemi: int
     penalita_punti_per_risposte_errate: int
     bonus_punti_per_ordine_risposte_corrette: int
+    bonus_punti_per_soluzione_completa: int
 
     @property
     def punteggio_totale(self) -> int:
@@ -90,6 +91,7 @@ class ContributiSquadraGara:
             self.punti_iniziali
             + self.punti_problemi
             + self.bonus_punti_per_ordine_risposte_corrette
+            + self.bonus_punti_per_soluzione_completa
             + self.penalita_punti_per_risposte_errate
         )
 
@@ -149,6 +151,7 @@ def inseritore_puo_modificare_jolly(
 def calcola_contributi_gara(
     punti_iniziali: int,
     contributi_problemi: typing.Iterable[ContributiSquadraProblema],
+    bonus_punti_per_soluzione_completa: int,
 ) -> ContributiSquadraGara:
     """Aggrega i contributi di una squadra senza sommare componenti diverse."""
     problemi = list(contributi_problemi)
@@ -159,6 +162,7 @@ def calcola_contributi_gara(
             problema.bonus_punti_per_ordine_risposte_corrette
             for problema in problemi
         ),
+        bonus_punti_per_soluzione_completa=bonus_punti_per_soluzione_completa,
         penalita_punti_per_risposte_errate=sum(
             problema.penalita_punti_per_risposte_errate for problema in problemi
         ),
@@ -170,6 +174,7 @@ def calcola_contributi_squadre_gara(
     contributi_per_problema: typing.Iterable[
         dict[int, ContributiSquadraProblema]
     ],
+    bonus_punti_per_soluzione_completa_per_squadra: typing.Mapping[int, int],
 ) -> dict[int, ContributiSquadraGara]:
     """Aggrega i contributi di tutti i problemi per ciascuna squadra."""
     contributi_per_squadra: dict[int, list[ContributiSquadraProblema]] = {
@@ -182,7 +187,9 @@ def calcola_contributi_squadre_gara(
             contributi_per_squadra[squadra_id].append(contributi)
     return {
         squadra_id: calcola_contributi_gara(
-            punti_iniziali_per_squadra[squadra_id], contributi
+            punti_iniziali_per_squadra[squadra_id],
+            contributi,
+            bonus_punti_per_soluzione_completa_per_squadra[squadra_id],
         )
         for squadra_id, contributi in contributi_per_squadra.items()
     }
@@ -203,11 +210,13 @@ def calcola_classifica_squadre_gara(
     contributi_per_problema: typing.Iterable[
         dict[int, ContributiSquadraProblema]
     ],
+    bonus_punti_per_soluzione_completa_per_squadra: typing.Mapping[int, int],
 ) -> list[tuple[int, ContributiSquadraGara]]:
     """Calcola i contributi aggregati e l'ordine della classifica."""
     contributi = calcola_contributi_squadre_gara(
         punti_iniziali_per_squadra,
         contributi_per_problema,
+        bonus_punti_per_soluzione_completa_per_squadra,
     )
     return ordina_classifica(contributi)
 

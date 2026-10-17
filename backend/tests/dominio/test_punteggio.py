@@ -162,6 +162,7 @@ def test_contributi_gara_mantengono_separati_i_componenti() -> None:
                 bonus_punti_per_ordine_risposte_corrette=0,
             )
         ],
+        0,
     )
 
     assert contributi.punti_iniziali == 20
@@ -205,6 +206,7 @@ def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
                 ),
             },
         ],
+        {1: 0, 2: 0},
     )
 
     assert contributi[1].punti_iniziali == 20
@@ -216,6 +218,29 @@ def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
     assert contributi[2].punteggio_totale == 0
 
 
+def test_classifica_aggrega_il_superbonus_separatamente() -> None:
+    """Il superbonus entra nel totale senza confondersi con gli altri punti."""
+    contributi = mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara(  # noqa: E501
+        {1: 20},
+        [
+            {
+                1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                    contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+                    punti_problema=30,
+                    penalita_punti_per_risposte_errate=-5,
+                    bonus_punti_per_ordine_risposte_corrette=10,
+                )
+            }
+        ],
+        {1: 50},
+    )
+
+    assert contributi[0][1].punti_problemi == 30
+    assert contributi[0][1].bonus_punti_per_ordine_risposte_corrette == 10
+    assert contributi[0][1].bonus_punti_per_soluzione_completa == 50
+    assert contributi[0][1].punteggio_totale == 105
+
+
 def test_classifica_ordina_per_punteggio_e_poi_per_squadra() -> None:
     """La classifica usa il punteggio totale e un ordine stabile a parità."""
     contributi = {
@@ -224,18 +249,21 @@ def test_classifica_ordina_per_punteggio_e_poi_per_squadra() -> None:
             punti_problemi=30,
             penalita_punti_per_risposte_errate=0,
             bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
         ),
         1: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
             punti_iniziali=20,
             punti_problemi=40,
             penalita_punti_per_risposte_errate=0,
             bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
         ),
         2: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
             punti_iniziali=20,
             punti_problemi=30,
             penalita_punti_per_risposte_errate=0,
             bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
         ),
     }
 
@@ -264,6 +292,7 @@ def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
                     )
                 }
             ],
+            {1: 0, 2: 0},
         )
 
 
@@ -291,6 +320,7 @@ def test_classifica_aggrega_e_ordina_i_contributi() -> None:
                 ),
             }
         ],
+        {1: 0, 2: 0},
     )
 
     assert [squadra_id for squadra_id, _ in classifica] == [2, 1]
@@ -303,7 +333,7 @@ def test_classifica_senza_squadre_e_vuota() -> None:
     calcola_classifica = (
         mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara
     )
-    classifica = calcola_classifica({}, [])
+    classifica = calcola_classifica({}, [], {})
 
     assert classifica == []
 

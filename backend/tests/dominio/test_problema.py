@@ -613,6 +613,7 @@ def test_contributi_squadra_gara_mantengono_separati_i_componenti() -> None:
                 bonus_punti_per_ordine_risposte_corrette=0,
             ),
         ],
+        0,
     )
 
     assert contributi == (
@@ -621,6 +622,7 @@ def test_contributi_squadra_gara_mantengono_separati_i_componenti() -> None:
             punti_problemi=44,
             penalita_punti_per_risposte_errate=-30,
             bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
         )
     )
 

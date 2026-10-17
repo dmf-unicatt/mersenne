@@ -127,4 +127,5 @@ async def classifica_squadre_gara(
     return mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara(
         punti_iniziali,
         contributi,
+        {squadra.id: 0 for squadra in squadre},
     )
