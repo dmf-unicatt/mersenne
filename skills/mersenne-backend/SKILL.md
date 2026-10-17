@@ -291,6 +291,15 @@ dell'ultimo problema; il contributo è poi passato separatamente alla classifica
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 
+Gli spareggi sono configurabili tramite `criteri_spareggio`. I criteri supportati
+sono `punteggio_jolly`, `punteggi_risposte_corrette`, `punteggi_problemi` e
+`numero_squadra`; non devono essere ripetuti. L'ordine predefinito della
+Disfida è jolly, problemi e numero squadra. Per Cesenatico il criterio dopo il
+jolly è la sequenza decrescente dei punteggi delle risposte corrette. Il numero
+di squadra sostituisce sempre il sorteggio per ottenere un risultato
+deterministico. I contributi usati dagli spareggi devono rimanere separati dal
+punteggio totale aggregato.
+
 La chiusura degli inserimenti jolly è un evento amministrativo distinto dalla
 fine della gara. Prima della chiusura il jolly può essere inserito o modificato
 dall'inseritore, ma il suo moltiplicatore non deve ancora comparire in
