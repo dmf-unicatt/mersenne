@@ -1439,6 +1439,36 @@ async def crea_bonus_manuale(
     )
 
 
+@app.get(
+    "/api/gare/{gara_id}/bonus-manuali",
+    response_model=list[BonusManualeRisposta],
+)
+async def elenca_bonus_manuali(gara_id: int) -> list[BonusManualeRisposta]:
+    """Elenca i bonus manuali nell'ordine della cronologia."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    bonus = (
+        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
+            gara_id=gara_id
+        ).order_by("sequenza")
+    )
+    return [
+        BonusManualeRisposta(
+            id=evento.id,
+            gara_id=gara_id,
+            squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
+            inseritore_id=typing.cast("int", evento.__dict__["inseritore_id"]),
+            punti=evento.punti,
+            tempo_gara=dt.timedelta(
+                milliseconds=evento.tempo_gara_millisecondi
+            ),
+            sequenza=evento.sequenza,
+            creato_il=evento.creato_il,
+        )
+        for evento in bonus
+    ]
+
+
 @app.post("/api/gare/{gara_id}/fine-inserimenti-jolly", status_code=204)
 async def termina_inserimenti_jolly(
     gara_id: int,
