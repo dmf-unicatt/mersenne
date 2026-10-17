@@ -662,6 +662,11 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
             json={"tipo": "modifica", "risposta_consegnata": 42},
         )
         assert revisione_amministratore.status_code == 201
+        consegna_amministratore = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={"problema_id": problema_id, "risposta_consegnata": 41},
+        )
+        assert consegna_amministratore.status_code == 201
         revisione_jolly_amministratore = await client.post(
             f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
             json={"problema_id": problema_id},
