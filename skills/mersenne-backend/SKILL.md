@@ -145,6 +145,10 @@ esterne non necessarie.
 - Anche i parametri delle squadre devono essere modificati tramite revisioni
   persistite. Lo scambio di numeri richiede una transazione e deve lasciare
   leggibile la cronologia delle modifiche.
+- Quando si introduce una revisione per un modello, bisogna controllare tutti
+  i lettori del modello: API, autorizzazioni, contatori e classifica devono
+  usare lo stato effettivo proiettato e non leggere direttamente i campi
+  originari ignorando le revisioni.
 - Le letture delle consegne devono proiettare lo stato effettivo applicando le
   revisioni in ordine di sequenza: una modifica sostituisce i dati derivati
   della consegna, mentre un'eliminazione la esclude logicamente. L'evento
