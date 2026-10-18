@@ -232,6 +232,12 @@ chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.
 Le proiezioni persistenti dei tre tipi accettano anche `sequenza_massima` e
 devono escludere sia gli eventi originari sia le revisioni successive al limite.
+Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
+`proietta_problema`/`proietta_problemi` e
+`proietta_squadra`/`proietta_squadre`. Le proiezioni singole limitano le query
+all'elemento richiesto; quelle collettive caricano gli elementi della gara e
+sono necessarie per elenchi, classifiche e controlli di numerazione. Le
+revisioni persistenti sono definite nello stesso modulo del relativo modello.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
 

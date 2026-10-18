@@ -360,6 +360,15 @@ esterne non necessarie.
 - Le proiezioni persistenti di consegne, jolly e bonus manuali devono accettare
   `sequenza_massima` e applicare il limite sia agli eventi originari sia alle
   revisioni, così da poter essere riutilizzate nel replay storico.
+- Anche le squadre devono avere un modello di dominio e una proiezione
+  simmetrica (`dominio.squadra.proietta_squadre` e
+  `persistenza.squadra.proietta_squadre`). La revisione persistente deve stare
+  nello stesso modulo del modello persistente; i nuovi consumatori devono usare
+  oggetti `Squadra` proiettati invece di tuple anonime di parametri.
+- Problemi e squadre devono offrire entrambe le forme di proiezione, singola e
+  collettiva. La forma singola deve interrogare solo l'elemento richiesto; la
+  forma collettiva deve essere usata per elenchi, classifiche e controlli della
+  numerazione, evitando proiezioni singole ripetute dentro cicli.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
 - `deriva_errate` considera soltanto le risposte errate precedenti alla prima

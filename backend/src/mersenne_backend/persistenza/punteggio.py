@@ -14,7 +14,6 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_gara
-import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.squadra
 
 
@@ -41,23 +40,10 @@ async def contributi_squadre_problema(
     consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
         gara_id
     )
-    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
-        gara_id=gara_id
+    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
+        gara_id
     )
-    numeri = {}
-    ospiti = {}
-    for squadra in squadre:
-        (
-            num,
-            _,
-            ospite,
-        ) = await (
-            mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(
-                squadra
-            )
-        )
-        numeri[squadra.id] = num
-        ospiti[squadra.id] = ospite
+    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
     for consegna in consegne:
         assert consegna.corretta is not None
     eventi = []
@@ -121,8 +107,8 @@ async def classifica_squadre_gara(
         for problema in problemi
     }
     problemi.sort(key=lambda problema: numeri_problemi[problema.id])
-    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
-        gara_id=gara_id
+    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
+        gara_id
     )
     punti_iniziali = {
         squadra.id: mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(  # noqa: E501
@@ -137,20 +123,8 @@ async def classifica_squadre_gara(
     consegne = await (mersenne_backend.persistenza.consegna.proietta_consegne)(
         gara_id
     )
-    numeri = {}
-    ospiti = {}
-    for squadra in squadre:
-        (
-            num,
-            _,
-            ospite,
-        ) = await (
-            mersenne_backend.persistenza.revisione_squadra.parametri_effettivi(
-                squadra
-            )
-        )
-        numeri[squadra.id] = num
-        ospiti[squadra.id] = ospite
+    numeri = {squadra.id: squadra.num for squadra in squadre}
+    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
     eventi_per_problema: dict[
         int, list[mersenne_backend.dominio.punteggio.EventoRispostaProblema]
     ] = {problema.id: [] for problema in problemi}
