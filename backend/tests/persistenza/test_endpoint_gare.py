@@ -2762,6 +2762,37 @@ async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
 
 
 @pytest.mark.anyio
+async def test_amministratore_inserisce_dopo_il_termine_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'amministratore può correggere la gara dopo il termine."""
+    gara = await client.post("/api/gare", json={"nome": "Gara da correggere"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    assert (
+        await client.post(f"/api/gare/{gara_id}/termina")
+    ).status_code == 204
+
+    risposta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+
+    assert risposta.status_code == 201
+
+
+@pytest.mark.anyio
 async def test_lettura_consegne_usa_il_tempo_di_gara(
     client: httpx.AsyncClient,
 ) -> None:
