@@ -238,6 +238,11 @@ Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
 all'elemento richiesto; quelle collettive caricano gli elementi della gara e
 sono necessarie per elenchi, classifiche e controlli di numerazione. Le
 revisioni persistenti sono definite nello stesso modulo del relativo modello.
+Per la gara esiste invece una sola proiezione singola, perché il sistema gestisce
+una gara alla volta: `dominio.gara.proietta_gara` e
+`persistenza.gara.proietta_gara`. La configurazione proiettata non contiene
+l'identificativo della gara, che appartiene al modello persistente e non ai suoi
+parametri.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
 

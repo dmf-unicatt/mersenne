@@ -47,27 +47,27 @@ MODULI_MODELLI = {
 }
 
 REVISIONI_MODELLI = {
-    "Gara": "RevisioneParametriGara",
-    "Problema": "RevisioneProblema",
-    "Squadra": "RevisioneParametriSquadra",
-    "Consegna": "RevisioneConsegna",
-    "Jolly": "RevisioneJolly",
-    "BonusManuale": "RevisioneBonusManuale",
+    "Gara": {"RevisioneGara"},
+    "Problema": {"RevisioneProblema"},
+    "Squadra": {"RevisioneSquadra"},
+    "Consegna": {"RevisioneConsegna"},
+    "Jolly": {"RevisioneJolly"},
+    "BonusManuale": {"RevisioneBonusManuale"},
 }
 
 FILE_REVISIONI = {
-    "Gara": "revisione_gara.py",
+    "Gara": "gara.py",
     "Problema": "problema.py",
-    "Squadra": "revisione_squadra.py",
+    "Squadra": "squadra.py",
     "Consegna": "consegna.py",
     "Jolly": "jolly.py",
-    "BonusManuale": "revisione_bonus_manuale.py",
+    "BonusManuale": "bonus_manuale.py",
 }
 
 FUNZIONI_PROIEZIONE_PARAMETRI = {
-    "Gara": "parametri_effettivi",
+    "Gara": "proietta_gara",
     "Problema": "proietta_problema",
-    "Squadra": "parametri_effettivi",
+    "Squadra": "proietta_squadra",
 }
 
 RELAZIONI = {
@@ -138,8 +138,8 @@ class ControlloAccessi(ast.NodeVisitor):
         self.proiezioni.append(
             {
                 modello
-                for modello, nome in REVISIONI_MODELLI.items()
-                if nome in testo_funzione
+                for modello, nomi in REVISIONI_MODELLI.items()
+                if any(nome in testo_funzione for nome in nomi)
             }
         )
         for argomento in (
@@ -152,7 +152,12 @@ class ControlloAccessi(ast.NodeVisitor):
                     (
                         nome
                         for nome in CAMPI_REVISIONABILI
-                        if testo_nodo(argomento.annotation).endswith(f".{nome}")
+                        if (
+                            "persistenza." in testo_nodo(argomento.annotation)
+                            and testo_nodo(argomento.annotation).endswith(
+                                f".{nome}"
+                            )
+                        )
                     ),
                     None,
                 )

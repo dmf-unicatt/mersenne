@@ -36,7 +36,7 @@ class Squadra(tortoise.models.Model):
         unique_together = (("gara", "num"),)
 
 
-class RevisioneParametriSquadra(tortoise.models.Model):
+class RevisioneSquadra(tortoise.models.Model):
     """Modifica storica, anche parziale, dei parametri di una squadra."""
 
     id = tortoise.fields.IntField(primary_key=True)
@@ -60,7 +60,7 @@ class RevisioneParametriSquadra(tortoise.models.Model):
     ospite = tortoise.fields.BooleanField(null=True)
     sequenza = tortoise.fields.IntField()
     sostituisce = tortoise.fields.ForeignKeyField(
-        "modelli.RevisioneParametriSquadra",
+        "modelli.RevisioneSquadra",
         related_name="sostituita_da",
         null=True,
         on_delete=tortoise.fields.OnDelete.RESTRICT,
@@ -79,7 +79,7 @@ async def proietta_squadre(
 ) -> list[mersenne_backend.dominio.squadra.Squadra]:
     """Proietta le squadre persistite applicando le revisioni ordinate."""
     squadre = await Squadra.filter(gara_id=gara_id)
-    revisioni = await RevisioneParametriSquadra.filter(gara_id=gara_id)
+    revisioni = await RevisioneSquadra.filter(gara_id=gara_id)
     if sequenza_massima is not None:
         revisioni = [
             revisione
@@ -119,9 +119,9 @@ async def proietta_squadra(
     sequenza_massima: int | None = None,
 ) -> mersenne_backend.dominio.squadra.Squadra:
     """Proietta una squadra persistita con le revisioni effettive."""
-    revisioni = await RevisioneParametriSquadra.filter(
-        squadra_id=squadra.id
-    ).order_by("sequenza")
+    revisioni = await RevisioneSquadra.filter(squadra_id=squadra.id).order_by(
+        "sequenza"
+    )
     if sequenza_massima is not None:
         revisioni = [
             revisione

@@ -27,7 +27,6 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
-import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.stato_gara
@@ -212,7 +211,7 @@ class StatoGaraRisposta(pydantic.BaseModel):
     terminata_il: dt.datetime | None
 
 
-class RevisioneParametriGaraCreazione(pydantic.BaseModel):
+class RevisioneGaraCreazione(pydantic.BaseModel):
     """Parametri da modificare in una gara."""
 
     durata_secondi: int | None = pydantic.Field(default=None, ge=0)
@@ -240,14 +239,14 @@ class RevisioneParametriGaraCreazione(pydantic.BaseModel):
     @pydantic.model_validator(mode="after")
     def verifica_campi_modificati(
         self,
-    ) -> "RevisioneParametriGaraCreazione":
+    ) -> "RevisioneGaraCreazione":
         """Richiede almeno un parametro esplicitamente presente."""
         if not self.model_fields_set - {"sostituisce_id"}:
             raise ValueError("La revisione deve modificare almeno un parametro")
         return self
 
 
-class RevisioneParametriGaraRisposta(pydantic.BaseModel):
+class RevisioneGaraRisposta(pydantic.BaseModel):
     """Rappresentazione di una revisione dei parametri della gara."""
 
     id: int
@@ -335,7 +334,7 @@ class SquadraCreazione(pydantic.BaseModel):
     ospite: bool = False
 
 
-class RevisioneParametriSquadraCreazione(pydantic.BaseModel):
+class RevisioneSquadraCreazione(pydantic.BaseModel):
     """Parametri amministrativi da modificare in una squadra."""
 
     num: int | None = pydantic.Field(default=None, ge=1)
@@ -347,7 +346,7 @@ class RevisioneParametriSquadraCreazione(pydantic.BaseModel):
     @pydantic.model_validator(mode="after")
     def verifica_campo_modificato(
         self,
-    ) -> "RevisioneParametriSquadraCreazione":
+    ) -> "RevisioneSquadraCreazione":
         """Richiede almeno un campo non nullo da modificare."""
         if not self.model_fields_set:
             raise ValueError("La modifica deve indicare almeno un campo")
@@ -360,7 +359,7 @@ class RevisioneParametriSquadraCreazione(pydantic.BaseModel):
         return self
 
 
-class RevisioneParametriSquadraRisposta(pydantic.BaseModel):
+class RevisioneSquadraRisposta(pydantic.BaseModel):
     """Rappresentazione di una revisione dei parametri della squadra."""
 
     id: int
@@ -680,11 +679,7 @@ async def elenca_gare() -> list[GaraRisposta]:
     gare = await mersenne_backend.persistenza.gara.Gara.all().order_by("-id")
     risultati = []
     for gara in gare:
-        parametri = await (
-            mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
-                gara
-            )
-        )
+        parametri = await mersenne_backend.persistenza.gara.proietta_gara(gara)
         risultati.append(
             GaraRisposta.model_validate(gara).model_copy(
                 update={
@@ -775,11 +770,7 @@ async def elenca_gare_assegnate(
         ).order_by("-id")
     risultati = []
     for gara in gare:
-        parametri = await (
-            mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
-                gara
-            )
-        )
+        parametri = await mersenne_backend.persistenza.gara.proietta_gara(gara)
         risultati.append(
             GaraRisposta.model_validate(gara).model_copy(
                 update={
@@ -862,17 +853,17 @@ async def crea_gara(
 
 @app.post(
     "/api/gare/{gara_id}/revisioni-parametri",
-    response_model=RevisioneParametriGaraRisposta,
+    response_model=RevisioneGaraRisposta,
     status_code=201,
 )
 async def revisiona_parametri_gara(
     gara_id: int,
-    dati: RevisioneParametriGaraCreazione,
+    dati: RevisioneGaraCreazione,
     amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(amministratore_autenticato),
     ],
-) -> RevisioneParametriGaraRisposta:
+) -> RevisioneGaraRisposta:
     """Registra parametri nuovi senza sovrascrivere la storia della gara."""
     campi_modificati = tuple(sorted(dati.model_fields_set - {"sostituisce_id"}))
     valori = dati.model_dump(exclude={"sostituisce_id"})
@@ -911,7 +902,7 @@ async def revisiona_parametri_gara(
             )
         if dati.sostituisce_id is not None:
             precedente = await (
-                mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara.filter(
+                mersenne_backend.persistenza.gara.RevisioneGara.filter(
                     id=dati.sostituisce_id,
                     gara_id=gara_id,
                 )
@@ -929,7 +920,7 @@ async def revisiona_parametri_gara(
             )
         )
         revisione = await (
-            mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara
+            mersenne_backend.persistenza.gara.RevisioneGara
         ).create(
             using_db=connessione,
             gara_id=gara_id,
@@ -939,12 +930,12 @@ async def revisiona_parametri_gara(
             campi_modificati=campi_modificati,
             **valori,
         )
-    return RevisioneParametriGaraRisposta.model_validate(revisione)
+    return RevisioneGaraRisposta.model_validate(revisione)
 
 
 @app.get(
     "/api/gare/{gara_id}/revisioni-parametri",
-    response_model=list[RevisioneParametriGaraRisposta],
+    response_model=list[RevisioneGaraRisposta],
 )
 async def elenca_revisioni_parametri_gara(
     gara_id: int,
@@ -952,18 +943,18 @@ async def elenca_revisioni_parametri_gara(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(amministratore_autenticato),
     ],
-) -> list[RevisioneParametriGaraRisposta]:
+) -> list[RevisioneGaraRisposta]:
     """Elenca la cronologia dei parametri della gara per gli amministratori."""
     del amministratore
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     revisioni = await (
-        (mersenne_backend.persistenza.revisione_gara.RevisioneParametriGara)
+        (mersenne_backend.persistenza.gara.RevisioneGara)
         .filter(gara_id=gara_id)
         .order_by("sequenza")
     )
     return [
-        RevisioneParametriGaraRisposta.model_validate(revisione)
+        RevisioneGaraRisposta.model_validate(revisione)
         for revisione in revisioni
     ]
 
@@ -1398,7 +1389,7 @@ async def crea_squadra(
 async def revisiona_parametri_squadra(
     gara_id: int,
     squadra_id: int,
-    dati: RevisioneParametriSquadraCreazione,
+    dati: RevisioneSquadraCreazione,
     amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(amministratore_autenticato),
@@ -1465,7 +1456,7 @@ async def revisiona_parametri_squadra(
         if altra_squadra is not None:
             numero_originale = num_corrente
             await (
-                mersenne_backend.persistenza.squadra.RevisioneParametriSquadra.create
+                mersenne_backend.persistenza.squadra.RevisioneSquadra.create
             )(
                 using_db=connessione,
                 gara_id=gara_id,
@@ -1480,9 +1471,7 @@ async def revisiona_parametri_squadra(
                     gara_id, connessione
                 )
             )
-        await (
-            mersenne_backend.persistenza.squadra.RevisioneParametriSquadra.create
-        )(
+        await (mersenne_backend.persistenza.squadra.RevisioneSquadra.create)(
             using_db=connessione,
             gara_id=gara_id,
             squadra_id=squadra.id,
@@ -1502,7 +1491,7 @@ async def revisiona_parametri_squadra(
 
 @app.get(
     "/api/gare/{gara_id}/squadre/{squadra_id}/revisioni-parametri",
-    response_model=list[RevisioneParametriSquadraRisposta],
+    response_model=list[RevisioneSquadraRisposta],
 )
 async def elenca_revisioni_parametri_squadra(
     gara_id: int,
@@ -1511,7 +1500,7 @@ async def elenca_revisioni_parametri_squadra(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(amministratore_autenticato),
     ],
-) -> list[RevisioneParametriSquadraRisposta]:
+) -> list[RevisioneSquadraRisposta]:
     """Elenca la cronologia dei parametri della squadra per amministratori."""
     del amministratore
     if not await mersenne_backend.persistenza.squadra.Squadra.exists(
@@ -1523,7 +1512,7 @@ async def elenca_revisioni_parametri_squadra(
             detail="Squadra non trovata",
         )
     revisioni = (
-        await (mersenne_backend.persistenza.squadra.RevisioneParametriSquadra)
+        await (mersenne_backend.persistenza.squadra.RevisioneSquadra)
         .filter(
             gara_id=gara_id,
             squadra_id=squadra_id,
@@ -1531,7 +1520,7 @@ async def elenca_revisioni_parametri_squadra(
         .order_by("sequenza")
     )
     return [
-        RevisioneParametriSquadraRisposta.model_validate(revisione)
+        RevisioneSquadraRisposta.model_validate(revisione)
         for revisione in revisioni
     ]
 
@@ -2729,11 +2718,7 @@ async def elenca_contatori_problema(
         ),
         dt.datetime.now(dt.UTC),
     )
-    configurazione = (
-        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
-            gara
-        )
-    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
             configurazione,
@@ -2878,11 +2863,7 @@ async def elenca_punteggi_problemi(
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     ).order_by("num")
-    configurazione = (
-        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
-            gara
-        )
-    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
     risultato: list[PunteggioProblemaRisposta] = []
     for problema in problemi:
         contatori = await elenca_contatori_problema(gara_id, problema.id)
@@ -2952,9 +2933,7 @@ async def elenca_classifica_squadre_gara(
         mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
     }
     if not amministratore_o_inseritore:
-        parametri = await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(  # noqa: E501
-            gara
-        )
+        parametri = await mersenne_backend.persistenza.gara.proietta_gara(gara)
         if parametri.durata_oscuramento_secondi > 0:
             cronologia = await mersenne_backend.persistenza.stato_gara.cronologia_dominio(  # noqa: E501
                 gara_id

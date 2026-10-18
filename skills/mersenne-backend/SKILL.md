@@ -369,6 +369,11 @@ esterne non necessarie.
   collettiva. La forma singola deve interrogare solo l'elemento richiesto; la
   forma collettiva deve essere usata per elenchi, classifiche e controlli della
   numerazione, evitando proiezioni singole ripetute dentro cicli.
+- La gara è un'entità singola nel contesto della richiesta: deve avere una
+  proiezione singola simmetrica (`dominio.gara.proietta_gara` e
+  `persistenza.gara.proietta_gara`), non una proiezione collettiva artificiale.
+  `Gara` contiene i parametri di configurazione del dominio e non deve
+  duplicare l'identificativo del modello persistente `Gara`.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
 - `deriva_errate` considera soltanto le risposte errate precedenti alla prima

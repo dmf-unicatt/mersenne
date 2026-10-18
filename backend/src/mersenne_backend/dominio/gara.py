@@ -3,76 +3,15 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Configurazione delle regole variabili di una gara."""
+"""Modello e proiezione di una gara."""
 
 import dataclasses
 import typing
 
 
-@dataclasses.dataclass(frozen=True)
-class RevisioneConfigurazioneGara:
-    """Modifica storica di uno o più parametri della gara."""
-
-    id: int
-    sequenza: int
-    sostituisce_id: int | None
-    campi_modificati: tuple[str, ...]
-    durata_secondi: int | None = None
-    durata_crescita_secondi: int | None = None
-    durata_oscuramento_secondi: int | None = None
-    incremento_punti_problema_per_minuto: int | None = None
-    deriva: int | None = None
-    deriva_errate: int | None = None
-    incremento_punti_problema_per_risposta_errata: int | None = None
-    penalita_punti_squadra_per_risposta_errata: int | None = None
-    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
-    bonus_punti_per_soluzione_completa: tuple[int, ...] | None = None
-    criteri_spareggio: tuple[str, ...] | None = None
-    punti_iniziali_squadra: int | None = None
-    moltiplicatore_jolly: int | None = None
-    criterio_assegnazione_premi: str | None = None
-
-    def __post_init__(self) -> None:
-        """Controlla che i nomi dei campi modificati siano supportati."""
-        campi_configurazione = frozenset(
-            campo.name for campo in dataclasses.fields(ConfigurazioneGara)
-        )
-        campi_non_supportati = set(self.campi_modificati) - campi_configurazione
-        if campi_non_supportati:
-            raise ValueError(
-                "Campi della configurazione non supportati: "
-                + ", ".join(sorted(campi_non_supportati))
-            )
-        if not self.campi_modificati:
-            raise ValueError("Una revisione deve modificare almeno un campo")
-
-
-def proietta_configurazione(
-    configurazione: "ConfigurazioneGara",
-    revisioni: typing.Iterable[RevisioneConfigurazioneGara],
-) -> "ConfigurazioneGara":
-    """Applica le revisioni alla configurazione in ordine di sequenza."""
-    attive: dict[int, RevisioneConfigurazioneGara] = {}
-    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
-        if revisione.sostituisce_id is not None:
-            attive.pop(revisione.sostituisce_id, None)
-        attive[revisione.id] = revisione
-
-    risultato = configurazione
-    for revisione in sorted(
-        attive.values(), key=lambda evento: evento.sequenza
-    ):
-        valori = {
-            campo: getattr(revisione, campo)
-            for campo in revisione.campi_modificati
-        }
-        risultato = dataclasses.replace(risultato, **valori)
-    return risultato
-
-
 @dataclasses.dataclass
 class ConfigurazioneGara:
-    """Parametri che distinguono una gara da un'altra."""
+    """Configurazione di una gara."""
 
     durata_secondi: int = 120 * 60
     durata_crescita_secondi: int = 100 * 60
@@ -165,3 +104,64 @@ class ConfigurazioneGara:
             raise ValueError("Criterio di spareggio non supportato")
         if len(set(self.criteri_spareggio)) != len(self.criteri_spareggio):
             raise ValueError("I criteri di spareggio non possono ripetersi")
+
+
+@dataclasses.dataclass(frozen=True)
+class RevisioneGara:
+    """Revisione di uno o più parametri della gara."""
+
+    id: int
+    sequenza: int
+    sostituisce_id: int | None
+    campi_modificati: tuple[str, ...]
+    durata_secondi: int | None = None
+    durata_crescita_secondi: int | None = None
+    durata_oscuramento_secondi: int | None = None
+    incremento_punti_problema_per_minuto: int | None = None
+    deriva: int | None = None
+    deriva_errate: int | None = None
+    incremento_punti_problema_per_risposta_errata: int | None = None
+    penalita_punti_squadra_per_risposta_errata: int | None = None
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
+    bonus_punti_per_soluzione_completa: tuple[int, ...] | None = None
+    criteri_spareggio: tuple[str, ...] | None = None
+    punti_iniziali_squadra: int | None = None
+    moltiplicatore_jolly: int | None = None
+    criterio_assegnazione_premi: str | None = None
+
+    def __post_init__(self) -> None:
+        """Controlla che i nomi dei campi modificati siano supportati."""
+        campi_configurazione = frozenset(
+            campo.name for campo in dataclasses.fields(ConfigurazioneGara)
+        )
+        campi_non_supportati = set(self.campi_modificati) - campi_configurazione
+        if campi_non_supportati:
+            raise ValueError(
+                "Campi della configurazione non supportati: "
+                + ", ".join(sorted(campi_non_supportati))
+            )
+        if not self.campi_modificati:
+            raise ValueError("Una revisione deve modificare almeno un campo")
+
+
+def proietta_gara(
+    configurazione: ConfigurazioneGara,
+    revisioni: typing.Iterable[RevisioneGara],
+) -> ConfigurazioneGara:
+    """Applica le revisioni alla configurazione di gara."""
+    attive: dict[int, RevisioneGara] = {}
+    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+        if revisione.sostituisce_id is not None:
+            attive.pop(revisione.sostituisce_id, None)
+        attive[revisione.id] = revisione
+
+    risultato = configurazione
+    for revisione in sorted(
+        attive.values(), key=lambda evento: evento.sequenza
+    ):
+        valori = {
+            campo: getattr(revisione, campo)
+            for campo in revisione.campi_modificati
+        }
+        risultato = dataclasses.replace(risultato, **valori)
+    return risultato

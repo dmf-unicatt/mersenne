@@ -13,7 +13,6 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
-import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.squadra
 
 
@@ -23,11 +22,7 @@ async def contributi_squadre_problema(
 ) -> dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema]:
     """Calcola i contributi correnti delle squadre per un problema."""
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = (
-        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
-            gara
-        )
-    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
     problema = await mersenne_backend.persistenza.problema.Problema.get(
         id=problema_id,
         gara_id=gara_id,
@@ -89,11 +84,7 @@ async def classifica_squadre_gara(
 ) -> list[tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]]:
     """Calcola la classifica persistita usando il replay del dominio."""
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = (
-        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
-            gara
-        )
-    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     )
@@ -274,11 +265,7 @@ async def premi_migliore_risposta_esclusa_prima_classificata(
 ) -> dict[int, tuple[int, int]]:
     """Restituisce problema e punteggio del premio eventualmente assegnato."""
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = (
-        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
-            gara
-        )
-    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
     criterio_assegnazione_premi = configurazione.criterio_assegnazione_premi
     if criterio_assegnazione_premi is None:
         return {}

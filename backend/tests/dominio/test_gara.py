@@ -12,7 +12,7 @@ import mersenne_backend.dominio.gara
 
 def test_revisione_configurazione_indica_i_campi_modificati() -> None:
     """La revisione conserva i campi esplicitamente modificati."""
-    revisione = mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+    revisione = mersenne_backend.dominio.gara.RevisioneGara(
         id=3,
         sequenza=8,
         sostituisce_id=2,
@@ -27,7 +27,7 @@ def test_revisione_configurazione_indica_i_campi_modificati() -> None:
 def test_revisione_configurazione_rifiuta_campo_non_supportato() -> None:
     """Un campo sconosciuto non può entrare nella cronologia."""
     with pytest.raises(ValueError, match="non supportati"):
-        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+        mersenne_backend.dominio.gara.RevisioneGara(
             id=3,
             sequenza=8,
             sostituisce_id=None,
@@ -39,14 +39,14 @@ def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
     """La proiezione ordina le revisioni e conserva i valori nulli espliciti."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
     revisioni = (
-        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+        mersenne_backend.dominio.gara.RevisioneGara(
             id=2,
             sequenza=20,
             sostituisce_id=1,
             campi_modificati=("deriva",),
             deriva=None,
         ),
-        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+        mersenne_backend.dominio.gara.RevisioneGara(
             id=1,
             sequenza=10,
             sostituisce_id=None,
@@ -55,7 +55,7 @@ def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
         ),
     )
 
-    risultato = mersenne_backend.dominio.gara.proietta_configurazione(
+    risultato = mersenne_backend.dominio.gara.proietta_gara(
         configurazione, revisioni
     )
 
@@ -66,14 +66,14 @@ def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
     """Una sostituzione rimuove il valore della revisione precedente."""
     configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
     revisioni = (
-        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+        mersenne_backend.dominio.gara.RevisioneGara(
             id=1,
             sequenza=10,
             sostituisce_id=None,
             campi_modificati=("deriva",),
             deriva=3,
         ),
-        mersenne_backend.dominio.gara.RevisioneConfigurazioneGara(
+        mersenne_backend.dominio.gara.RevisioneGara(
             id=2,
             sequenza=20,
             sostituisce_id=1,
@@ -82,7 +82,7 @@ def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
         ),
     )
 
-    risultato = mersenne_backend.dominio.gara.proietta_configurazione(
+    risultato = mersenne_backend.dominio.gara.proietta_gara(
         configurazione, revisioni
     )
 
