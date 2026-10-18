@@ -1855,6 +1855,47 @@ async def test_premio_a_parita_va_alla_risposta_consegnata_prima(
 
 
 @pytest.mark.anyio
+async def test_jolly_dopo_corretta_non_raddoppia_il_punteggio_precedente(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il jolly non modifica il punteggio maturato prima della scelta."""
+    gara = await client.post("/api/gare", json={"nome": "Gara jolly dopo"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    squadra_id = squadra.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    problema_id = problema.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    risposta_corretta = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+        json={"problema_id": problema_id, "risposta_consegnata": 42},
+    )
+    assert risposta_corretta.status_code == 201
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/jolly",
+        json={"problema_id": problema_id},
+    )
+    assert jolly.status_code == 201
+    assert (
+        await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
+    ).status_code == 204
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
+
+    assert classifica.status_code == 200
+    assert classifica.json()[0]["punti_problemi"] == 20
+    assert (
+        classifica.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == 20
+    )
+
+
+@pytest.mark.anyio
 async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
     client: httpx.AsyncClient,
 ) -> None:
