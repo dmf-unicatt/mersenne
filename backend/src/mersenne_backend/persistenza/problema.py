@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: MIT
 """Modello persistente e proiezione dei parametri di un problema."""
 
+import typing
+
 import tortoise.fields
 import tortoise.models
 
@@ -108,4 +110,57 @@ async def proietta_problema(
             valore_iniziale=problema.valore_iniziale,
         ),
         revisioni_dominio,
+    )
+
+
+async def proietta_problemi(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> list[mersenne_backend.dominio.problema.Problema]:
+    """Proietta tutti i problemi di una gara con le revisioni effettive."""
+    problemi = await Problema.filter(gara_id=gara_id)
+    revisioni = await RevisioneProblema.filter(gara_id=gara_id).order_by(
+        "sequenza"
+    )
+    if sequenza_massima is not None:
+        revisioni = [
+            revisione
+            for revisione in revisioni
+            if revisione.sequenza <= sequenza_massima
+        ]
+    revisioni_per_problema: dict[
+        int, list[mersenne_backend.dominio.problema.RevisioneProblema]
+    ] = {}
+    for revisione in revisioni:
+        await revisione.fetch_related("sostituisce")
+        revisioni_per_problema.setdefault(
+            typing.cast("int", revisione.__dict__["problema_id"]), []
+        ).append(
+            mersenne_backend.dominio.problema.RevisioneProblema(
+                num=revisione.num,
+                nome=revisione.nome,
+                risposta_corretta=revisione.risposta_corretta,
+                valore_iniziale=revisione.valore_iniziale,
+                sequenza=revisione.sequenza,
+                id=revisione.id,
+                sostituisce_id=(
+                    None
+                    if revisione.sostituisce is None
+                    else revisione.sostituisce.id
+                ),
+            )
+        )
+    problemi_dominio = [
+        mersenne_backend.dominio.problema.Problema(
+            id=problema.id,
+            num=problema.num,
+            nome=problema.nome,
+            risposta_corretta=problema.risposta_corretta,
+            valore_iniziale=problema.valore_iniziale,
+        )
+        for problema in problemi
+    ]
+    return mersenne_backend.dominio.problema.proietta_problemi(
+        problemi_dominio,
+        revisioni_per_problema,
     )

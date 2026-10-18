@@ -89,3 +89,20 @@ def proietta_problema(
             ),
         )
     return risultato
+
+
+def proietta_problemi(
+    problemi: typing.Iterable[Problema],
+    revisioni_per_problema: typing.Mapping[
+        int, typing.Iterable[RevisioneProblema]
+    ],
+) -> list[Problema]:
+    """Applica le revisioni e restituisce i problemi effettivi ordinati."""
+    risultato = [
+        proietta_problema(
+            problema,
+            revisioni_per_problema.get(problema.id, []),
+        )
+        for problema in problemi
+    ]
+    return sorted(risultato, key=lambda problema: problema.num)

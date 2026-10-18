@@ -1150,26 +1150,19 @@ async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
     """Elenca i problemi pubblici di una gara senza la risposta corretta."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
-        gara_id=gara_id
-    ).order_by("num")
-    risultato: list[ProblemaRisposta] = []
-    for problema in problemi:
-        parametri = await (
-            mersenne_backend.persistenza.problema.proietta_problema(
-                problema, None
-            )
+    problemi = await mersenne_backend.persistenza.problema.proietta_problemi(
+        gara_id
+    )
+    return [
+        ProblemaRisposta(
+            id=problema.id,
+            gara_id=gara_id,
+            num=problema.num,
+            nome=problema.nome,
+            valore_iniziale=problema.valore_iniziale,
         )
-        risultato.append(
-            ProblemaRisposta.model_validate(problema).model_copy(
-                update={
-                    "num": parametri.num,
-                    "nome": parametri.nome,
-                    "valore_iniziale": parametri.valore_iniziale,
-                }
-            )
-        )
-    return risultato
+        for problema in problemi
+    ]
 
 
 @app.post(
