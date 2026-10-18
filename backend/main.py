@@ -207,6 +207,16 @@ class GaraRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class StatoGaraRisposta(pydantic.BaseModel):
+    """Stato temporale attualmente proiettato di una gara."""
+
+    iniziata: bool
+    iniziata_il: dt.datetime | None
+    sospesa: bool
+    terminata: bool
+    terminata_il: dt.datetime | None
+
+
 class RevisioneParametriGaraCreazione(pydantic.BaseModel):
     """Parametri da modificare in una gara."""
 
@@ -695,6 +705,36 @@ async def elenca_gare() -> list[GaraRisposta]:
             )
         )
     return risultati
+
+
+@app.get("/api/gare/{gara_id}/stato", response_model=StatoGaraRisposta)
+async def leggi_stato_gara(gara_id: int) -> StatoGaraRisposta:
+    """Legge lo stato temporale corrente della gara."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara inesistente")
+    cronologia = (
+        await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
+            gara_id
+        )
+    )
+    termine = (
+        await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.TERMINE,
+        )
+        .order_by("-sequenza")
+        .first()
+    )
+    return StatoGaraRisposta(
+        iniziata=cronologia.inizio is not None,
+        iniziata_il=cronologia.inizio,
+        sospesa=(
+            bool(cronologia.sospensioni)
+            and cronologia.sospensioni[-1].fine is None
+        ),
+        terminata=termine is not None,
+        terminata_il=None if termine is None else termine.avvenuto_il,
+    )
 
 
 @app.get("/api/gare/assegnate", response_model=list[GaraRisposta])

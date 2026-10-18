@@ -313,7 +313,20 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
     creazione = await client.post("/api/gare", json={"nome": "Ciclo"})
     gara_id = creazione.json()["id"]
 
+    stato = await client.get(f"/api/gare/{gara_id}/stato")
+    assert stato.status_code == 200
+    assert stato.json() == {
+        "iniziata": False,
+        "iniziata_il": None,
+        "sospesa": False,
+        "terminata": False,
+        "terminata_il": None,
+    }
+
     assert await client.post(f"/api/gare/{gara_id}/inizia")
+    stato = await client.get(f"/api/gare/{gara_id}/stato")
+    assert stato.json()["iniziata"] is True
+    assert stato.json()["iniziata_il"] is not None
     stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
@@ -322,6 +335,9 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
     ]
 
     assert await client.post(f"/api/gare/{gara_id}/sospendi")
+    assert (await client.get(f"/api/gare/{gara_id}/stato")).json()[
+        "sospesa"
+    ] is True
     stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
@@ -331,6 +347,9 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
     ]
 
     assert await client.post(f"/api/gare/{gara_id}/riprendi")
+    assert (await client.get(f"/api/gare/{gara_id}/stato")).json()[
+        "sospesa"
+    ] is False
     stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
@@ -341,6 +360,9 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
     ]
 
     assert await client.post(f"/api/gare/{gara_id}/termina")
+    stato = await client.get(f"/api/gare/{gara_id}/stato")
+    assert stato.json()["terminata"] is True
+    assert stato.json()["terminata_il"] is not None
     stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
