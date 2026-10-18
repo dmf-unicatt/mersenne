@@ -681,6 +681,47 @@ async def test_stato_problemi_restituisce_problemi_e_squadre(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
+    client: httpx.AsyncClient,
+) -> None:
+    """Lo stato distingue gli errori precedenti dalla soluzione successiva."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Stato dinamico"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 1234},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert await client.post(f"/api/gare/{gara['id']}/inizia")
+
+    for risposta in (0, 1234):
+        assert (
+            await client.post(
+                f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+                json={
+                    "problema_id": problema["id"],
+                    "risposta_consegnata": risposta,
+                },
+            )
+        ).status_code == 201
+
+    stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+
+    assert stato.status_code == 200
+    assert stato.json()[0]["risolto"] is True
+    assert stato.json()[0]["risposte_errate"] == 1
+    assert stato.json()[0]["punti_problema"] > 0
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:
