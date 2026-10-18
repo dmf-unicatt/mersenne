@@ -2102,6 +2102,40 @@ async def test_revisiona_parametri_in_sospensione_e_dopo_termine(
 
 
 @pytest.mark.anyio
+async def test_inseritore_non_revisiona_parametri_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Solo l'amministratore può revisionare i parametri della gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara protetta"})
+    gara_id = gara.json()["id"]
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-parametri",
+            password="password",
+        ),
+        amministratore,
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-parametri", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as client_inseritore:
+        risposta = await client_inseritore.post(
+            f"/api/gare/{gara_id}/revisioni-parametri",
+            json={"deriva_errate": 3},
+        )
+
+    assert risposta.status_code == 403
+
+
+@pytest.mark.anyio
 async def test_revisione_parametri_gara_conserva_i_campi_presenti(
     client: httpx.AsyncClient,
 ) -> None:
