@@ -649,6 +649,38 @@ async def test_amministratore_crea_problema_e_lettura_pubblica(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_restituisce_problemi_e_squadre(
+    client: httpx.AsyncClient,
+) -> None:
+    """Lo stato dei problemi include anche le coppie senza consegne."""
+    creazione_gara = await client.post(
+        "/api/gare", json={"nome": "Stato dei problemi"}
+    )
+    gara_id = creazione_gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 1234},
+    )
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+
+    risposta = await client.get(f"/api/gare/{gara_id}/stato-problemi")
+
+    assert risposta.status_code == 200
+    assert risposta.json() == [
+        {
+            "problema_id": problema.json()["id"],
+            "squadra_id": squadra.json()["id"],
+            "risolto": False,
+            "risposte_errate": 0,
+            "punti_problema": 0,
+        }
+    ]
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:

@@ -551,6 +551,16 @@ class ContatoriProblemaRisposta(pydantic.BaseModel):
     per_squadra: dict[int, ContatoriSquadraRisposta]
 
 
+class StatoProblemaSquadraRisposta(pydantic.BaseModel):
+    """Stato pubblico di un problema per una squadra."""
+
+    problema_id: int
+    squadra_id: int
+    risolto: bool
+    risposte_errate: int
+    punti_problema: int
+
+
 class ClassificaSquadraRisposta(pydantic.BaseModel):
     """Voce pubblica della classifica di una gara."""
 
@@ -2815,6 +2825,50 @@ async def elenca_contatori_problema(
             for squadra_id, contributi_squadra in contributi_per_squadra.items()
         },
     )
+
+
+@app.get(
+    "/api/gare/{gara_id}/stato-problemi",
+    response_model=list[StatoProblemaSquadraRisposta],
+)
+async def elenca_stato_problemi(
+    gara_id: int,
+) -> list[StatoProblemaSquadraRisposta]:
+    """Restituisce lo stato di ogni problema per ogni squadra."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id
+    ).order_by("num")
+    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id
+    ).order_by("num")
+    risultato: list[StatoProblemaSquadraRisposta] = []
+    for problema in problemi:
+        contatori = await elenca_contatori_problema(gara_id, problema.id)
+        for squadra in squadre:
+            contatore = contatori.per_squadra.get(
+                squadra.id,
+                ContatoriSquadraRisposta(
+                    risposte_corrette=0,
+                    risposte_errate=0,
+                    punti_problema=0,
+                    penalita_punti_per_risposte_errate=0,
+                    sequenza_prima_risposta_corretta=None,
+                    bonus_punti_per_ordine_risposte_corrette=0,
+                ),
+            )
+            risultato.append(
+                StatoProblemaSquadraRisposta(
+                    problema_id=problema.id,
+                    squadra_id=squadra.id,
+                    risolto=contatore.risposte_corrette > 0,
+                    risposte_errate=contatore.risposte_errate,
+                    punti_problema=contatore.punti_problema,
+                )
+            )
+    return risultato
 
 
 @app.get(
