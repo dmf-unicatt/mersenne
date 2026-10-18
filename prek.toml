@@ -18,6 +18,15 @@ hooks = [
 repo = "local"
 hooks = [
     {
+        id = "apostrofi-messaggio-commit",
+        name = "Rifiuta apostrofi mancanti nei messaggi di commit",
+        entry = "python skills/mersenne-backend/verifica-apostrofi-messaggio-commit.py",
+        language = "system",
+        stages = ["commit-msg"],
+        always_run = true,
+        pass_filenames = true
+    },
+    {
         id = "vocabolario-esiti-risposte",
         name = "Rifiuta sinonimi vietati per gli esiti delle risposte",
         entry = '''bash -c 'if grep -nH -I -E "\\b(giust[[:alnum:]_]*|sbagliat[[:alnum:]_]*)\\b" "$@"; then exit 1; fi' --''',

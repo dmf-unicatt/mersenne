@@ -28,6 +28,8 @@ esterne non necessarie.
   effettivamente utilizzati. Controllare anche gli apostrofi italiani nei
   messaggi di commit: usare forme come "l'inventario", "l'aggiornamento" e
   "dell'assistenza" quando grammaticalmente necessarie, senza ometterli.
+  Il controllo `apostrofi-messaggio-commit` di `prek` blocca le forme note
+  senza apostrofo.
 - Codice, test, documentazione e skill che appartengono alla stessa modifica
   devono essere inclusi nello stesso commit. Non creare commit separati per
   correggere la documentazione di una modifica appena implementata; se la
