@@ -39,7 +39,7 @@ non come funzionalità autonome.
 | Form, amministrazione e interfaccia web | 9 | 0 | 0 | 9 |
 | Import/export, gestione operativa e deployment | 9 | 0 | 0 | 9 |
 | Integrazione `mathrace_interaction` | 12 | 0 | 0 | 12 |
-| Logica di dominio già presente nel frontend Turing | 19 | 11 | 3 | 5 |
+| Logica di dominio già presente nel frontend Turing | 19 | 12 | 2 | 5 |
 
 Le quantità sono raggruppamenti funzionali, non conteggi di righe o di simboli:
 una singola voce può corrispondere a più classi, metodi, template e test.
@@ -305,7 +305,7 @@ database.
 | Ricostruzione dello stato della gara a partire dal payload | `client.js`, classe `Gara`, costruttore, `add_consegna`, `add_jolly`, `add_bonus` | Non migrata | Il backend dovrà leggere uno stato coerente in una transazione o da eventi ordinati, senza affidare la ricostruzione al client |
 | Avanzamento e riavvolgimento temporale degli eventi | `Gara.time`, `Gara.progress`, `Gara.update_events` | Non migrata | Il calcolo deve usare un istante server e una sequenza deterministica; letture concorrenti non devono osservare metà del ricalcolo |
 | Aggiornamento incrementale della gara | `ClassificaClient.init`, `ClassificaClient.update`; parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` e `last_update` | Non migrata | Servono cursori/eventi consistenti e una strategia asincrona per evitare duplicati o buchi durante aggiornamenti concorrenti |
-| Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Parziale: mersenne calcola la crescita dal tempo di gara lato backend e la integra nel replay della classifica; resta da completare il confronto con tutte le regole storiche | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
+| Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Migrata: mersenne calcola la crescita dal tempo di gara lato backend, separa il contributo temporale dagli altri contributi e la integra nel replay della classifica, rispettando sospensioni e limite della `deriva` | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Migrata: in mersenne `deriva` e `calcola_tempo_blocco_deriva` individuano il tempo della soluzione della squadra soglia e il replay limita la crescita a quel momento, anche nella classifica | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Parziale | In mersenne `deriva_errate` limita l'incremento del problema alle risposte errate prima della prima risposta corretta; la penalità della squadra è un contributo distinto e il replay applica già entrambi alla classifica, mentre resta da completare il confronto con tutte le regole storiche |
 | Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Migrata: mersenne assegna il bonus in base all'ordine degli eventi corretti nel replay, esclude le squadre ospiti dal conteggio delle posizioni ufficiali e ricalcola l'ordine dopo revisioni dell'esito o del tempo | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |

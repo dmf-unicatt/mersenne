@@ -78,6 +78,11 @@ esterne non necessarie.
 - Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
   nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
   confronto con Turing.
+- Quando si modifica una voce dell'inventario, aggiornare nello stesso
+  cambiamento anche la tabella iniziale `Stato sintetico attuale`: i conteggi
+  delle funzionalità individuate, migrate, parziali e non migrate devono
+  corrispondere alle sezioni dettagliate. Non lasciare la tabella sintetica
+  per un commit o un messaggio successivo.
 - Nell'inventario distinguere sempre tra funzionalità di dominio e dettagli
   tecnici: usare "Solo in mersenne" soltanto quando non esiste un
   corrispondente funzionale in Turing, non quando cambia il framework o il
