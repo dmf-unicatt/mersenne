@@ -471,7 +471,14 @@ Ne consegue che non tutti gli aggiornamenti devono avere lo stesso costo:
   arbitraria;
 - il replay completo resta sempre il percorso autorevole per ricostruire o
   verificare uno snapshot, mentre l'aggiornamento incrementale è
-  un'ottimizzazione derivata e sostituibile.
+  un'ottimizzazione derivata e sostituibile. Il calcolo dovrà accettare uno
+  stato alla sequenza `X` e si richiede la classifica allo stato della sequenza
+  `Y`: se `X < Y`, applicare gli eventi con `X < sequenza <= Y`; se `X > Y`,
+  riavvolgere annullando gli eventi con `Y < sequenza <= X`; se `X == Y`, non
+  applicare eventi. Se l'intervallo
+  contiene una revisione che cambia l'interpretazione di eventi precedenti a
+  `X`, dovrà richiedere il replay completo invece di restituire uno stato
+  parzialmente aggiornato.
 
 La cache futura dovrà quindi memorizzare almeno un punto di sequenza, la
 versione dei parametri, lo stato derivato a quel punto e il primo punto di

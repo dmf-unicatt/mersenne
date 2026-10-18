@@ -324,6 +324,18 @@ esterne non necessarie.
   avviarla in una sessione persistente del terminale e attendere il
   completamento, invece di considerare l'assenza del riepilogo iniziale come
   un blocco.
+- Prima di introdurre cache o altre ottimizzazioni, il calcolo dovrà prevedere
+  anche un replay incrementale tra due sequenze: data la classifica allo stato
+  della sequenza `X`, si deve poter richiedere la classifica allo stato della
+  sequenza `Y`. Se `X < Y` dovrà applicare gli eventi con
+  `X < sequenza <= Y`; se `X > Y` dovrà riavvolgere annullando gli eventi con
+  `Y < sequenza <= X`; se `X == Y` non dovrà applicare eventi. L'intervallo
+  può quindi contenere più eventi oppure essere vuoto. Un intervallo che contiene
+  una revisione capace
+  di cambiare l'interpretazione di eventi
+  precedenti a `X` non è incrementale in modo sicuro: in assenza di una
+  strategia migliore deve richiedere esplicitamente il replay completo, senza
+  produrre una classifica parzialmente aggiornata.
 - Non introdurre cache, replica, code o interfacce real-time prima che una
   funzionalità concreta le renda necessarie. L'autenticazione è ora
   necessaria: l'amministratore iniziale usa `ADMIN_PASSWORD`, viene creato in
