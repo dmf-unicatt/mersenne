@@ -2709,6 +2709,59 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
 
 
 @pytest.mark.anyio
+async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Dopo il termine solo l'amministratore può registrare eventi."""
+    gara = await client.post("/api/gare", json={"nome": "Gara chiusa"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-gara-chiusa",
+            password="password",
+        ),
+        amministratore,
+    )
+    await client.put(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/inseritori/"
+        "inseritore-gara-chiusa"
+    )
+    assert (
+        await client.post(f"/api/gare/{gara_id}/termina")
+    ).status_code == 204
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-gara-chiusa", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as client_inseritore:
+        risposta = await client_inseritore.post(
+            f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": 42,
+            },
+        )
+
+    assert risposta.status_code == 409
+
+
+@pytest.mark.anyio
 async def test_lettura_consegne_usa_il_tempo_di_gara(
     client: httpx.AsyncClient,
 ) -> None:
