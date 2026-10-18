@@ -1288,7 +1288,7 @@ async def test_classifica_assegna_il_premio_esclusa_la_prima(
         },
     )
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
-    for squadra_id in squadre:
+    for squadra_id in (squadre[0],):
         consegna = await client.post(
             f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
             json={
@@ -1297,6 +1297,22 @@ async def test_classifica_assegna_il_premio_esclusa_la_prima(
             },
         )
         assert consegna.status_code == 201
+    risposta_errata = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[1]}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 41,
+        },
+    )
+    assert risposta_errata.status_code == 201
+    consegna = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[1]}/consegne",
+        json={
+            "problema_id": problema.json()["id"],
+            "risposta_consegnata": 42,
+        },
+    )
+    assert consegna.status_code == 201
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica")
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
@@ -1305,6 +1321,7 @@ async def test_classifica_assegna_il_premio_esclusa_la_prima(
     assert righe[squadre[1]]["premio_assegnato"] is True
     assert righe[squadre[1]]["premio_problema_id"] == problema.json()["id"]
     assert righe[squadre[1]]["punteggio_premio"] == 25
+    assert righe[squadre[1]]["penalita_punti_per_risposte_errate"] == -10
 
 
 @pytest.mark.anyio
