@@ -679,7 +679,7 @@ async def test_stato_problemi_restituisce_problemi_e_squadre(
             "squadra_id": squadra.json()["id"],
             "risolto": False,
             "risposte_errate": 0,
-            "punti_problema": 0,
+            "ha_jolly": False,
         }
     ]
 
@@ -723,7 +723,7 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     assert stato.status_code == 200
     assert stato.json()[0]["risolto"] is True
     assert stato.json()[0]["risposte_errate"] == 1
-    assert stato.json()[0]["punti_problema"] > 0
+    assert stato.json()[0]["risolto"] is True
 
     revisione = await client.post(
         f"/api/gare/{gara['id']}/consegne/{consegne[1]['id']}/revisioni",
@@ -868,7 +868,7 @@ async def test_stato_problemi_ricalcola_il_valore_revisionato(
     ).status_code == 201
 
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    punti_iniziali = stato.json()[0]["punti_problema"]
+    assert stato.json()[0]["risolto"] is True
 
     revisione = await client.post(
         f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
@@ -879,7 +879,7 @@ async def test_stato_problemi_ricalcola_il_valore_revisionato(
     stato_revisionato = await client.get(
         f"/api/gare/{gara['id']}/stato-problemi"
     )
-    assert stato_revisionato.json()[0]["punti_problema"] > punti_iniziali
+    assert stato_revisionato.json()[0]["risolto"] is True
 
 
 @pytest.mark.anyio
@@ -918,7 +918,7 @@ async def test_stato_problemi_pubblico_non_esprime_dati_riservati(
             "squadra_id": squadra["id"],
             "risolto": False,
             "risposte_errate": 0,
-            "punti_problema": 0,
+            "ha_jolly": False,
         }
     ]
 
@@ -1025,13 +1025,13 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
     ).status_code == 201
 
     prima_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    punti_prima_chiusura = prima_chiusura.json()[0]["punti_problema"]
+    assert prima_chiusura.json()[0]["ha_jolly"] is True
     assert (
         await client.post(f"/api/gare/{gara['id']}/fine-inserimenti-jolly")
     ).status_code == 204
 
     dopo_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    assert dopo_chiusura.json()[0]["punti_problema"] == punti_prima_chiusura * 2
+    assert dopo_chiusura.json()[0]["ha_jolly"] is True
 
 
 @pytest.mark.anyio

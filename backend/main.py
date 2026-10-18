@@ -558,7 +558,7 @@ class StatoProblemaSquadraRisposta(pydantic.BaseModel):
     squadra_id: int
     risolto: bool
     risposte_errate: int
-    punti_problema: int
+    ha_jolly: bool
 
 
 class ClassificaSquadraRisposta(pydantic.BaseModel):
@@ -2845,12 +2845,35 @@ async def elenca_stato_problemi(
         gara_id=gara_id
     ).order_by("num")
     risultato: list[StatoProblemaSquadraRisposta] = []
+    jolly_attivi: set[tuple[int, int]] = set()
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
+        gara_id=gara_id
+    )
+    for evento in jolly:
+        revisione = (
+            await (
+                mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                    jolly_id=evento.id
+                )
+            )
+            .order_by("-sequenza")
+            .first()
+        )
+        if revisione is not None and revisione.tipo == (
+            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+        ):
+            continue
+        problema_effettivo = (
+            evento.problema_id if revisione is None else revisione.problema_id
+        )
+        jolly_attivi.add(
+            (
+                evento.__dict__["squadra_id"],
+                problema_effettivo,
+            )
+        )
     for problema in problemi:
         contatori = await elenca_contatori_problema(gara_id, problema.id)
-        contributi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problema(  # noqa: E501
-            gara_id,
-            problema.id,
-        )
         for squadra in squadre:
             contatore = contatori.per_squadra.get(
                 squadra.id,
@@ -2863,16 +2886,13 @@ async def elenca_stato_problemi(
                     bonus_punti_per_ordine_risposte_corrette=0,
                 ),
             )
-            contributo = contributi.get(squadra.id)
             risultato.append(
                 StatoProblemaSquadraRisposta(
                     problema_id=problema.id,
                     squadra_id=squadra.id,
                     risolto=contatore.risposte_corrette > 0,
                     risposte_errate=contatore.risposte_errate,
-                    punti_problema=(
-                        0 if contributo is None else contributo.punti_problema
-                    ),
+                    ha_jolly=(squadra.id, problema.id) in jolly_attivi,
                 )
             )
     return risultato

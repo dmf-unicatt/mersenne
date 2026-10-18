@@ -113,7 +113,8 @@ esterne non necessarie.
   `GET /api/gare/{id}/classifica-squadre`; i punteggi aggregati dei problemi
   sono una vista per problema e non una matrice squadra-problema; lo stato
   squadra-problema è la matrice che indica, per ogni coppia, se il problema è
-  stato risolto e quali contatori sono visibili e usa
+  stato risolto, quante risposte errate ci sono state e se è stato selezionato
+  il jolly e usa
   `GET /api/gare/{id}/stato-problemi`. I contatori dettagliati di un singolo
   problema usano invece
   `GET /api/gare/{id}/problemi/{problema_id}/contatori`.
