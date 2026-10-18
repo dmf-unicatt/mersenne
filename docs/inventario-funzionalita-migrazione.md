@@ -208,6 +208,11 @@ fine della gara. Entrambe sono comandi amministrativi: dopo la chiusura gli
 inseritori non potranno più inserire o modificare gli eventi interessati, ma
 l'amministratore potrà ancora correggerli. Nel caso dei jolly, inoltre, il
 moltiplicatore entra nella classifica solo dopo la chiusura degli inserimenti.
+La proiezione dei jolly effettivi è centralizzata in
+`persistenza.jolly.jolly_effettivi_gara`: applica l'eventuale revisione più
+recente, esclude le eliminazioni e può limitare la proiezione a una sequenza
+storica. Il calcolo dei punteggi non deve ricostruire autonomamente questa
+logica in più punti.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
 

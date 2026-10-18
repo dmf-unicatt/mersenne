@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Calcolo persistente dei contributi di un problema."""
 
-import datetime as dt
+import datetime as dt  # noqa: TC003
 import typing
 
 import mersenne_backend.dominio.punteggio
@@ -75,43 +75,16 @@ async def contributi_squadre_problema(
     if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
         gara_id=gara_id
     ):
-        jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
-            gara_id=gara_id
-        )
-        for evento in jolly:
-            revisione = (
-                await (
-                    mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
-                        jolly_id=evento.id
-                    )
-                )
-                .order_by("-sequenza")
-                .first()
-            )
-            if revisione is not None and revisione.tipo == (
-                mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
-            ):
+        for scelta in await (
+            mersenne_backend.persistenza.jolly.jolly_effettivi_gara
+        )(gara_id):
+            if scelta.problema_id != problema_id:
                 continue
-            problema_effettivo = (
-                evento.problema_id
-                if revisione is None
-                else revisione.problema_id
-            )
-            if problema_effettivo != problema_id:
-                continue
-            eventi_jolly[typing.cast("int", evento.__dict__["squadra_id"])] = (
+            eventi_jolly[scelta.squadra_id] = (
                 mersenne_backend.dominio.punteggio.EventoJollyProblema(
-                    squadra_id=typing.cast(
-                        "int", evento.__dict__["squadra_id"]
-                    ),
-                    tempo_gara=dt.timedelta(
-                        milliseconds=(
-                            evento.tempo_gara_millisecondi
-                            if revisione is None
-                            else revisione.tempo_gara_millisecondi
-                        )
-                    ),
-                    sequenza=evento.sequenza,
+                    squadra_id=scelta.squadra_id,
+                    tempo_gara=scelta.tempo_gara,
+                    sequenza=scelta.sequenza,
                 )
             )
     return mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
@@ -236,42 +209,15 @@ async def classifica_squadre_gara(
     if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
         gara_id=gara_id
     ):
-        jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
-            gara_id=gara_id
-        )
-        for evento in jolly:
-            revisione = (
-                await (
-                    mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
-                        jolly_id=evento.id
-                    )
-                )
-                .order_by("-sequenza")
-                .first()
-            )
-            if revisione is not None and revisione.tipo == (
-                mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
-            ):
-                continue
-            problema_jolly_per_squadra[
-                typing.cast("int", evento.__dict__["squadra_id"])
-            ] = (
-                evento.problema_id
-                if revisione is None
-                else revisione.problema_id
-            )
-            squadra_id = typing.cast("int", evento.__dict__["squadra_id"])
-            evento_jolly_per_squadra[squadra_id] = (
+        for scelta in await (
+            mersenne_backend.persistenza.jolly.jolly_effettivi_gara
+        )(gara_id):
+            problema_jolly_per_squadra[scelta.squadra_id] = scelta.problema_id
+            evento_jolly_per_squadra[scelta.squadra_id] = (
                 mersenne_backend.dominio.punteggio.EventoJollyProblema(
-                    squadra_id=squadra_id,
-                    tempo_gara=dt.timedelta(
-                        milliseconds=(
-                            evento.tempo_gara_millisecondi
-                            if revisione is None
-                            else revisione.tempo_gara_millisecondi
-                        )
-                    ),
-                    sequenza=evento.sequenza,
+                    squadra_id=scelta.squadra_id,
+                    tempo_gara=scelta.tempo_gara,
+                    sequenza=scelta.sequenza,
                 )
             )
     valori_iniziali_problemi: dict[int, int] = {}

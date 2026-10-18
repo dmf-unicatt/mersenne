@@ -481,6 +481,10 @@ Gli endpoint devono applicare il blocco agli inseritori soltanto dopo la
 chiusura, lasciando all'amministratore la possibilità di correggere i jolly.
 Le modifiche dei jolly devono essere eventi separati dall'attivazione
 originaria e devono conservare problema, tempo e sequenza della revisione.
+La proiezione dei jolly effettivi deve essere centralizzata in
+`persistenza.jolly.jolly_effettivi_gara`: applica la revisione più recente,
+esclude le eliminazioni e accetta, quando serve, un limite di sequenza. Il
+calcolo dei punteggi deve usare questa proiezione e non duplicarne la logica.
 
 Il controllo `riferimenti-qualificati` di `prek` analizza l'AST Python: rifiuta
 assegnazioni a nomi `modulo_*` o `modello_*` quando il valore è un riferimento
