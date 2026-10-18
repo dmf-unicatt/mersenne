@@ -1558,6 +1558,32 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
 
 
 @pytest.mark.anyio
+async def test_amministratore_legge_la_cronologia_dei_parametri_della_squadra(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'amministratore può leggere le revisioni ordinate della squadra."""
+    gara = await client.post("/api/gare", json={"nome": "Gara cronologia"})
+    squadra = await client.post(
+        f"/api/gare/{gara.json()['id']}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    await client.post(
+        f"/api/gare/{gara.json()['id']}/squadre/{squadra.json()['id']}"
+        "/revisioni-parametri",
+        json={"nome": "Squadra aggiornata"},
+    )
+
+    cronologia = await client.get(
+        f"/api/gare/{gara.json()['id']}/squadre/{squadra.json()['id']}"
+        "/revisioni-parametri"
+    )
+
+    assert cronologia.status_code == 200
+    assert len(cronologia.json()) == 1
+    assert cronologia.json()[0]["nome"] == "Squadra aggiornata"
+
+
+@pytest.mark.anyio
 async def test_classifica_applica_la_crescita_temporale_del_problema(
     client: httpx.AsyncClient,
 ) -> None:

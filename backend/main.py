@@ -355,6 +355,23 @@ class RevisioneParametriSquadraCreazione(pydantic.BaseModel):
         return self
 
 
+class RevisioneParametriSquadraRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione dei parametri della squadra."""
+
+    id: int
+    gara_id: int
+    squadra_id: int
+    amministratore_id: int
+    num: int | None
+    nome: str | None
+    ospite: bool | None
+    sequenza: int
+    sostituisce_id: int | None
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
 class SquadraRisposta(pydantic.BaseModel):
     """Rappresentazione pubblica di una squadra."""
 
@@ -1455,6 +1472,44 @@ async def revisiona_parametri_squadra(
         nome=dati.nome if dati.nome is not None else nome_corrente,
         ospite=dati.ospite if dati.ospite is not None else ospite_corrente,
     )
+
+
+@app.get(
+    "/api/gare/{gara_id}/squadre/{squadra_id}/revisioni-parametri",
+    response_model=list[RevisioneParametriSquadraRisposta],
+)
+async def elenca_revisioni_parametri_squadra(
+    gara_id: int,
+    squadra_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> list[RevisioneParametriSquadraRisposta]:
+    """Elenca la cronologia dei parametri della squadra per amministratori."""
+    del amministratore
+    if not await mersenne_backend.persistenza.squadra.Squadra.exists(
+        id=squadra_id,
+        gara_id=gara_id,
+    ):
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Squadra non trovata",
+        )
+    revisioni = (
+        await (
+            mersenne_backend.persistenza.revisione_squadra.RevisioneParametriSquadra
+        )
+        .filter(
+            gara_id=gara_id,
+            squadra_id=squadra_id,
+        )
+        .order_by("sequenza")
+    )
+    return [
+        RevisioneParametriSquadraRisposta.model_validate(revisione)
+        for revisione in revisioni
+    ]
 
 
 @app.put(
