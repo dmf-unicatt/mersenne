@@ -369,7 +369,8 @@ async def premi_migliore_risposta_esclusa_prima_classificata(
             gara
         )
     )
-    if configurazione.criterio_assegnazione_premi is None:
+    criterio_assegnazione_premi = configurazione.criterio_assegnazione_premi
+    if criterio_assegnazione_premi is None:
         return {}
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
@@ -383,9 +384,12 @@ async def premi_migliore_risposta_esclusa_prima_classificata(
             if tempo is None or sequenza is None:
                 continue
             punteggio = (
-                contributo.punti_problema
-                + contributo.bonus_punti_per_ordine_risposte_corrette
+                mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
+                    criterio_assegnazione_premi,
+                    contributo,
+                )
             )
+            assert punteggio is not None
             candidato = (
                 problema.id,
                 punteggio,

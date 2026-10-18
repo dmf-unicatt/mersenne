@@ -83,6 +83,26 @@ class ContributiSquadraProblema:
     bonus_punti_per_ordine_risposte_corrette: int
 
 
+def calcola_punteggio_per_premio(
+    criterio_assegnazione_premi: str | None,
+    contributi: ContributiSquadraProblema,
+) -> int | None:
+    """Calcola il punteggio usato dal criterio di assegnazione del premio."""
+    if criterio_assegnazione_premi is None:
+        return None
+    if criterio_assegnazione_premi == (
+        "migliore_risposta_esclusa_prima_classificata"
+    ):
+        return (
+            contributi.punti_problema
+            + contributi.bonus_punti_per_ordine_risposte_corrette
+        )
+    raise ValueError(
+        "Criterio di assegnazione premi non supportato: "
+        + criterio_assegnazione_premi
+    )
+
+
 @dataclasses.dataclass(frozen=True)
 class ContributiSquadraGara:
     """Contributi separati di una squadra nell'intera gara."""

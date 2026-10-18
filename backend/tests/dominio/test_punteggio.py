@@ -117,6 +117,18 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
     assert contributi.punti_problema == 20
     assert contributi.bonus_punti_per_ordine_risposte_corrette == 20
     assert contributi.penalita_punti_per_risposte_errate == 0
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
+            None, contributi
+        )
+        is None
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
+            "migliore_risposta_esclusa_prima_classificata", contributi
+        )
+        == 40
+    )
 
 
 def test_bonus_per_soluzione_completa_richiede_tutti_i_problemi() -> None:

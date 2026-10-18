@@ -2860,11 +2860,9 @@ async def elenca_contatori_problema(
                     ),
                     "ha_jolly": squadra_id in jolly_per_squadra,
                     "punteggio_per_premio": (
-                        None
-                        if configurazione.criterio_assegnazione_premi is None
-                        else (
-                            contributi_squadra.punti_problema
-                            + contributi_squadra.bonus_punti_per_ordine_risposte_corrette  # noqa: E501
+                        mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
+                            configurazione.criterio_assegnazione_premi,
+                            contributi_squadra,
                         )
                     ),
                 }
