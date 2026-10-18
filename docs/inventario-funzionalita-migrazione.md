@@ -171,15 +171,16 @@ non ancora migrate.
 | Serializzazione di consegne, jolly e bonus | `Evento.to_dict`, `Gara.get_consegne`, `Gara.get_jolly`, `Gara.get_bonus` | Non migrata | Nessuno |
 | Modifica di un evento | `ModificaEventoView`, `ModificaConsegnaForm`, `ModificaJollyForm`, `ModificaBonusForm` | Parziale: mersenne persiste revisioni separate di consegne, jolly e bonus manuali, proietta l’ultima revisione attiva nella lettura e nel replay della classifica e applica i vincoli di ruolo; un inseritore può modificare solo una propria consegna o un proprio jolly della squadra a cui è assegnato, mentre l’amministratore può modificare qualsiasi evento; espone anche alcune cronologie, ma mancano ancora le altre componenti storiche | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni`, `POST /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni`, `GET /api/gare/{id}/jolly`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni` |
 | Eliminazione di un evento | `EliminaEventoView` | Parziale: mersenne registra l'eliminazione come revisione separata e la applica alla proiezione per consegne, jolly e bonus manuali; l'eliminazione resta sempre riservata all'amministratore e usa gli endpoint di revisione delle consegne e gli endpoint dedicati per jolly e bonus manuali. Le revisioni dei parametri di gara e problema non hanno invece eliminazione: una revisione successiva può sostituirle logicamente tramite `sostituisce_id`; mancano ancora alcune regole storiche comuni | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `DELETE /api/gare/{id}/jolly/{jolly_id}`, `DELETE /api/gare/{id}/bonus-manuali/{bonus_id}` |
-| Chiusura definitiva della gara | Termine della gara e blocco delle modifiche degli inseritori | Parziale: mersenne persiste un evento `TERMINE` in `StatoGara` e blocca agli inseritori la creazione e la modifica degli eventi dopo il comando amministrativo; l'amministratore può continuare a creare, revisionare ed eliminare eventi, mentre il controllo completo delle regole storiche di fine gara è ancora da completare | `POST /api/gare/{id}/termina` |
+| Chiusura definitiva della gara | Termine della gara e blocco delle modifiche degli inseritori | Migrata con una differenza intenzionale: mersenne persiste un evento `TERMINE` in `StatoGara` e blocca agli inseritori la creazione e la modifica degli eventi dopo il comando amministrativo; l'amministratore può continuare a creare, revisionare ed eliminare eventi anche dopo la chiusura, per correggere eventuali errori degli inseritori | `POST /api/gare/{id}/termina` |
 | Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Parziale: mersenne conserva revisioni separate per consegne, jolly, problemi, parametri gara e bonus manuali, con cronologie consultabili solo per alcune risorse | `GET /api/gare/{id}/consegne/{consegna_id}/revisioni`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni` |
 
 mersenne differenzia esplicitamente la chiusura degli inserimenti jolly dalla
-fine della gara. Entrambe saranno comandi amministrativi: dopo la chiusura gli
-inseritori non potranno più inserire o modificare eventi, ma l'amministratore
-potrà ancora correggerli. Nel caso dei jolly, inoltre, il moltiplicatore entra
-nella classifica solo dopo la chiusura degli inserimenti. La stessa regola di
-autorizzazione sarà applicata alla futura chiusura della gara.
+fine della gara. Entrambe sono comandi amministrativi: dopo la chiusura gli
+inseritori non potranno più inserire o modificare gli eventi interessati, ma
+l'amministratore potrà ancora correggerli. Nel caso dei jolly, inoltre, il
+moltiplicatore entra nella classifica solo dopo la chiusura degli inserimenti.
+La stessa regola di autorizzazione è applicata alla chiusura definitiva della
+gara.
 
 Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 `evento/<pk>/modifica` e `evento/<pk>/elimina`.
