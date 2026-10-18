@@ -357,6 +357,9 @@ esterne non necessarie.
   eventi con la stessa chiave autorevole `(tempo_gara, sequenza)`. La sequenza
   da sola serve soltanto a risolvere le parità del tempo e non deve sostituire
   l'ordine temporale effettivo.
+- Le proiezioni persistenti di consegne, jolly e bonus manuali devono accettare
+  `sequenza_massima` e applicare il limite sia agli eventi originari sia alle
+  revisioni, così da poter essere riutilizzate nel replay storico.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
 - `deriva_errate` considera soltanto le risposte errate precedenti alla prima

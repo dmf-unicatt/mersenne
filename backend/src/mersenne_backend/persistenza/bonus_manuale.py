@@ -84,10 +84,20 @@ class RevisioneBonusManuale(tortoise.models.Model):
 
 async def proietta_bonus_manuali(
     gara_id: int,
+    sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.bonus_manuale.BonusManuale]:
     """Proietta i bonus manuali persistiti applicando le revisioni."""
     bonus = await BonusManuale.filter(gara_id=gara_id)
     revisioni = await RevisioneBonusManuale.filter(gara_id=gara_id)
+    if sequenza_massima is not None:
+        bonus = [
+            evento for evento in bonus if evento.sequenza <= sequenza_massima
+        ]
+        revisioni = [
+            revisione
+            for revisione in revisioni
+            if revisione.sequenza <= sequenza_massima
+        ]
     bonus_dominio = [
         mersenne_backend.dominio.bonus_manuale.BonusManuale(
             id=evento.id,

@@ -230,6 +230,8 @@ i propri modelli negli oggetti di dominio.
 Le proiezioni delle consegne, dei jolly e dei bonus manuali usano la stessa
 chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.
+Le proiezioni persistenti dei tre tipi accettano anche `sequenza_massima` e
+devono escludere sia gli eventi originari sia le revisioni successive al limite.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
 
