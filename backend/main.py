@@ -2648,7 +2648,7 @@ async def elenca_contatori_problema(
             parametri.valore_iniziale,
             dt.timedelta() if tempo_gara is None else tempo_gara,
             mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
-                eventi, gara.deriva
+                eventi, configurazione.deriva
             ),
         )
     )
