@@ -12,13 +12,12 @@ import typing
 import pydantic
 import pytest
 
-import mersenne_backend.config
 import mersenne_backend.config.impostazioni
 
 ENV_FILE_DEFAULT = pathlib.Path(__file__).parents[3] / ".env"
 
 
-def crea_impostazioni() -> mersenne_backend.config.Impostazioni:
+def crea_impostazioni() -> mersenne_backend.config.impostazioni.Impostazioni:
     """Crea un'istanza di Impostazioni per i test presenti in questo file.
 
     I test in questo file sovrascrivono le variabili d'ambiente per verificare
@@ -30,7 +29,7 @@ def crea_impostazioni() -> mersenne_backend.config.Impostazioni:
     quello restituito da una chiamata a _determina_env_file() con le variabili
     d'ambiente correnti.
     """
-    return mersenne_backend.config.Impostazioni(
+    return mersenne_backend.config.impostazioni.Impostazioni(
         _env_file=mersenne_backend.config.impostazioni._determina_env_file(),
     )
 
@@ -85,7 +84,7 @@ def test_default_env_file_contiene_tutti_i_campi() -> None:
             campo, _ = line.split("=", 1)
             campi_presenti.append(campo)
     campi_necessari = set(
-        mersenne_backend.config.Impostazioni.model_fields.keys()
+        mersenne_backend.config.impostazioni.Impostazioni.model_fields.keys()
     )
     assert set(campi_presenti) == campi_necessari, (
         "Il file .env non contiene tutti i campi necessari della classe "
@@ -105,7 +104,9 @@ def test_default_env_file_costruisce_impostazioni_correttamente(
     monkeypatch.delenv("IN_DOCKER", raising=False)
     monkeypatch.setenv("ENV_FILE", str(ENV_FILE_DEFAULT))
     impostazioni = crea_impostazioni()
-    for campo in mersenne_backend.config.Impostazioni.model_fields.keys():
+    for (
+        campo
+    ) in mersenne_backend.config.impostazioni.Impostazioni.model_fields.keys():
         assert hasattr(impostazioni, campo)
 
 
@@ -135,7 +136,7 @@ def test_impostazioni_variabili_ambiente(
     for (
         campo,
         attributi,
-    ) in mersenne_backend.config.Impostazioni.model_fields.items():
+    ) in mersenne_backend.config.impostazioni.Impostazioni.model_fields.items():
         if attributi.annotation is str:
             errato[campo] = "errato"
             corretto[campo] = "corretto"
@@ -188,7 +189,9 @@ def test_impostazioni_campo_mancante(
     monkeypatch.delenv("IN_DOCKER", raising=False)
     monkeypatch.delenv("ENV_FILE", raising=False)
 
-    campi = set(mersenne_backend.config.Impostazioni.model_fields.keys())
+    campi = set(
+        mersenne_backend.config.impostazioni.Impostazioni.model_fields.keys()
+    )
     for campo in campi:
         monkeypatch.delenv(campo, raising=False)
 

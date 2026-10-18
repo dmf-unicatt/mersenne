@@ -4,5 +4,3 @@
 #
 # SPDX-License-Identifier: MIT
 """Pacchetto con la configurazione dell'applicazione."""
-
-from mersenne_backend.config.impostazioni import Impostazioni

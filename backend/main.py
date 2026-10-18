@@ -15,7 +15,7 @@ import fastapi.security
 import pydantic
 import tortoise.transactions
 
-import mersenne_backend.config
+import mersenne_backend.config.impostazioni
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
@@ -39,7 +39,7 @@ import mersenne_backend.persistenza.stato_gara
 import mersenne_backend.persistenza.utente
 
 metadata = importlib.metadata.metadata("mersenne-backend")
-impostazioni = mersenne_backend.config.Impostazioni()
+impostazioni = mersenne_backend.config.impostazioni.Impostazioni()
 
 
 @contextlib.asynccontextmanager
