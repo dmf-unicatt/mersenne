@@ -56,6 +56,14 @@ hooks = [
         types = ["python"]
     },
     {
+        id = "accessi-parametri-originari",
+        name = "Rifiuta accessi ai parametri originari fuori dalla proiezione",
+        entry = "python skills/mersenne-backend/verifica-accessi-parametri-originari.py",
+        language = "system",
+        types = ["python"],
+        files = "^backend/src/.*\\.py$"
+    },
+    {
         id = "default-fallback-punteggio",
         name = "Rifiuta default e fallback impliciti nel punteggio",
         entry = "python skills/mersenne-backend/verifica-default-fallback-punteggio.py",
