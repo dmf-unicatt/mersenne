@@ -2826,6 +2826,49 @@ async def test_amministratore_inserisce_jolly_e_bonus_dopo_il_termine(
 
 
 @pytest.mark.anyio
+async def test_amministratore_revisiona_jolly_e_bonus_dopo_il_termine(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'amministratore può revisionare jolly e bonus dopo il termine."""
+    gara = await client.post("/api/gare", json={"nome": "Gara revisionata"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/jolly",
+        json={"problema_id": problema.json()["id"]},
+    )
+    bonus = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/bonus-manuali",
+        json={"punti": 5},
+    )
+    assert jolly.status_code == 201
+    assert bonus.status_code == 201
+    assert (
+        await client.post(f"/api/gare/{gara_id}/termina")
+    ).status_code == 204
+
+    revisione_jolly = await client.post(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
+        json={"problema_id": problema.json()["id"]},
+    )
+    revisione_bonus = await client.post(
+        f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni",
+        json={"punti": 7},
+    )
+
+    assert revisione_jolly.status_code == 201
+    assert revisione_bonus.status_code == 201
+
+
+@pytest.mark.anyio
 async def test_lettura_consegne_usa_il_tempo_di_gara(
     client: httpx.AsyncClient,
 ) -> None:
