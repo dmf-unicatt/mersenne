@@ -920,6 +920,34 @@ async def test_stato_problemi_pubblico_non_esprime_dati_riservati(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_include_le_squadre_ospiti(
+    client: httpx.AsyncClient,
+) -> None:
+    """Lo stato problemi include anche le squadre ospiti."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Stato ospiti"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    ospite = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Ospite", "ospite": True},
+        )
+    ).json()
+
+    risposta = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+
+    assert risposta.status_code == 200
+    assert risposta.json()[0]["problema_id"] == problema["id"]
+    assert risposta.json()[0]["squadra_id"] == ospite["id"]
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:
