@@ -792,6 +792,50 @@ async def test_stato_problemi_ordina_problemi_e_squadre(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_ricalcola_la_risposta_corretta_revisionata(
+    client: httpx.AsyncClient,
+) -> None:
+    """Lo stato applica la risposta corretta attualmente proiettata."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Revisione problema"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert await client.post(f"/api/gare/{gara['id']}/inizia")
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 42},
+        )
+    ).status_code == 201
+
+    stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+    assert stato.json()[0]["risolto"] is True
+
+    revisione = await client.post(
+        f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
+        json={"risposta_corretta": 43},
+    )
+    assert revisione.status_code == 201
+
+    stato_revisionato = await client.get(
+        f"/api/gare/{gara['id']}/stato-problemi"
+    )
+    assert stato_revisionato.json()[0]["risolto"] is False
+    assert stato_revisionato.json()[0]["risposte_errate"] == 1
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:
