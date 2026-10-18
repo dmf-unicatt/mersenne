@@ -30,15 +30,16 @@ non come funzionalità autonome.
 
 | Area | Funzionalità Turing individuate | Migrata | Parziale | Non migrata |
 |---|---:|---:|---:|---:|
-| Gestione gare e parametri | 13 | 0 | 3 | 10 |
-| Modelli e calcolo del punteggio | 14 | 0 | 1 | 13 |
-| Squadre, soluzioni e consegne | 10 | 0 | 0 | 10 |
-| Eventi, correzioni e audit | 20 | 0 | 0 | 20 |
-| Classifiche e visualizzazioni | 10 | 0 | 0 | 10 |
-| Utenti, ruoli e autorizzazioni | 10 | 0 | 4 | 6 |
-| Import/export e comandi | 7 | 0 | 0 | 7 |
-| Integrazione mathrace | 13 | 0 | 0 | 13 |
-| Infrastruttura e interfaccia Django | 9 | 0 | 0 | 9 |
+| Gestione gare e parametri | 12 | 0 | 7 | 5 |
+| Modelli e calcolo del punteggio | 13 | 9 | 4 | 0 |
+| Squadre, problemi e soluzioni | 11 | 4 | 7 | 0 |
+| Consegne, jolly, bonus ed eventi | 18 | 9 | 7 | 2 |
+| Classifiche e visualizzazioni | 13 | 3 | 4 | 6 |
+| Utenti, ruoli e autorizzazioni | 12 | 1 | 8 | 3 |
+| Form, amministrazione e interfaccia web | 9 | 0 | 0 | 9 |
+| Import/export, gestione operativa e deployment | 9 | 0 | 0 | 9 |
+| Integrazione `mathrace_interaction` | 12 | 0 | 0 | 12 |
+| Logica di dominio già presente nel frontend Turing | 19 | 11 | 3 | 5 |
 
 Le quantità sono raggruppamenti funzionali, non conteggi di righe o di simboli:
 una singola voce può corrispondere a più classi, metodi, template e test.
