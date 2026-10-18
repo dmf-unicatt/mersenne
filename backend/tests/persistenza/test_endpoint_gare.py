@@ -702,16 +702,17 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     ).json()
     assert await client.post(f"/api/gare/{gara['id']}/inizia")
 
+    consegne = []
     for risposta in (0, 1234):
-        assert (
-            await client.post(
-                f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
-                json={
-                    "problema_id": problema["id"],
-                    "risposta_consegnata": risposta,
-                },
-            )
-        ).status_code == 201
+        consegna = await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+            json={
+                "problema_id": problema["id"],
+                "risposta_consegnata": risposta,
+            },
+        )
+        assert consegna.status_code == 201
+        consegne.append(consegna.json())
 
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
 
@@ -719,6 +720,18 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     assert stato.json()[0]["risolto"] is True
     assert stato.json()[0]["risposte_errate"] == 1
     assert stato.json()[0]["punti_problema"] > 0
+
+    revisione = await client.post(
+        f"/api/gare/{gara['id']}/consegne/{consegne[1]['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 0},
+    )
+    assert revisione.status_code == 201
+
+    stato_revisionato = await client.get(
+        f"/api/gare/{gara['id']}/stato-problemi"
+    )
+    assert stato_revisionato.json()[0]["risolto"] is False
+    assert stato_revisionato.json()[0]["risposte_errate"] == 2
 
 
 @pytest.mark.anyio
