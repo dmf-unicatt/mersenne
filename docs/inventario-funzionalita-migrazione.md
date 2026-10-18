@@ -204,7 +204,10 @@ non ancora migrate.
 | Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Migrata per le risorse presenti in mersenne: conserva revisioni separate per consegne, jolly, problemi, parametri gara, squadre e bonus manuali, con cronologie consultabili per ciascuna di queste risorse; restano da completare soltanto eventuali differenze storiche residue | `GET /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/revisioni-parametri`, `GET /api/gare/{id}/squadre/{squadra_id}/revisioni-parametri`, `GET /api/gare/{id}/consegne/{consegna_id}/revisioni`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni` |
 
 mersenne differenzia esplicitamente la chiusura degli inserimenti jolly dalla
-fine della gara. Entrambe sono comandi amministrativi: dopo la chiusura gli
+fine della gara. La chiusura degli inserimenti jolly è memorizzata nella
+cronologia `StatoGara` con tipo `FINE_INSERIMENTO_JOLLY`; non esiste un modello
+persistente separato per questo comando. Entrambe sono comandi amministrativi:
+dopo la chiusura gli
 inseritori non potranno più inserire o modificare gli eventi interessati, ma
 l'amministratore potrà ancora correggerli. Nel caso dei jolly, inoltre, il
 moltiplicatore entra nella classifica solo dopo la chiusura degli inserimenti.

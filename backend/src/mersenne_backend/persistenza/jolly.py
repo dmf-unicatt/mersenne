@@ -125,26 +125,3 @@ async def proietta_jolly(
         jolly_dominio,
         revisioni_dominio,
     )
-
-
-class FineInserimentoJolly(tortoise.models.Model):
-    """Comando amministrativo che rende efficaci i jolly nella classifica."""
-
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="fine_inserimenti_jolly",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
-    amministratore = tortoise.fields.ForeignKeyField(
-        "modelli.Utente",
-        related_name="chiusure_inserimenti_jolly",
-        on_delete=tortoise.fields.OnDelete.RESTRICT,
-    )
-    sequenza = tortoise.fields.IntField()
-    creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
-
-    class Meta:
-        """Vincoli del comando di chiusura."""
-
-        unique_together = (("gara", "sequenza"),)

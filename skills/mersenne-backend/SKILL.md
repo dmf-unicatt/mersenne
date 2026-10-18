@@ -498,8 +498,11 @@ di squadra sostituisce sempre il sorteggio per ottenere un risultato
 deterministico. I contributi usati dagli spareggi devono rimanere separati dal
 punteggio totale aggregato.
 
-La chiusura degli inserimenti jolly è un evento amministrativo distinto dalla
-fine della gara. Prima della chiusura il jolly può essere inserito o modificato
+La chiusura degli inserimenti jolly è uno stato amministrativo della cronologia
+`persistenza.stato_gara.StatoGara`, con tipo
+`TipoStatoGara.FINE_INSERIMENTO_JOLLY`, distinto dalla fine della gara. Non
+deve esistere un modello persistente separato `FineInserimentoJolly`. Prima
+della chiusura il jolly può essere inserito o modificato
 dall'inseritore, ma il suo moltiplicatore non deve ancora comparire in
 classifica. Dopo la chiusura gli inseritori non possono più inserire o
 modificare i jolly, mentre l'amministratore può ancora inserire un jolly per
@@ -529,8 +532,9 @@ può inserirlo, modificarlo o eliminarlo. Deve conservare gara, squadra,
 amministratore, punti, tempo di gara e sequenza.
 
 La persistenza del jolly e del comando di fine inserimento deve mantenere due
-eventi distinti: il primo contiene squadra, problema, inseritore, tempo e
-sequenza; il secondo identifica l'amministratore e la sequenza della chiusura.
+cronologie distinte: il jolly contiene squadra, problema, inseritore, tempo e
+sequenza, mentre la chiusura è uno stato `StatoGara` che identifica
+l'amministratore e la sequenza della chiusura.
 Gli endpoint devono applicare il blocco agli inseritori soltanto dopo la
 chiusura, lasciando all'amministratore la possibilità di correggere i jolly.
 Le modifiche dei jolly devono essere eventi separati dall'attivazione

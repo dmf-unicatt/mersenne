@@ -37,13 +37,6 @@ class EventoJollyProblema:
 
 
 @dataclasses.dataclass(frozen=True)
-class EventoFineInserimentoJolly:
-    """Comando amministrativo che chiude gli inserimenti dei jolly."""
-
-    sequenza: int
-
-
-@dataclasses.dataclass(frozen=True)
 class EventoBonusManuale:
     """Assegnazione o rimozione di punti manuali a una squadra."""
 

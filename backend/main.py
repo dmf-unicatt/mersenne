@@ -1795,11 +1795,13 @@ async def crea_jolly(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
-        chiusura = mersenne_backend.persistenza.jolly.FineInserimentoJolly
         if (
             utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-            and await chiusura.exists(gara_id=gara_id)
+            and await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+                gara_id=gara_id,
+                tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+            ).exists()
         ):
             raise fastapi.HTTPException(
                 status_code=409,
@@ -2187,9 +2189,10 @@ async def termina_inserimenti_jolly(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
-            gara_id=gara_id
-        ):
+        if await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        ).exists():
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="Gli inserimenti dei jolly sono già terminati",
@@ -2199,10 +2202,12 @@ async def termina_inserimenti_jolly(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.jolly.FineInserimentoJolly.create(
+        await mersenne_backend.persistenza.stato_gara.StatoGara.create(
             using_db=connessione,
             gara_id=gara_id,
             amministratore_id=amministratore.id,
+            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+            avvenuto_il=dt.datetime.now(dt.UTC),
             sequenza=sequenza,
         )
 
@@ -2329,9 +2334,10 @@ async def revisiona_jolly(
                 status_code=403,
                 detail="Inseritore non assegnato alla squadra del jolly",
             )
-        if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
-            gara_id=gara_id
-        ):
+        if await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        ).exists():
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="Gli inserimenti dei jolly sono terminati",

@@ -245,6 +245,11 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
 
     chiusura = await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
     assert chiusura.status_code == 204
+    assert await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        gara_id=gara_id,
+        amministratore_id=1,
+        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+    ).exists()
 
     jolly_amministratore = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra_due['id']}/jolly",

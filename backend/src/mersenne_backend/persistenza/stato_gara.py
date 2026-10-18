@@ -20,6 +20,7 @@ class TipoStatoGara(enum.StrEnum):
     SOSPENSIONE = "sospensione"
     RIPRESA = "ripresa"
     TERMINE = "termine"
+    FINE_INSERIMENTO_JOLLY = "fine_inserimento_jolly"
 
 
 class StatoGara(tortoise.models.Model):
@@ -31,7 +32,13 @@ class StatoGara(tortoise.models.Model):
         related_name="stati",
         on_delete=tortoise.fields.OnDelete.CASCADE,
     )
-    tipo = tortoise.fields.CharEnumField(TipoStatoGara, max_length=20)
+    amministratore = tortoise.fields.ForeignKeyField(
+        "modelli.Utente",
+        related_name="stati_gara_amministrati",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
+    tipo = tortoise.fields.CharEnumField(TipoStatoGara, max_length=32)
     avvenuto_il = tortoise.fields.DatetimeField()
     sequenza = tortoise.fields.IntField()
     creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
