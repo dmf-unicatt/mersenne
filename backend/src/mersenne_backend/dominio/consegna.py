@@ -3,7 +3,7 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Proiezione pura dello stato effettivo delle consegne."""
+"""Modello di dominio delle consegne di una risposta."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ if typing.TYPE_CHECKING:
 
 
 @dataclasses.dataclass(frozen=True)
-class ConsegnaEvento:
-    """Dati della consegna necessari alla proiezione."""
+class Consegna:
+    """Risposta registrata per una squadra e un problema."""
 
     id: int
     problema_id: int
@@ -38,7 +38,7 @@ class TipoRevisioneConsegna(enum.StrEnum):
 
 @dataclasses.dataclass(frozen=True)
 class RevisioneConsegna:
-    """Revisione ordinata di una consegna."""
+    """Revisione immutabile di una consegna già registrata."""
 
     consegna_id: int
     tipo: TipoRevisioneConsegna
@@ -49,15 +49,15 @@ class RevisioneConsegna:
 
 
 def proietta_consegne(
-    consegne: typing.Iterable[ConsegnaEvento],
+    consegne: typing.Iterable[Consegna],
     revisioni: typing.Iterable[RevisioneConsegna],
-) -> list[ConsegnaEvento]:
-    """Restituisce le consegne attive dopo aver applicato le revisioni."""
+) -> list[Consegna]:
+    """Proietta le consegne attive applicando le revisioni ordinate."""
     consegne_per_id = {consegna.id: consegna for consegna in consegne}
     ultime_revisioni: dict[int, RevisioneConsegna] = {}
     for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
         ultime_revisioni[revisione.consegna_id] = revisione
-    risultato: list[ConsegnaEvento] = []
+    risultato: list[Consegna] = []
     for consegna in consegne_per_id.values():
         revisione = ultime_revisioni.get(consegna.id)
         if revisione is None:

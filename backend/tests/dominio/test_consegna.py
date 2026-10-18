@@ -12,7 +12,7 @@ import mersenne_backend.dominio.consegna
 
 def test_ultima_revisione_modifica_lo_stato() -> None:
     """Solo l'ultima modifica determina lo stato effettivo."""
-    consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
+    consegna = mersenne_backend.dominio.consegna.Consegna(
         id=1,
         problema_id=1,
         risposta_consegnata=41,
@@ -42,7 +42,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
     )
 
     assert risultato == [
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=1,
             problema_id=1,
             risposta_consegnata=43,
@@ -55,7 +55,7 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
 
 def test_eliminazione_esclude_la_consegna() -> None:
     """Una eliminazione produce una consegna non attiva."""
-    consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
+    consegna = mersenne_backend.dominio.consegna.Consegna(
         id=1,
         problema_id=1,
         risposta_consegnata=42,
@@ -81,7 +81,7 @@ def test_eliminazione_esclude_la_consegna() -> None:
 
 def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
     """Una revisione conserva il tempo originale se non ne indica uno nuovo."""
-    consegna = mersenne_backend.dominio.consegna.ConsegnaEvento(
+    consegna = mersenne_backend.dominio.consegna.Consegna(
         id=1,
         problema_id=1,
         risposta_consegnata=41,
@@ -108,7 +108,7 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
 def test_proiezione_ordina_per_tempo_di_gara() -> None:
     """Il tempo prevale sulla sequenza tecnica nell'ordine degli eventi."""
     consegne = [
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=1,
             problema_id=1,
             risposta_consegnata=41,
@@ -116,7 +116,7 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
             sequenza=1,
             tempo_gara=dt.timedelta(minutes=20),
         ),
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=2,
             problema_id=1,
             risposta_consegnata=42,

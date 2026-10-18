@@ -80,7 +80,7 @@ def test_proiezione_revisiona_numero_del_problema() -> None:
 def test_esito_usa_revisione_parametro_retroattiva() -> None:
     """Una revisione del parametro può correggere eventi precedenti."""
     consegne = [
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=1,
             problema_id=1,
             risposta_consegnata=42,
@@ -88,7 +88,7 @@ def test_esito_usa_revisione_parametro_retroattiva() -> None:
             sequenza=1,
             tempo_gara=dt.timedelta(minutes=1),
         ),
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=2,
             problema_id=1,
             risposta_consegnata=42,
@@ -778,7 +778,7 @@ def test_contributi_problema_includono_le_risposte_ospiti() -> None:
 def test_contatori_da_consegne_filtrano_il_problema() -> None:
     """Il calcolo dalle consegne considera soltanto il problema richiesto."""
     consegne = [
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=1,
             problema_id=1,
             risposta_consegnata=10,
@@ -787,7 +787,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             tempo_gara=dt.timedelta(minutes=1),
             squadra_id=4,
         ),
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=2,
             problema_id=2,
             risposta_consegnata=20,
@@ -796,7 +796,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
             tempo_gara=dt.timedelta(minutes=2),
             squadra_id=5,
         ),
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=3,
             problema_id=1,
             risposta_consegnata=11,
@@ -819,7 +819,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
 def test_contatori_usano_lesito_ricalcolato() -> None:
     """Una revisione retroattiva aggiorna i contatori del problema."""
     consegne = [
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=1,
             problema_id=1,
             risposta_consegnata=42,

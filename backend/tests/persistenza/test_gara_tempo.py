@@ -142,23 +142,23 @@ async def test_eventi_effettivi_applicano_una_revisione(
         sequenza=3,
     )
 
-    consegne = await (
-        mersenne_backend.persistenza.consegna.proietta_consegne_effettive_gara
-    )(gara.id)
+    consegne = await (mersenne_backend.persistenza.consegna.proietta_consegne)(
+        gara.id
+    )
 
     assert len(consegne) == 1
     assert consegne[0].risposta_consegnata == 42
     assert not consegne[0].corretta
     assert consegne[0].tempo_gara == dt.timedelta(milliseconds=2_000)
 
-    consegne_ricalcolate = await mersenne_backend.persistenza.consegna.proietta_consegne_con_esiti_effettivi_gara(  # noqa: E501
-        gara.id
+    consegne_ricalcolate = (
+        await mersenne_backend.persistenza.problema.ricalcola_esiti(gara.id)
     )
 
     assert consegne_ricalcolate[0].corretta
 
     consegne_storiche = await (
-        mersenne_backend.persistenza.consegna.proietta_consegne_con_esiti_effettivi_gara
+        mersenne_backend.persistenza.problema.ricalcola_esiti
     )(gara.id, sequenza_massima=1)
     assert consegne_storiche[0].risposta_consegnata == 10
     assert not consegne_storiche[0].corretta

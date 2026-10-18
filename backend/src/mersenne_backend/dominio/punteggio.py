@@ -767,7 +767,7 @@ def calcola_contatori_per_squadra(
 
 
 def calcola_contatori_da_consegne(
-    consegne: typing.Iterable[mersenne_backend.dominio.consegna.ConsegnaEvento],
+    consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
     problema_id: int,
 ) -> ContatoriProblema:
     """Calcola i contatori filtrando le consegne di un problema."""

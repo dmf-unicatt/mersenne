@@ -1854,8 +1854,8 @@ async def crea_jolly(
                 status_code=409,
                 detail="La squadra ha già un jolly",
             )
-        consegne_effettive = await mersenne_backend.persistenza.consegna.proietta_consegne_con_esiti_effettivi_gara(  # noqa: E501
-            gara_id
+        consegne_effettive = (
+            await mersenne_backend.persistenza.problema.ricalcola_esiti(gara_id)
         )
         if any(
             consegna.squadra_id == squadra_id
@@ -2347,7 +2347,7 @@ async def revisiona_jolly(
             status_code=404, detail="Problema non trovato"
         )
     consegne_effettive = await (
-        mersenne_backend.persistenza.consegna.proietta_consegne_con_esiti_effettivi_gara
+        mersenne_backend.persistenza.problema.ricalcola_esiti
     )(gara_id)
     if any(
         consegna.squadra_id == typing.cast("int", jolly.__dict__["squadra_id"])
@@ -2596,7 +2596,7 @@ async def elenca_consegne(
             )
             ospiti[consegna.squadra.id] = ospite
     eventi = [
-        mersenne_backend.dominio.consegna.ConsegnaEvento(
+        mersenne_backend.dominio.consegna.Consegna(
             id=consegna.id,
             problema_id=consegna.problema.id,
             risposta_consegnata=consegna.risposta_consegnata,

@@ -220,8 +220,8 @@ modello della revisione. Questo è già applicato alle consegne in
 tipi. Le funzioni pure del dominio devono stare nello stesso modo nel modulo
 del tipo, accanto ai dati originari e revisionati. I nomi delle funzioni di
 proiezione devono usare il prefisso `proietta_` in entrambi i livelli, per
-esempio `proietta_consegne_effettive_gara` e
-`proietta_consegne_con_esiti_effettivi_gara`. Nessuna proiezione di consegne
+esempio `proietta_consegne` nei due moduli delle consegne e `ricalcola_esiti`
+nei due moduli dei problemi. Nessuna proiezione di consegne
 deve essere collocata nel modulo dei problemi.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
@@ -243,7 +243,7 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 | Vista unificata | `UnicaView`, template `classifiche/unica.html` | Non migrata | Nessuno |
 | Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Non migrata | Nessuno |
 | Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
-| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | In preparazione: `consegne_con_esiti_effettivi_gara` può già proiettare consegne, revisioni delle consegne e revisioni dei parametri del problema fino a una `sequenza_massima`; il confine non è ancora applicato a tutti gli eventi della gara né esposto dagli endpoint | Nessuno |
+| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | In preparazione: `persistenza.consegna.proietta_consegne` e `persistenza.problema.ricalcola_esiti` possono già proiettare consegne, revisioni delle consegne e revisioni dei parametri del problema fino a una `sequenza_massima`; il confine non è ancora applicato a tutti gli eventi della gara né esposto dagli endpoint | Nessuno |
 | Filtraggio degli eventi per amministratore | `Gara.get_all_eventi`, `QueryForm`, `QueryView` | Non migrata | Nessuno |
 | Aggiornamento incrementale dello stato | `Gara.get_last_update`, `StatusView`, URL `status/<pk>` | Non migrata | Nessuno |
 

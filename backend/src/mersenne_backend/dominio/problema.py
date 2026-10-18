@@ -94,12 +94,12 @@ def proietta_parametri(
 
 
 def ricalcola_esiti(
-    consegne: typing.Iterable[mersenne_backend.dominio.consegna.ConsegnaEvento],
+    consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
     parametri_iniziali: dict[int, ParametriProblema],
     revisioni: typing.Mapping[int, typing.Iterable[RevisioneParametri]],
-) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
+) -> list[mersenne_backend.dominio.consegna.Consegna]:
     """Ricalcola gli esiti usando i parametri validi a ogni sequenza."""
-    risultato: list[mersenne_backend.dominio.consegna.ConsegnaEvento] = []
+    risultato: list[mersenne_backend.dominio.consegna.Consegna] = []
     for consegna in sorted(consegne, key=lambda evento: evento.sequenza):
         parametri = proietta_parametri(
             parametri_iniziali[consegna.problema_id],

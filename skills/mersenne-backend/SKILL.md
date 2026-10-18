@@ -316,8 +316,9 @@ esterne non necessarie.
 - Il replay deve poter restituire sia i contatori aggregati del problema sia
   quelli separati per squadra; il totale aggregato deve derivare dai risultati
   per squadra, non da un secondo algoritmo parallelo.
-- La prima proiezione storica condivisa è
-  `persistenza.consegna.consegne_con_esiti_effettivi_gara`: il parametro interno
+- La proiezione storica delle consegne è
+  `persistenza.consegna.proietta_consegne`, mentre il ricalcolo degli esiti
+  dipendente dai problemi è `persistenza.problema.ricalcola_esiti`: il parametro interno
   `sequenza_massima` deve escludere sia le consegne sia le loro revisioni e le
   revisioni dei parametri del problema successive al limite. Questo non è
   ancora un replay completo: prima di esporlo dagli endpoint bisogna applicare
