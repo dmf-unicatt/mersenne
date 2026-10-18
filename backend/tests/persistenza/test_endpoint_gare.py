@@ -372,6 +372,17 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.anyio
+async def test_stato_di_gara_inesistente_restituisce_not_found(
+    client: httpx.AsyncClient,
+) -> None:
+    """La lettura dello stato rifiuta una gara inesistente."""
+    risposta = await client.get("/api/gare/999999/stato")
+
+    assert risposta.status_code == 404
+    assert risposta.json() == {"detail": "Gara inesistente"}
+
+
+@pytest.mark.anyio
 async def test_ciclo_di_vita_rifiuta_transizioni_incoerenti(
     client: httpx.AsyncClient,
 ) -> None:
