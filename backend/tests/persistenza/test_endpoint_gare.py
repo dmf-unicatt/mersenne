@@ -1727,6 +1727,33 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
 
 
 @pytest.mark.anyio
+async def test_amministratore_legge_la_cronologia_dei_parametri_del_problema(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'amministratore può leggere le revisioni ordinate del problema."""
+    gara = await client.post("/api/gare", json={"nome": "Gara cronologia"})
+    problema = await client.post(
+        f"/api/gare/{gara.json()['id']}/problemi",
+        json={"nome": "Problema 1", "risposta_corretta": 41},
+    )
+    problema_id = problema.json()["id"]
+    await client.post(
+        f"/api/gare/{gara.json()['id']}/problemi/{problema_id}/"
+        "revisioni-parametri",
+        json={"risposta_corretta": 42},
+    )
+
+    cronologia = await client.get(
+        f"/api/gare/{gara.json()['id']}/problemi/{problema_id}/"
+        "revisioni-parametri"
+    )
+
+    assert cronologia.status_code == 200
+    assert len(cronologia.json()) == 1
+    assert cronologia.json()[0]["risposta_corretta"] == 42
+
+
+@pytest.mark.anyio
 async def test_revisioni_parametri_problema_non_condividono_la_sequenza(
     client: httpx.AsyncClient,
 ) -> None:

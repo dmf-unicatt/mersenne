@@ -1231,6 +1231,44 @@ async def revisiona_parametri_problema(
 
 
 @app.get(
+    "/api/gare/{gara_id}/problemi/{problema_id}/revisioni-parametri",
+    response_model=list[RevisioneParametriProblemaRisposta],
+)
+async def elenca_revisioni_parametri_problema(
+    gara_id: int,
+    problema_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> list[RevisioneParametriProblemaRisposta]:
+    """Elenca la cronologia dei parametri del problema per amministratori."""
+    del amministratore
+    if not await mersenne_backend.persistenza.problema.Problema.exists(
+        id=problema_id,
+        gara_id=gara_id,
+    ):
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Problema non trovato",
+        )
+    revisioni = (
+        await (
+            mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema
+        )
+        .filter(
+            gara_id=gara_id,
+            problema_id=problema_id,
+        )
+        .order_by("sequenza")
+    )
+    return [
+        RevisioneParametriProblemaRisposta.model_validate(revisione)
+        for revisione in revisioni
+    ]
+
+
+@app.get(
     "/api/gare/{gara_id}/squadre",
     response_model=list[SquadraRisposta],
 )
