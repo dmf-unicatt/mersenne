@@ -2070,6 +2070,38 @@ async def test_amministratore_revisiona_parametri_durante_la_gara(
 
 
 @pytest.mark.anyio
+async def test_revisiona_parametri_in_sospensione_e_dopo_termine(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'amministratore può correggere i parametri in ogni stato successivo."""
+    gara = await client.post("/api/gare", json={"nome": "Gara corretta"})
+    gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    assert (
+        await client.post(f"/api/gare/{gara_id}/sospendi")
+    ).status_code == 204
+
+    durante_sospensione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"deriva_errate": 4},
+    )
+    assert durante_sospensione.status_code == 201
+
+    assert (
+        await client.post(f"/api/gare/{gara_id}/riprendi")
+    ).status_code == 204
+    assert (
+        await client.post(f"/api/gare/{gara_id}/termina")
+    ).status_code == 204
+
+    dopo_termine = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"deriva_errate": 5},
+    )
+    assert dopo_termine.status_code == 201
+
+
+@pytest.mark.anyio
 async def test_revisione_parametri_gara_conserva_i_campi_presenti(
     client: httpx.AsyncClient,
 ) -> None:
