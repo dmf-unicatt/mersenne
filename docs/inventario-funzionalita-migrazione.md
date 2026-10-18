@@ -60,6 +60,34 @@ punti iniziali, contributi dei problemi, penalità, bonus, superbonus, jolly e
 spareggi; restano da confrontare soltanto le componenti storiche non ancora
 migrate.
 
+### Distinzione tra risultati storici e endpoint mersenne
+
+Le viste storiche non rappresentano tutte lo stesso tipo di classifica. In
+`turing-dmf`:
+
+- `classifica/<id>/squadre` mostra la classifica ordinata delle squadre;
+- `classifica/<id>/problemi` mostra una riga per problema con il suo valore
+  base e il bonus, senza distinguere le squadre;
+- `classifica/<id>/stato` mostra la matrice squadra-problema, cioè lo stato di
+  ciascun problema per ciascuna squadra;
+- `classifica/<id>/unica` combina più informazioni in una vista unica;
+- `classifica/<id>/scorrimento` ripresenta le informazioni in modalità a
+  scorrimento.
+
+La nomenclatura backend di mersenne distingue quindi:
+
+| Concetto | Endpoint mersenne | Stato |
+|---|---|---|
+| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` | Presente |
+| Punteggi aggregati dei problemi | Endpoint dedicato ancora da esporre; i dati sono già calcolati dal dominio | Parziale |
+| Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` | Presente |
+| Contatori dettagliati di un problema | `GET /api/gare/{id}/problemi/{problema_id}/contatori` | Presente |
+| Vista unificata e vista a scorrimento | Da progettare come modalità di presentazione | Non migrate |
+
+Il termine “classifica” senza specificazione va usato soltanto per il
+risultato ordinato delle squadre; per gli altri casi usare “punteggi dei
+problemi”, “stato squadra-problema” o “contatori del problema”.
+
 | Funzionalità | Implementazione | Stato |
 |---|---|---|
 | Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in mersenne |
@@ -190,8 +218,8 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Parziale: mersenne espone una classifica backend ordinata con punteggio iniziale, contributi dei problemi, penalità, bonus, superbonus, premi e criteri di spareggio configurabili. L'oscuramento degli aggiornamenti pubblici è una differenza intenzionale configurata tramite `durata_oscuramento_secondi`: per esempio, 300 indica una finestra finale di cinque minuti. Durante la finestra finale l'endpoint pubblico risponde `409` e la classifica resta visibile a inseritori e amministratore; prima dell'avvio è visibile e, dopo l'evento esplicito `TERMINE`, torna pubblica. Restano da verificare soltanto le componenti storiche non ancora migrate, prima di cache ed export | `GET /api/gare/{id}/classifica` |
-| Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Migrata per le componenti già presenti in mersenne: il punteggio totale è ricostruito dal replay, includendo punteggio iniziale, contributi dei problemi, penalità, jolly, bonus, superbonus, premi e spareggi; le visualizzazioni storiche mancanti sono documentate separatamente | `GET /api/gare/{id}/classifica` |
+| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Parziale: mersenne espone una classifica backend ordinata con punteggio iniziale, contributi dei problemi, penalità, bonus, superbonus, premi e criteri di spareggio configurabili. L'oscuramento degli aggiornamenti pubblici è una differenza intenzionale configurata tramite `durata_oscuramento_secondi`: per esempio, 300 indica una finestra finale di cinque minuti. Durante la finestra finale l'endpoint pubblico risponde `409` e la classifica resta visibile a inseritori e amministratore; prima dell'avvio è visibile e, dopo l'evento esplicito `TERMINE`, torna pubblica. Restano da verificare soltanto le componenti storiche non ancora migrate, prima di cache ed export | `GET /api/gare/{id}/classifica-squadre` |
+| Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Migrata per le componenti già presenti in mersenne: il punteggio totale è ricostruito dal replay, includendo punteggio iniziale, contributi dei problemi, penalità, jolly, bonus, superbonus, premi e spareggi; le visualizzazioni storiche mancanti sono documentate separatamente | `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Migrata per il backend: i contributi per problema sono calcolati dal dominio e restituiti dai contatori e dalla classifica, inclusi penalità, bonus ordinati e moltiplicatore del jolly; resta non migrata la visualizzazione storica dedicata | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/classifica` |
 | Spareggio nell'assegnazione del premio | criterio `migliore_risposta_esclusa_prima_classificata` e ordinamento della classifica | Migrata: se più squadre hanno lo stesso punteggio utile per il premio, prevale quella che ha consegnato per prima la risposta che ha prodotto quel punteggio; il caso è verificato da `test_premio_a_parita_va_alla_risposta_consegnata_prima` | `GET /api/gare/{id}/classifica` |
 | Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Parziale: mersenne espone per ogni coppia problema-squadra lo stato di risoluzione, il numero di risposte errate e i punti del problema; il moltiplicatore del jolly entra nei punti solo dopo la chiusura degli inserimenti, come nella classifica. Restano da completare le visualizzazioni storiche dedicate e la proiezione a un istante arbitrario della gara | `GET /api/gare/{id}/problemi/{problema_id}/contatori`, `GET /api/gare/{id}/stato-problemi` |
@@ -541,7 +569,7 @@ successiva migrazione, ricavati dalle funzionalità sopra elencate.
 | `/api/gare/{id}/consegne` | consegne, validazione, esito, protocollo e storico |
 | `/api/gare/{id}/jolly` | scelta, vincoli temporali, unicità e raddoppio |
 | `/api/gare/{id}/bonus` | bonus manuali e superbonus |
-| `/api/gare/{id}/classifica` | classifica squadre, problemi, stato, spareggi e replay |
+| `/api/gare/{id}/classifica-squadre` | classifica ordinata delle squadre, con spareggi e punteggio ricostruito dal replay |
 | `/api/gare/{id}/eventi` | cronaca, filtri, modifica, eliminazione e audit |
 | `/api/utenti` | autenticazione, ruoli e autorizzazioni |
 | `/api/giornali` | compatibilità con import/export e formato `mathrace`, se confermata |

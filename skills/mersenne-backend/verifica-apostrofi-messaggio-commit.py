@@ -3,7 +3,7 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Rifiuta alcuni apostrofi italiani mancanti nei messaggi di commit."""
+"""Rifiuta apostrofi italiani mancanti nei messaggi di commit."""
 
 import pathlib
 import re
@@ -11,7 +11,7 @@ import sys
 
 
 PATTERN_APOSTROFO_MANCANTE = re.compile(
-    r"\b(?:l|d|nell|sull|all|dell)\s*(?:inventario|aggiornamento|assistenza|immutabilita|esecuzione|inizio|ordine|errore|evento|eliminazione|inserimento|applicazione|esposizione|implementazione|importazione|integrazione|oscuramento|assegnazione|autenticazione|amministratore)\b",
+    r"\b(?:l|d|nell|sull|all|dell)\s*[aeiouàèéìòù]",
     re.IGNORECASE,
 )
 

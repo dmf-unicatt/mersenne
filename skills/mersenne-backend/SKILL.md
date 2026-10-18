@@ -29,7 +29,11 @@ esterne non necessarie.
   messaggi di commit: usare forme come "l'inventario", "l'aggiornamento" e
   "dell'assistenza" quando grammaticalmente necessarie, senza ometterli.
   Il controllo `apostrofi-messaggio-commit` di `prek` blocca le forme note
-  senza apostrofo.
+  senza apostrofo. Il controllo deve riconoscere in modo generale le
+  preposizioni articolate o gli articoli elisi separati dalla parola seguente
+  (`l endpoint`, `d errore`, `all interno`, `dell evento`, ecc.), verificando
+  che la parola seguente inizi con una vocale; non deve dipendere da un elenco
+  chiuso di parole e non deve considerare `un` un errore.
 - Codice, test, documentazione e skill che appartengono alla stessa modifica
   devono essere inclusi nello stesso commit. Non creare commit separati per
   correggere la documentazione di una modifica appena implementata; se la
@@ -104,6 +108,22 @@ esterne non necessarie.
   particolare il calcolo della classifica in `client.js`, deve essere
   trasferita nel backend come calcolo deterministico su dati persistiti ed
   eventi, non portata nel nuovo frontend.
+- Distinguere sempre i diversi risultati storici della gara: la classifica
+  delle squadre è l'ordinamento delle squadre e in mersenne usa
+  `GET /api/gare/{id}/classifica-squadre`; i punteggi aggregati dei problemi
+  sono una vista per problema e non una matrice squadra-problema; lo stato
+  squadra-problema è la matrice che indica, per ogni coppia, se il problema è
+  stato risolto e quali contatori sono visibili e usa
+  `GET /api/gare/{id}/stato-problemi`. I contatori dettagliati di un singolo
+  problema usano invece
+  `GET /api/gare/{id}/problemi/{problema_id}/contatori`.
+- Nella migrazione storica, `classifica/<id>/problemi` di `turing-dmf`
+  corrisponde ai punteggi aggregati dei problemi: il template mostra una riga
+  per problema con valore base e bonus, senza distinguere le squadre.
+  `classifica/<id>/stato` è invece la matrice squadra-problema. Le viste
+  `classifica/<id>/unica` e `classifica/<id>/scorrimento` sono modalità
+  composite o di presentazione e non devono essere confuse con nuovi tipi di
+  classifica backend.
 - L'ordine semantico degli eventi non deve dipendere dall'ordine delle
   richieste lato client né da ID locali a singole tabelle: ogni gara dovrà
   avere una sequenza globale assegnata dal backend dentro una transazione
