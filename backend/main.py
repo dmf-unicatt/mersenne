@@ -2899,6 +2899,26 @@ async def elenca_stato_problemi(
 
 
 @app.get(
+    "/api/gare/{gara_id}/punteggi-problemi",
+    response_model=list[ContatoriProblemaRisposta],
+)
+async def elenca_punteggi_problemi(
+    gara_id: int,
+) -> list[ContatoriProblemaRisposta]:
+    """Restituisce i punteggi aggregati di tutti i problemi della gara."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id
+    ).order_by("num")
+    return [
+        await elenca_contatori_problema(gara_id, problema.id)
+        for problema in problemi
+    ]
+
+
+@app.get(
     "/api/gare/{gara_id}/classifica-squadre",
     response_model=list[ClassificaSquadraRisposta],
 )

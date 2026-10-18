@@ -117,7 +117,9 @@ esterne non necessarie.
   il jolly e usa
   `GET /api/gare/{id}/stato-problemi`. I contatori dettagliati di un singolo
   problema usano invece
-  `GET /api/gare/{id}/problemi/{problema_id}/contatori`.
+  `GET /api/gare/{id}/problemi/{problema_id}/contatori`, mentre i punteggi
+  aggregati di tutti i problemi usano
+  `GET /api/gare/{id}/punteggi-problemi`.
 - Nella migrazione storica, `classifica/<id>/problemi` di `turing-dmf`
   corrisponde ai punteggi aggregati dei problemi: il template mostra una riga
   per problema con valore base e bonus, senza distinguere le squadre.

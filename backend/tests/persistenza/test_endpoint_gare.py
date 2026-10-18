@@ -653,6 +653,39 @@ async def test_amministratore_crea_problema_e_lettura_pubblica(
 
 
 @pytest.mark.anyio
+async def test_punteggi_problemi_restituisce_i_contatori_aggregati(
+    client: httpx.AsyncClient,
+) -> None:
+    """I punteggi dei problemi sono distinti dallo stato squadra-problema."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Punteggi problemi"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+
+    risposta = await client.get(f"/api/gare/{gara['id']}/punteggi-problemi")
+
+    assert risposta.status_code == 200
+    assert risposta.json()[0]["problema_id"] == problema["id"]
+    assert risposta.json()[0]["risposte_corrette"] == 0
+    assert risposta.json()[0]["risposte_errate"] == 0
+
+
+@pytest.mark.anyio
+async def test_punteggi_problemi_rifiuta_gara_inesistente(
+    client: httpx.AsyncClient,
+) -> None:
+    """I punteggi dei problemi segnalano una gara inesistente."""
+    risposta = await client.get("/api/gare/999999/punteggi-problemi")
+
+    assert risposta.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_stato_problemi_restituisce_problemi_e_squadre(
     client: httpx.AsyncClient,
 ) -> None:
