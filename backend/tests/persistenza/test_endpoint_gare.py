@@ -879,6 +879,47 @@ async def test_stato_problemi_ricalcola_il_valore_revisionato(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_pubblico_non_esprime_dati_riservati(
+    client: httpx.AsyncClient,
+) -> None:
+    """La lettura pubblica non espone risposta o inseritore."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Stato pubblico"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        risposta = await client_pubblico.get(
+            f"/api/gare/{gara['id']}/stato-problemi"
+        )
+
+    assert risposta.status_code == 200
+    assert risposta.json() == [
+        {
+            "problema_id": problema["id"],
+            "squadra_id": squadra["id"],
+            "risolto": False,
+            "risposte_errate": 0,
+            "punti_problema": 0,
+        }
+    ]
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:
