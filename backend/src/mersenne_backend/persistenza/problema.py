@@ -72,11 +72,18 @@ class RevisioneProblema(tortoise.models.Model):
 
 async def proietta_problema(
     problema: Problema,
+    sequenza_massima: int | None,
 ) -> mersenne_backend.dominio.problema.Problema:
     """Carica e proietta i parametri effettivi del problema."""
     revisioni = await RevisioneProblema.filter(
         problema_id=problema.id
     ).order_by("sequenza")
+    if sequenza_massima is not None:
+        revisioni = [
+            revisione
+            for revisione in revisioni
+            if revisione.sequenza <= sequenza_massima
+        ]
     revisioni_dominio = []
     for revisione in revisioni:
         await revisione.fetch_related("sostituisce")
@@ -94,6 +101,7 @@ async def proietta_problema(
         )
     return mersenne_backend.dominio.problema.proietta_problema(
         mersenne_backend.dominio.problema.Problema(
+            id=problema.id,
             num=problema.num,
             nome=problema.nome,
             risposta_corretta=problema.risposta_corretta,

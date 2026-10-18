@@ -517,7 +517,6 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     inseritore_id: int
     tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
     risposta_consegnata: int | None
-    corretta: bool | None
     sequenza: int
     tempo_gara_millisecondi: int | None
     creata_il: typing.Any
@@ -1159,7 +1158,9 @@ async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
     risultato: list[ProblemaRisposta] = []
     for problema in problemi:
         parametri = await (
-            mersenne_backend.persistenza.problema.proietta_problema(problema)
+            mersenne_backend.persistenza.problema.proietta_problema(
+                problema, None
+            )
         )
         risultato.append(
             ProblemaRisposta.model_validate(problema).model_copy(
@@ -1243,7 +1244,9 @@ async def revisiona_parametri_problema(
             )
     async with tortoise.transactions.in_transaction() as connessione:
         parametri_correnti = await (
-            mersenne_backend.persistenza.problema.proietta_problema(problema)
+            mersenne_backend.persistenza.problema.proietta_problema(
+                problema, None
+            )
         )
         altro_problema = None
         if dati.num is not None and dati.num != parametri_correnti.num:
@@ -1256,7 +1259,8 @@ async def revisiona_parametri_problema(
                 if elemento.id == problema_id:
                     continue
                 parametri_elemento = await mersenne_backend.persistenza.problema.proietta_problema(  # noqa: E501
-                    elemento
+                    elemento,
+                    None,
                 )
                 if parametri_elemento.num == dati.num:
                     altro_problema = elemento
@@ -1728,9 +1732,6 @@ async def crea_consegna(
                 gara_id, connessione
             )
         )
-        problema_proiettato = await (
-            mersenne_backend.persistenza.problema.proietta_problema(problema)
-        )
         consegnata_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
             await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
@@ -1750,20 +1751,29 @@ async def crea_consegna(
             problema_id=problema.id,
             inseritore_id=utente.id,
             risposta_consegnata=dati.risposta_consegnata,
-            corretta=(
-                dati.risposta_consegnata
-                == problema_proiettato.risposta_corretta
-            ),
             sequenza=sequenza,
             tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
             consegnata_il=consegnata_il,
         )
-    return ConsegnaRisposta.model_validate(consegna).model_copy(
-        update={
-            "tempo_gara": dt.timedelta(
-                milliseconds=consegna.tempo_gara_millisecondi
-            )
-        }
+    consegna_effettiva = next(
+        consegna_proiettata
+        for consegna_proiettata in await mersenne_backend.persistenza.consegna.proietta_consegne(  # noqa: E501
+            gara_id
+        )
+        if consegna_proiettata.id == consegna.id
+    )
+    assert consegna_effettiva.corretta is not None
+    return ConsegnaRisposta(
+        id=consegna.id,
+        gara_id=gara_id,
+        squadra_id=squadra_id,
+        problema_id=problema.id,
+        inseritore_id=utente.id,
+        risposta_consegnata=consegna.risposta_consegnata,
+        corretta=consegna_effettiva.corretta,
+        tempo_gara=dt.timedelta(milliseconds=consegna.tempo_gara_millisecondi),
+        sequenza=consegna.sequenza,
+        consegnata_il=consegna.consegnata_il,
     )
 
 
@@ -1850,7 +1860,9 @@ async def crea_jolly(
                 detail="La squadra ha già un jolly",
             )
         consegne_effettive = (
-            await mersenne_backend.persistenza.consegna.ricalcola_esiti(gara_id)
+            await mersenne_backend.persistenza.consegna.proietta_consegne(
+                gara_id
+            )
         )
         if any(
             consegna.squadra_id == squadra_id
@@ -2342,7 +2354,7 @@ async def revisiona_jolly(
             status_code=404, detail="Problema non trovato"
         )
     consegne_effettive = await (
-        mersenne_backend.persistenza.consegna.ricalcola_esiti
+        mersenne_backend.persistenza.consegna.proietta_consegne
     )(gara_id)
     if any(
         consegna.squadra_id == typing.cast("int", jolly.__dict__["squadra_id"])
@@ -2595,7 +2607,7 @@ async def elenca_consegne(
             id=consegna.id,
             problema_id=consegna.problema.id,
             risposta_consegnata=consegna.risposta_consegnata,
-            corretta=consegna.corretta,
+            corretta=None,
             sequenza=consegna.sequenza,
             tempo_gara=dt.timedelta(
                 milliseconds=consegna.tempo_gara_millisecondi
@@ -2615,7 +2627,6 @@ async def elenca_consegne(
                     revisione.tipo.value
                 ),
                 risposta_consegnata=revisione.risposta_consegnata,
-                corretta=revisione.corretta,
                 sequenza=revisione.sequenza,
                 tempo_gara=(
                     dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi)
@@ -2625,9 +2636,6 @@ async def elenca_consegne(
             )
         )
 
-    eventi_effettivi = mersenne_backend.dominio.consegna.proietta_consegne(
-        eventi, revisioni_eventi
-    )
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     ).order_by("num")
@@ -2636,15 +2644,16 @@ async def elenca_consegne(
             gara_id=gara_id
         ).order_by("sequenza")
     )
-    parametri_iniziali = {
-        problema.id: mersenne_backend.dominio.problema.Problema(
+    parametri_iniziali = [
+        mersenne_backend.dominio.problema.Problema(
+            id=problema.id,
             num=problema.num,
             nome=problema.nome,
             risposta_corretta=problema.risposta_corretta,
             valore_iniziale=problema.valore_iniziale,
         )
         for problema in problemi
-    }
+    ]
     revisioni_per_problema: dict[
         int, list[mersenne_backend.dominio.problema.RevisioneProblema]
     ] = {}
@@ -2667,18 +2676,19 @@ async def elenca_consegne(
                 ),
             )
         )
-    parametri_per_consegna = {
-        evento.id: mersenne_backend.dominio.problema.proietta_problema(
-            parametri_iniziali[evento.problema_id],
-            revisioni_per_problema.get(evento.problema_id, []),
+    problemi_proiettati = [
+        mersenne_backend.dominio.problema.proietta_problema(
+            problema,
+            revisioni_per_problema.get(problema.id, []),
         )
-        for evento in eventi_effettivi
-    }
+        for problema in parametri_iniziali
+    ]
     eventi_effettivi = {
         evento.id: evento
-        for evento in mersenne_backend.dominio.consegna.ricalcola_esiti(
-            eventi_effettivi,
-            parametri_per_consegna,
+        for evento in mersenne_backend.dominio.consegna.proietta_consegne(
+            eventi,
+            revisioni_eventi,
+            problemi_proiettati,
         )
     }
     risultato: list[ConsegnaRisposta] = []
@@ -2687,22 +2697,27 @@ async def elenca_consegne(
         evento = eventi_effettivi.get(consegna.id)
         if evento is None:
             continue
+        assert evento.corretta is not None
         risultato.append(
-            ConsegnaRisposta.model_validate(consegna).model_copy(
-                update={
-                    "risposta_consegnata": (
-                        evento.risposta_consegnata
-                        if mostra_dati_riservati
-                        else None
-                    ),
-                    "inseritore_id": (
-                        typing.cast("int", consegna.__dict__["inseritore_id"])
-                        if mostra_dati_riservati
-                        else None
-                    ),
-                    "corretta": evento.corretta,
-                    "tempo_gara": evento.tempo_gara,
-                }
+            ConsegnaRisposta(
+                id=consegna.id,
+                gara_id=gara_id,
+                squadra_id=consegna.squadra.id,
+                problema_id=consegna.problema.id,
+                inseritore_id=(
+                    typing.cast("int", consegna.__dict__["inseritore_id"])
+                    if mostra_dati_riservati
+                    else None
+                ),
+                risposta_consegnata=(
+                    evento.risposta_consegnata
+                    if mostra_dati_riservati
+                    else None
+                ),
+                corretta=evento.corretta,
+                tempo_gara=evento.tempo_gara,
+                sequenza=evento.sequenza,
+                consegnata_il=consegna.consegnata_il,
             )
         )
     return risultato
@@ -2736,6 +2751,7 @@ async def elenca_contatori_problema(
         await revisione.fetch_related("sostituisce")
     problema_proiettato = mersenne_backend.dominio.problema.proietta_problema(
         mersenne_backend.dominio.problema.Problema(
+            id=problema.id,
             num=problema.num,
             nome=problema.nome,
             risposta_corretta=problema.risposta_corretta,
@@ -2973,7 +2989,8 @@ async def elenca_punteggi_problemi(
         contatori = await elenca_contatori_problema(gara_id, problema.id)
         parametri = (
             await mersenne_backend.persistenza.problema.proietta_problema(
-                problema
+                problema,
+                None,
             )
         )
         valore_problema = (
@@ -3183,13 +3200,6 @@ async def revisiona_consegna(
                 status_code=422,
                 detail="Una modifica deve contenere una risposta",
             )
-        problema = await consegna.problema
-        parametri = (
-            await mersenne_backend.persistenza.problema.proietta_problema(
-                problema
-            )
-        )
-        corretta = dati.risposta_consegnata == parametri.risposta_corretta
     else:
         if (
             dati.risposta_consegnata is not None
@@ -3199,7 +3209,6 @@ async def revisiona_consegna(
                 status_code=422,
                 detail="Un'eliminazione non può contenere dati della consegna",
             )
-        corretta = None
     async with tortoise.transactions.in_transaction() as connessione:
         await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -3218,7 +3227,6 @@ async def revisiona_consegna(
             inseritore_id=inseritore.id,
             tipo=dati.tipo,
             risposta_consegnata=dati.risposta_consegnata,
-            corretta=corretta,
             sequenza=sequenza,
             tempo_gara_millisecondi=dati.tempo_gara_millisecondi,
         )

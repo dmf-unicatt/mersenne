@@ -42,7 +42,6 @@ class Consegna(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     risposta_consegnata = tortoise.fields.IntField()
-    corretta = tortoise.fields.BooleanField()
     sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField()
     consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)
@@ -86,7 +85,6 @@ class RevisioneConsegna(tortoise.models.Model):
     )
     tipo = tortoise.fields.CharEnumField(TipoRevisioneConsegna, max_length=20)
     risposta_consegnata = tortoise.fields.IntField(null=True)
-    corretta = tortoise.fields.BooleanField(null=True)
     sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
@@ -122,7 +120,7 @@ async def proietta_consegne(
             id=consegna.id,
             problema_id=typing.cast("int", consegna.__dict__["problema_id"]),
             risposta_consegnata=consegna.risposta_consegnata,
-            corretta=consegna.corretta,
+            corretta=None,
             sequenza=consegna.sequenza,
             tempo_gara=consegna.tempo_gara,
             squadra_id=typing.cast("int", consegna.__dict__["squadra_id"]),
@@ -137,7 +135,6 @@ async def proietta_consegne(
                 revisione.tipo.value
             ),
             risposta_consegnata=revisione.risposta_consegnata,
-            corretta=revisione.corretta,
             sequenza=revisione.sequenza,
             tempo_gara=(
                 None
@@ -149,27 +146,17 @@ async def proietta_consegne(
         )
         for revisione in revisioni
     ]
-    return mersenne_backend.dominio.consegna.proietta_consegne(
-        consegne_dominio, revisioni_dominio
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id,
+        id__in={consegna.problema_id for consegna in consegne_dominio},
     )
-
-
-async def ricalcola_esiti(
-    gara_id: int,
-    sequenza_massima: int | None = None,
-) -> list[mersenne_backend.dominio.consegna.Consegna]:
-    """Proietta le consegne e ricalcola i loro esiti con i parametri attivi."""
-    consegne = await proietta_consegne(gara_id, sequenza_massima)
-    problemi_per_consegna = {}
-    for consegna in consegne:
-        problema = await mersenne_backend.persistenza.problema.Problema.get(
-            gara_id=gara_id, id=consegna.problema_id
+    problemi_proiettati = [
+        await mersenne_backend.persistenza.problema.proietta_problema(
+            problema,
+            sequenza_massima,
         )
-        problemi_per_consegna[
-            consegna.id
-        ] = await mersenne_backend.persistenza.problema.proietta_problema(
-            problema
-        )
-    return mersenne_backend.dominio.consegna.ricalcola_esiti(
-        consegne, problemi_per_consegna
+        for problema in problemi
+    ]
+    return mersenne_backend.dominio.consegna.proietta_consegne(
+        consegne_dominio, revisioni_dominio, problemi_proiettati
     )

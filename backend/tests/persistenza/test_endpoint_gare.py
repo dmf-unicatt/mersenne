@@ -1214,7 +1214,6 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
             json={"tipo": "modifica", "risposta_consegnata": 41},
         )
         assert revisione.status_code == 201
-        assert revisione.json()["corretta"] is False
         jolly = await inseritore_client.post(
             f"/api/gare/{gara_id}/squadre/{squadra_id}/jolly",
             json={"problema_id": problema_id},
@@ -3107,7 +3106,6 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
         json={"tipo": "modifica", "risposta_consegnata": 42},
     )
     assert revisione_consegna.status_code == 201
-    assert revisione_consegna.json()["corretta"] is True
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
 
@@ -3600,7 +3598,6 @@ async def test_inseritore_registra_una_revisione_separata(
 
     assert revisione.status_code == 201
     assert revisione.json()["sequenza"] == 3
-    assert revisione.json()["corretta"] is True
     assert consegna.json()["corretta"] is False
     cronologia = await client.get(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni"

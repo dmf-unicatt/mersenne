@@ -15,6 +15,7 @@ import typing
 class Problema:
     """Parametri di un problema validi a un punto della cronologia."""
 
+    id: int
     num: int
     nome: str
     risposta_corretta: int

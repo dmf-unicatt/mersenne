@@ -8,6 +8,7 @@
 import datetime as dt
 
 import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.problema
 
 
 def test_ultima_revisione_modifica_lo_stato() -> None:
@@ -25,20 +26,28 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta_consegnata=43,
-            corretta=False,
             sequenza=3,
         ),
         mersenne_backend.dominio.consegna.RevisioneConsegna(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta_consegnata=42,
-            corretta=True,
             sequenza=2,
         ),
     ]
 
     risultato = mersenne_backend.dominio.consegna.proietta_consegne(
-        [consegna], revisioni
+        [consegna],
+        revisioni,
+        [
+            mersenne_backend.dominio.problema.Problema(
+                id=1,
+                num=1,
+                nome="Problema",
+                risposta_corretta=42,
+                valore_iniziale=20,
+            )
+        ],
     )
 
     assert risultato == [
@@ -67,13 +76,22 @@ def test_eliminazione_esclude_la_consegna() -> None:
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.ELIMINAZIONE,
         risposta_consegnata=None,
-        corretta=None,
         sequenza=2,
     )
 
     assert (
         mersenne_backend.dominio.consegna.proietta_consegne(
-            [consegna], [revisione]
+            [consegna],
+            [revisione],
+            [
+                mersenne_backend.dominio.problema.Problema(
+                    id=1,
+                    num=1,
+                    nome="Problema",
+                    risposta_corretta=42,
+                    valore_iniziale=20,
+                )
+            ],
         )
         == []
     )
@@ -93,13 +111,22 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
         risposta_consegnata=42,
-        corretta=True,
         sequenza=2,
         tempo_gara=dt.timedelta(minutes=5),
     )
 
     risultato = mersenne_backend.dominio.consegna.proietta_consegne(
-        [consegna], [revisione]
+        [consegna],
+        [revisione],
+        [
+            mersenne_backend.dominio.problema.Problema(
+                id=1,
+                num=1,
+                nome="Problema",
+                risposta_corretta=42,
+                valore_iniziale=20,
+            )
+        ],
     )
 
     assert risultato[0].tempo_gara == dt.timedelta(minutes=5)
@@ -112,7 +139,7 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
             id=1,
             problema_id=1,
             risposta_consegnata=41,
-            corretta=False,
+            corretta=None,
             sequenza=1,
             tempo_gara=dt.timedelta(minutes=20),
         ),
@@ -127,7 +154,17 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
     ]
 
     risultato = mersenne_backend.dominio.consegna.proietta_consegne(
-        consegne, []
+        consegne,
+        [],
+        [
+            mersenne_backend.dominio.problema.Problema(
+                id=1,
+                num=1,
+                nome="Problema",
+                risposta_corretta=42,
+                valore_iniziale=20,
+            )
+        ],
     )
 
     assert [consegna.id for consegna in risultato] == [2, 1]

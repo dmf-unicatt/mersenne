@@ -24,7 +24,7 @@ class Consegna:
     id: int
     problema_id: int
     risposta_consegnata: int
-    corretta: bool
+    corretta: bool | None
     sequenza: int
     tempo_gara: dt.timedelta
     squadra_id: int = 0
@@ -45,7 +45,6 @@ class RevisioneConsegna:
     consegna_id: int
     tipo: TipoRevisioneConsegna
     risposta_consegnata: int | None
-    corretta: bool | None
     sequenza: int
     tempo_gara: dt.timedelta | None = None
 
@@ -53,8 +52,10 @@ class RevisioneConsegna:
 def proietta_consegne(
     consegne: typing.Iterable[Consegna],
     revisioni: typing.Iterable[RevisioneConsegna],
+    problemi: typing.Iterable[mersenne_backend.dominio.problema.Problema],
 ) -> list[Consegna]:
-    """Proietta le consegne attive applicando le revisioni ordinate."""
+    """Proietta le consegne attive e calcola i loro esiti."""
+    problemi_elenco = list(problemi)
     consegne_per_id = {consegna.id: consegna for consegna in consegne}
     ultime_revisioni: dict[int, RevisioneConsegna] = {}
     for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
@@ -63,44 +64,36 @@ def proietta_consegne(
     for consegna in consegne_per_id.values():
         revisione = ultime_revisioni.get(consegna.id)
         if revisione is None:
-            risultato.append(consegna)
+            consegna_effettiva = consegna
         elif revisione.tipo is TipoRevisioneConsegna.MODIFICA:
-            risultato.append(
-                dataclasses.replace(
-                    consegna,
-                    risposta_consegnata=typing.cast(
-                        "int", revisione.risposta_consegnata
-                    ),
-                    corretta=typing.cast("bool", revisione.corretta),
-                    tempo_gara=(
-                        revisione.tempo_gara
-                        if revisione.tempo_gara is not None
-                        else consegna.tempo_gara
-                    ),
-                )
+            consegna_effettiva = dataclasses.replace(
+                consegna,
+                risposta_consegnata=typing.cast(
+                    "int", revisione.risposta_consegnata
+                ),
+                tempo_gara=(
+                    revisione.tempo_gara
+                    if revisione.tempo_gara is not None
+                    else consegna.tempo_gara
+                ),
             )
+        else:
+            continue
+        problema = next(
+            problema
+            for problema in problemi_elenco
+            if problema.id == consegna_effettiva.problema_id
+        )
+        risultato.append(
+            dataclasses.replace(
+                consegna_effettiva,
+                corretta=(
+                    consegna_effettiva.risposta_consegnata
+                    == problema.risposta_corretta
+                ),
+            )
+        )
     return sorted(
         risultato,
         key=lambda consegna: (consegna.tempo_gara, consegna.sequenza),
     )
-
-
-def ricalcola_esiti(
-    consegne: typing.Iterable[Consegna],
-    problemi_per_consegna: typing.Mapping[
-        int, mersenne_backend.dominio.problema.Problema
-    ],
-) -> list[Consegna]:
-    """Ricalcola gli esiti usando i parametri già proiettati."""
-    risultato: list[Consegna] = []
-    for consegna in sorted(consegne, key=lambda evento: evento.sequenza):
-        problema = problemi_per_consegna[consegna.id]
-        risultato.append(
-            dataclasses.replace(
-                consegna,
-                corretta=(
-                    consegna.risposta_consegnata == problema.risposta_corretta
-                ),
-            )
-        )
-    return risultato

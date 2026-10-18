@@ -197,6 +197,15 @@ esterne non necessarie.
   conservare l'evento originario senza modificarlo e usare la stessa sequenza
   globale della gara; il calcolo della classifica dovrà applicarla solo dopo
   aver ricostruito lo stato effettivo degli eventi.
+- `Consegna.corretta` è un risultato derivato del dominio: si calcola dopo aver
+  proiettato sia le consegne sia i problemi effettivi. Non aggiungere il campo
+  `corretta` ai modelli persistenti o alle revisioni delle consegne e non
+  salvarlo nel database; persistere soltanto la risposta consegnata e i dati
+  temporali necessari al replay.
+- Il modello di dominio `Problema` deve conservare anche il proprio `id`
+  persistente. Le consegne e le revisioni devono riferirsi a questo
+  identificativo, evitando mappe che confondano l'identificativo del problema
+  con quello della consegna.
 - Non usare `e_` nei nomi delle funzioni come abbreviazione di "è"; usare
   invece un nome esplicito, per esempio `attualmente_` quando si descrive lo
   stato corrente.
@@ -332,10 +341,11 @@ esterne non necessarie.
   quelli separati per squadra; il totale aggregato deve derivare dai risultati
   per squadra, non da un secondo algoritmo parallelo.
 - La proiezione storica delle consegne è
-  `persistenza.consegna.proietta_consegne`, mentre il ricalcolo degli esiti
-  dipendente dai problemi è `persistenza.problema.ricalcola_esiti`: il parametro interno
-  `sequenza_massima` deve escludere sia le consegne sia le loro revisioni e le
-  revisioni dei parametri del problema successive al limite. Questo non è
+  `persistenza.consegna.proietta_consegne`: riceve i problemi effettivi,
+  applica le revisioni delle consegne e calcola nello stesso passaggio il
+  campo derivato `corretta`. Il parametro interno `sequenza_massima` deve
+  escludere sia le consegne sia le loro revisioni e le revisioni dei parametri
+  del problema successive al limite. Questo non è
   ancora un replay completo: prima di esporlo dagli endpoint bisogna applicare
   lo stesso confine a jolly, bonus manuali e stati della gara.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,

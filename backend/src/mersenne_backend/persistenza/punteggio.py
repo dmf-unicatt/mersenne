@@ -36,9 +36,11 @@ async def contributi_squadre_problema(
         gara_id=gara_id,
     )
     problema_proiettato = (
-        await mersenne_backend.persistenza.problema.proietta_problema(problema)
+        await mersenne_backend.persistenza.problema.proietta_problema(
+            problema, None
+        )
     )
-    consegne = await mersenne_backend.persistenza.consegna.ricalcola_esiti(
+    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
         gara_id
     )
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
@@ -58,17 +60,22 @@ async def contributi_squadre_problema(
         )
         numeri[squadra.id] = num
         ospiti[squadra.id] = ospite
-    eventi = [
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=consegna.squadra_id,
-            corretta=consegna.corretta,
-            ospite=ospiti[consegna.squadra_id],
-            tempo_gara=consegna.tempo_gara,
-            sequenza=consegna.sequenza,
+    for consegna in consegne:
+        assert consegna.corretta is not None
+    eventi = []
+    for consegna in consegne:
+        if consegna.problema_id != problema_id:
+            continue
+        assert consegna.corretta is not None
+        eventi.append(
+            mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+                squadra_id=consegna.squadra_id,
+                corretta=consegna.corretta,
+                ospite=ospiti[consegna.squadra_id],
+                tempo_gara=consegna.tempo_gara,
+                sequenza=consegna.sequenza,
+            )
         )
-        for consegna in consegne
-        if consegna.problema_id == problema_id
-    ]
     eventi_jolly = {}
     if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
         gara_id=gara_id
@@ -109,7 +116,8 @@ async def classifica_squadre_gara(
     numeri_problemi = {
         problema.id: (
             await mersenne_backend.persistenza.problema.proietta_problema(
-                problema
+                problema,
+                None,
             )
         ).num
         for problema in problemi
@@ -128,7 +136,7 @@ async def classifica_squadre_gara(
         await contributi_squadre_problema(gara_id, problema.id)
         for problema in problemi
     ]
-    consegne = await (mersenne_backend.persistenza.consegna.ricalcola_esiti)(
+    consegne = await (mersenne_backend.persistenza.consegna.proietta_consegne)(
         gara_id
     )
     numeri = {}
@@ -149,6 +157,7 @@ async def classifica_squadre_gara(
         int, list[mersenne_backend.dominio.punteggio.EventoRispostaProblema]
     ] = {problema.id: [] for problema in problemi}
     for consegna in consegne:
+        assert consegna.corretta is not None
         eventi_per_problema[consegna.problema_id].append(
             mersenne_backend.dominio.punteggio.EventoRispostaProblema(
                 squadra_id=consegna.squadra_id,
@@ -219,7 +228,9 @@ async def classifica_squadre_gara(
     valori_iniziali_problemi: dict[int, int] = {}
     for problema in problemi:
         problema_proiettato = await (
-            mersenne_backend.persistenza.problema.proietta_problema(problema)
+            mersenne_backend.persistenza.problema.proietta_problema(
+                problema, None
+            )
         )
         valori_iniziali_problemi[problema.id] = (
             problema_proiettato.valore_iniziale
