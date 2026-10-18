@@ -1855,7 +1855,7 @@ async def crea_jolly(
                 status_code=409,
                 detail="La squadra ha già un jolly",
             )
-        consegne_effettive = await mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(  # noqa: E501
+        consegne_effettive = await mersenne_backend.persistenza.consegna.consegne_con_esiti_effettivi_gara(  # noqa: E501
             gara_id
         )
         if any(
@@ -2348,7 +2348,7 @@ async def revisiona_jolly(
             status_code=404, detail="Problema non trovato"
         )
     consegne_effettive = await (
-        mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(
+        mersenne_backend.persistenza.consegna.consegne_con_esiti_effettivi_gara(
             gara_id
         )
     )
@@ -2615,7 +2615,7 @@ async def elenca_consegne(
     for revisione in revisioni:
         consegna_revisionata = await revisione.consegna
         revisioni_eventi.append(
-            mersenne_backend.dominio.consegna.RevisioneEvento(
+            mersenne_backend.dominio.consegna.RevisioneConsegna(
                 consegna_id=consegna_revisionata.id,
                 tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
                     revisione.tipo.value

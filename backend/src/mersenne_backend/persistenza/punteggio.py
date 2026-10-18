@@ -40,7 +40,7 @@ async def contributi_squadre_problema(
     parametri = await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
         problema
     )
-    consegne = await mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(  # noqa: E501
+    consegne = await mersenne_backend.persistenza.consegna.consegne_con_esiti_effettivi_gara(  # noqa: E501
         gara_id
     )
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
@@ -158,7 +158,7 @@ async def classifica_squadre_gara(
         for problema in problemi
     ]
     consegne = await (
-        mersenne_backend.persistenza.consegna.eventi_con_esiti_effettivi_gara(
+        mersenne_backend.persistenza.consegna.consegne_con_esiti_effettivi_gara(
             gara_id
         )
     )

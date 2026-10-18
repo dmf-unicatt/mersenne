@@ -314,6 +314,12 @@ esterne non necessarie.
 - Il replay deve poter restituire sia i contatori aggregati del problema sia
   quelli separati per squadra; il totale aggregato deve derivare dai risultati
   per squadra, non da un secondo algoritmo parallelo.
+- La prima proiezione storica condivisa è
+  `persistenza.consegna.consegne_con_esiti_effettivi_gara`: il parametro interno
+  `sequenza_massima` deve escludere sia le consegne sia le loro revisioni e le
+  revisioni dei parametri del problema successive al limite. Questo non è
+  ancora un replay completo: prima di esporlo dagli endpoint bisogna applicare
+  lo stesso confine a jolly, bonus manuali e stati della gara.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
 - `deriva_errate` considera soltanto le risposte errate precedenti alla prima

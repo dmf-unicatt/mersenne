@@ -21,14 +21,14 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
         tempo_gara=dt.timedelta(minutes=10),
     )
     revisioni = [
-        mersenne_backend.dominio.consegna.RevisioneEvento(
+        mersenne_backend.dominio.consegna.RevisioneConsegna(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta_consegnata=43,
             corretta=False,
             sequenza=3,
         ),
-        mersenne_backend.dominio.consegna.RevisioneEvento(
+        mersenne_backend.dominio.consegna.RevisioneConsegna(
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta_consegnata=42,
@@ -63,7 +63,7 @@ def test_eliminazione_esclude_la_consegna() -> None:
         sequenza=1,
         tempo_gara=dt.timedelta(minutes=10),
     )
-    revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
+    revisione = mersenne_backend.dominio.consegna.RevisioneConsegna(
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.ELIMINAZIONE,
         risposta_consegnata=None,
@@ -89,7 +89,7 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
         sequenza=1,
         tempo_gara=dt.timedelta(minutes=10),
     )
-    revisione = mersenne_backend.dominio.consegna.RevisioneEvento(
+    revisione = mersenne_backend.dominio.consegna.RevisioneConsegna(
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
         risposta_consegnata=42,

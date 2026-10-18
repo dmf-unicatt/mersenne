@@ -228,7 +228,7 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 | Vista unificata | `UnicaView`, template `classifiche/unica.html` | Non migrata | Nessuno |
 | Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Non migrata | Nessuno |
 | Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
-| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Non migrata | Nessuno |
+| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | In preparazione: `consegne_con_esiti_effettivi_gara` può già proiettare consegne, revisioni delle consegne e revisioni dei parametri del problema fino a una `sequenza_massima`; il confine non è ancora applicato a tutti gli eventi della gara né esposto dagli endpoint | Nessuno |
 | Filtraggio degli eventi per amministratore | `Gara.get_all_eventi`, `QueryForm`, `QueryView` | Non migrata | Nessuno |
 | Aggiornamento incrementale dello stato | `Gara.get_last_update`, `StatusView`, URL `status/<pk>` | Non migrata | Nessuno |
 

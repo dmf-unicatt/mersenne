@@ -59,8 +59,9 @@ class Consegna(tortoise.models.Model):
         return dt.timedelta(milliseconds=self.tempo_gara_millisecondi)
 
 
-async def eventi_effettivi_gara(
+async def consegne_effettive_gara(
     gara_id: int,
+    sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
     """Carica gli eventi di consegna attivi dopo le revisioni."""
     consegne = await Consegna.filter(gara_id=gara_id).prefetch_related(
@@ -69,7 +70,18 @@ async def eventi_effettivi_gara(
     revisioni = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.filter(  # noqa: E501
         gara_id=gara_id
     )
-    eventi = [
+    if sequenza_massima is not None:
+        consegne = [
+            consegna
+            for consegna in consegne
+            if consegna.sequenza <= sequenza_massima
+        ]
+        revisioni = [
+            revisione
+            for revisione in revisioni
+            if revisione.sequenza <= sequenza_massima
+        ]
+    consegne_effettive = [
         mersenne_backend.dominio.consegna.ConsegnaEvento(
             id=consegna.id,
             problema_id=typing.cast("int", consegna.__dict__["problema_id"]),
@@ -82,8 +94,8 @@ async def eventi_effettivi_gara(
         )
         for consegna in consegne
     ]
-    revisioni_dominio = [
-        mersenne_backend.dominio.consegna.RevisioneEvento(
+    revisioni_consegne = [
+        mersenne_backend.dominio.consegna.RevisioneConsegna(
             consegna_id=typing.cast("int", revisione.__dict__["consegna_id"]),
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
                 revisione.tipo.value
@@ -102,15 +114,16 @@ async def eventi_effettivi_gara(
         for revisione in revisioni
     ]
     return mersenne_backend.dominio.consegna.proietta_consegne(
-        eventi, revisioni_dominio
+        consegne_effettive, revisioni_consegne
     )
 
 
-async def eventi_con_esiti_effettivi_gara(
+async def consegne_con_esiti_effettivi_gara(
     gara_id: int,
+    sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
     """Ricalcola gli esiti dopo aver applicato le revisioni dei problemi."""
-    eventi = await eventi_effettivi_gara(gara_id)
+    consegne = await consegne_effettive_gara(gara_id, sequenza_massima)
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     ).order_by("num")
@@ -126,6 +139,12 @@ async def eventi_con_esiti_effettivi_gara(
     revisioni = await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.filter(  # noqa: E501
         gara_id=gara_id
     ).order_by("sequenza")
+    if sequenza_massima is not None:
+        revisioni = [
+            revisione
+            for revisione in revisioni
+            if revisione.sequenza <= sequenza_massima
+        ]
     revisioni_dominio: dict[
         int, list[mersenne_backend.dominio.problema.RevisioneParametri]
     ] = {}
@@ -146,7 +165,7 @@ async def eventi_con_esiti_effettivi_gara(
         problema_id = typing.cast("int", revisione.__dict__["problema_id"])
         revisioni_dominio.setdefault(problema_id, []).append(revisione_dominio)
     return mersenne_backend.dominio.problema.ricalcola_esiti(
-        eventi,
+        consegne,
         parametri_iniziali,
         revisioni_dominio,
     )

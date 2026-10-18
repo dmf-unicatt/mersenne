@@ -38,7 +38,7 @@ class ConsegnaEvento:
 
 
 @dataclasses.dataclass(frozen=True)
-class RevisioneEvento:
+class RevisioneConsegna:
     """Revisione ordinata di una consegna."""
 
     consegna_id: int
@@ -51,15 +51,15 @@ class RevisioneEvento:
 
 def proietta_consegne(
     consegne: typing.Iterable[ConsegnaEvento],
-    revisioni: typing.Iterable[RevisioneEvento],
+    revisioni: typing.Iterable[RevisioneConsegna],
 ) -> list[ConsegnaEvento]:
     """Restituisce le consegne attive dopo aver applicato le revisioni."""
-    eventi = {consegna.id: consegna for consegna in consegne}
-    ultime_revisioni: dict[int, RevisioneEvento] = {}
+    consegne_per_id = {consegna.id: consegna for consegna in consegne}
+    ultime_revisioni: dict[int, RevisioneConsegna] = {}
     for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
         ultime_revisioni[revisione.consegna_id] = revisione
     risultato: list[ConsegnaEvento] = []
-    for consegna in eventi.values():
+    for consegna in consegne_per_id.values():
         revisione = ultime_revisioni.get(consegna.id)
         if revisione is None:
             risultato.append(consegna)
