@@ -18,7 +18,6 @@ import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
-import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.stato_gara
@@ -237,11 +236,11 @@ async def test_revisione_bonus_manuale_persistita_separatamente(
         )
     )
 
-    revisione = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+    revisione = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
         gara=gara,
         bonus=bonus,
         inseritore=utente,
-        tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+        tipo=mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
         punti=-50,
         tempo_gara_millisecondi=234567,
         sequenza=2,
