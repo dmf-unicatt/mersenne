@@ -14,35 +14,8 @@ import typing
 if typing.TYPE_CHECKING:
     import mersenne_backend.dominio.consegna
     import mersenne_backend.dominio.gara
-
-
-@dataclasses.dataclass(frozen=True)
-class EventoRispostaProblema:
-    """Risposta di una squadra a un problema nella cronologia della gara."""
-
-    squadra_id: int
-    corretta: bool
-    ospite: bool
-    tempo_gara: dt.timedelta
-    sequenza: int
-
-
-@dataclasses.dataclass(frozen=True)
-class EventoJollyProblema:
-    """Attivazione del jolly di una squadra per un problema."""
-
-    squadra_id: int
-    tempo_gara: dt.timedelta
-    sequenza: int
-
-
-@dataclasses.dataclass(frozen=True)
-class EventoBonusManuale:
-    """Assegnazione o rimozione di punti manuali a una squadra."""
-
-    squadra_id: int
-    punti: int
-    sequenza: int
+    import mersenne_backend.dominio.jolly
+    import mersenne_backend.dominio.squadra
 
 
 @dataclasses.dataclass(frozen=True)
@@ -139,7 +112,7 @@ def calcola_punti_problema_squadra(
 
 def calcola_moltiplicatore_jolly_squadra(
     configurazione: mersenne_backend.dominio.gara.Gara,
-    eventi_jolly: typing.Iterable[EventoJollyProblema],
+    eventi_jolly: typing.Iterable[mersenne_backend.dominio.jolly.Jolly],
     squadra_id: int,
     tempo_prima_risposta_corretta: dt.timedelta | None,
     inserimento_jolly_terminato: bool,
@@ -372,7 +345,8 @@ def calcola_penalita_punti_squadra_per_risposte_errate(
 
 def calcola_bonus_per_risposta_corretta(
     configurazione: mersenne_backend.dominio.gara.Gara,
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     squadra_id: int,
 ) -> int:
     """Calcola il bonus assegnato alla squadra in base all'ordine.
@@ -381,6 +355,7 @@ def calcola_bonus_per_risposta_corretta(
     ospite. Le risposte delle squadre ospiti assegnano loro il bonus della
     posizione corrente, ma non fanno avanzare l'ordine delle squadre ufficiali.
     """
+    squadre_per_id = {squadra.id: squadra for squadra in squadre}
     squadre_ufficiali: list[int] = []
     bonus_squadre_ospiti: dict[int, int] = {}
     for evento in sorted(
@@ -395,7 +370,7 @@ def calcola_bonus_per_risposta_corretta(
             < len(configurazione.bonus_punti_per_ordine_risposte_corrette)
             else 0
         )
-        if evento.ospite:
+        if squadre_per_id[evento.squadra_id].ospite:
             bonus_squadre_ospiti.setdefault(evento.squadra_id, bonus)
             continue
         if evento.squadra_id in squadre_ufficiali:
@@ -410,9 +385,10 @@ def calcola_bonus_per_risposta_corretta(
 
 def calcola_punteggi_risposte_corrette(
     configurazione: mersenne_backend.dominio.gara.Gara,
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     valore_iniziale: int,
-    eventi_jolly: typing.Mapping[int, EventoJollyProblema],
+    eventi_jolly: typing.Mapping[int, mersenne_backend.dominio.jolly.Jolly],
 ) -> dict[int, tuple[int, ...]]:
     """Calcola i punteggi delle prime risposte corrette delle squadre."""
     eventi = list(eventi)
@@ -427,6 +403,7 @@ def calcola_punteggi_risposte_corrette(
         valore = calcola_valore_problema_al_tempo(
             configurazione,
             eventi,
+            squadre,
             valore_iniziale,
             evento.tempo_gara,
             evento.sequenza,
@@ -434,6 +411,7 @@ def calcola_punteggi_risposte_corrette(
         bonus = calcola_bonus_per_risposta_corretta(
             configurazione,
             eventi,
+            squadre,
             evento.squadra_id,
         )
         evento_jolly = eventi_jolly.get(evento.squadra_id)
@@ -456,7 +434,7 @@ def calcola_punteggi_risposte_corrette(
 def calcola_bonus_per_soluzione_completa(
     configurazione: mersenne_backend.dominio.gara.Gara,
     eventi_per_problema: typing.Mapping[
-        int, typing.Iterable[EventoRispostaProblema]
+        int, typing.Iterable[mersenne_backend.dominio.consegna.Consegna]
     ],
     squadra_id: int,
 ) -> int:
@@ -503,10 +481,11 @@ def calcola_bonus_per_soluzione_completa(
 
 def calcola_contributi_squadra_problema(
     configurazione: mersenne_backend.dominio.gara.Gara,
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     squadra_id: int,
     valore_problema: int,
-    evento_jolly: EventoJollyProblema | None = None,
+    evento_jolly: mersenne_backend.dominio.jolly.Jolly | None = None,
 ) -> ContributiSquadraProblema:
     """Valuta i contributi tenendo conto del momento di scelta del jolly."""
     # La cronologia è un Iterable, quindi la materializziamo per poterla
@@ -515,7 +494,7 @@ def calcola_contributi_squadra_problema(
     eventi_squadra = [
         evento for evento in eventi if evento.squadra_id == squadra_id
     ]
-    contatori = calcola_contatori_per_squadra(eventi_squadra).get(
+    contatori = calcola_contatori_per_squadra(eventi_squadra, squadre).get(
         squadra_id, ContatoriProblema()
     )
     moltiplicatore_punti = 1
@@ -549,7 +528,7 @@ def calcola_contributi_squadra_problema(
                 * moltiplicatore_penalita
             )
     bonus = calcola_bonus_per_risposta_corretta(
-        configurazione, eventi, squadra_id
+        configurazione, eventi, squadre, squadra_id
     )
     bonus *= moltiplicatore_punti
     return ContributiSquadraProblema(
@@ -565,15 +544,16 @@ def calcola_contributi_squadra_problema(
 
 def calcola_contributi_squadre(
     configurazione: mersenne_backend.dominio.gara.Gara,
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     valore_problema: int,
-    eventi_jolly: dict[int, EventoJollyProblema] | None = None,
+    eventi_jolly: dict[int, mersenne_backend.dominio.jolly.Jolly] | None = None,
 ) -> dict[int, ContributiSquadraProblema]:
     """Valuta un problema per tutte le squadre presenti."""
     eventi = list(eventi)
-    squadre = calcola_contatori_per_squadra(eventi)
+    contatori_per_squadra = calcola_contatori_per_squadra(eventi, squadre)
     contributi: dict[int, ContributiSquadraProblema] = {}
-    for squadra_id, contatori in squadre.items():
+    for squadra_id, contatori in contatori_per_squadra.items():
         valore = valore_problema
         if contatori.tempo_prima_risposta_corretta is not None:
             evento_prima_risposta_corretta = next(
@@ -587,6 +567,7 @@ def calcola_contributi_squadre(
             valore = calcola_valore_problema_al_tempo(
                 configurazione,
                 eventi,
+                squadre,
                 valore_problema,
                 contatori.tempo_prima_risposta_corretta,
                 evento_prima_risposta_corretta.sequenza,
@@ -594,6 +575,7 @@ def calcola_contributi_squadre(
         contributi[squadra_id] = calcola_contributi_squadra_problema(
             configurazione,
             eventi,
+            squadre,
             squadra_id,
             valore,
             None if eventi_jolly is None else eventi_jolly.get(squadra_id),
@@ -654,7 +636,8 @@ def calcola_contributi_valore_problema(
 
 def calcola_valore_problema_al_tempo(
     configurazione: mersenne_backend.dominio.gara.Gara,
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     valore_iniziale: int,
     tempo_gara: dt.timedelta,
     sequenza: int,
@@ -665,7 +648,7 @@ def calcola_valore_problema_al_tempo(
         for evento in eventi
         if (evento.tempo_gara, evento.sequenza) <= (tempo_gara, sequenza)
     ]
-    contatori = calcola_contatori_problema(eventi_fino_al_tempo)
+    contatori = calcola_contatori_problema(eventi_fino_al_tempo, squadre)
     contributi = calcola_contributi_valore_problema(
         configurazione,
         contatori,
@@ -673,6 +656,7 @@ def calcola_valore_problema_al_tempo(
         tempo_gara,
         calcola_tempo_blocco_deriva(
             eventi_fino_al_tempo,
+            squadre,
             configurazione.deriva,
         ),
     )
@@ -684,17 +668,19 @@ def calcola_valore_problema_al_tempo(
 
 
 def calcola_tempo_blocco_deriva(
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     deriva: int | None,
 ) -> dt.timedelta | None:
     """Restituisce il tempo in cui viene raggiunta la soglia di deriva."""
     if deriva is None:
         return None
+    squadre_per_id = {squadra.id: squadra for squadra in squadre}
     squadre_corrette: set[int] = set()
     for evento in sorted(
         eventi, key=lambda evento: (evento.tempo_gara, evento.sequenza)
     ):
-        if evento.ospite or not evento.corretta:
+        if squadre_per_id[evento.squadra_id].ospite or not evento.corretta:
             continue
         squadre_corrette.add(evento.squadra_id)
         if len(squadre_corrette) >= deriva:
@@ -703,7 +689,8 @@ def calcola_tempo_blocco_deriva(
 
 
 def calcola_contatori_problema(
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
 ) -> ContatoriProblema:
     """Calcola i contatori riproducendo gli eventi nel loro ordine effettivo.
 
@@ -711,7 +698,11 @@ def calcola_contatori_problema(
     prima risposta corretta incrementa il contatore delle corrette. Le
     risposte ospiti non modificano i contatori della gara.
     """
-    per_squadra = calcola_contatori_per_squadra(eventi, includi_ospiti=False)
+    per_squadra = calcola_contatori_per_squadra(
+        eventi,
+        squadre,
+        includi_ospiti=False,
+    )
     return ContatoriProblema(
         risposte_corrette=sum(
             contatori.risposte_corrette for contatori in per_squadra.values()
@@ -727,15 +718,17 @@ def calcola_contatori_problema(
 
 
 def calcola_contatori_per_squadra(
-    eventi: typing.Iterable[EventoRispostaProblema],
+    eventi: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     includi_ospiti: bool = True,
 ) -> dict[int, ContatoriProblema]:
     """Calcola i contatori indipendenti delle squadre richieste."""
+    squadre_per_id = {squadra.id: squadra for squadra in squadre}
     risultati: dict[int, ContatoriProblema] = {}
     for evento in sorted(
         eventi, key=lambda evento: (evento.tempo_gara, evento.sequenza)
     ):
-        if evento.ospite and not includi_ospiti:
+        if squadre_per_id[evento.squadra_id].ospite and not includi_ospiti:
             continue
         contatori = risultati.setdefault(evento.squadra_id, ContatoriProblema())
         if evento.corretta:
@@ -761,21 +754,11 @@ def calcola_contatori_per_squadra(
 
 def calcola_contatori_da_consegne(
     consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     problema_id: int,
 ) -> ContatoriProblema:
     """Calcola i contatori filtrando le consegne di un problema."""
-    eventi = []
-    for consegna in consegne:
-        if consegna.problema_id != problema_id:
-            continue
-        assert consegna.corretta is not None
-        eventi.append(
-            EventoRispostaProblema(
-                squadra_id=consegna.squadra_id,
-                corretta=consegna.corretta,
-                ospite=consegna.ospite,
-                tempo_gara=consegna.tempo_gara,
-                sequenza=consegna.sequenza,
-            )
-        )
-    return calcola_contatori_problema(eventi)
+    consegne_problema = [
+        consegna for consegna in consegne if consegna.problema_id == problema_id
+    ]
+    return calcola_contatori_problema(consegne_problema, squadre)

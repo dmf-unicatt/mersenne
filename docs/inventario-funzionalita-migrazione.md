@@ -230,6 +230,13 @@ deve essere collocata nel modulo dei problemi.
 Le classi di revisione del dominio e della persistenza restano distinte anche
 quando hanno gli stessi campi o valori: la persistenza converte esplicitamente
 i propri modelli negli oggetti di dominio.
+Il calcolo del punteggio usa direttamente gli oggetti completi prodotti da
+queste proiezioni: `Consegna`, `Jolly`, `BonusManuale` e `Squadra`. Non esistono
+copie ridotte degli eventi nel modulo del punteggio. In particolare, una
+consegna conserva soltanto `squadra_id`; l'informazione `ospite` appartiene
+alla squadra proiettata. Le funzioni di dominio ricevono l'elenco delle
+squadre e costruiscono internamente un indice per identificativo soltanto
+quando il calcolo lo richiede.
 Le proiezioni delle consegne, dei jolly e dei bonus manuali usano la stessa
 chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.

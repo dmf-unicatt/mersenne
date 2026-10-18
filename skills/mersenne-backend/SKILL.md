@@ -291,6 +291,14 @@ esterne non necessarie.
   del rispettivo livello. Le classi di revisione dei due livelli restano
   distinte e la persistenza deve convertirle esplicitamente nel tipo di
   dominio.
+- Il calcolo del punteggio deve ricevere gli oggetti di dominio completi già
+  proiettati (`Consegna`, `Jolly`, `BonusManuale`, `Squadra`), senza introdurre
+  copie ridotte come `EventoRispostaProblema` o `EventoJollyProblema`. Una
+  proprietà appartenente a un altro oggetto non va duplicata: in particolare
+  `Consegna` conserva `squadra_id`, mentre lo stato `ospite` si legge dalla
+  proiezione di `Squadra`. Le firme pubbliche del dominio devono ricevere la
+  sequenza delle squadre; quando serve un accesso per identificativo, la
+  funzione costruisce internamente l'indice senza imporlo al chiamante.
 - Il ricalcolo degli esiti appartiene al modulo delle consegne: riceve
   consegne già proiettate e parametri già proiettati. Non deve proiettare
   internamente i parametri del problema; l'orchestrazione deve chiamare
@@ -427,12 +435,10 @@ esterne non necessarie.
 - Gli endpoint che calcolano il valore devono costruire la configurazione del
   dominio dai parametri persistiti della gara, inclusi `deriva` e
   `deriva_errate`; non devono ricadere sui soli default del dominio.
-- Gli eventi di consegna del dominio devono conservare anche la squadra e il
-  fatto che sia ospite, così il replay può derivare i contatori senza leggere
-  direttamente il modello Tortoise ORM.
-- Quando l'API proietta le consegne persistenti nel dominio deve precaricare
-  squadra e problema in modo asincrono, evitando una query separata per ogni
-  consegna e mantenendo il replay indipendente dall'ORM.
+- Le consegne del dominio devono conservare l'identificativo della squadra; il
+  replay riceve separatamente l'elenco delle squadre proiettate, così può
+  applicare le regole per gli ospiti senza leggere direttamente il modello
+  Tortoise ORM e senza duplicare quel dato nella consegna.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

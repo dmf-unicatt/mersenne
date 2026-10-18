@@ -9,38 +9,50 @@ import datetime as dt
 
 import pytest
 
+import mersenne_backend.dominio.bonus_manuale
+import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.gara
+import mersenne_backend.dominio.jolly
 import mersenne_backend.dominio.punteggio
+import mersenne_backend.dominio.squadra
 
 
 def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
     """Gli ospiti ricevono il bonus senza consumare una posizione ufficiale."""
     eventi = [
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=10,
             corretta=True,
-            ospite=True,
             tempo_gara=dt.timedelta(seconds=1),
             sequenza=1,
         ),
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=1,
             corretta=True,
-            ospite=False,
             tempo_gara=dt.timedelta(seconds=2),
             sequenza=2,
         ),
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=1,
             corretta=True,
-            ospite=False,
             tempo_gara=dt.timedelta(seconds=3),
             sequenza=3,
         ),
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=2,
             corretta=True,
-            ospite=False,
             tempo_gara=dt.timedelta(seconds=4),
             sequenza=4,
         ),
@@ -48,22 +60,27 @@ def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
     configurazione = mersenne_backend.dominio.gara.Gara(
         bonus_punti_per_ordine_risposte_corrette=(20, 15, 10)
     )
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+        mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
+        mersenne_backend.dominio.squadra.Squadra(10, 10, "Ospite", True),
+    ]
 
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
-            configurazione, eventi, 10
+            configurazione, eventi, squadre, 10
         )
         == 20
     )
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
-            configurazione, eventi, 1
+            configurazione, eventi, squadre, 1
         )
         == 20
     )
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
-            configurazione, eventi, 2
+            configurazione, eventi, squadre, 2
         )
         == 15
     )
@@ -72,25 +89,30 @@ def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
 def test_bonus_per_risposta_corretta_non_si_assegna_due_volte() -> None:
     """Una seconda risposta corretta della stessa squadra non dà bonus."""
     eventi = [
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=1,
             corretta=True,
-            ospite=False,
             tempo_gara=dt.timedelta(seconds=1),
             sequenza=1,
         ),
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=1,
             corretta=True,
-            ospite=False,
             tempo_gara=dt.timedelta(seconds=2),
             sequenza=2,
         ),
     ]
+    squadre = [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)]
 
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
-            mersenne_backend.dominio.gara.Gara(), eventi, 1
+            mersenne_backend.dominio.gara.Gara(), eventi, squadre, 1
         )
         == 20
     )
@@ -98,10 +120,12 @@ def test_bonus_per_risposta_corretta_non_si_assegna_due_volte() -> None:
 
 def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
     """Il bonus ordinato resta separato dagli altri contributi."""
-    evento = mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+    evento = mersenne_backend.dominio.consegna.Consegna(
+        id=0,
+        problema_id=0,
+        risposta_consegnata=0,
         squadra_id=1,
         corretta=True,
-        ospite=False,
         tempo_gara=dt.timedelta(seconds=1),
         sequenza=1,
     )
@@ -109,6 +133,7 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
             mersenne_backend.dominio.gara.Gara(),
             [evento],
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
             1,
             20,
         )
@@ -133,15 +158,22 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
 
 def test_bonus_per_soluzione_completa_richiede_tutti_i_problemi() -> None:
     """Il superbonus non compare finché manca una soluzione corretta."""
-    evento = mersenne_backend.dominio.punteggio.EventoRispostaProblema
     eventi = {
         1: [
-            evento(1, True, False, dt.timedelta(seconds=1), 1),
-            evento(2, True, False, dt.timedelta(seconds=2), 2),
+            mersenne_backend.dominio.consegna.Consegna(
+                1, 1, 0, True, 1, dt.timedelta(seconds=1), 1
+            ),
+            mersenne_backend.dominio.consegna.Consegna(
+                2, 1, 0, True, 2, dt.timedelta(seconds=2), 2
+            ),
         ],
         2: [
-            evento(1, True, False, dt.timedelta(seconds=3), 3),
-            evento(2, True, False, dt.timedelta(seconds=4), 4),
+            mersenne_backend.dominio.consegna.Consegna(
+                3, 2, 0, True, 3, dt.timedelta(seconds=3), 1
+            ),
+            mersenne_backend.dominio.consegna.Consegna(
+                4, 2, 0, True, 4, dt.timedelta(seconds=4), 2
+            ),
         ],
     }
     configurazione = mersenne_backend.dominio.gara.Gara()
@@ -567,17 +599,21 @@ def test_calcola_punteggi_delle_risposte_corrette() -> None:
         incremento_punti_problema_per_risposta_errata=0,
     )
     eventi = [
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=1,
             corretta=True,
-            ospite=False,
             tempo_gara=dt.timedelta(seconds=10),
             sequenza=1,
         ),
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
+        mersenne_backend.dominio.consegna.Consegna(
+            id=0,
+            problema_id=0,
+            risposta_consegnata=0,
             squadra_id=2,
             corretta=True,
-            ospite=False,
             tempo_gara=dt.timedelta(seconds=20),
             sequenza=2,
         ),
@@ -587,6 +623,10 @@ def test_calcola_punteggi_delle_risposte_corrette() -> None:
         mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(
             configurazione,
             eventi,
+            [
+                mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+                mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
+            ],
             40,
             {},
         )
@@ -595,14 +635,16 @@ def test_calcola_punteggi_delle_risposte_corrette() -> None:
     assert punteggi == {1: (60,), 2: (55,)}
 
 
-def test_evento_bonus_manuale_conserva_squadra_punti_e_sequenza() -> None:
-    """Il bonus manuale è un evento distinto della cronologia."""
-    evento = mersenne_backend.dominio.punteggio.EventoBonusManuale(
+def test_bonus_manuale_conserva_squadra_punti_e_sequenza() -> None:
+    """Il bonus manuale conserva squadra, punti e sequenza."""
+    bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(
         squadra_id=4,
         punti=-98,
+        id=1,
+        tempo_gara_millisecondi=0,
         sequenza=12,
     )
 
-    assert evento.squadra_id == 4
-    assert evento.punti == -98
-    assert evento.sequenza == 12
+    assert bonus.squadra_id == 4
+    assert bonus.punti == -98
+    assert bonus.sequenza == 12

@@ -7,6 +7,8 @@
 
 import datetime as dt  # noqa: TC003
 
+import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.jolly
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
@@ -39,23 +41,11 @@ async def contributi_squadre_problema(
     squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
         gara_id
     )
-    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
     for consegna in consegne:
         assert consegna.corretta is not None
-    eventi = []
-    for consegna in consegne:
-        if consegna.problema_id != problema_id:
-            continue
-        assert consegna.corretta is not None
-        eventi.append(
-            mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-                squadra_id=consegna.squadra_id,
-                corretta=consegna.corretta,
-                ospite=ospiti[consegna.squadra_id],
-                tempo_gara=consegna.tempo_gara,
-                sequenza=consegna.sequenza,
-            )
-        )
+    eventi = [
+        consegna for consegna in consegne if consegna.problema_id == problema_id
+    ]
     eventi_jolly = {}
     if await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
@@ -66,16 +56,11 @@ async def contributi_squadre_problema(
         ):
             if scelta.problema_id != problema_id:
                 continue
-            eventi_jolly[scelta.squadra_id] = (
-                mersenne_backend.dominio.punteggio.EventoJollyProblema(
-                    squadra_id=scelta.squadra_id,
-                    tempo_gara=scelta.tempo_gara,
-                    sequenza=scelta.sequenza,
-                )
-            )
+            eventi_jolly[scelta.squadra_id] = scelta
     return mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
         configurazione,
         eventi,
+        squadre,
         problema_proiettato.valore_iniziale,
         eventi_jolly,
     )
@@ -117,21 +102,12 @@ async def classifica_squadre_gara(
         gara_id
     )
     numeri = {squadra.id: squadra.num for squadra in squadre}
-    ospiti = {squadra.id: squadra.ospite for squadra in squadre}
     eventi_per_problema: dict[
-        int, list[mersenne_backend.dominio.punteggio.EventoRispostaProblema]
+        int, list[mersenne_backend.dominio.consegna.Consegna]
     ] = {problema.id: [] for problema in problemi}
     for consegna in consegne:
         assert consegna.corretta is not None
-        eventi_per_problema[consegna.problema_id].append(
-            mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-                squadra_id=consegna.squadra_id,
-                corretta=consegna.corretta,
-                ospite=ospiti[consegna.squadra_id],
-                tempo_gara=consegna.tempo_gara,
-                sequenza=consegna.sequenza,
-            )
-        )
+        eventi_per_problema[consegna.problema_id].append(consegna)
     superbonus = {
         squadra.id: (
             mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
@@ -159,7 +135,7 @@ async def classifica_squadre_gara(
     )
     problema_jolly_per_squadra: dict[int, int] = {}
     evento_jolly_per_squadra: dict[
-        int, mersenne_backend.dominio.punteggio.EventoJollyProblema
+        int, mersenne_backend.dominio.jolly.Jolly
     ] = {}
     if await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
@@ -169,13 +145,7 @@ async def classifica_squadre_gara(
             gara_id
         ):
             problema_jolly_per_squadra[scelta.squadra_id] = scelta.problema_id
-            evento_jolly_per_squadra[scelta.squadra_id] = (
-                mersenne_backend.dominio.punteggio.EventoJollyProblema(
-                    squadra_id=scelta.squadra_id,
-                    tempo_gara=scelta.tempo_gara,
-                    sequenza=scelta.sequenza,
-                )
-            )
+            evento_jolly_per_squadra[scelta.squadra_id] = scelta
     valori_iniziali_problemi: dict[int, int] = {}
     for problema in problemi:
         problema_proiettato = await (
@@ -198,6 +168,7 @@ async def classifica_squadre_gara(
         punteggi_problema = mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(  # noqa: E501
             configurazione,
             eventi_per_problema[problema.id],
+            squadre,
             valori_iniziali_problemi[problema.id],
             eventi_jolly_problema,
         )

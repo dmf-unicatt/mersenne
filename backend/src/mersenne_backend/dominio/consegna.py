@@ -27,8 +27,7 @@ class Consegna:
     corretta: bool | None
     sequenza: int
     tempo_gara: dt.timedelta
-    squadra_id: int = 0
-    ospite: bool = False
+    squadra_id: int
 
 
 class TipoRevisioneConsegna(enum.StrEnum):

@@ -100,9 +100,7 @@ async def proietta_consegne(
     sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.consegna.Consegna]:
     """Proietta le consegne attive del database applicando le revisioni."""
-    consegne = await Consegna.filter(gara_id=gara_id).prefetch_related(
-        "squadra"
-    )
+    consegne = await Consegna.filter(gara_id=gara_id)
     revisioni = await RevisioneConsegna.filter(gara_id=gara_id)
     if sequenza_massima is not None:
         consegne = [
@@ -124,7 +122,6 @@ async def proietta_consegne(
             sequenza=consegna.sequenza,
             tempo_gara=consegna.tempo_gara,
             squadra_id=typing.cast("int", consegna.__dict__["squadra_id"]),
-            ospite=consegna.squadra.ospite,
         )
         for consegna in consegne
     ]

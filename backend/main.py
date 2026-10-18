@@ -2520,10 +2520,6 @@ async def elenca_consegne(
             gara_id=gara_id
         ).order_by("sequenza")
     )
-    squadre_effettive = await (
-        mersenne_backend.persistenza.squadra.proietta_squadre(gara_id)
-    )
-    ospiti = {squadra.id: squadra.ospite for squadra in squadre_effettive}
     eventi = [
         mersenne_backend.dominio.consegna.Consegna(
             id=consegna.id,
@@ -2535,7 +2531,6 @@ async def elenca_consegne(
                 milliseconds=consegna.tempo_gara_millisecondi
             ),
             squadra_id=consegna.squadra.id,
-            ospite=ospiti[consegna.squadra.id],
         )
         for consegna in consegne
     ]
@@ -2697,24 +2692,17 @@ async def elenca_contatori_problema(
         ],
     )
 
-    consegne = await elenca_consegne(gara_id, None)
+    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
+        gara_id
+    )
     squadre_effettive = await (
         mersenne_backend.persistenza.squadra.proietta_squadre(gara_id)
     )
-    ospiti = {squadra.id: squadra.ospite for squadra in squadre_effettive}
     eventi = [
-        mersenne_backend.dominio.punteggio.EventoRispostaProblema(
-            squadra_id=consegna.squadra_id,
-            corretta=consegna.corretta,
-            ospite=ospiti[consegna.squadra_id],
-            tempo_gara=consegna.tempo_gara,
-            sequenza=consegna.sequenza,
-        )
-        for consegna in consegne
-        if consegna.problema_id == problema_id
+        consegna for consegna in consegne if consegna.problema_id == problema_id
     ]
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
-        eventi
+        eventi, squadre_effettive
     )
     tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
         await mersenne_backend.persistenza.tempo.cronologia_dominio(gara_id),
@@ -2728,7 +2716,7 @@ async def elenca_contatori_problema(
             problema_proiettato.valore_iniziale,
             dt.timedelta() if tempo_gara is None else tempo_gara,
             mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
-                eventi, configurazione.deriva
+                eventi, squadre_effettive, configurazione.deriva
             ),
         )
     )
