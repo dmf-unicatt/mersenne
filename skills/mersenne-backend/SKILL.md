@@ -122,14 +122,22 @@ esterne non necessarie.
   `GET /api/gare/{id}/punteggi-problemi`.
   Questo endpoint deve restituire per ogni problema numero, nome, valore
   corrente, bonus corrente e stato di blocco, senza sostituire i contatori
-  dettagliati del singolo problema.
+  dettagliati del singolo problema. I contatori dettagliati devono inoltre
+  esporre, per ogni squadra presente nelle consegne, la presenza del jolly e
+  il punteggio composto da valore del problema e bonus d'ordine rilevante per
+  l'assegnazione del premio, oppure `None` quando non è configurato alcun
+  criterio di assegnazione. Non creare un endpoint separato per questa vista.
 - Nella migrazione storica, `classifica/<id>/problemi` di `turing-dmf`
   corrisponde ai punteggi aggregati dei problemi: il template mostra una riga
   per problema con valore base e bonus, senza distinguere le squadre.
   `classifica/<id>/stato` è invece la matrice squadra-problema. Le viste
   `classifica/<id>/unica` e `classifica/<id>/scorrimento` sono modalità
   composite o di presentazione e non devono essere confuse con nuovi tipi di
-  classifica backend.
+  classifica backend. La loro futura migrazione frontend dovrà comporre i dati
+  di `classifica-squadre`, `stato-problemi` e dei contatori dettagliati per
+  problema: questi ultimi espongono anche jolly, penalità, bonus d'ordine e
+  punteggio utile al criterio di assegnazione del premio. Non introdurre un
+  endpoint specifico per la vista unificata o per lo scorrimento.
 - L'ordine semantico degli eventi non deve dipendere dall'ordine delle
   richieste lato client né da ID locali a singole tabelle: ogni gara dovrà
   avere una sequenza globale assegnata dal backend dentro una transazione

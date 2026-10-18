@@ -1557,6 +1557,11 @@ async def test_contatori_problema_leggibili_dall_api(
         json={"nome": "Problema contatori", "risposta_corretta": 42},
     )
     problema_id = problema.json()["id"]
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[0]}/jolly",
+        json={"problema_id": problema_id},
+    )
+    assert jolly.status_code == 201
 
     for squadra_id, risposta in (
         (squadre[0], 41),
@@ -1585,7 +1590,9 @@ async def test_contatori_problema_leggibili_dall_api(
         "punti_problema": 20,
         "penalita_punti_per_risposte_errate": -10,
         "bonus_punti_per_ordine_risposte_corrette": 20,
-        "sequenza_prima_risposta_corretta": 3,
+        "sequenza_prima_risposta_corretta": 4,
+        "ha_jolly": True,
+        "punteggio_per_premio": None,
     }
 
 
@@ -2344,6 +2351,8 @@ async def test_revisione_parametro_aggiorna_i_contatori(
         "penalita_punti_per_risposte_errate": 0,
         "bonus_punti_per_ordine_risposte_corrette": 20,
         "sequenza_prima_risposta_corretta": 2,
+        "ha_jolly": False,
+        "punteggio_per_premio": None,
     }
 
 
@@ -2426,6 +2435,8 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori_globali(
         "penalita_punti_per_risposte_errate": 0,
         "bonus_punti_per_ordine_risposte_corrette": 20,
         "sequenza_prima_risposta_corretta": 2,
+        "ha_jolly": False,
+        "punteggio_per_premio": None,
     }
 
 

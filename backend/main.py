@@ -537,6 +537,8 @@ class ContatoriSquadraRisposta(pydantic.BaseModel):
     penalita_punti_per_risposte_errate: int
     sequenza_prima_risposta_corretta: int | None
     bonus_punti_per_ordine_risposte_corrette: int
+    ha_jolly: bool
+    punteggio_per_premio: int | None
 
 
 class ContatoriProblemaRisposta(pydantic.BaseModel):
@@ -2811,6 +2813,31 @@ async def elenca_contatori_problema(
             configurazione, eventi, parametri.valore_iniziale
         )
     )
+    jolly_per_squadra: set[int] = set()
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
+        gara_id=gara_id
+    )
+    for evento_jolly in jolly:
+        revisione_jolly = await (
+            mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                jolly_id=evento_jolly.id
+            )
+            .order_by("-sequenza")
+            .first()
+        )
+        if revisione_jolly is not None and revisione_jolly.tipo == (
+            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+        ):
+            continue
+        problema_effettivo = (
+            evento_jolly.problema_id
+            if revisione_jolly is None
+            else revisione_jolly.problema_id
+        )
+        if problema_effettivo == problema_id:
+            jolly_per_squadra.add(
+                typing.cast("int", evento_jolly.__dict__["squadra_id"])
+            )
     return ContatoriProblemaRisposta(
         problema_id=problema_id,
         valore_iniziale=contributi.valore_iniziale,
@@ -2830,6 +2857,15 @@ async def elenca_contatori_problema(
                     ),
                     "bonus_punti_per_ordine_risposte_corrette": (
                         contributi_squadra.bonus_punti_per_ordine_risposte_corrette
+                    ),
+                    "ha_jolly": squadra_id in jolly_per_squadra,
+                    "punteggio_per_premio": (
+                        None
+                        if configurazione.criterio_assegnazione_premi is None
+                        else (
+                            contributi_squadra.punti_problema
+                            + contributi_squadra.bonus_punti_per_ordine_risposte_corrette  # noqa: E501
+                        )
                     ),
                 }
             )
@@ -2895,6 +2931,8 @@ async def elenca_stato_problemi(
                     penalita_punti_per_risposte_errate=0,
                     sequenza_prima_risposta_corretta=None,
                     bonus_punti_per_ordine_risposte_corrette=0,
+                    ha_jolly=False,
+                    punteggio_per_premio=None,
                 ),
             )
             risultato.append(
