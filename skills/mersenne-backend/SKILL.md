@@ -488,12 +488,12 @@ calcolo dei punteggi deve usare questa proiezione e non duplicarne la logica.
 
 Le funzioni persistenti che ricostruiscono lo stato effettivo devono stare nel
 modulo persistente del tipo di evento, insieme al modello originario e al
-modello della revisione. La trasformazione pura, senza accesso al database,
-deve stare nello stesso modo nel corrispondente modulo `dominio.<tipo>`,
-accanto ai dati originari e revisionati. I nomi delle proiezioni devono usare
-il prefisso `proietta_` a entrambi i livelli. Non collocare una proiezione di
-un tipo nel modulo di un altro tipo: per esempio le proiezioni delle consegne
-non devono stare nel modulo dei problemi.
+modello della revisione. Per le consegne questa regola è già applicata in
+`persistenza.consegna`; va applicata allo stesso modo agli altri tipi. La
+trasformazione pura, senza accesso al database, deve stare nel corrispondente
+modulo `dominio.<tipo>`, accanto ai dati originari e revisionati. I nomi delle
+proiezioni devono usare il prefisso `proietta_` a entrambi i livelli. Non
+collocare una proiezione di un tipo nel modulo di un altro tipo.
 
 Il controllo `riferimenti-qualificati` di `prek` analizza l'AST Python: rifiuta
 assegnazioni a nomi `modulo_*` o `modello_*` quando il valore è un riferimento

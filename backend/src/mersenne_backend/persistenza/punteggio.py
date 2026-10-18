@@ -15,7 +15,6 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_bonus_manuale
-import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema

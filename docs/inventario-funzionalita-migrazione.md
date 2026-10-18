@@ -215,10 +215,12 @@ storica. Il calcolo dei punteggi non deve ricostruire autonomamente questa
 logica in più punti.
 Le funzioni persistenti che ricostruiscono lo stato effettivo devono stare nel
 modulo persistente del tipo di evento, insieme al modello originario e al
-modello della revisione. Le funzioni pure del dominio devono stare nello
-stesso modo nel modulo del tipo, accanto ai dati originari e revisionati. I
-nomi delle funzioni di proiezione devono usare il prefisso `proietta_` in
-entrambi i livelli; per esempio `proietta_consegne_effettive_gara` e
+modello della revisione. Questo è già applicato alle consegne in
+`persistenza.consegna`; la stessa riorganizzazione va applicata agli altri
+tipi. Le funzioni pure del dominio devono stare nello stesso modo nel modulo
+del tipo, accanto ai dati originari e revisionati. I nomi delle funzioni di
+proiezione devono usare il prefisso `proietta_` in entrambi i livelli, per
+esempio `proietta_consegne_effettive_gara` e
 `proietta_consegne_con_esiti_effettivi_gara`. Nessuna proiezione di consegne
 deve essere collocata nel modulo dei problemi.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della

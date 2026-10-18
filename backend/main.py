@@ -28,7 +28,6 @@ import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_bonus_manuale
-import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
@@ -504,7 +503,7 @@ class RevisioneJollyRisposta(pydantic.BaseModel):
 class RevisioneConsegnaCreazione(pydantic.BaseModel):
     """Dati necessari per registrare una revisione di una consegna."""
 
-    tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
+    tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
     risposta_consegnata: int | None = pydantic.Field(
         default=None, ge=0, le=9999
     )
@@ -518,7 +517,7 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     gara_id: int
     consegna_id: int
     inseritore_id: int
-    tipo: mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna
+    tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
     risposta_consegnata: int | None
     corretta: bool | None
     sequenza: int
@@ -2580,9 +2579,11 @@ async def elenca_consegne(
         .order_by("tempo_gara_millisecondi", "sequenza")
         .prefetch_related("squadra", "problema")
     )
-    revisioni = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.filter(  # noqa: E501
-        gara_id=gara_id
-    ).order_by("sequenza")
+    revisioni = (
+        await mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara_id
+        ).order_by("sequenza")
+    )
     ospiti = {}
     for consegna in consegne:
         if consegna.squadra.id not in ospiti:
@@ -3158,7 +3159,7 @@ async def revisiona_consegna(
     if (
         dati.tipo
         is (
-            mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.ELIMINAZIONE
+            mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.ELIMINAZIONE
         )
         and inseritore.ruolo
         != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
@@ -3168,7 +3169,7 @@ async def revisiona_consegna(
             detail="Solo un amministratore può eliminare una consegna",
         )
     if dati.tipo is (
-        mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.MODIFICA
+        mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
     ):
         if dati.risposta_consegnata is None:
             raise fastapi.HTTPException(
@@ -3201,7 +3202,7 @@ async def revisiona_consegna(
                 gara_id, connessione
             )
         )
-        revisione = await mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.create(  # noqa: E501
+        revisione = await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(  # noqa: E501
             using_db=connessione,
             gara_id=gara_id,
             consegna_id=consegna_id,
@@ -3238,7 +3239,7 @@ async def elenca_revisioni_consegna(
             detail="Consegna non trovata",
         )
     revisioni = await (
-        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna.filter(
+        mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
             gara_id=gara_id,
             consegna_id=consegna_id,
         )

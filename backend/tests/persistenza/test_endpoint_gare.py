@@ -23,7 +23,6 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.punteggio
-import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
@@ -3898,15 +3897,13 @@ async def test_revisioni_consegna_non_condividono_la_sequenza(
         json={"tipo": "modifica", "risposta_consegnata": 42},
     )
     modello = await (
-        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
+        mersenne_backend.persistenza.consegna.RevisioneConsegna
     ).get(id=revisione.json()["id"])
     consegna_modello = await modello.consegna
     inseritore = await modello.inseritore
 
     with pytest.raises(tortoise.exceptions.IntegrityError):
-        await (
-            mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
-        ).create(
+        await (mersenne_backend.persistenza.consegna.RevisioneConsegna).create(
             gara_id=gara_id,
             consegna_id=consegna_modello.id,
             inseritore_id=inseritore.id,

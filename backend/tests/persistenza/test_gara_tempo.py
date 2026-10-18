@@ -19,7 +19,6 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_bonus_manuale
-import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
@@ -122,15 +121,13 @@ async def test_eventi_effettivi_applicano_una_revisione(
         sequenza=1,
         tempo_gara_millisecondi=1_000,
     )
-    revisione = (
-        mersenne_backend.persistenza.revisione_consegna.RevisioneConsegna
-    )
+    revisione = mersenne_backend.persistenza.consegna.RevisioneConsegna
     await revisione.create(
         gara=gara,
         consegna=consegna,
         inseritore=utente,
         tipo=(
-            mersenne_backend.persistenza.revisione_consegna.TipoRevisioneConsegna.MODIFICA
+            mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
         ),
         risposta_consegnata=42,
         corretta=False,
