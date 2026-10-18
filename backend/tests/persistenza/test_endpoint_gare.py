@@ -1308,6 +1308,60 @@ async def test_classifica_assegna_il_premio_esclusa_la_prima(
 
 
 @pytest.mark.anyio
+async def test_premio_a_parita_va_alla_risposta_consegnata_prima(
+    client: httpx.AsyncClient,
+) -> None:
+    """A parità di premio prevale la prima risposta consegnata."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara parità premio",
+            "criterio_assegnazione_premi": (
+                "migliore_risposta_esclusa_prima_classificata"
+            ),
+        },
+    )
+    gara_id = gara.json()["id"]
+    squadre = []
+    for numero in (1, 2, 3):
+        squadra = await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": numero, "nome": f"Squadra {numero}"},
+        )
+        squadre.append(squadra.json()["id"])
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={
+            "nome": "Problema parità premio",
+            "risposta_corretta": 42,
+            "valore_iniziale": 10,
+        },
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    for squadra_id in squadre:
+        risposta = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": 42,
+            },
+        )
+        assert risposta.status_code == 201
+    bonus = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[0]}/bonus-manuali",
+        json={"punti": 10},
+    )
+    assert bonus.status_code == 201
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+
+    assert righe[squadre[0]]["premio_assegnato"] is False
+    assert righe[squadre[1]]["premio_assegnato"] is True
+    assert righe[squadre[2]]["premio_assegnato"] is False
+
+
+@pytest.mark.anyio
 async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
     client: httpx.AsyncClient,
 ) -> None:
