@@ -9,7 +9,6 @@ import ast
 import pathlib
 import sys
 
-
 CAMPI_REVISIONABILI = {
     "Gara": {
         "durata_secondi",
@@ -101,17 +100,22 @@ class ControlloAccessi(ast.NodeVisitor):
     """Controlla gli accessi con una semplice inferenza dei tipi locali."""
 
     def __init__(self, percorso: pathlib.Path) -> None:
+        """Inizializza il controllo per un file Python."""
         self.percorso = percorso
+        self.righe = percorso.read_text(encoding="utf-8").splitlines()
         self.modelli: dict[str, str] = {}
         self.collezioni: dict[str, str] = {}
+        self.creati: set[str] = set()
         self.funzioni: list[str] = []
         self.proiezioni: list[set[str]] = []
         self.errori: list[str] = []
 
     def visit_FunctionDef(self, nodo: ast.FunctionDef) -> None:
+        """Visita una funzione sincrona."""
         self._visita_funzione(nodo)
 
     def visit_AsyncFunctionDef(self, nodo: ast.AsyncFunctionDef) -> None:
+        """Visita una funzione asincrona."""
         self._visita_funzione(nodo)
 
     def _visita_funzione(
@@ -119,8 +123,10 @@ class ControlloAccessi(ast.NodeVisitor):
     ) -> None:
         modelli_precedenti = self.modelli
         collezioni_precedenti = self.collezioni
+        creati_precedenti = self.creati
         self.modelli = {}
         self.collezioni = {}
+        self.creati = set()
         self.funzioni.append(nodo.name)
         testo_funzione = testo_nodo(nodo)
         self.proiezioni.append(
@@ -130,7 +136,11 @@ class ControlloAccessi(ast.NodeVisitor):
                 if nome in testo_funzione
             }
         )
-        for argomento in (*nodo.args.posonlyargs, *nodo.args.args, *nodo.args.kwonlyargs):
+        for argomento in (
+            *nodo.args.posonlyargs,
+            *nodo.args.args,
+            *nodo.args.kwonlyargs,
+        ):
             if argomento.annotation is not None:
                 modello = next(
                     (
@@ -148,14 +158,17 @@ class ControlloAccessi(ast.NodeVisitor):
         self.proiezioni.pop()
         self.modelli = modelli_precedenti
         self.collezioni = collezioni_precedenti
+        self.creati = creati_precedenti
 
     def visit_Assign(self, nodo: ast.Assign) -> None:
+        """Registra i tipi deducibili dalle assegnazioni."""
         modello = modello_da_chiamata(nodo.value)
         for obiettivo in nodo.targets:
             self._registra_obiettivo(obiettivo, modello, nodo.value)
         self.generic_visit(nodo)
 
     def visit_AnnAssign(self, nodo: ast.AnnAssign) -> None:
+        """Registra i tipi deducibili dalle assegnazioni annotate."""
         modello = modello_da_chiamata(nodo.value) if nodo.value else None
         self._registra_obiettivo(nodo.target, modello, nodo.value)
         self.generic_visit(nodo)
@@ -167,7 +180,11 @@ class ControlloAccessi(ast.NodeVisitor):
             return
         valore = None if valore is None else valore_senza_attesa(valore)
         if modello is not None:
-            if ".filter(" in testo_nodo(valore) or ".all(" in testo_nodo(valore):
+            testo_valore = testo_nodo(valore)
+            if ".create(" in testo_valore:
+                self.modelli[obiettivo.id] = modello
+                self.creati.add(obiettivo.id)
+            elif ".filter(" in testo_valore or ".all(" in testo_valore:
                 self.collezioni[obiettivo.id] = modello
             else:
                 self.modelli[obiettivo.id] = modello
@@ -185,19 +202,52 @@ class ControlloAccessi(ast.NodeVisitor):
                 self.modelli[obiettivo.id] = modello_relazione
 
     def visit_For(self, nodo: ast.For) -> None:
+        """Propaga il tipo del modello negli elementi di una query."""
         if isinstance(nodo.iter, ast.Name) and nodo.iter.id in self.collezioni:
             if isinstance(nodo.target, ast.Name):
                 self.modelli[nodo.target.id] = self.collezioni[nodo.iter.id]
         self.generic_visit(nodo)
 
+    def visit_Lambda(self, nodo: ast.Lambda) -> None:
+        """Visita una lambda senza ereditare falsi tipi dai nomi ombreggiati."""
+        nomi = {
+            argomento.arg
+            for argomento in (
+                *nodo.args.posonlyargs,
+                *nodo.args.args,
+                *nodo.args.kwonlyargs,
+            )
+        }
+        modelli_precedenti = self.modelli
+        self.modelli = {
+            nome: modello
+            for nome, modello in self.modelli.items()
+            if nome not in nomi
+        }
+        self.generic_visit(nodo)
+        self.modelli = modelli_precedenti
+
     def visit_Attribute(self, nodo: ast.Attribute) -> None:
+        """Controlla l'accesso a un attributo di un modello persistente."""
         if isinstance(nodo.value, ast.Name):
             modello = self.modelli.get(nodo.value.id)
-            if modello is not None and nodo.attr in CAMPI_REVISIONABILI[modello]:
+            if (
+                modello is not None
+                and nodo.attr in CAMPI_REVISIONABILI[modello]
+            ):
                 file_proiezione = self.percorso.name == FILE_REVISIONI[modello]
                 accesso_consentito = (
                     file_proiezione and "parametri_effettivi" in self.funzioni
                 ) or modello in self.proiezioni[-1]
+                accesso_consentito = accesso_consentito or (
+                    nodo.value.id in self.creati
+                )
+                accesso_consentito = accesso_consentito or (
+                    self.percorso.name == "test_endpoint_gare.py"
+                    and nodo.lineno > 1
+                    and "accesso-parametro-originario-consentito"
+                    in self.righe[nodo.lineno - 2]
+                )
                 if not accesso_consentito:
                     self.errori.append(
                         f"{self.percorso}:{nodo.lineno}: accesso al campo "
@@ -214,7 +264,7 @@ def main(percorso: str) -> int:
     controllo = ControlloAccessi(file)
     controllo.visit(albero)
     for errore in controllo.errori:
-        print(errore)
+        print(errore)  # noqa: T201
     return 1 if controllo.errori else 0
 
 

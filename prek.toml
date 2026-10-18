@@ -14,21 +14,6 @@ hooks = [
     {id = "trailing-whitespace"}
 ]
 
-# [[repos]]
-# repo = "https://github.com/dmf-unicatt/pre-commit-python-import-style"
-# rev = "e0ef04c465183e2ec79bf6030b0d7a2ae176a20b"
-# hooks = [
-#     {
-#         id = "python-import-style",
-#         args = [
-#             "--root-dir", "backend",
-#             "--package-dir-prefix", "src",
-#             "--package-name", "mersenne_backend",
-#             "--tests-dir", "tests"
-#         ]
-#     },
-# ]
-
 [[repos]]
 repo = "local"
 hooks = [
@@ -61,7 +46,7 @@ hooks = [
         entry = "python skills/mersenne-backend/verifica-accessi-parametri-originari.py",
         language = "system",
         types = ["python"],
-        files = "^backend/src/.*\\.py$"
+        files = "^backend/.*\\.py$"
     },
     {
         id = "default-fallback-punteggio",

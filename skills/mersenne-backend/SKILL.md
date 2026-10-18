@@ -171,11 +171,15 @@ esterne non necessarie.
   originari ignorando le revisioni.
 - I campi revisionabili originari di `Gara`, `Problema`, `Squadra`, `Consegna`,
   `Jolly` e `BonusManuale` non devono essere letti direttamente nei moduli
-  applicativi. Il controllo statico `accessi-parametri-originari` di `prek`
-  deve segnalare questi accessi fuori dalle funzioni di proiezione dei
-  parametri effettivi. I valori originari sono ammessi soltanto nel percorso
-  che costruisce la proiezione iniziale; il dominio deve ricevere la
-  configurazione effettiva.
+  applicativi, compreso `backend/main.py`, e ai test. I test possono leggere
+  direttamente un record originario soltanto per verificare esplicitamente
+  che una revisione non lo abbia sovrascritto, usando il commento di
+  autorizzazione `accesso-parametro-originario-consentito` sulla riga
+  precedente. Il controllo statico
+  `accessi-parametri-originari` di `prek` deve segnalare questi accessi fuori
+  dalle funzioni di proiezione dei parametri effettivi. I valori originari
+  sono ammessi soltanto nel percorso che costruisce la proiezione iniziale; il
+  dominio deve ricevere la configurazione effettiva.
 - Dopo la creazione, i modelli che contengono dati capaci di modificare la
   classifica non possono essere sovrascritti né salvati in-place. Ogni modifica
   deve essere un evento o una revisione separata. Il contatore tecnico della

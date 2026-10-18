@@ -658,7 +658,9 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
     record_originario = await mersenne_backend.persistenza.squadra.Squadra.get(
         id=risposta.json()["id"]
     )
+    # accesso-parametro-originario-consentito: verifica l'immutabilità.
     assert record_originario.num == 1
+    # accesso-parametro-originario-consentito: verifica l'immutabilità.
     assert record_originario.nome == "Squadra 1"
 
 
@@ -1509,13 +1511,15 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     )
     assert consegna.status_code == 201
 
-    consegna_persistita = (
-        await mersenne_backend.persistenza.consegna.Consegna.get(
-            id=consegna.json()["id"]
-        )
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={
+            "tipo": "modifica",
+            "risposta_consegnata": 42,
+            "tempo_gara_millisecondi": 120_000,
+        },
     )
-    consegna_persistita.tempo_gara_millisecondi = 120_000
-    await consegna_persistita.save(update_fields=["tempo_gara_millisecondi"])
+    assert revisione.status_code == 201
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica")
 
@@ -1913,17 +1917,14 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     gara = await client.post("/api/gare", json={"nome": "Gara incremento"})
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
-    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(
-        id=gara_id
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={
+            "deriva_errate": 1,
+            "incremento_punti_problema_per_risposta_errata": 5,
+        },
     )
-    gara_persistita.deriva_errate = 1
-    gara_persistita.incremento_punti_problema_per_risposta_errata = 5
-    await gara_persistita.save(
-        update_fields=[
-            "deriva_errate",
-            "incremento_punti_problema_per_risposta_errata",
-        ]
-    )
+    assert revisione.status_code == 201
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
