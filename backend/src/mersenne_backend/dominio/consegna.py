@@ -10,17 +10,9 @@ from __future__ import annotations
 import dataclasses
 import enum
 import typing
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
+if typing.TYPE_CHECKING:
     import datetime as dt
-
-
-class TipoRevisioneConsegna(enum.StrEnum):
-    """Tipo di revisione applicabile a una consegna."""
-
-    MODIFICA = "modifica"
-    ELIMINAZIONE = "eliminazione"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -35,6 +27,13 @@ class ConsegnaEvento:
     tempo_gara: dt.timedelta
     squadra_id: int = 0
     ospite: bool = False
+
+
+class TipoRevisioneConsegna(enum.StrEnum):
+    """Tipo di revisione applicabile a una consegna."""
+
+    MODIFICA = "modifica"
+    ELIMINAZIONE = "eliminazione"
 
 
 @dataclasses.dataclass(frozen=True)

@@ -59,6 +59,8 @@ esterne non necessarie.
 - Rispettare lo stile degli import: import assoluti nel pacchetto, niente
   import relativi, niente `from ... import ...` salvo per costruire l'API
   pubblica in `__init__.py`, e niente alias non convenzionali. È vietato anche
+  `from typing import TYPE_CHECKING`: usare sempre `import typing` e
+  `typing.TYPE_CHECKING`.
   creare assegnazioni locali del tipo `modulo_punteggio =
   mersenne_backend.xyz` per abbreviare un nome qualificato: usare il modulo
   importato direttamente o scegliere un nome di funzione adeguato. Non usare
