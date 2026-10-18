@@ -722,6 +722,51 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_ordina_problemi_e_squadre(
+    client: httpx.AsyncClient,
+) -> None:
+    """Lo stato problemi usa l'ordine numerico di problemi e squadre."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Ordine stato"})
+    ).json()
+    problema_uno = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema uno", "risposta_corretta": 1},
+        )
+    ).json()
+    problema_due = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema due", "risposta_corretta": 2},
+        )
+    ).json()
+    squadra_uno = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra uno"},
+        )
+    ).json()
+    squadra_due = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 2, "nome": "Squadra due"},
+        )
+    ).json()
+
+    stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+
+    assert [
+        (voce["problema_id"], voce["squadra_id"]) for voce in stato.json()
+    ] == [
+        (problema_uno["id"], squadra_uno["id"]),
+        (problema_uno["id"], squadra_due["id"]),
+        (problema_due["id"], squadra_uno["id"]),
+        (problema_due["id"], squadra_due["id"]),
+    ]
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:
