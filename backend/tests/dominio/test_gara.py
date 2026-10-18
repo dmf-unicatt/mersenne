@@ -37,7 +37,7 @@ def test_revisione_configurazione_rifiuta_campo_non_supportato() -> None:
 
 def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
     """La proiezione ordina le revisioni e conserva i valori nulli espliciti."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+    configurazione = mersenne_backend.dominio.gara.Gara()
     revisioni = (
         mersenne_backend.dominio.gara.RevisioneGara(
             id=2,
@@ -64,7 +64,7 @@ def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
 
 def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
     """Una sostituzione rimuove il valore della revisione precedente."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+    configurazione = mersenne_backend.dominio.gara.Gara()
     revisioni = (
         mersenne_backend.dominio.gara.RevisioneGara(
             id=1,
@@ -92,7 +92,7 @@ def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
 
 def test_configurazione_predefinita_della_disfida() -> None:
     """La configurazione predefinita riflette il regolamento della Disfida."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+    configurazione = mersenne_backend.dominio.gara.Gara()
 
     assert configurazione.durata_secondi == 7200
     assert configurazione.durata_crescita_secondi == 6000
@@ -109,16 +109,12 @@ def test_configurazione_predefinita_della_disfida() -> None:
 def test_configurazione_rifiuta_criterio_di_spareggio_non_supportato() -> None:
     """Un criterio sconosciuto non può entrare nella configurazione."""
     with pytest.raises(ValueError, match="Criterio di spareggio"):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(
-            criteri_spareggio=("sorteggio",)
-        )
+        mersenne_backend.dominio.gara.Gara(criteri_spareggio=("sorteggio",))
 
 
 def test_criteri_spareggio_usano_numero_squadra_se_assenti() -> None:
     """Un'assenza esplicita dei criteri usa un ordine deterministico."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
-        criteri_spareggio=None
-    )
+    configurazione = mersenne_backend.dominio.gara.Gara(criteri_spareggio=None)
 
     assert configurazione.criteri_spareggio == ("numero_squadra",)
 
@@ -126,14 +122,14 @@ def test_criteri_spareggio_usano_numero_squadra_se_assenti() -> None:
 def test_configurazione_rifiuta_criteri_di_spareggio_ripetuti() -> None:
     """Ogni criterio di spareggio può comparire una sola volta."""
     with pytest.raises(ValueError, match="non possono ripetersi"):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(
+        mersenne_backend.dominio.gara.Gara(
             criteri_spareggio=("numero_squadra", "numero_squadra")
         )
 
 
 def test_configurazione_puo_cambiare() -> None:
     """I parametri possono essere modificati in casi eccezionali."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+    configurazione = mersenne_backend.dominio.gara.Gara()
 
     configurazione.deriva = 3
 
@@ -142,7 +138,7 @@ def test_configurazione_puo_cambiare() -> None:
 
 def test_configurazione_ammette_deriva_senza_limite() -> None:
     """Entrambe le derive possono non avere un limite."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         deriva=None,
         deriva_errate=None,
     )
@@ -153,7 +149,7 @@ def test_configurazione_ammette_deriva_senza_limite() -> None:
 
 def test_configurazione_ammette_punti_iniziali_squadra() -> None:
     """La configurazione può fissare i punti iniziali della squadra."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         punti_iniziali_squadra=19
     )
 
@@ -163,22 +159,20 @@ def test_configurazione_ammette_punti_iniziali_squadra() -> None:
 def test_configurazione_rifiuta_valori_non_validi() -> None:
     """I parametri incompatibili con il dominio vengono rifiutati."""
     with pytest.raises(ValueError):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(durata_secondi=-1)
+        mersenne_backend.dominio.gara.Gara(durata_secondi=-1)
     with pytest.raises(ValueError):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(
-            durata_crescita_secondi=7201
-        )
+        mersenne_backend.dominio.gara.Gara(durata_crescita_secondi=7201)
     with pytest.raises(ValueError):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(
+        mersenne_backend.dominio.gara.Gara(
             incremento_punti_problema_per_minuto=-1
         )
     with pytest.raises(ValueError):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(deriva=0)
+        mersenne_backend.dominio.gara.Gara(deriva=0)
     with pytest.raises(ValueError):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(moltiplicatore_jolly=0)
+        mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=0)
 
 
 def test_configurazione_rifiuta_deriva_errate_negativa() -> None:
     """Una deriva delle risposte errate negativa non è ammissibile."""
     with pytest.raises(ValueError, match="deriva delle risposte errate"):
-        mersenne_backend.dominio.gara.ConfigurazioneGara(deriva_errate=-1)
+        mersenne_backend.dominio.gara.Gara(deriva_errate=-1)

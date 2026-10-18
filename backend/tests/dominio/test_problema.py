@@ -142,9 +142,7 @@ def test_jolly_valido_prima_della_prima_risposta_corretta() -> None:
     """Il jolly è valido se precede la prima risposta corretta."""
     risultato = (
         mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
-                moltiplicatore_jolly=3
-            ),
+            mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=3),
             [
                 mersenne_backend.dominio.punteggio.EventoJollyProblema(
                     squadra_id=7,
@@ -165,7 +163,7 @@ def test_jolly_valido_anche_dopo_dieci_minuti() -> None:
     """Il tempo non chiude automaticamente gli inserimenti dei jolly."""
     risultato = (
         mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(),
+            mersenne_backend.dominio.gara.Gara(),
             [
                 mersenne_backend.dominio.punteggio.EventoJollyProblema(
                     squadra_id=7,
@@ -186,9 +184,7 @@ def test_jolly_non_modifica_il_punteggio_prima_della_chiusura() -> None:
     """Prima della chiusura il jolly non produce ancora il moltiplicatore."""
     risultato = (
         mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
-                moltiplicatore_jolly=3
-            ),
+            mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=3),
             [
                 mersenne_backend.dominio.punteggio.EventoJollyProblema(
                     squadra_id=7,
@@ -318,7 +314,7 @@ def test_deriva_si_blocca_alla_soluzione_della_squadra_soglia() -> None:
 def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
     """Il valore statico usa il punteggio iniziale e gli errori registrati."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
-        mersenne_backend.dominio.gara.ConfigurazioneGara(
+        mersenne_backend.dominio.gara.Gara(
             incremento_punti_problema_per_risposta_errata=2,
             deriva_errate=None,
         ),
@@ -336,7 +332,7 @@ def test_contributi_valore_problema_restano_separati() -> None:
     """Il replay conserva distinti valore iniziale, errori e tempo."""
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
+            mersenne_backend.dominio.gara.Gara(
                 incremento_punti_problema_per_minuto=3,
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
@@ -387,7 +383,7 @@ def test_valore_problema_al_tempo_ignora_eventi_successivi() -> None:
 
     valore = (
         mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
+            mersenne_backend.dominio.gara.Gara(
                 incremento_punti_problema_per_minuto=1,
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
@@ -428,7 +424,7 @@ def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
         ),
     ]
 
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         incremento_punti_problema_per_minuto=1,
         incremento_punti_problema_per_risposta_errata=2,
         deriva_errate=1,
@@ -474,7 +470,7 @@ def test_valore_al_tempo_ignora_eventi_successivi_con_stesso_tempo() -> None:
 
     valore = (
         mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
+            mersenne_backend.dominio.gara.Gara(
                 incremento_punti_problema_per_minuto=1,
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
@@ -492,7 +488,7 @@ def test_valore_al_tempo_ignora_eventi_successivi_con_stesso_tempo() -> None:
 def test_valore_statico_non_aumenta_con_deriva_errate_zero() -> None:
     """La deriva errate zero lascia invariato il valore del problema."""
     valore = mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
-        mersenne_backend.dominio.gara.ConfigurazioneGara(
+        mersenne_backend.dominio.gara.Gara(
             incremento_punti_problema_per_risposta_errata=2,
             deriva_errate=0,
         ),
@@ -539,7 +535,7 @@ def test_penalita_include_errori_dopo_risposta_corretta() -> None:
     """La penalità comprende ogni risposta errata della squadra."""
     calcola_penalita = mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate  # noqa: E501
     penalita = calcola_penalita(
-        mersenne_backend.dominio.gara.ConfigurazioneGara(
+        mersenne_backend.dominio.gara.Gara(
             penalita_punti_squadra_per_risposta_errata=10,
         ),
         mersenne_backend.dominio.punteggio.ContatoriProblema(
@@ -572,7 +568,7 @@ def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
 
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
+            mersenne_backend.dominio.gara.Gara(
                 penalita_punti_squadra_per_risposta_errata=10,
             ),
             eventi,
@@ -605,7 +601,7 @@ def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
     ]
 
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
-        mersenne_backend.dominio.gara.ConfigurazioneGara(),
+        mersenne_backend.dominio.gara.Gara(),
         eventi,
         valore_problema=20,
     )
@@ -645,7 +641,7 @@ def test_jolly_moltiplica_solo_gli_eventi_successivi() -> None:
 
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(
+            mersenne_backend.dominio.gara.Gara(
                 incremento_punti_problema_per_risposta_errata=0,
             ),
             eventi,
@@ -778,7 +774,7 @@ def test_contributi_problema_includono_le_risposte_ospiti() -> None:
     ]
 
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
-        mersenne_backend.dominio.gara.ConfigurazioneGara(),
+        mersenne_backend.dominio.gara.Gara(),
         eventi,
         valore_problema=20,
     )

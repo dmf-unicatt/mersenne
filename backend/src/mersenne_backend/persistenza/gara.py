@@ -110,9 +110,9 @@ class RevisioneGara(tortoise.models.Model):
 async def proietta_gara(
     gara: Gara,
     sequenza_massima: int | None = None,
-) -> mersenne_backend.dominio.gara.ConfigurazioneGara:
+) -> mersenne_backend.dominio.gara.Gara:
     """Applica le revisioni alla configurazione di gara."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         durata_secondi=gara.durata_secondi,
         durata_crescita_secondi=gara.durata_crescita_secondi,
         durata_oscuramento_secondi=gara.durata_oscuramento_secondi,

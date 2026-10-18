@@ -45,7 +45,7 @@ def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
             sequenza=4,
         ),
     ]
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         bonus_punti_per_ordine_risposte_corrette=(20, 15, 10)
     )
 
@@ -90,7 +90,7 @@ def test_bonus_per_risposta_corretta_non_si_assegna_due_volte() -> None:
 
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(), eventi, 1
+            mersenne_backend.dominio.gara.Gara(), eventi, 1
         )
         == 20
     )
@@ -107,7 +107,7 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
     )
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(),
+            mersenne_backend.dominio.gara.Gara(),
             [evento],
             1,
             20,
@@ -144,7 +144,7 @@ def test_bonus_per_soluzione_completa_richiede_tutti_i_problemi() -> None:
             evento(2, True, False, dt.timedelta(seconds=4), 4),
         ],
     }
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+    configurazione = mersenne_backend.dominio.gara.Gara()
 
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
@@ -496,7 +496,7 @@ def test_classifica_senza_squadre_e_vuota() -> None:
 
 def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     """La crescita si ferma alla soglia temporale della gara."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         durata_secondi=7200,
         durata_crescita_secondi=6000,
     )
@@ -514,7 +514,7 @@ def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
 
 def test_crescita_temporale_si_arresta_al_blocco_per_deriva() -> None:
     """La crescita si ferma al blocco determinato dalla deriva."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara()
+    configurazione = mersenne_backend.dominio.gara.Gara()
 
     calcola_incremento = (
         mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
@@ -530,7 +530,7 @@ def test_crescita_temporale_si_arresta_al_blocco_per_deriva() -> None:
 
 def test_crescita_temporale_usa_i_punti_configurati() -> None:
     """La crescita usa il numero configurato di punti per minuto."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         incremento_punti_problema_per_minuto=3,
     )
 
@@ -555,14 +555,14 @@ def test_crescita_temporale_rifiuta_tempo_negativo(
     """Un tempo negativo non può entrare nel calcolo."""
     with pytest.raises(ValueError, match="non può essere negativo"):
         mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(
-            mersenne_backend.dominio.gara.ConfigurazioneGara(),
+            mersenne_backend.dominio.gara.Gara(),
             tempo_gara,
         )
 
 
 def test_calcola_punteggi_delle_risposte_corrette() -> None:
     """Calcola i punteggi individuali usati dallo spareggio di Cesenatico."""
-    configurazione = mersenne_backend.dominio.gara.ConfigurazioneGara(
+    configurazione = mersenne_backend.dominio.gara.Gara(
         incremento_punti_problema_per_minuto=0,
         incremento_punti_problema_per_risposta_errata=0,
     )

@@ -10,7 +10,7 @@ import typing
 
 
 @dataclasses.dataclass
-class ConfigurazioneGara:
+class Gara:
     """Configurazione di una gara."""
 
     durata_secondi: int = 120 * 60
@@ -132,7 +132,7 @@ class RevisioneGara:
     def __post_init__(self) -> None:
         """Controlla che i nomi dei campi modificati siano supportati."""
         campi_configurazione = frozenset(
-            campo.name for campo in dataclasses.fields(ConfigurazioneGara)
+            campo.name for campo in dataclasses.fields(Gara)
         )
         campi_non_supportati = set(self.campi_modificati) - campi_configurazione
         if campi_non_supportati:
@@ -145,9 +145,9 @@ class RevisioneGara:
 
 
 def proietta_gara(
-    configurazione: ConfigurazioneGara,
+    configurazione: Gara,
     revisioni: typing.Iterable[RevisioneGara],
-) -> ConfigurazioneGara:
+) -> Gara:
     """Applica le revisioni alla configurazione di gara."""
     attive: dict[int, RevisioneGara] = {}
     for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
