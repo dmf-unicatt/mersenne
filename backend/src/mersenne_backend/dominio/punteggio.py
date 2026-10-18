@@ -559,6 +559,7 @@ def calcola_contributi_squadra_problema(
     bonus = calcola_bonus_per_risposta_corretta(
         configurazione, eventi, squadra_id
     )
+    bonus *= moltiplicatore_punti
     return ContributiSquadraProblema(
         contatori=contatori,
         punti_problema=calcola_punti_problema_squadra(

@@ -1542,7 +1542,15 @@ async def test_contatori_problema_leggibili_dall_api(
     client: httpx.AsyncClient,
 ) -> None:
     """Espone i contatori aggregati e distinti per squadra."""
-    gara = await client.post("/api/gare", json={"nome": "Gara contatori"})
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara contatori",
+            "criterio_assegnazione_premi": (
+                "migliore_risposta_esclusa_prima_classificata"
+            ),
+        },
+    )
     gara_id = gara.json()["id"]
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
     squadre = []
@@ -1562,6 +1570,9 @@ async def test_contatori_problema_leggibili_dall_api(
         json={"problema_id": problema_id},
     )
     assert jolly.status_code == 201
+    assert (
+        await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
+    ).status_code == 204
 
     for squadra_id, risposta in (
         (squadre[0], 41),
@@ -1587,12 +1598,12 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
-        "punti_problema": 20,
-        "penalita_punti_per_risposte_errate": -10,
-        "bonus_punti_per_ordine_risposte_corrette": 20,
-        "sequenza_prima_risposta_corretta": 4,
+        "punti_problema": 40,
+        "penalita_punti_per_risposte_errate": -20,
+        "bonus_punti_per_ordine_risposte_corrette": 40,
+        "sequenza_prima_risposta_corretta": 5,
         "ha_jolly": True,
-        "punteggio_per_premio": None,
+        "punteggio_per_premio": 80,
     }
 
 
@@ -1847,7 +1858,7 @@ async def test_premio_a_parita_va_alla_risposta_consegnata_prima(
 async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
     client: httpx.AsyncClient,
 ) -> None:
-    """Il jolly moltiplica solo i punti e le penalità successive alla scelta."""
+    """Il jolly moltiplica i contributi maturati dopo la scelta."""
     gara = await client.post("/api/gare", json={"nome": "Gara jolly eventi"})
     gara_id = gara.json()["id"]
     squadra = await client.post(
@@ -1896,7 +1907,7 @@ async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
     assert classifica.status_code == 200
     assert classifica.json()[0]["punti_problemi"] == 40
     assert (
-        classifica.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == 20
+        classifica.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == 40
     )
     assert classifica.json()[0]["penalita_punti_per_risposte_errate"] == -30
 

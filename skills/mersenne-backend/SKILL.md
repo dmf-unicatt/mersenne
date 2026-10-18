@@ -126,7 +126,13 @@ esterne non necessarie.
   esporre, per ogni squadra presente nelle consegne, la presenza del jolly e
   il punteggio composto da valore del problema e bonus d'ordine rilevante per
   l'assegnazione del premio, oppure `None` quando non è configurato alcun
-  criterio di assegnazione. Non creare un endpoint separato per questa vista.
+  criterio di assegnazione. Il punteggio per il premio va calcolato al momento
+  della prima risposta corretta: include il moltiplicatore del jolly solo se
+  il jolly era già attivo allora e non deve usare il valore corrente del
+  problema. Il jolly moltiplica il valore del problema e il bonus d'ordine se
+  è già attivo al momento della prima risposta corretta; moltiplica inoltre le
+  penalità degli eventi successivi alla selezione. Non creare un endpoint
+  separato per questa vista.
 - Nella migrazione storica, `classifica/<id>/problemi` di `turing-dmf`
   corrisponde ai punteggi aggregati dei problemi: il template mostra una riga
   per problema con valore base e bonus, senza distinguere le squadre.

@@ -2808,9 +2808,9 @@ async def elenca_contatori_problema(
             ),
         )
     )
-    contributi_per_squadra = (
-        mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
-            configurazione, eventi, parametri.valore_iniziale
+    contributi_per_squadra = await (
+        mersenne_backend.persistenza.punteggio.contributi_squadre_problema(
+            gara_id, problema_id
         )
     )
     jolly_per_squadra: set[int] = set()
