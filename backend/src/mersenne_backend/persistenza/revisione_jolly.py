@@ -5,10 +5,15 @@
 # SPDX-License-Identifier: MIT
 """Revisioni storiche delle scelte di jolly."""
 
+import datetime as dt
 import enum
+import typing
 
 import tortoise.fields
 import tortoise.models
+
+import mersenne_backend.dominio.jolly
+import mersenne_backend.persistenza.jolly
 
 
 class TipoRevisioneJolly(enum.StrEnum):
@@ -50,3 +55,42 @@ class RevisioneJolly(tortoise.models.Model):
         """Vincoli della cronologia delle revisioni."""
 
         unique_together = (("gara", "sequenza"),)
+
+
+async def jolly_effettivi_gara(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> list[mersenne_backend.dominio.jolly.JollyEffettivo]:
+    """Carica i jolly attivi dopo aver applicato le revisioni."""
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
+        gara_id=gara_id
+    )
+    jolly_dominio = [
+        mersenne_backend.dominio.jolly.JollyEffettivo(
+            id=scelta.id,
+            squadra_id=typing.cast("int", scelta.__dict__["squadra_id"]),
+            problema_id=scelta.problema_id,
+            tempo_gara=dt.timedelta(
+                milliseconds=scelta.tempo_gara_millisecondi
+            ),
+            sequenza=scelta.sequenza,
+        )
+        for scelta in jolly
+        if sequenza_massima is None or scelta.sequenza <= sequenza_massima
+    ]
+    revisioni = await RevisioneJolly.filter(gara_id=gara_id)
+    revisioni_dominio = [
+        (
+            revisione.sequenza,
+            typing.cast("int", revisione.__dict__["jolly_id"]),
+            revisione.problema_id,
+            dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
+            revisione.tipo.value,
+        )
+        for revisione in revisioni
+        if sequenza_massima is None or revisione.sequenza <= sequenza_massima
+    ]
+    return mersenne_backend.dominio.jolly.proietta_jolly(
+        jolly_dominio,
+        revisioni_dominio,
+    )

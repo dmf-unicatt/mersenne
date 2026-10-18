@@ -15,6 +15,7 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_bonus_manuale
+import mersenne_backend.persistenza.revisione_consegna
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
@@ -40,7 +41,7 @@ async def contributi_squadre_problema(
     parametri = await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
         problema
     )
-    consegne = await mersenne_backend.persistenza.consegna.consegne_con_esiti_effettivi_gara(  # noqa: E501
+    consegne = await mersenne_backend.persistenza.revisione_consegna.consegne_con_esiti_effettivi_gara(  # noqa: E501
         gara_id
     )
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
@@ -76,7 +77,7 @@ async def contributi_squadre_problema(
         gara_id=gara_id
     ):
         for scelta in await (
-            mersenne_backend.persistenza.jolly.jolly_effettivi_gara
+            mersenne_backend.persistenza.revisione_jolly.jolly_effettivi_gara
         )(gara_id):
             if scelta.problema_id != problema_id:
                 continue
@@ -131,10 +132,8 @@ async def classifica_squadre_gara(
         for problema in problemi
     ]
     consegne = await (
-        mersenne_backend.persistenza.consegna.consegne_con_esiti_effettivi_gara(
-            gara_id
-        )
-    )
+        mersenne_backend.persistenza.revisione_consegna.consegne_con_esiti_effettivi_gara
+    )(gara_id)
     numeri = {}
     ospiti = {}
     for squadra in squadre:
@@ -210,7 +209,7 @@ async def classifica_squadre_gara(
         gara_id=gara_id
     ):
         for scelta in await (
-            mersenne_backend.persistenza.jolly.jolly_effettivi_gara
+            mersenne_backend.persistenza.revisione_jolly.jolly_effettivi_gara
         )(gara_id):
             problema_jolly_per_squadra[scelta.squadra_id] = scelta.problema_id
             evento_jolly_per_squadra[scelta.squadra_id] = (
