@@ -41,7 +41,7 @@ async def contributi_squadre_problema(
     parametri = await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
         problema
     )
-    consegne = await mersenne_backend.persistenza.revisione_consegna.consegne_con_esiti_effettivi_gara(  # noqa: E501
+    consegne = await mersenne_backend.persistenza.revisione_consegna.proietta_consegne_con_esiti_effettivi_gara(  # noqa: E501
         gara_id
     )
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
@@ -77,7 +77,7 @@ async def contributi_squadre_problema(
         gara_id=gara_id
     ):
         for scelta in await (
-            mersenne_backend.persistenza.revisione_jolly.jolly_effettivi_gara
+            mersenne_backend.persistenza.revisione_jolly.proietta_jolly_effettivi_gara
         )(gara_id):
             if scelta.problema_id != problema_id:
                 continue
@@ -132,7 +132,7 @@ async def classifica_squadre_gara(
         for problema in problemi
     ]
     consegne = await (
-        mersenne_backend.persistenza.revisione_consegna.consegne_con_esiti_effettivi_gara
+        mersenne_backend.persistenza.revisione_consegna.proietta_consegne_con_esiti_effettivi_gara
     )(gara_id)
     numeri = {}
     ospiti = {}
@@ -209,7 +209,7 @@ async def classifica_squadre_gara(
         gara_id=gara_id
     ):
         for scelta in await (
-            mersenne_backend.persistenza.revisione_jolly.jolly_effettivi_gara
+            mersenne_backend.persistenza.revisione_jolly.proietta_jolly_effettivi_gara
         )(gara_id):
             problema_jolly_per_squadra[scelta.squadra_id] = scelta.problema_id
             evento_jolly_per_squadra[scelta.squadra_id] = (

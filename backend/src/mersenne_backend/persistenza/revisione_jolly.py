@@ -57,7 +57,7 @@ class RevisioneJolly(tortoise.models.Model):
         unique_together = (("gara", "sequenza"),)
 
 
-async def jolly_effettivi_gara(
+async def proietta_jolly_effettivi_gara(
     gara_id: int,
     sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.jolly.JollyEffettivo]:

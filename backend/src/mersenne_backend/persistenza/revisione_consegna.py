@@ -61,7 +61,7 @@ class RevisioneConsegna(tortoise.models.Model):
         unique_together = (("gara", "sequenza"),)
 
 
-async def consegne_effettive_gara(
+async def proietta_consegne_effettive_gara(
     gara_id: int,
     sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
@@ -120,12 +120,12 @@ async def consegne_effettive_gara(
     )
 
 
-async def consegne_con_esiti_effettivi_gara(
+async def proietta_consegne_con_esiti_effettivi_gara(
     gara_id: int,
     sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
     """Ricalcola gli esiti dopo le revisioni dei problemi."""
-    consegne = await consegne_effettive_gara(gara_id, sequenza_massima)
+    consegne = await proietta_consegne_effettive_gara(gara_id, sequenza_massima)
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     ).order_by("num")

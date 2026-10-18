@@ -214,11 +214,13 @@ recente, esclude le eliminazioni e può limitare la proiezione a una sequenza
 storica. Il calcolo dei punteggi non deve ricostruire autonomamente questa
 logica in più punti.
 Le funzioni persistenti che ricostruiscono lo stato effettivo devono stare nel
-modulo `persistenza.revisione_<tipo>`, insieme al modello delle revisioni. I
-moduli `persistenza.<tipo>` contengono invece il modello originario. La
-trasformazione senza accesso al database resta nel corrispondente modulo
-`dominio.<tipo>`; questa distinzione evita di duplicare la proiezione o di
-confondere il caricamento persistente con il calcolo puro.
+modulo persistente del tipo di evento, insieme al modello originario e al
+modello della revisione. Le funzioni pure del dominio devono stare nello
+stesso modo nel modulo del tipo, accanto ai dati originari e revisionati. I
+nomi delle funzioni di proiezione devono usare il prefisso `proietta_` in
+entrambi i livelli; per esempio `proietta_consegne_effettive_gara` e
+`proietta_consegne_con_esiti_effettivi_gara`. Nessuna proiezione di consegne
+deve essere collocata nel modulo dei problemi.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
 
