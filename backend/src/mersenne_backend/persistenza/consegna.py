@@ -11,6 +11,8 @@ import enum
 import tortoise.fields
 import tortoise.models
 
+import mersenne_backend.dominio.consegna
+
 
 class Consegna(tortoise.models.Model):
     """Risposta registrata per una squadra e un problema."""
@@ -90,3 +92,27 @@ class RevisioneConsegna(tortoise.models.Model):
         """Vincoli della cronologia persistita."""
 
         unique_together = (("gara", "sequenza"),)
+
+
+async def proietta_consegne_effettive_gara(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
+    """Restituisce le consegne effettive dopo le revisioni."""
+    import mersenne_backend.persistenza.revisione_consegna
+
+    return await mersenne_backend.persistenza.revisione_consegna.proietta_consegne_effettive_gara(  # noqa: E501
+        gara_id, sequenza_massima
+    )
+
+
+async def proietta_consegne_con_esiti_effettivi_gara(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> list[mersenne_backend.dominio.consegna.ConsegnaEvento]:
+    """Restituisce le consegne con gli esiti dei problemi effettivi."""
+    import mersenne_backend.persistenza.revisione_consegna
+
+    return await mersenne_backend.persistenza.revisione_consegna.proietta_consegne_con_esiti_effettivi_gara(  # noqa: E501
+        gara_id, sequenza_massima
+    )
