@@ -1584,6 +1584,34 @@ async def test_amministratore_legge_la_cronologia_dei_parametri_della_squadra(
 
 
 @pytest.mark.anyio
+async def test_inseritore_non_legge_la_cronologia_dei_parametri_della_squadra(
+    client: httpx.AsyncClient,
+) -> None:
+    """La cronologia dei parametri è riservata all'amministratore."""
+    gara = await client.post("/api/gare", json={"nome": "Gara riservata"})
+    squadra = await client.post(
+        f"/api/gare/{gara.json()['id']}/squadre",
+        json={"num": 1, "nome": "Squadra 1"},
+    )
+    utente = await client.post(
+        "/api/utenti",
+        json={"nome_utente": "lettore-inseritore", "password": "segreta"},
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "lettore-inseritore", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+
+    cronologia = await client.get(
+        f"/api/gare/{gara.json()['id']}/squadre/{squadra.json()['id']}"
+        "/revisioni-parametri",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert utente.status_code == 201
+    assert cronologia.status_code == 403
+
+
+@pytest.mark.anyio
 async def test_classifica_applica_la_crescita_temporale_del_problema(
     client: httpx.AsyncClient,
 ) -> None:
