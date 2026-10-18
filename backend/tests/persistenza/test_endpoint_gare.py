@@ -560,7 +560,9 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         },
     )
     gara_id = creazione.json()["id"]
-    prima_dell_avvio = await client.get(f"/api/gare/{gara_id}/classifica")
+    prima_dell_avvio = await client.get(
+        f"/api/gare/{gara_id}/classifica-squadre"
+    )
     assert prima_dell_avvio.status_code == 200
     assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
 
@@ -569,7 +571,9 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         transport=trasporto,
         base_url="http://test",
     ) as client_pubblico:
-        oscurata = await client_pubblico.get(f"/api/gare/{gara_id}/classifica")
+        oscurata = await client_pubblico.get(
+            f"/api/gare/{gara_id}/classifica-squadre"
+        )
     assert oscurata.status_code == 409
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
@@ -591,7 +595,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         headers={"Authorization": f"Bearer {token_inseritore}"},
     ) as client_inseritore:
         risposta_inseritore = await client_inseritore.get(
-            f"/api/gare/{gara_id}/classifica"
+            f"/api/gare/{gara_id}/classifica-squadre"
         )
     assert risposta_inseritore.status_code == 200
 
@@ -603,7 +607,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         base_url="http://test",
     ) as client_pubblico:
         durante_sospensione = await client_pubblico.get(
-            f"/api/gare/{gara_id}/classifica"
+            f"/api/gare/{gara_id}/classifica-squadre"
         )
     assert durante_sospensione.status_code == 409
 
@@ -615,7 +619,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         base_url="http://test",
     ) as client_pubblico:
         pubblicata = await client_pubblico.get(
-            f"/api/gare/{gara_id}/classifica"
+            f"/api/gare/{gara_id}/classifica-squadre"
         )
     assert pubblicata.status_code == 200
 
@@ -1455,7 +1459,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
         "modifica",
         "eliminazione",
     ]
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.json()[0]["bonus_manuali"] == 0
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
@@ -1585,7 +1589,7 @@ async def test_classifica_gara_leggibile_dall_api(
     )
     assert bonus.status_code == 201
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
     assert classifica.json() == [
@@ -1729,7 +1733,7 @@ async def test_classifica_assegna_il_premio_esclusa_la_prima(
     )
     assert consegna.status_code == 201
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
 
     assert righe[squadre[0]]["premio_assegnato"] is False
@@ -1785,7 +1789,7 @@ async def test_premio_a_parita_va_alla_risposta_consegnata_prima(
     )
     assert bonus.status_code == 201
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
 
     assert righe[squadre[0]]["premio_assegnato"] is False
@@ -1841,7 +1845,7 @@ async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
         await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
     ).status_code == 204
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
     assert classifica.json()[0]["punti_problemi"] == 40
@@ -1913,7 +1917,7 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
         )
         assert consegna.status_code == 201
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.status_code == 200
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
     assert set(righe) == {squadra.json()["id"], ospite.json()["id"]}
@@ -1950,7 +1954,9 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
         json={"ospite": False},
     )
     assert revisione.status_code == 201
-    classifica_revisionata = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica_revisionata = await client.get(
+        f"/api/gare/{gara_id}/classifica-squadre"
+    )
     righe_revisionate = {
         riga["squadra_id"]: riga for riga in classifica_revisionata.json()
     }
@@ -2061,7 +2067,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     )
     assert revisione.status_code == 201
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
     assert classifica.json()[0]["punti_problemi"] == 22
@@ -2123,7 +2129,7 @@ async def test_classifica_rifiuta_gara_inesistente(
     client: httpx.AsyncClient,
 ) -> None:
     """La classifica segnala una gara inesistente."""
-    risposta = await client.get("/api/gare/999999/classifica")
+    risposta = await client.get("/api/gare/999999/classifica-squadre")
 
     assert risposta.status_code == 404
 
@@ -2140,7 +2146,7 @@ async def test_classifica_leggibile_senza_autenticazione(
         base_url="http://test",
     )
     try:
-        risposta = await lettore.get(f"/api/gare/{gara_id}/classifica")
+        risposta = await lettore.get(f"/api/gare/{gara_id}/classifica-squadre")
     finally:
         await lettore.aclose()
 
@@ -3003,7 +3009,7 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
     )
     assert revisione_consegna.status_code == 201
     assert revisione_consegna.json()["corretta"] is True
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
 
 
@@ -3032,7 +3038,9 @@ async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
     )
     assert consegna.status_code == 201
 
-    classifica_iniziale = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica_iniziale = await client.get(
+        f"/api/gare/{gara_id}/classifica-squadre"
+    )
     assert (
         classifica_iniziale.json()[0]["penalita_punti_per_risposte_errate"]
         == -10
@@ -3044,7 +3052,9 @@ async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
     )
     assert revisione.status_code == 201
 
-    classifica_revisionata = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica_revisionata = await client.get(
+        f"/api/gare/{gara_id}/classifica-squadre"
+    )
     assert (
         classifica_revisionata.json()[0]["penalita_punti_per_risposte_errate"]
         == -25
@@ -3071,7 +3081,7 @@ async def test_eliminazione_consegna_rimuove_superbonus(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
         json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
 
     eliminazione = await client.post(
@@ -3079,7 +3089,7 @@ async def test_eliminazione_consegna_rimuove_superbonus(
         json={"tipo": "eliminazione"},
     )
     assert eliminazione.status_code == 201
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 0
 
 
@@ -3598,7 +3608,9 @@ async def test_revisione_consegna_ricalcola_bonus_ordinato(
         json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
-    prima_classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    prima_classifica = await client.get(
+        f"/api/gare/{gara_id}/classifica-squadre"
+    )
     prima_righe = {riga["squadra_id"]: riga for riga in prima_classifica.json()}
     assert (
         prima_righe[squadra_uno.json()["id"]][
@@ -3619,7 +3631,9 @@ async def test_revisione_consegna_ricalcola_bonus_ordinato(
     )
     assert revisione.status_code == 201
 
-    seconda_classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    seconda_classifica = await client.get(
+        f"/api/gare/{gara_id}/classifica-squadre"
+    )
     seconda_righe = {
         riga["squadra_id"]: riga for riga in seconda_classifica.json()
     }
@@ -3676,7 +3690,7 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
     )
     assert revisione.status_code == 201
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
     assert (
         righe[squadra_uno.json()["id"]][
@@ -3745,7 +3759,7 @@ async def test_revisione_tempo_ricalcola_superbonus(
     )
     assert revisione.status_code == 201
 
-    classifica = await client.get(f"/api/gare/{gara_id}/classifica")
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
     assert (
         righe[squadra_uno.json()["id"]]["bonus_punti_per_soluzione_completa"]

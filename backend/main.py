@@ -2879,10 +2879,10 @@ async def elenca_stato_problemi(
 
 
 @app.get(
-    "/api/gare/{gara_id}/classifica",
+    "/api/gare/{gara_id}/classifica-squadre",
     response_model=list[ClassificaSquadraRisposta],
 )
-async def elenca_classifica_gara(
+async def elenca_classifica_squadre_gara(
     gara_id: int,
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente | None,
