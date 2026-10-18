@@ -22,8 +22,8 @@ import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
-import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.stato_gara
@@ -2342,15 +2342,13 @@ async def test_revisioni_parametri_problema_non_condividono_la_sequenza(
         json={"risposta_corretta": 42},
     )
     modello = await (
-        mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema
+        mersenne_backend.persistenza.problema.RevisioneProblema
     ).get(id=revisione.json()["id"])
     problema_modello = await modello.problema
     inseritore = await modello.inseritore
 
     with pytest.raises(tortoise.exceptions.IntegrityError):
-        await (
-            mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema
-        ).create(
+        await (mersenne_backend.persistenza.problema.RevisioneProblema).create(
             gara_id=gara_id,
             problema_id=problema_modello.id,
             inseritore_id=inseritore.id,

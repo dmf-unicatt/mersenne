@@ -276,6 +276,16 @@ esterne non necessarie.
   può essere retroattiva senza introdurre una sequenza di efficacia separata.
 - La proiezione dei parametri storici deve essere una funzione pura di dominio,
   cumulativa e ordinata per sequenza, separata dall'accesso al database.
+- Per ogni tipo di dato revisionabile, il modulo di dominio e quello di
+  persistenza devono mantenere una struttura quanto più simmetrica possibile:
+  modello originario, revisione e proiezione devono stare nello stesso file
+  del rispettivo livello. Le classi di revisione dei due livelli restano
+  distinte e la persistenza deve convertirle esplicitamente nel tipo di
+  dominio.
+- Il ricalcolo degli esiti appartiene al modulo delle consegne: riceve
+  consegne già proiettate e parametri già proiettati. Non deve proiettare
+  internamente i parametri del problema; l'orchestrazione deve chiamare
+  separatamente le proiezioni e poi il ricalcolo.
 - L'esito delle consegne in lettura deve essere ricalcolato usando la
   proiezione attiva dei parametri; una revisione dei parametri può quindi
   modificare retroattivamente l'interpretazione degli eventi precedenti.

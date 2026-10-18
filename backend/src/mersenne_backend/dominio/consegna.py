@@ -14,6 +14,8 @@ import typing
 if typing.TYPE_CHECKING:
     import datetime as dt
 
+    import mersenne_backend.dominio.problema
+
 
 @dataclasses.dataclass(frozen=True)
 class Consegna:
@@ -81,3 +83,24 @@ def proietta_consegne(
         risultato,
         key=lambda consegna: (consegna.tempo_gara, consegna.sequenza),
     )
+
+
+def ricalcola_esiti(
+    consegne: typing.Iterable[Consegna],
+    problemi_per_consegna: typing.Mapping[
+        int, mersenne_backend.dominio.problema.Problema
+    ],
+) -> list[Consegna]:
+    """Ricalcola gli esiti usando i parametri già proiettati."""
+    risultato: list[Consegna] = []
+    for consegna in sorted(consegne, key=lambda evento: evento.sequenza):
+        problema = problemi_per_consegna[consegna.id]
+        risultato.append(
+            dataclasses.replace(
+                consegna,
+                corretta=(
+                    consegna.risposta_consegnata == problema.risposta_corretta
+                ),
+            )
+        )
+    return risultato

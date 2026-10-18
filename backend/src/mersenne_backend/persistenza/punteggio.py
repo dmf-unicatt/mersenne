@@ -16,7 +16,6 @@ import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_gara
-import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.squadra
 
@@ -36,10 +35,10 @@ async def contributi_squadre_problema(
         id=problema_id,
         gara_id=gara_id,
     )
-    parametri = await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
-        problema
+    problema_proiettato = (
+        await mersenne_backend.persistenza.problema.proietta_problema(problema)
     )
-    consegne = await mersenne_backend.persistenza.problema.ricalcola_esiti(
+    consegne = await mersenne_backend.persistenza.consegna.ricalcola_esiti(
         gara_id
     )
     squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
@@ -89,7 +88,7 @@ async def contributi_squadre_problema(
     return mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
         configurazione,
         eventi,
-        parametri.valore_iniziale,
+        problema_proiettato.valore_iniziale,
         eventi_jolly,
     )
 
@@ -109,7 +108,7 @@ async def classifica_squadre_gara(
     )
     numeri_problemi = {
         problema.id: (
-            await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
+            await mersenne_backend.persistenza.problema.proietta_problema(
                 problema
             )
         ).num
@@ -129,7 +128,7 @@ async def classifica_squadre_gara(
         await contributi_squadre_problema(gara_id, problema.id)
         for problema in problemi
     ]
-    consegne = await (mersenne_backend.persistenza.problema.ricalcola_esiti)(
+    consegne = await (mersenne_backend.persistenza.consegna.ricalcola_esiti)(
         gara_id
     )
     numeri = {}
@@ -219,12 +218,12 @@ async def classifica_squadre_gara(
             )
     valori_iniziali_problemi: dict[int, int] = {}
     for problema in problemi:
-        parametri = await (
-            mersenne_backend.persistenza.revisione_problema.parametri_effettivi(
-                problema
-            )
+        problema_proiettato = await (
+            mersenne_backend.persistenza.problema.proietta_problema(problema)
         )
-        valori_iniziali_problemi[problema.id] = parametri.valore_iniziale
+        valori_iniziali_problemi[problema.id] = (
+            problema_proiettato.valore_iniziale
+        )
     punteggi_risposte_corrette: dict[int, list[int]] = {
         squadra.id: [] for squadra in squadre
     }

@@ -15,15 +15,15 @@ import mersenne_backend.dominio.punteggio
 
 def test_revisioni_parametri_parziali_sono_cumulative() -> None:
     """Le revisioni parziali si applicano senza perdere gli altri campi."""
-    risultato = mersenne_backend.dominio.problema.proietta_parametri(
-        mersenne_backend.dominio.problema.ParametriProblema(
+    risultato = mersenne_backend.dominio.problema.proietta_problema(
+        mersenne_backend.dominio.problema.Problema(
             nome="Problema",
             risposta_corretta=41,
             valore_iniziale=20,
             num=1,
         ),
         [
-            mersenne_backend.dominio.problema.RevisioneParametri(
+            mersenne_backend.dominio.problema.RevisioneProblema(
                 id=1,
                 num=None,
                 nome=None,
@@ -32,7 +32,7 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
                 sequenza=2,
                 sostituisce_id=None,
             ),
-            mersenne_backend.dominio.problema.RevisioneParametri(
+            mersenne_backend.dominio.problema.RevisioneProblema(
                 id=2,
                 num=None,
                 nome="Nuovo problema",
@@ -44,7 +44,7 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
         ],
     )
 
-    assert risultato == mersenne_backend.dominio.problema.ParametriProblema(
+    assert risultato == mersenne_backend.dominio.problema.Problema(
         nome="Nuovo problema",
         risposta_corretta=42,
         valore_iniziale=25,
@@ -54,15 +54,15 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
 
 def test_proiezione_revisiona_numero_del_problema() -> None:
     """La proiezione applica anche il numero revisionato del problema."""
-    risultato = mersenne_backend.dominio.problema.proietta_parametri(
-        mersenne_backend.dominio.problema.ParametriProblema(
+    risultato = mersenne_backend.dominio.problema.proietta_problema(
+        mersenne_backend.dominio.problema.Problema(
             nome="Problema",
             risposta_corretta=41,
             valore_iniziale=20,
             num=1,
         ),
         [
-            mersenne_backend.dominio.problema.RevisioneParametri(
+            mersenne_backend.dominio.problema.RevisioneProblema(
                 id=1,
                 num=2,
                 nome=None,
@@ -97,28 +97,38 @@ def test_esito_usa_revisione_parametro_retroattiva() -> None:
             tempo_gara=dt.timedelta(minutes=3),
         ),
     ]
-    revisioni = {
-        1: [
-            mersenne_backend.dominio.problema.RevisioneParametri(
-                id=1,
-                num=None,
-                nome=None,
-                risposta_corretta=42,
-                valore_iniziale=None,
-                sequenza=2,
-                sostituisce_id=None,
-            )
-        ]
-    }
-
-    risultato = mersenne_backend.dominio.problema.ricalcola_esiti(
+    risultato = mersenne_backend.dominio.consegna.ricalcola_esiti(
         consegne,
         {
-            1: mersenne_backend.dominio.problema.ParametriProblema(
-                1, "P", 41, 20
-            )
+            1: mersenne_backend.dominio.problema.proietta_problema(
+                mersenne_backend.dominio.problema.Problema(1, "P", 41, 20),
+                [
+                    mersenne_backend.dominio.problema.RevisioneProblema(
+                        id=1,
+                        num=None,
+                        nome=None,
+                        risposta_corretta=42,
+                        valore_iniziale=None,
+                        sequenza=2,
+                        sostituisce_id=None,
+                    )
+                ],
+            ),
+            2: mersenne_backend.dominio.problema.proietta_problema(
+                mersenne_backend.dominio.problema.Problema(1, "P", 41, 20),
+                [
+                    mersenne_backend.dominio.problema.RevisioneProblema(
+                        id=1,
+                        num=None,
+                        nome=None,
+                        risposta_corretta=42,
+                        valore_iniziale=None,
+                        sequenza=2,
+                        sostituisce_id=None,
+                    )
+                ],
+            ),
         },
-        revisioni,
     )
 
     assert [consegna.corretta for consegna in risultato] == [True, True]
@@ -830,29 +840,31 @@ def test_contatori_usano_lesito_ricalcolato() -> None:
         )
     ]
     parametri = {
-        1: mersenne_backend.dominio.problema.ParametriProblema(
+        1: mersenne_backend.dominio.problema.Problema(
             nome="Problema",
             risposta_corretta=41,
             valore_iniziale=20,
             num=1,
         )
     }
-    revisioni = {
-        1: [
-            mersenne_backend.dominio.problema.RevisioneParametri(
-                id=1,
-                num=None,
-                nome=None,
-                risposta_corretta=42,
-                valore_iniziale=None,
-                sequenza=2,
-                sostituisce_id=None,
-            )
-        ]
-    }
-
-    consegne_ricalcolate = mersenne_backend.dominio.problema.ricalcola_esiti(
-        consegne, parametri, revisioni
+    consegne_ricalcolate = mersenne_backend.dominio.consegna.ricalcola_esiti(
+        consegne,
+        {
+            1: mersenne_backend.dominio.problema.proietta_problema(
+                parametri[1],
+                [
+                    mersenne_backend.dominio.problema.RevisioneProblema(
+                        id=1,
+                        num=None,
+                        nome=None,
+                        risposta_corretta=42,
+                        valore_iniziale=None,
+                        sequenza=2,
+                        sostituisce_id=None,
+                    )
+                ],
+            ),
+        },
     )
 
     assert mersenne_backend.dominio.punteggio.calcola_contatori_da_consegne(

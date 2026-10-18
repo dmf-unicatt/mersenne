@@ -13,6 +13,8 @@ import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.problema
+import mersenne_backend.persistenza.problema
 
 
 class Consegna(tortoise.models.Model):
@@ -149,4 +151,25 @@ async def proietta_consegne(
     ]
     return mersenne_backend.dominio.consegna.proietta_consegne(
         consegne_dominio, revisioni_dominio
+    )
+
+
+async def ricalcola_esiti(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> list[mersenne_backend.dominio.consegna.Consegna]:
+    """Proietta le consegne e ricalcola i loro esiti con i parametri attivi."""
+    consegne = await proietta_consegne(gara_id, sequenza_massima)
+    problemi_per_consegna = {}
+    for consegna in consegne:
+        problema = await mersenne_backend.persistenza.problema.Problema.get(
+            gara_id=gara_id, id=consegna.problema_id
+        )
+        problemi_per_consegna[
+            consegna.id
+        ] = await mersenne_backend.persistenza.problema.proietta_problema(
+            problema
+        )
+    return mersenne_backend.dominio.consegna.ricalcola_esiti(
+        consegne, problemi_per_consegna
     )

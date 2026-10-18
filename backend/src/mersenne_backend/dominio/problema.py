@@ -3,20 +3,17 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Proiezione pura dei parametri storici di un problema."""
+"""Modello di dominio e proiezione dei parametri di un problema."""
 
 from __future__ import annotations
 
 import dataclasses
 import typing
 
-if typing.TYPE_CHECKING:
-    import mersenne_backend.dominio.consegna
-
 
 @dataclasses.dataclass(frozen=True)
-class ParametriProblema:
-    """Parametri effettivi di un problema a un punto della cronologia."""
+class Problema:
+    """Parametri di un problema validi a un punto della cronologia."""
 
     num: int
     nome: str
@@ -25,8 +22,8 @@ class ParametriProblema:
 
 
 @dataclasses.dataclass(frozen=True)
-class RevisioneParametri:
-    """Modifica parziale e ordinata dei parametri."""
+class RevisioneProblema:
+    """Modifica parziale e ordinata dei parametri di un problema."""
 
     id: int
     num: int | None
@@ -37,13 +34,13 @@ class RevisioneParametri:
     sostituisce_id: int | None
 
 
-def proietta_parametri(
-    parametri: ParametriProblema,
-    revisioni: typing.Iterable[RevisioneParametri],
-) -> ParametriProblema:
-    """Applica le revisioni in ordine e restituisce i parametri effettivi."""
-    risultato = parametri
-    attive: dict[int, RevisioneParametri] = {}
+def proietta_problema(
+    problema: Problema,
+    revisioni: typing.Iterable[RevisioneProblema],
+) -> Problema:
+    """Applica le revisioni e restituisce i parametri effettivi."""
+    risultato = problema
+    attive: dict[int, RevisioneProblema] = {}
     for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
         if revisione.sostituisce_id is not None:
             precedente = attive.pop(revisione.sostituisce_id, None)
@@ -89,28 +86,5 @@ def proietta_parametri(
                 if revisione.valore_iniziale is None
                 else revisione.valore_iniziale
             ),
-        )
-    return risultato
-
-
-def ricalcola_esiti(
-    consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
-    parametri_iniziali: dict[int, ParametriProblema],
-    revisioni: typing.Mapping[int, typing.Iterable[RevisioneParametri]],
-) -> list[mersenne_backend.dominio.consegna.Consegna]:
-    """Ricalcola gli esiti usando i parametri validi a ogni sequenza."""
-    risultato: list[mersenne_backend.dominio.consegna.Consegna] = []
-    for consegna in sorted(consegne, key=lambda evento: evento.sequenza):
-        parametri = proietta_parametri(
-            parametri_iniziali[consegna.problema_id],
-            revisioni.get(consegna.problema_id, ()),
-        )
-        risultato.append(
-            dataclasses.replace(
-                consegna,
-                corretta=(
-                    consegna.risposta_consegnata == parametri.risposta_corretta
-                ),
-            )
         )
     return risultato

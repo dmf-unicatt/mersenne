@@ -48,7 +48,7 @@ MODULI_MODELLI = {
 
 REVISIONI_MODELLI = {
     "Gara": "RevisioneParametriGara",
-    "Problema": "RevisioneParametriProblema",
+    "Problema": "RevisioneProblema",
     "Squadra": "RevisioneParametriSquadra",
     "Consegna": "RevisioneConsegna",
     "Jolly": "RevisioneJolly",
@@ -57,11 +57,17 @@ REVISIONI_MODELLI = {
 
 FILE_REVISIONI = {
     "Gara": "revisione_gara.py",
-    "Problema": "revisione_problema.py",
+    "Problema": "problema.py",
     "Squadra": "revisione_squadra.py",
-    "Consegna": "revisione_consegna.py",
+    "Consegna": "consegna.py",
     "Jolly": "jolly.py",
     "BonusManuale": "revisione_bonus_manuale.py",
+}
+
+FUNZIONI_PROIEZIONE_PARAMETRI = {
+    "Gara": "parametri_effettivi",
+    "Problema": "proietta_problema",
+    "Squadra": "parametri_effettivi",
 }
 
 RELAZIONI = {
@@ -237,7 +243,9 @@ class ControlloAccessi(ast.NodeVisitor):
             ):
                 file_proiezione = self.percorso.name == FILE_REVISIONI[modello]
                 accesso_consentito = (
-                    file_proiezione and "parametri_effettivi" in self.funzioni
+                    file_proiezione
+                    and FUNZIONI_PROIEZIONE_PARAMETRI[modello]
+                    in self.funzioni
                 ) or modello in self.proiezioni[-1]
                 accesso_consentito = accesso_consentito or (
                     nodo.value.id in self.creati

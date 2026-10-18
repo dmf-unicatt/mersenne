@@ -19,7 +19,6 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_bonus_manuale
-import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.stato_gara
@@ -134,7 +133,7 @@ async def test_eventi_effettivi_applicano_una_revisione(
         sequenza=2,
         tempo_gara_millisecondi=2_000,
     )
-    await mersenne_backend.persistenza.revisione_problema.RevisioneParametriProblema.create(  # noqa: E501
+    await mersenne_backend.persistenza.problema.RevisioneProblema.create(
         gara=gara,
         problema=problema,
         inseritore=utente,
@@ -152,13 +151,13 @@ async def test_eventi_effettivi_applicano_una_revisione(
     assert consegne[0].tempo_gara == dt.timedelta(milliseconds=2_000)
 
     consegne_ricalcolate = (
-        await mersenne_backend.persistenza.problema.ricalcola_esiti(gara.id)
+        await mersenne_backend.persistenza.consegna.ricalcola_esiti(gara.id)
     )
 
     assert consegne_ricalcolate[0].corretta
 
     consegne_storiche = await (
-        mersenne_backend.persistenza.problema.ricalcola_esiti
+        mersenne_backend.persistenza.consegna.ricalcola_esiti
     )(gara.id, sequenza_massima=1)
     assert consegne_storiche[0].risposta_consegnata == 10
     assert not consegne_storiche[0].corretta
