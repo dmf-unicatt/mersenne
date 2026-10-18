@@ -561,6 +561,17 @@ class StatoProblemaSquadraRisposta(pydantic.BaseModel):
     ha_jolly: bool
 
 
+class PunteggioProblemaRisposta(pydantic.BaseModel):
+    """Punteggio aggregato corrente di un problema."""
+
+    problema_id: int
+    num: int
+    nome: str
+    valore_problema: int
+    bonus_punti_per_ordine_risposte_corrette: int
+    bloccato: bool
+
+
 class ClassificaSquadraRisposta(pydantic.BaseModel):
     """Voce pubblica della classifica di una gara."""
 
@@ -2900,11 +2911,11 @@ async def elenca_stato_problemi(
 
 @app.get(
     "/api/gare/{gara_id}/punteggi-problemi",
-    response_model=list[ContatoriProblemaRisposta],
+    response_model=list[PunteggioProblemaRisposta],
 )
 async def elenca_punteggi_problemi(
     gara_id: int,
-) -> list[ContatoriProblemaRisposta]:
+) -> list[PunteggioProblemaRisposta]:
     """Restituisce i punteggi aggregati di tutti i problemi della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
@@ -2912,10 +2923,55 @@ async def elenca_punteggi_problemi(
     problemi = await mersenne_backend.persistenza.problema.Problema.filter(
         gara_id=gara_id
     ).order_by("num")
-    return [
-        await elenca_contatori_problema(gara_id, problema.id)
-        for problema in problemi
-    ]
+    configurazione = (
+        await mersenne_backend.persistenza.revisione_gara.parametri_effettivi(
+            gara
+        )
+    )
+    risultato: list[PunteggioProblemaRisposta] = []
+    for problema in problemi:
+        contatori = await elenca_contatori_problema(gara_id, problema.id)
+        parametri = await mersenne_backend.persistenza.revisione_problema.parametri_effettivi(  # noqa: E501
+            problema
+        )
+        valore_problema = (
+            contatori.valore_iniziale
+            + contatori.incremento_punti_per_risposte_errate
+            + contatori.crescita_punti_per_tempo
+        )
+        bonus = (
+            configurazione.bonus_punti_per_ordine_risposte_corrette[
+                contatori.risposte_corrette - 1
+            ]
+            if 0
+            < contatori.risposte_corrette
+            <= len(configurazione.bonus_punti_per_ordine_risposte_corrette)
+            else 0
+        )
+        crescita_massima = (
+            (
+                configurazione.durata_secondi
+                - configurazione.durata_crescita_secondi
+            )
+            // 60
+            * configurazione.incremento_punti_problema_per_minuto
+        )
+        risultato.append(
+            PunteggioProblemaRisposta(
+                problema_id=problema.id,
+                num=parametri.num,
+                nome=parametri.nome,
+                valore_problema=valore_problema,
+                bonus_punti_per_ordine_risposte_corrette=bonus,
+                bloccato=(
+                    contatori.risposte_corrette >= configurazione.deriva
+                    if configurazione.deriva is not None
+                    else False
+                )
+                or contatori.crescita_punti_per_tempo >= crescita_massima,
+            )
+        )
+    return risultato
 
 
 @app.get(

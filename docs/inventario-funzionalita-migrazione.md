@@ -79,7 +79,7 @@ La nomenclatura backend di mersenne distingue quindi:
 | Concetto | Endpoint mersenne | Stato |
 |---|---|---|
 | Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` | Presente |
-| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi`, che riusa i contatori aggregati per problema | Presente |
+| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi`, con numero, nome, valore corrente, bonus corrente e stato di blocco | Presente |
 | Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` | Presente |
 | Contatori dettagliati di un problema | `GET /api/gare/{id}/problemi/{problema_id}/contatori` | Presente |
 | Vista unificata e vista a scorrimento | Da progettare come modalità di presentazione | Non migrate |

@@ -671,8 +671,14 @@ async def test_punteggi_problemi_restituisce_i_contatori_aggregati(
 
     assert risposta.status_code == 200
     assert risposta.json()[0]["problema_id"] == problema["id"]
-    assert risposta.json()[0]["risposte_corrette"] == 0
-    assert risposta.json()[0]["risposte_errate"] == 0
+    assert risposta.json()[0] == {
+        "problema_id": problema["id"],
+        "num": 1,
+        "nome": "Problema",
+        "valore_problema": 20,
+        "bonus_punti_per_ordine_risposte_corrette": 0,
+        "bloccato": False,
+    }
 
 
 @pytest.mark.anyio

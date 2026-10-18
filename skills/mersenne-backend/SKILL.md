@@ -120,6 +120,9 @@ esterne non necessarie.
   `GET /api/gare/{id}/problemi/{problema_id}/contatori`, mentre i punteggi
   aggregati di tutti i problemi usano
   `GET /api/gare/{id}/punteggi-problemi`.
+  Questo endpoint deve restituire per ogni problema numero, nome, valore
+  corrente, bonus corrente e stato di blocco, senza sostituire i contatori
+  dettagliati del singolo problema.
 - Nella migrazione storica, `classifica/<id>/problemi` di `turing-dmf`
   corrisponde ai punteggi aggregati dei problemi: il template mostra una riga
   per problema con valore base e bonus, senza distinguere le squadre.
