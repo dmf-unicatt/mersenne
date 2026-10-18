@@ -948,6 +948,47 @@ async def test_stato_problemi_include_le_squadre_ospiti(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_esclude_la_consegna_eliminata(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'eliminazione di una consegna aggiorna lo stato del problema."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Eliminazione stato"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert await client.post(f"/api/gare/{gara['id']}/inizia")
+    consegna = await client.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+    assert consegna.status_code == 201
+    assert (await client.get(f"/api/gare/{gara['id']}/stato-problemi")).json()[
+        0
+    ]["risolto"] is True
+
+    revisione = await client.post(
+        f"/api/gare/{gara['id']}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "eliminazione"},
+    )
+    assert revisione.status_code == 201
+
+    stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+    assert stato.json()[0]["risolto"] is False
+    assert stato.json()[0]["risposte_errate"] == 0
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:
