@@ -146,6 +146,10 @@ esterne non necessarie.
 - Non usare `e_` nei nomi delle funzioni come abbreviazione di "è"; usare
   invece un nome esplicito, per esempio `attualmente_` quando si descrive lo
   stato corrente.
+- Nei riferimenti storici, il numero di protocollo delle consegne indica il
+  numero di sequenza dell'evento, non l'identificativo tecnico del record. In
+  mersenne usare quindi `sequenza` per il protocollo storico e `id` solo per
+  l'identificativo persistente.
 - L'eliminazione di un jolly deve essere logica: `DELETE
   /api/gare/{id}/jolly/{jolly_id}` crea una revisione di tipo eliminazione,
   accessibile solo all'amministratore. La lettura e il punteggio devono
