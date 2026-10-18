@@ -989,6 +989,48 @@ async def test_stato_problemi_esclude_la_consegna_eliminata(
 
 
 @pytest.mark.anyio
+async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il jolly moltiplica i punti soltanto dopo la chiusura prevista."""
+    gara = (await client.post("/api/gare", json={"nome": "Jolly stato"})).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert await client.post(f"/api/gare/{gara['id']}/inizia")
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/jolly",
+            json={"problema_id": problema["id"]},
+        )
+    ).status_code == 201
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 42},
+        )
+    ).status_code == 201
+
+    prima_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+    punti_prima_chiusura = prima_chiusura.json()[0]["punti_problema"]
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/fine-inserimenti-jolly")
+    ).status_code == 204
+
+    dopo_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+    assert dopo_chiusura.json()[0]["punti_problema"] == punti_prima_chiusura * 2
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_squadre_con_numero_univoco(
     client: httpx.AsyncClient,
 ) -> None:

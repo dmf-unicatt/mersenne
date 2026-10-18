@@ -2847,6 +2847,10 @@ async def elenca_stato_problemi(
     risultato: list[StatoProblemaSquadraRisposta] = []
     for problema in problemi:
         contatori = await elenca_contatori_problema(gara_id, problema.id)
+        contributi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problema(  # noqa: E501
+            gara_id,
+            problema.id,
+        )
         for squadra in squadre:
             contatore = contatori.per_squadra.get(
                 squadra.id,
@@ -2859,13 +2863,16 @@ async def elenca_stato_problemi(
                     bonus_punti_per_ordine_risposte_corrette=0,
                 ),
             )
+            contributo = contributi.get(squadra.id)
             risultato.append(
                 StatoProblemaSquadraRisposta(
                     problema_id=problema.id,
                     squadra_id=squadra.id,
                     risolto=contatore.risposte_corrette > 0,
                     risposte_errate=contatore.risposte_errate,
-                    punti_problema=contatore.punti_problema,
+                    punti_problema=(
+                        0 if contributo is None else contributo.punti_problema
+                    ),
                 )
             )
     return risultato
