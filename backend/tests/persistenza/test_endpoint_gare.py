@@ -733,6 +733,18 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     assert stato_revisionato.json()[0]["risolto"] is False
     assert stato_revisionato.json()[0]["risposte_errate"] == 2
 
+    revisione_inversa = await client.post(
+        f"/api/gare/{gara['id']}/consegne/{consegne[0]['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 1234},
+    )
+    assert revisione_inversa.status_code == 201
+
+    stato_ripristinato = await client.get(
+        f"/api/gare/{gara['id']}/stato-problemi"
+    )
+    assert stato_ripristinato.json()[0]["risolto"] is True
+    assert stato_ripristinato.json()[0]["risposte_errate"] == 1
+
 
 @pytest.mark.anyio
 async def test_stato_problemi_ordina_problemi_e_squadre(
