@@ -263,8 +263,13 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     assert revisione.json()["jolly_id"] == jolly.json()["id"]
     elenco_revisionato = await client.get(f"/api/gare/{gara_id}/jolly")
     assert elenco_revisionato.status_code == 200
-    assert elenco_revisionato.json()[0]["problema_id"] == secondo_problema["id"]
-    assert elenco_revisionato.json()[0]["tempo_gara"] == "PT1.234S"
+    jolly_revisionato = next(
+        evento
+        for evento in elenco_revisionato.json()
+        if evento["id"] == jolly.json()["id"]
+    )
+    assert jolly_revisionato["problema_id"] == secondo_problema["id"]
+    assert jolly_revisionato["tempo_gara"] == "PT1.234S"
     cronologia = await client.get(
         f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni"
     )

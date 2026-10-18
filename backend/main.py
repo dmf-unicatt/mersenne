@@ -2269,45 +2269,27 @@ async def elenca_jolly(
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
         gara_id=gara_id
-    ).order_by("sequenza")
+    )
+    jolly_per_id = {evento.id: evento for evento in jolly}
+    jolly_effettivi = await mersenne_backend.persistenza.jolly.proietta_jolly(
+        gara_id
+    )
     mostra_dati_riservati = utente is not None
     risultato = []
-    for evento in jolly:
-        revisione = (
-            await (
-                mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-                    jolly_id=evento.id
-                )
-            )
-            .order_by("-sequenza")
-            .first()
-        )
-        if revisione is not None and revisione.tipo == (
-            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
-        ):
-            continue
+    for jolly_effettivo in jolly_effettivi:
+        evento = jolly_per_id[jolly_effettivo.id]
         risultato.append(
             JollyRisposta(
                 id=evento.id,
                 gara_id=gara_id,
                 squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
-                problema_id=(
-                    evento.problema_id
-                    if revisione is None
-                    else revisione.problema_id
-                ),
+                problema_id=jolly_effettivo.problema_id,
                 inseritore_id=(
                     typing.cast("int", evento.__dict__["inseritore_id"])
                     if mostra_dati_riservati
                     else None
                 ),
-                tempo_gara=dt.timedelta(
-                    milliseconds=(
-                        evento.tempo_gara_millisecondi
-                        if revisione is None
-                        else revisione.tempo_gara_millisecondi
-                    )
-                ),
+                tempo_gara=jolly_effettivo.tempo_gara,
                 sequenza=evento.sequenza,
                 creato_il=evento.creato_il,
             )
@@ -2822,31 +2804,13 @@ async def elenca_contatori_problema(
             gara_id, problema_id
         )
     )
-    jolly_per_squadra: set[int] = set()
-    jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
-        gara_id=gara_id
-    )
-    for evento_jolly in jolly:
-        revisione_jolly = await (
-            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-                jolly_id=evento_jolly.id
-            )
-            .order_by("-sequenza")
-            .first()
+    jolly_per_squadra = {
+        scelta.squadra_id
+        for scelta in await mersenne_backend.persistenza.jolly.proietta_jolly(
+            gara_id
         )
-        if revisione_jolly is not None and revisione_jolly.tipo == (
-            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
-        ):
-            continue
-        problema_effettivo = (
-            evento_jolly.problema_id
-            if revisione_jolly is None
-            else revisione_jolly.problema_id
-        )
-        if problema_effettivo == problema_id:
-            jolly_per_squadra.add(
-                typing.cast("int", evento_jolly.__dict__["squadra_id"])
-            )
+        if scelta.problema_id == problema_id
+    }
     return ContatoriProblemaRisposta(
         problema_id=problema_id,
         valore_iniziale=contributi.valore_iniziale,

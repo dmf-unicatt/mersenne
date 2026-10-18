@@ -227,6 +227,9 @@ deve essere collocata nel modulo dei problemi.
 Le classi di revisione del dominio e della persistenza restano distinte anche
 quando hanno gli stessi campi o valori: la persistenza converte esplicitamente
 i propri modelli negli oggetti di dominio.
+Le proiezioni delle consegne, dei jolly e dei bonus manuali usano la stessa
+chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
+determina l'ordine e la sequenza globale risolve soltanto le parità.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
 

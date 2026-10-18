@@ -353,6 +353,10 @@ esterne non necessarie.
   convertire i record e le revisioni, mentre `proietta_bonus_manuali` nel
   dominio deve applicare modifiche ed eliminazioni senza duplicare questa
   logica negli endpoint o nel calcolo del punteggio.
+- Le proiezioni degli eventi ordinabili durante la gara devono restituire gli
+  eventi con la stessa chiave autorevole `(tempo_gara, sequenza)`. La sequenza
+  da sola serve soltanto a risolvere le parità del tempo e non deve sostituire
+  l'ordine temporale effettivo.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
 - `deriva_errate` considera soltanto le risposte errate precedenti alla prima
