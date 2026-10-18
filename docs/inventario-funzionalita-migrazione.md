@@ -145,7 +145,7 @@ di calcolo e non viene usata da un endpoint.
 | Nome del problema | `Soluzione.nome` | Migrata: il nome è persistito e può essere modificato tramite una revisione dei parametri | `POST /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
 | Risposta intera da 0 a 9999 | `Soluzione.risposta`, `MaxValueValidator`, `InserimentoForm` | Parziale: in mersenne è `risposta_corretta`, validata e modificabile tramite revisione; non è esposta nella lettura pubblica dei problemi | `POST /api/gare/{id}/problemi`, `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
 | Modifica delle risposte ufficiali | `GaraRisposteView`, `ModificaGaraForm`, storico `Soluzione.history` | Parziale: mersenne registra `risposta_corretta` come revisione storica separata e ricalcola gli esiti delle consegne; mancano ancora le integrazioni con la classifica completa | `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
-| Validazione del problema appartenente alla gara | `Evento.clean`, `Consegna.maybe_save`, form di inserimento | Non migrata | Nessuno |
+| Validazione del problema appartenente alla gara | `Evento.clean`, `Consegna.maybe_save`, form di inserimento | Migrata: gli endpoint di consegna, jolly e bonus verificano che squadra e problema appartengano alla gara indicata; il test `test_eventi_rifiutati_se_dati_di_un_altra_gara` copre i riferimenti incrociati | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/squadre/{squadra_id}/bonus-manuali` |
 
 ## 4. Consegne, jolly, bonus ed eventi
 
