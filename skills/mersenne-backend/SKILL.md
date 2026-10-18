@@ -51,6 +51,11 @@ esterne non necessarie.
   punteggio default numerici o nulli per contributi e fallback `.get(..., 0)` o
   `.get(..., None)`. La verifica è generale e non deve essere limitata a un
   solo tipo di bonus.
+- L'elenco `models` in `backend/src/mersenne_backend/persistenza/database.py`
+  deve rimanere in ordine alfabetico. Il controllo `ordine-modelli-database`
+  di `prek` verifica questa regola; quando si aggiunge o si rinomina un modulo
+  persistente, aggiornare nello stesso cambiamento sia l'elenco sia il test
+  statico.
 - Per l'esito delle risposte usare sempre `corretto`, `corretta` e parole
   derivate; non usare `giusto` o parole derivate.
   Usare sempre `errato`, `errata`, `errate` e parole derivate; non usare
