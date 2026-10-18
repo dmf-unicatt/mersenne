@@ -5,8 +5,13 @@
 # SPDX-License-Identifier: MIT
 """Modello persistente degli eventi di bonus manuale."""
 
+import enum
+import typing
+
 import tortoise.fields
 import tortoise.models
+
+import mersenne_backend.dominio.bonus_manuale
 
 
 class BonusManuale(tortoise.models.Model):
@@ -37,3 +42,74 @@ class BonusManuale(tortoise.models.Model):
         """Vincoli della cronologia dei bonus manuali."""
 
         unique_together = (("gara", "sequenza"),)
+
+
+class TipoRevisioneBonusManuale(enum.StrEnum):
+    """Tipo di revisione applicabile a un bonus manuale."""
+
+    MODIFICA = "modifica"
+    ELIMINAZIONE = "eliminazione"
+
+
+class RevisioneBonusManuale(tortoise.models.Model):
+    """Revisione immutabile di un bonus manuale."""
+
+    id = tortoise.fields.IntField(primary_key=True)
+    gara = tortoise.fields.ForeignKeyField(
+        "modelli.Gara",
+        related_name="revisioni_bonus_manuali",
+        on_delete=tortoise.fields.OnDelete.CASCADE,
+    )
+    bonus = tortoise.fields.ForeignKeyField(
+        "modelli.BonusManuale",
+        related_name="revisioni",
+        on_delete=tortoise.fields.OnDelete.CASCADE,
+    )
+    inseritore = tortoise.fields.ForeignKeyField(
+        "modelli.Utente",
+        related_name="revisioni_bonus_manuali_effettuate",
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
+    tipo = tortoise.fields.CharEnumField(TipoRevisioneBonusManuale)
+    punti = tortoise.fields.SmallIntField(null=True)
+    tempo_gara_millisecondi = tortoise.fields.BigIntField(null=True)
+    sequenza = tortoise.fields.IntField()
+    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+
+    class Meta:
+        """Vincoli della cronologia delle revisioni."""
+
+        unique_together = (("gara", "sequenza"),)
+
+
+async def proietta_bonus_manuali(
+    gara_id: int,
+) -> list[mersenne_backend.dominio.bonus_manuale.BonusManuale]:
+    """Proietta i bonus manuali persistiti applicando le revisioni."""
+    bonus = await BonusManuale.filter(gara_id=gara_id)
+    revisioni = await RevisioneBonusManuale.filter(gara_id=gara_id)
+    bonus_dominio = [
+        mersenne_backend.dominio.bonus_manuale.BonusManuale(
+            id=evento.id,
+            squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
+            punti=evento.punti,
+            tempo_gara_millisecondi=evento.tempo_gara_millisecondi,
+            sequenza=evento.sequenza,
+        )
+        for evento in bonus
+    ]
+    revisioni_dominio = [
+        mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+            bonus_id=typing.cast("int", revisione.__dict__["bonus_id"]),
+            tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale(
+                revisione.tipo.value
+            ),
+            punti=revisione.punti,
+            tempo_gara_millisecondi=revisione.tempo_gara_millisecondi,
+            sequenza=revisione.sequenza,
+        )
+        for revisione in revisioni
+    ]
+    return mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
+        bonus_dominio, revisioni_dominio
+    )

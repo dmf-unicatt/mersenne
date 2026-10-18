@@ -348,6 +348,11 @@ esterne non necessarie.
   del problema successive al limite. Questo non è
   ancora un replay completo: prima di esporlo dagli endpoint bisogna applicare
   lo stesso confine a jolly, bonus manuali e stati della gara.
+- Anche i bonus manuali devono avere un modello e una proiezione nel dominio,
+  distinti dai modelli persistenti. La proiezione persistente deve limitarsi a
+  convertire i record e le revisioni, mentre `proietta_bonus_manuali` nel
+  dominio deve applicare modifiche ed eliminazioni senza duplicare questa
+  logica negli endpoint o nel calcolo del punteggio.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
 - `deriva_errate` considera soltanto le risposte errate precedenti alla prima

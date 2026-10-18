@@ -6,7 +6,6 @@
 """Calcolo persistente dei contributi di un problema."""
 
 import datetime as dt  # noqa: TC003
-import typing
 
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.persistenza.bonus_manuale
@@ -14,7 +13,6 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
-import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.squadra
@@ -178,27 +176,12 @@ async def classifica_squadre_gara(
         for squadra in squadre
     }
     bonus_manuali = {squadra.id: 0 for squadra in squadre}
-    bonus_eventi = await (
-        mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
-            gara_id=gara_id
+    for bonus in await (
+        mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
+            gara_id
         )
-    )
-    for bonus in bonus_eventi:
-        revisione = (
-            await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
-                bonus_id=bonus.id
-            )
-            .order_by("-sequenza")
-            .first()
-        )
-        if (
-            revisione is not None
-            and revisione.tipo
-            == mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE  # noqa: E501
-        ):
-            continue
-        punti = bonus.punti if revisione is None else revisione.punti
-        bonus_manuali[typing.cast("int", bonus.__dict__["squadra_id"])] += punti
+    ):
+        bonus_manuali[bonus.squadra_id] += bonus.punti
     contributi_squadre = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
             punti_iniziali,

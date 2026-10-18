@@ -27,7 +27,6 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
-import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_gara
 import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.sequenza_gara
@@ -470,7 +469,7 @@ class RevisioneBonusManualeRisposta(pydantic.BaseModel):
     gara_id: int
     bonus_id: int
     inseritore_id: int | None
-    tipo: mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale  # noqa: E501
+    tipo: mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale
     punti: int | None
     tempo_gara: dt.timedelta | None
     sequenza: int
@@ -2006,30 +2005,18 @@ async def elenca_bonus_manuali(
     bonus = (
         await mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
             gara_id=gara_id
-        ).order_by("sequenza")
+        )
+    )
+    bonus_per_id = {evento.id: evento for evento in bonus}
+    bonus_effettivi = (
+        await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
+            gara_id
+        )
     )
     mostra_dati_riservati = utente is not None
     risultato = []
-    for evento in bonus:
-        revisione = (
-            await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
-                bonus_id=evento.id
-            )
-            .order_by("-sequenza")
-            .first()
-        )
-        if (
-            revisione is not None
-            and revisione.tipo
-            == mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE  # noqa: E501
-        ):
-            continue
-        punti = evento.punti if revisione is None else revisione.punti
-        tempo_gara_millisecondi = (
-            evento.tempo_gara_millisecondi
-            if revisione is None
-            else revisione.tempo_gara_millisecondi
-        )
+    for bonus_effettivo in bonus_effettivi:
+        evento = bonus_per_id[bonus_effettivo.id]
         risultato.append(
             BonusManualeRisposta(
                 id=evento.id,
@@ -2040,8 +2027,10 @@ async def elenca_bonus_manuali(
                     if mostra_dati_riservati
                     else None
                 ),
-                punti=punti,
-                tempo_gara=dt.timedelta(milliseconds=tempo_gara_millisecondi),
+                punti=bonus_effettivo.punti,
+                tempo_gara=dt.timedelta(
+                    milliseconds=bonus_effettivo.tempo_gara_millisecondi
+                ),
                 sequenza=evento.sequenza,
                 creato_il=evento.creato_il,
             )
@@ -2084,7 +2073,7 @@ async def revisiona_bonus_manuale(
                 status_code=404, detail="Bonus manuale non trovato"
             )
         precedente = await (
-            mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
                 bonus_id=bonus_id
             )
             .order_by("-sequenza")
@@ -2104,12 +2093,12 @@ async def revisiona_bonus_manuale(
                 gara_id, connessione
             )
         )
-        revisione = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+        revisione = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
             using_db=connessione,
             gara_id=gara_id,
             bonus_id=bonus_id,
             inseritore_id=amministratore.id,
-            tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+            tipo=mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
             punti=dati.punti,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
             sequenza=sequenza,
@@ -2146,7 +2135,7 @@ async def elenca_revisioni_bonus_manuale(
         raise fastapi.HTTPException(
             status_code=404, detail="Bonus manuale non trovato"
         )
-    revisioni = await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
+    revisioni = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
         gara_id=gara_id, bonus_id=bonus_id
     ).order_by("sequenza")
     mostra_dati_riservati = utente is not None
@@ -2213,12 +2202,12 @@ async def elimina_bonus_manuale(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.revisione_bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+        await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
             using_db=connessione,
             gara_id=gara_id,
             bonus_id=bonus_id,
             inseritore_id=amministratore.id,
-            tipo=mersenne_backend.persistenza.revisione_bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE,
+            tipo=mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE,
             punti=None,
             tempo_gara_millisecondi=None,
             sequenza=sequenza,

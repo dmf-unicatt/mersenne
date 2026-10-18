@@ -67,4 +67,7 @@ def proietta_jolly(
                     ),
                 )
             )
-    return risultato
+    return sorted(
+        risultato,
+        key=lambda scelta: (scelta.tempo_gara, scelta.sequenza),
+    )
