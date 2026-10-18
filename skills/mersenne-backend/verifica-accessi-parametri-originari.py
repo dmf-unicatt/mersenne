@@ -60,7 +60,7 @@ FILE_REVISIONI = {
     "Problema": "revisione_problema.py",
     "Squadra": "revisione_squadra.py",
     "Consegna": "revisione_consegna.py",
-    "Jolly": "revisione_jolly.py",
+    "Jolly": "jolly.py",
     "BonusManuale": "revisione_bonus_manuale.py",
 }
 

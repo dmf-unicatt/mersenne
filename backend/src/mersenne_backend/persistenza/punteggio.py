@@ -16,7 +16,6 @@ import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_gara
-import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.squadra
@@ -75,9 +74,9 @@ async def contributi_squadre_problema(
     if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
         gara_id=gara_id
     ):
-        for scelta in await (
-            mersenne_backend.persistenza.revisione_jolly.proietta_jolly_effettivi_gara
-        )(gara_id):
+        for scelta in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
+            gara_id
+        ):
             if scelta.problema_id != problema_id:
                 continue
             eventi_jolly[scelta.squadra_id] = (
@@ -207,9 +206,9 @@ async def classifica_squadre_gara(
     if await mersenne_backend.persistenza.jolly.FineInserimentoJolly.exists(
         gara_id=gara_id
     ):
-        for scelta in await (
-            mersenne_backend.persistenza.revisione_jolly.proietta_jolly_effettivi_gara
-        )(gara_id):
+        for scelta in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
+            gara_id
+        ):
             problema_jolly_per_squadra[scelta.squadra_id] = scelta.problema_id
             evento_jolly_per_squadra[scelta.squadra_id] = (
                 mersenne_backend.dominio.punteggio.EventoJollyProblema(

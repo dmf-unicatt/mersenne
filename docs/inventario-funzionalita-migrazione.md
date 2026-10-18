@@ -209,7 +209,7 @@ inseritori non potranno più inserire o modificare gli eventi interessati, ma
 l'amministratore potrà ancora correggerli. Nel caso dei jolly, inoltre, il
 moltiplicatore entra nella classifica solo dopo la chiusura degli inserimenti.
 La proiezione dei jolly effettivi è centralizzata in
-`persistenza.jolly.jolly_effettivi_gara`: applica l'eventuale revisione più
+`persistenza.jolly.proietta_jolly`: applica l'eventuale revisione più
 recente, esclude le eliminazioni e può limitare la proiezione a una sequenza
 storica. Il calcolo dei punteggi non deve ricostruire autonomamente questa
 logica in più punti.
@@ -223,6 +223,9 @@ proiezione devono usare il prefisso `proietta_` in entrambi i livelli, per
 esempio `proietta_consegne` nei due moduli delle consegne e `ricalcola_esiti`
 nei due moduli dei problemi. Nessuna proiezione di consegne
 deve essere collocata nel modulo dei problemi.
+Le classi di revisione del dominio e della persistenza restano distinte anche
+quando hanno gli stessi campi o valori: la persistenza converte esplicitamente
+i propri modelli negli oggetti di dominio.
 La stessa regola di autorizzazione è applicata alla chiusura definitiva della
 gara.
 

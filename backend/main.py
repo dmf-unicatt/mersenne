@@ -29,7 +29,6 @@ import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.revisione_bonus_manuale
 import mersenne_backend.persistenza.revisione_gara
-import mersenne_backend.persistenza.revisione_jolly
 import mersenne_backend.persistenza.revisione_problema
 import mersenne_backend.persistenza.revisione_squadra
 import mersenne_backend.persistenza.sequenza_gara
@@ -493,7 +492,7 @@ class RevisioneJollyRisposta(pydantic.BaseModel):
     gara_id: int
     jolly_id: int
     inseritore_id: int | None
-    tipo: mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly
+    tipo: mersenne_backend.persistenza.jolly.TipoRevisioneJolly
     problema_id: int
     tempo_gara: dt.timedelta
     sequenza: int
@@ -2279,7 +2278,7 @@ async def elenca_jolly(
     for evento in jolly:
         revisione = (
             await (
-                mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
                     jolly_id=evento.id
                 )
             )
@@ -2287,7 +2286,7 @@ async def elenca_jolly(
             .first()
         )
         if revisione is not None and revisione.tipo == (
-            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
         ):
             continue
         risultato.append(
@@ -2415,12 +2414,12 @@ async def revisiona_jolly(
                 gara_id, connessione
             )
         )
-        revisione = await mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(  # noqa: E501
+        revisione = await mersenne_backend.persistenza.jolly.RevisioneJolly.create(  # noqa: E501
             using_db=connessione,
             gara_id=gara_id,
             jolly_id=jolly_id,
             inseritore_id=utente.id,
-            tipo=mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.MODIFICA,
+            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
             problema_id=dati.problema_id,
             tempo_gara_millisecondi=(
                 jolly.tempo_gara_millisecondi
@@ -2473,14 +2472,14 @@ async def elimina_jolly(
                 status_code=404, detail="Jolly non trovato"
             )
         precedente = await (
-            mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
                 jolly_id=jolly_id
             )
             .order_by("-sequenza")
             .first()
         )
         if precedente is not None and precedente.tipo == (
-            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
         ):
             raise fastapi.HTTPException(
                 status_code=409, detail="Il jolly è già eliminato"
@@ -2490,12 +2489,12 @@ async def elimina_jolly(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.create(  # noqa: E501
+        await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
             using_db=connessione,
             gara_id=gara_id,
             jolly_id=jolly_id,
             inseritore_id=amministratore.id,
-            tipo=mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE,
+            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE,
             problema_id=(
                 jolly.problema_id
                 if precedente is None
@@ -2528,7 +2527,7 @@ async def elenca_revisioni_jolly(
     ):
         raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
     revisioni = await (
-        mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+        mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
             gara_id=gara_id, jolly_id=jolly_id
         )
         .order_by("sequenza")
@@ -2818,14 +2817,14 @@ async def elenca_contatori_problema(
     )
     for evento_jolly in jolly:
         revisione_jolly = await (
-            mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
                 jolly_id=evento_jolly.id
             )
             .order_by("-sequenza")
             .first()
         )
         if revisione_jolly is not None and revisione_jolly.tipo == (
-            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
         ):
             continue
         problema_effettivo = (
@@ -2896,7 +2895,7 @@ async def elenca_stato_problemi(
     for evento in jolly:
         revisione = (
             await (
-                mersenne_backend.persistenza.revisione_jolly.RevisioneJolly.filter(
+                mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
                     jolly_id=evento.id
                 )
             )
@@ -2904,7 +2903,7 @@ async def elenca_stato_problemi(
             .first()
         )
         if revisione is not None and revisione.tipo == (
-            mersenne_backend.persistenza.revisione_jolly.TipoRevisioneJolly.ELIMINAZIONE
+            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
         ):
             continue
         problema_effettivo = (

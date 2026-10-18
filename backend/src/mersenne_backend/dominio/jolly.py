@@ -3,11 +3,12 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Proiezione pura dello stato effettivo dei jolly."""
+"""Dati e proiezione di dominio dei jolly."""
 
 from __future__ import annotations
 
 import dataclasses
+import enum
 import typing
 
 if typing.TYPE_CHECKING:
@@ -15,8 +16,8 @@ if typing.TYPE_CHECKING:
 
 
 @dataclasses.dataclass(frozen=True)
-class JollyEffettivo:
-    """Scelta attiva di un jolly dopo aver applicato le revisioni."""
+class Jolly:
+    """Scelta del jolly per una squadra e un problema."""
 
     id: int
     squadra_id: int
@@ -25,25 +26,45 @@ class JollyEffettivo:
     sequenza: int
 
 
+class TipoRevisioneJolly(enum.StrEnum):
+    """Operazione applicata a un jolly originario."""
+
+    MODIFICA = "modifica"
+    ELIMINAZIONE = "eliminazione"
+
+
+@dataclasses.dataclass(frozen=True)
+class RevisioneJolly:
+    """Revisione di un jolly già registrato."""
+
+    jolly_id: int
+    tipo: TipoRevisioneJolly
+    problema_id: int | None
+    tempo_gara: dt.timedelta | None
+    sequenza: int
+
+
 def proietta_jolly(
-    jolly: typing.Iterable[JollyEffettivo],
-    revisioni: typing.Iterable[tuple[int, int, int, dt.timedelta, str]],
-) -> list[JollyEffettivo]:
-    """Restituisce i jolly attivi dopo aver applicato le revisioni."""
-    revisioni_per_jolly: dict[int, tuple[int, int, int, dt.timedelta, str]] = {}
-    for revisione in sorted(revisioni, key=lambda elemento: elemento[0]):
-        revisioni_per_jolly[revisione[1]] = revisione
+    jolly: typing.Iterable[Jolly],
+    revisioni: typing.Iterable[RevisioneJolly],
+) -> list[Jolly]:
+    """Proietta i jolly attivi applicando le revisioni ordinate."""
+    revisioni_per_jolly: dict[int, RevisioneJolly] = {}
+    for revisione in sorted(revisioni, key=lambda elemento: elemento.sequenza):
+        revisioni_per_jolly[revisione.jolly_id] = revisione
     risultato = []
     for scelta in jolly:
         revisione = revisioni_per_jolly.get(scelta.id)
         if revisione is None:
             risultato.append(scelta)
-        elif revisione[4] != "eliminazione":
+        elif revisione.tipo is TipoRevisioneJolly.MODIFICA:
             risultato.append(
                 dataclasses.replace(
                     scelta,
-                    problema_id=revisione[2],
-                    tempo_gara=revisione[3],
+                    problema_id=typing.cast("int", revisione.problema_id),
+                    tempo_gara=typing.cast(
+                        "dt.timedelta", revisione.tempo_gara
+                    ),
                 )
             )
     return risultato

@@ -485,7 +485,7 @@ chiusura, lasciando all'amministratore la possibilità di correggere i jolly.
 Le modifiche dei jolly devono essere eventi separati dall'attivazione
 originaria e devono conservare problema, tempo e sequenza della revisione.
 La proiezione dei jolly effettivi deve essere centralizzata in
-`persistenza.jolly.jolly_effettivi_gara`: applica la revisione più recente,
+`persistenza.jolly.proietta_jolly`: applica la revisione più recente,
 esclude le eliminazioni e accetta, quando serve, un limite di sequenza. Il
 calcolo dei punteggi deve usare questa proiezione e non duplicarne la logica.
 
@@ -496,7 +496,11 @@ modello della revisione. Per le consegne questa regola è già applicata in
 trasformazione pura, senza accesso al database, deve stare nel corrispondente
 modulo `dominio.<tipo>`, accanto ai dati originari e revisionati. I nomi delle
 proiezioni devono usare il prefisso `proietta_` a entrambi i livelli. Non
-collocare una proiezione di un tipo nel modulo di un altro tipo.
+collocare una proiezione di un tipo nel modulo di un altro tipo. Le classi di
+revisione del dominio e della persistenza devono restare distinte anche
+quando hanno gli stessi campi o gli stessi valori: la persistenza deve
+convertire esplicitamente i propri oggetti nei corrispondenti oggetti di
+dominio.
 
 Il controllo `riferimenti-qualificati` di `prek` analizza l'AST Python: rifiuta
 assegnazioni a nomi `modulo_*` o `modello_*` quando il valore è un riferimento
