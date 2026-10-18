@@ -2052,6 +2052,24 @@ async def test_creazione_gara_accetta_incremento_e_penalita_per_risposta_errata(
 
 
 @pytest.mark.anyio
+async def test_amministratore_revisiona_parametri_durante_la_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'amministratore può correggere i parametri dopo l'avvio."""
+    gara = await client.post("/api/gare", json={"nome": "Gara in corso"})
+    gara_id = gara.json()["id"]
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"deriva_errate": 3},
+    )
+
+    assert revisione.status_code == 201
+    assert revisione.json()["deriva_errate"] == 3
+
+
+@pytest.mark.anyio
 async def test_revisione_parametri_gara_conserva_i_campi_presenti(
     client: httpx.AsyncClient,
 ) -> None:
