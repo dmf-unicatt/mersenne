@@ -29,7 +29,7 @@ import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
-import mersenne_backend.persistenza.stato_gara
+import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
 
 metadata = importlib.metadata.metadata("mersenne-backend")
@@ -724,15 +724,13 @@ async def leggi_stato_gara(gara_id: int) -> StatoGaraRisposta:
     """Legge lo stato temporale corrente della gara."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara inesistente")
-    cronologia = (
-        await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
-            gara_id
-        )
+    cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
+        gara_id
     )
     termine = (
-        await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        await mersenne_backend.persistenza.tempo.StatoGara.filter(
             gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.TERMINE,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         )
         .order_by("-sequenza")
         .first()
@@ -979,7 +977,7 @@ async def inizia_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        if await mersenne_backend.persistenza.stato_gara.attualmente_iniziata(
+        if await mersenne_backend.persistenza.tempo.attualmente_iniziata(
             gara_id
         ):
             raise fastapi.HTTPException(
@@ -991,10 +989,10 @@ async def inizia_gara(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
             using_db=connessione,
             gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
             avvenuto_il=iniziata_il,
             sequenza=sequenza,
         )
@@ -1020,7 +1018,7 @@ async def termina_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        if await mersenne_backend.persistenza.stato_gara.attualmente_terminata(
+        if await mersenne_backend.persistenza.tempo.attualmente_terminata(
             gara_id
         ):
             raise fastapi.HTTPException(
@@ -1032,10 +1030,10 @@ async def termina_gara(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
             using_db=connessione,
             gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.TERMINE,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
             avvenuto_il=terminata_il,
             sequenza=sequenza,
         )
@@ -1062,14 +1060,14 @@ async def sospendi_gara(
                 status_code=404, detail="Gara non trovata"
             )
         if not (
-            await mersenne_backend.persistenza.stato_gara.attualmente_iniziata(
+            await mersenne_backend.persistenza.tempo.attualmente_iniziata(
                 gara_id
             )
         ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è iniziata"
             )
-        if await mersenne_backend.persistenza.stato_gara.attualmente_sospesa(
+        if await mersenne_backend.persistenza.tempo.attualmente_sospesa(
             gara_id
         ):
             raise fastapi.HTTPException(
@@ -1081,10 +1079,10 @@ async def sospendi_gara(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
             using_db=connessione,
             gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.SOSPENSIONE,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
             avvenuto_il=sospesa_il,
             sequenza=sequenza,
         )
@@ -1111,7 +1109,7 @@ async def riprendi_gara(
                 status_code=404, detail="Gara non trovata"
             )
         if not (
-            await mersenne_backend.persistenza.stato_gara.attualmente_sospesa(
+            await mersenne_backend.persistenza.tempo.attualmente_sospesa(
                 gara_id
             )
         ):
@@ -1124,10 +1122,10 @@ async def riprendi_gara(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
             using_db=connessione,
             gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.RIPRESA,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
             avvenuto_il=ripresa_il,
             sequenza=sequenza,
         )
@@ -1660,7 +1658,7 @@ async def crea_consegna(
             .get(id=gara_id)
         )
         if (
-            await mersenne_backend.persistenza.stato_gara.attualmente_terminata(
+            await mersenne_backend.persistenza.tempo.attualmente_terminata(
                 gara_id
             )
             and utente.ruolo
@@ -1671,7 +1669,7 @@ async def crea_consegna(
                 detail="La gara è terminata per gli inseritori",
             )
         if (
-            await mersenne_backend.persistenza.stato_gara.attualmente_sospesa(
+            await mersenne_backend.persistenza.tempo.attualmente_sospesa(
                 gara_id
             )
             and utente.ruolo
@@ -1687,7 +1685,7 @@ async def crea_consegna(
         )
         consegnata_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
+            await mersenne_backend.persistenza.tempo.cronologia_dominio(
                 gara_id
             ),
             consegnata_il,
@@ -1775,7 +1773,7 @@ async def crea_jolly(
             .get(id=gara_id)
         )
         if (
-            await mersenne_backend.persistenza.stato_gara.attualmente_terminata(
+            await mersenne_backend.persistenza.tempo.attualmente_terminata(
                 gara_id
             )
             and utente.ruolo
@@ -1786,7 +1784,7 @@ async def crea_jolly(
                 detail="La gara è terminata per gli inseritori",
             )
         if (
-            await mersenne_backend.persistenza.stato_gara.attualmente_sospesa(
+            await mersenne_backend.persistenza.tempo.attualmente_sospesa(
                 gara_id
             )
             and utente.ruolo
@@ -1798,9 +1796,9 @@ async def crea_jolly(
         if (
             utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-            and await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+            and await mersenne_backend.persistenza.tempo.StatoGara.filter(
                 gara_id=gara_id,
-                tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+                tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
             ).exists()
         ):
             raise fastapi.HTTPException(
@@ -1842,7 +1840,7 @@ async def crea_jolly(
         )
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
+            await mersenne_backend.persistenza.tempo.cronologia_dominio(
                 gara_id
             ),
             creato_il,
@@ -1906,7 +1904,7 @@ async def crea_bonus_manuale(
             )
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
+            await mersenne_backend.persistenza.tempo.cronologia_dominio(
                 gara_id
             ),
             creato_il,
@@ -2189,9 +2187,9 @@ async def termina_inserimenti_jolly(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        if await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        if await mersenne_backend.persistenza.tempo.StatoGara.filter(
             gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         ).exists():
             raise fastapi.HTTPException(
                 status_code=409,
@@ -2202,11 +2200,11 @@ async def termina_inserimenti_jolly(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
             using_db=connessione,
             gara_id=gara_id,
             amministratore_id=amministratore.id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
             avvenuto_il=dt.datetime.now(dt.UTC),
             sequenza=sequenza,
         )
@@ -2308,14 +2306,14 @@ async def revisiona_jolly(
     )
     if not amministratore:
         await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-        if await mersenne_backend.persistenza.stato_gara.attualmente_terminata(
+        if await mersenne_backend.persistenza.tempo.attualmente_terminata(
             gara_id
         ):
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="La gara è terminata per gli inseritori",
             )
-        if await mersenne_backend.persistenza.stato_gara.attualmente_sospesa(
+        if await mersenne_backend.persistenza.tempo.attualmente_sospesa(
             gara_id
         ):
             raise fastapi.HTTPException(
@@ -2334,9 +2332,9 @@ async def revisiona_jolly(
                 status_code=403,
                 detail="Inseritore non assegnato alla squadra del jolly",
             )
-        if await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+        if await mersenne_backend.persistenza.tempo.StatoGara.filter(
             gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         ).exists():
             raise fastapi.HTTPException(
                 status_code=409,
@@ -2719,9 +2717,7 @@ async def elenca_contatori_problema(
         eventi
     )
     tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-        await mersenne_backend.persistenza.stato_gara.cronologia_dominio(
-            gara_id
-        ),
+        await mersenne_backend.persistenza.tempo.cronologia_dominio(gara_id),
         dt.datetime.now(dt.UTC),
     )
     configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
@@ -2941,11 +2937,15 @@ async def elenca_classifica_squadre_gara(
     if not amministratore_o_inseritore:
         parametri = await mersenne_backend.persistenza.gara.proietta_gara(gara)
         if parametri.durata_oscuramento_secondi > 0:
-            cronologia = await mersenne_backend.persistenza.stato_gara.cronologia_dominio(  # noqa: E501
-                gara_id
+            cronologia = (
+                await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id
+                )
             )
-            terminata = await mersenne_backend.persistenza.stato_gara.attualmente_terminata(  # noqa: E501
-                gara_id
+            terminata = (
+                await mersenne_backend.persistenza.tempo.attualmente_terminata(
+                    gara_id
+                )
             )
             tempo_di_gara = (
                 mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
@@ -3046,7 +3046,7 @@ async def revisiona_consegna(
     if (
         inseritore.ruolo
         != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and await mersenne_backend.persistenza.stato_gara.attualmente_terminata(
+        and await mersenne_backend.persistenza.tempo.attualmente_terminata(
             gara_id
         )
     ):
@@ -3058,7 +3058,7 @@ async def revisiona_consegna(
         inseritore.ruolo
         != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
     ):
-        if await mersenne_backend.persistenza.stato_gara.attualmente_sospesa(
+        if await mersenne_backend.persistenza.tempo.attualmente_sospesa(
             gara_id
         ):
             raise fastapi.HTTPException(

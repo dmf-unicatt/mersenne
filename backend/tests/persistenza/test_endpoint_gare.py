@@ -26,7 +26,7 @@ import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
-import mersenne_backend.persistenza.stato_gara
+import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
@@ -245,10 +245,10 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
 
     chiusura = await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
     assert chiusura.status_code == 204
-    assert await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+    assert await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
         amministratore_id=1,
-        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
     ).exists()
 
     jolly_amministratore = await client.post(
@@ -336,47 +336,47 @@ async def test_ciclo_di_vita_della_gara(client: httpx.AsyncClient) -> None:
     stato = await client.get(f"/api/gare/{gara_id}/stato")
     assert stato.json()["iniziata"] is True
     assert stato.json()["iniziata_il"] is not None
-    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+    stati = await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
     assert [stato.tipo for stato in stati] == [
-        mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO
+        mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO
     ]
 
     assert await client.post(f"/api/gare/{gara_id}/sospendi")
     assert (await client.get(f"/api/gare/{gara_id}/stato")).json()[
         "sospesa"
     ] is True
-    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+    stati = await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
     assert [stato.tipo for stato in stati] == [
-        mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
-        mersenne_backend.persistenza.stato_gara.TipoStatoGara.SOSPENSIONE,
+        mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
     ]
 
     assert await client.post(f"/api/gare/{gara_id}/riprendi")
     assert (await client.get(f"/api/gare/{gara_id}/stato")).json()[
         "sospesa"
     ] is False
-    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+    stati = await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
     assert [stato.tipo for stato in stati] == [
-        mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
-        mersenne_backend.persistenza.stato_gara.TipoStatoGara.SOSPENSIONE,
-        mersenne_backend.persistenza.stato_gara.TipoStatoGara.RIPRESA,
+        mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+        mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
     ]
 
     assert await client.post(f"/api/gare/{gara_id}/termina")
     stato = await client.get(f"/api/gare/{gara_id}/stato")
     assert stato.json()["terminata"] is True
     assert stato.json()["terminata_il"] is not None
-    stati = await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+    stati = await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id
     ).order_by("sequenza")
     assert stati[-1].tipo is (
-        mersenne_backend.persistenza.stato_gara.TipoStatoGara.TERMINE
+        mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE
     )
 
 
@@ -2640,9 +2640,9 @@ async def test_contatori_calcolano_la_crescita_temporale(
     """Il valore temporale cresce con i minuti effettivi di gara."""
     gara = await client.post("/api/gare", json={"nome": "Gara temporale"})
     gara_id = gara.json()["id"]
-    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
         gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
         sequenza=1,
     )
@@ -2666,9 +2666,9 @@ async def test_contatori_bloccano_la_crescita_con_la_deriva(
     """La crescita si ferma alla soluzione della squadra soglia."""
     gara = await client.post("/api/gare", json={"nome": "Gara deriva"})
     gara_id = gara.json()["id"]
-    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
         gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=10),
         sequenza=1,
     )
@@ -3310,9 +3310,9 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         json={"durata_secondi": 60, "durata_crescita_secondi": 30},
     )
     assert revisione.status_code == 201
-    await mersenne_backend.persistenza.stato_gara.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
         gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.AVVIO,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
         sequenza=1,
     )

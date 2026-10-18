@@ -499,7 +499,7 @@ deterministico. I contributi usati dagli spareggi devono rimanere separati dal
 punteggio totale aggregato.
 
 La chiusura degli inserimenti jolly è uno stato amministrativo della cronologia
-`persistenza.stato_gara.StatoGara`, con tipo
+`persistenza.tempo.StatoGara`, con tipo
 `TipoStatoGara.FINE_INSERIMENTO_JOLLY`, distinto dalla fine della gara. Non
 deve esistere un modello persistente separato `FineInserimentoJolly`. Prima
 della chiusura il jolly può essere inserito o modificato

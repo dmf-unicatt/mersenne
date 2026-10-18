@@ -14,7 +14,7 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.squadra
-import mersenne_backend.persistenza.stato_gara
+import mersenne_backend.persistenza.tempo
 
 
 async def contributi_squadre_problema(
@@ -57,9 +57,9 @@ async def contributi_squadre_problema(
             )
         )
     eventi_jolly = {}
-    if await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+    if await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
     ).exists():
         for scelta in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
             gara_id
@@ -161,9 +161,9 @@ async def classifica_squadre_gara(
     evento_jolly_per_squadra: dict[
         int, mersenne_backend.dominio.punteggio.EventoJollyProblema
     ] = {}
-    if await mersenne_backend.persistenza.stato_gara.StatoGara.filter(
+    if await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.stato_gara.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
     ).exists():
         for scelta in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
             gara_id

@@ -94,7 +94,7 @@ problemi”, “stato squadra-problema” o “contatori del problema”.
 | Lettura delle impostazioni da ambiente e `.env` | `backend/src/mersenne_backend/config/impostazioni.py`, funzione privata `_determina_env_file` e classe `Impostazioni` | Parziale: Turing usa una configurazione equivalente in `Turing/settings.py`, ma i campi e il caricamento non sono ancora stati confrontati uno a uno |
 | Configurazione minima e mutabile dei parametri di una gara | `backend/src/mersenne_backend/dominio/gara.py`, classe `Gara`; `backend/main.py`, schema `GaraCreazione` | Parziale: i principali parametri, incluso il moltiplicatore del jolly, sono distinti, validati e persistiti, ma la configurazione completa non è ancora collegata a tutti gli endpoint |
 | Elenco delle gare | `backend/main.py`, funzione `elenca_gare`, endpoint `GET /api/gare` | Parzialmente migrata: manca la gestione completa del modello Django `Gara` | `GET /api/gare` |
-| Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti nome, durata, finestra di crescita validata e principali parametri di punteggio; avvio, sospensioni e termine sono registrati separatamente in `persistenza.stato_gara.StatoGara`, la cui proiezione corrente è leggibile dall'API | `POST /api/gare`, `GET /api/gare/{id}/stato` |
+| Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti nome, durata, finestra di crescita validata e principali parametri di punteggio; avvio, sospensioni e termine sono registrati separatamente in `persistenza.tempo.StatoGara`, la cui proiezione corrente è leggibile dall'API | `POST /api/gare`, `GET /api/gare/{id}/stato` |
 | Persistenza asincrona SQLite/PostgreSQL delle gare | `persistenza.database`, configurazione Tortoise e variabili `POSTGRES_*`; SQLite in memoria è usato direttamente dai test e Compose configura PostgreSQL | Parziale: schema minimo senza tutti i campi della gara Django | Nessun endpoint aggiuntivo |
 | Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | Parziale: corrisponde al superutente creato da `engine.management.commands.createsu.Command`, ma il bootstrap e il modello dei permessi sono ancora diversi | Nessuno |
 | Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Parziale: Turing dispone di login, logout e gestione password Django; mersenne ha per ora soltanto il login dell'utente amministratore | `POST /api/autenticazione/login` |
@@ -498,7 +498,7 @@ migrare.
 Il contatore tecnico della sequenza è già nel modello separato
 `persistenza.sequenza_gara.SequenzaGara`, fuori da `Gara`. Analogamente,
 avvio, sospensioni, riprese e termine sono rappresentati nella cronologia
-immutabile `persistenza.stato_gara.StatoGara`. Nessuno di questi dati deve
+immutabile `persistenza.tempo.StatoGara`. Nessuno di questi dati deve
 diventare un'eccezione permanente alla regola di immutabilità dei modelli dopo
 la creazione.
 
