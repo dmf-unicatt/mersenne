@@ -229,7 +229,7 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     assert jolly.json()["problema_id"] == problema["id"]
     elenco_jolly = await client.get(f"/api/gare/{gara_id}/jolly")
     assert elenco_jolly.status_code == 200
-    assert [evento["id"] for evento in elenco_jolly.json()] == [
+    assert [jolly_risposta["id"] for jolly_risposta in elenco_jolly.json()] == [
         jolly.json()["id"]
     ]
     trasporto = httpx.ASGITransport(app=main.app)
@@ -269,9 +269,9 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     elenco_revisionato = await client.get(f"/api/gare/{gara_id}/jolly")
     assert elenco_revisionato.status_code == 200
     jolly_revisionato = next(
-        evento
-        for evento in elenco_revisionato.json()
-        if evento["id"] == jolly.json()["id"]
+        jolly_risposta
+        for jolly_risposta in elenco_revisionato.json()
+        if jolly_risposta["id"] == jolly.json()["id"]
     )
     assert jolly_revisionato["problema_id"] == secondo_problema["id"]
     assert jolly_revisionato["tempo_gara"] == "PT1.234S"
@@ -294,8 +294,10 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     )
     assert eliminazione.status_code == 204
     assert [
-        evento["id"]
-        for evento in (await client.get(f"/api/gare/{gara_id}/jolly")).json()
+        jolly_risposta["id"]
+        for jolly_risposta in (
+            await client.get(f"/api/gare/{gara_id}/jolly")
+        ).json()
     ] == [jolly_amministratore.json()["id"]]
     cronologia_finale = await client.get(
         f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni"
@@ -1904,11 +1906,11 @@ async def test_jolly_dopo_corretta_non_raddoppia_il_punteggio_precedente(
 
 
 @pytest.mark.anyio
-async def test_classifica_applica_il_jolly_solo_agli_eventi_successivi(
+async def test_classifica_applica_il_jolly_solo_alle_consegne_successive(
     client: httpx.AsyncClient,
 ) -> None:
     """Il jolly moltiplica i contributi maturati dopo la scelta."""
-    gara = await client.post("/api/gare", json={"nome": "Gara jolly eventi"})
+    gara = await client.post("/api/gare", json={"nome": "Gara jolly consegne"})
     gara_id = gara.json()["id"]
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",

@@ -150,14 +150,16 @@ def proietta_gara(
 ) -> Gara:
     """Applica le revisioni alla configurazione di gara."""
     attive: dict[int, RevisioneGara] = {}
-    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+    for revisione in sorted(
+        revisioni, key=lambda revisione: revisione.sequenza
+    ):
         if revisione.sostituisce_id is not None:
             attive.pop(revisione.sostituisce_id, None)
         attive[revisione.id] = revisione
 
     risultato = configurazione
     for revisione in sorted(
-        attive.values(), key=lambda evento: evento.sequenza
+        attive.values(), key=lambda revisione: revisione.sequenza
     ):
         valori = {
             campo: getattr(revisione, campo)

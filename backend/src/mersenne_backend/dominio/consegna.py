@@ -57,7 +57,9 @@ def proietta_consegne(
     problemi_elenco = list(problemi)
     consegne_per_id = {consegna.id: consegna for consegna in consegne}
     ultime_revisioni: dict[int, RevisioneConsegna] = {}
-    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+    for revisione in sorted(
+        revisioni, key=lambda revisione: revisione.sequenza
+    ):
         ultime_revisioni[revisione.consegna_id] = revisione
     risultato: list[Consegna] = []
     for consegna in consegne_per_id.values():

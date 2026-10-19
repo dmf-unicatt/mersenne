@@ -11,6 +11,9 @@ import dataclasses
 import enum
 import typing
 
+if typing.TYPE_CHECKING:
+    import datetime as dt
+
 
 @dataclasses.dataclass(frozen=True)
 class BonusManuale:
@@ -19,7 +22,7 @@ class BonusManuale:
     id: int
     squadra_id: int
     punti: int
-    tempo_gara_millisecondi: int
+    tempo_gara: dt.timedelta
     sequenza: int
 
 
@@ -37,7 +40,7 @@ class RevisioneBonusManuale:
     bonus_id: int
     tipo: TipoRevisioneBonusManuale
     punti: int | None
-    tempo_gara_millisecondi: int | None
+    tempo_gara: dt.timedelta | None
     sequenza: int
 
 
@@ -48,7 +51,9 @@ def proietta_bonus_manuali(
     """Proietta i bonus manuali attivi applicando le revisioni ordinate."""
     bonus_per_id = {bonus.id: bonus for bonus in bonus_manuali}
     ultime_revisioni: dict[int, RevisioneBonusManuale] = {}
-    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+    for revisione in sorted(
+        revisioni, key=lambda revisione: revisione.sequenza
+    ):
         ultime_revisioni[revisione.bonus_id] = revisione
     risultato = []
     for bonus in bonus_per_id.values():
@@ -60,12 +65,12 @@ def proietta_bonus_manuali(
                 dataclasses.replace(
                     bonus,
                     punti=typing.cast("int", revisione.punti),
-                    tempo_gara_millisecondi=typing.cast(
-                        "int", revisione.tempo_gara_millisecondi
+                    tempo_gara=typing.cast(
+                        "dt.timedelta", revisione.tempo_gara
                     ),
                 )
             )
     return sorted(
         risultato,
-        key=lambda bonus: (bonus.tempo_gara_millisecondi, bonus.sequenza),
+        key=lambda bonus: (bonus.tempo_gara, bonus.sequenza),
     )

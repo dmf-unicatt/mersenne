@@ -42,7 +42,9 @@ def proietta_problema(
     """Applica le revisioni e restituisce i parametri effettivi."""
     risultato = problema
     attive: dict[int, RevisioneProblema] = {}
-    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+    for revisione in sorted(
+        revisioni, key=lambda revisione: revisione.sequenza
+    ):
         if revisione.sostituisce_id is not None:
             precedente = attive.pop(revisione.sostituisce_id, None)
             if precedente is not None:
@@ -71,7 +73,7 @@ def proietta_problema(
                 )
         attive[revisione.id] = revisione
     for revisione in sorted(
-        attive.values(), key=lambda evento: evento.sequenza
+        attive.values(), key=lambda revisione: revisione.sequenza
     ):
         risultato = dataclasses.replace(
             risultato,

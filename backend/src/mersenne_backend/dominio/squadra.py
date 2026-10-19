@@ -39,26 +39,36 @@ def proietta_squadra(
     revisioni: typing.Iterable[RevisioneSquadra],
 ) -> Squadra:
     """Applica le revisioni e restituisce la squadra effettiva."""
-    parametri = squadra
+    squadra_effettiva = squadra
     attive: dict[int, RevisioneSquadra] = {}
-    for revisione in sorted(revisioni, key=lambda evento: evento.sequenza):
+    for revisione in sorted(
+        revisioni, key=lambda revisione: revisione.sequenza
+    ):
         if revisione.sostituisce_id is not None:
             attive.pop(revisione.sostituisce_id, None)
         attive[revisione.id] = revisione
     for revisione in sorted(
-        attive.values(), key=lambda evento: evento.sequenza
+        attive.values(), key=lambda revisione: revisione.sequenza
     ):
-        parametri = dataclasses.replace(
-            parametri,
-            num=parametri.num if revisione.num is None else revisione.num,
-            nome=parametri.nome if revisione.nome is None else revisione.nome,
+        squadra_effettiva = dataclasses.replace(
+            squadra_effettiva,
+            num=(
+                squadra_effettiva.num
+                if revisione.num is None
+                else revisione.num
+            ),
+            nome=(
+                squadra_effettiva.nome
+                if revisione.nome is None
+                else revisione.nome
+            ),
             ospite=(
-                parametri.ospite
+                squadra_effettiva.ospite
                 if revisione.ospite is None
                 else revisione.ospite
             ),
         )
-    return parametri
+    return squadra_effettiva
 
 
 def proietta_squadre(

@@ -237,6 +237,9 @@ consegna conserva soltanto `squadra_id`; l'informazione `ospite` appartiene
 alla squadra proiettata. Le funzioni di dominio ricevono l'elenco delle
 squadre e costruiscono internamente un indice per identificativo soltanto
 quando il calcolo lo richiede.
+Gli eventi di dominio usano tutti `tempo_gara: datetime.timedelta`; i campi
+`tempo_gara_millisecondi` restano confinati ai modelli persistenti e alle
+risposte dell'API.
 Le proiezioni delle consegne, dei jolly e dei bonus manuali usano la stessa
 chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.
@@ -248,6 +251,8 @@ Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
 all'elemento richiesto; quelle collettive caricano gli elementi della gara e
 sono necessarie per elenchi, classifiche e controlli di numerazione. Le
 revisioni persistenti sono definite nello stesso modulo del relativo modello.
+In entrambi i livelli la proiezione singola precede quella collettiva e le due
+forme ammettono lo stesso limite opzionale `sequenza_massima`.
 Per la gara esiste invece una sola proiezione singola, perché il sistema gestisce
 una gara alla volta: `dominio.gara.proietta_gara` e
 `persistenza.gara.proietta_gara`. La configurazione proiettata non contiene

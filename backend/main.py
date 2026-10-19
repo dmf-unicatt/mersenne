@@ -679,39 +679,43 @@ async def elenca_gare() -> list[GaraRisposta]:
     gare = await mersenne_backend.persistenza.gara.Gara.all().order_by("-id")
     risultati = []
     for gara in gare:
-        parametri = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+        configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+            gara
+        )
         risultati.append(
             GaraRisposta.model_validate(gara).model_copy(
                 update={
-                    "durata_secondi": parametri.durata_secondi,
+                    "durata_secondi": configurazione.durata_secondi,
                     "durata_crescita_secondi": (
-                        parametri.durata_crescita_secondi
+                        configurazione.durata_crescita_secondi
                     ),
                     "durata_oscuramento_secondi": (
-                        parametri.durata_oscuramento_secondi
+                        configurazione.durata_oscuramento_secondi
                     ),
                     "incremento_punti_problema_per_minuto": (
-                        parametri.incremento_punti_problema_per_minuto
+                        configurazione.incremento_punti_problema_per_minuto
                     ),
-                    "deriva": parametri.deriva,
-                    "deriva_errate": parametri.deriva_errate,
+                    "deriva": configurazione.deriva,
+                    "deriva_errate": configurazione.deriva_errate,
                     "incremento_punti_problema_per_risposta_errata": (
-                        parametri.incremento_punti_problema_per_risposta_errata
+                        configurazione.incremento_punti_problema_per_risposta_errata
                     ),
                     "penalita_punti_squadra_per_risposta_errata": (
-                        parametri.penalita_punti_squadra_per_risposta_errata
+                        configurazione.penalita_punti_squadra_per_risposta_errata
                     ),
                     "bonus_punti_per_ordine_risposte_corrette": (
-                        parametri.bonus_punti_per_ordine_risposte_corrette
+                        configurazione.bonus_punti_per_ordine_risposte_corrette
                     ),
                     "bonus_punti_per_soluzione_completa": (
-                        parametri.bonus_punti_per_soluzione_completa
+                        configurazione.bonus_punti_per_soluzione_completa
                     ),
-                    "criteri_spareggio": parametri.criteri_spareggio,
-                    "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
-                    "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
+                    "criteri_spareggio": configurazione.criteri_spareggio,
+                    "punti_iniziali_squadra": (
+                        configurazione.punti_iniziali_squadra
+                    ),
+                    "moltiplicatore_jolly": configurazione.moltiplicatore_jolly,
                     "criterio_assegnazione_premi": (
-                        parametri.criterio_assegnazione_premi
+                        configurazione.criterio_assegnazione_premi
                     ),
                 }
             )
@@ -768,39 +772,43 @@ async def elenca_gare_assegnate(
         ).order_by("-id")
     risultati = []
     for gara in gare:
-        parametri = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+        configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+            gara
+        )
         risultati.append(
             GaraRisposta.model_validate(gara).model_copy(
                 update={
-                    "durata_secondi": parametri.durata_secondi,
+                    "durata_secondi": configurazione.durata_secondi,
                     "durata_crescita_secondi": (
-                        parametri.durata_crescita_secondi
+                        configurazione.durata_crescita_secondi
                     ),
                     "durata_oscuramento_secondi": (
-                        parametri.durata_oscuramento_secondi
+                        configurazione.durata_oscuramento_secondi
                     ),
                     "incremento_punti_problema_per_minuto": (
-                        parametri.incremento_punti_problema_per_minuto
+                        configurazione.incremento_punti_problema_per_minuto
                     ),
-                    "deriva": parametri.deriva,
-                    "deriva_errate": parametri.deriva_errate,
+                    "deriva": configurazione.deriva,
+                    "deriva_errate": configurazione.deriva_errate,
                     "incremento_punti_problema_per_risposta_errata": (
-                        parametri.incremento_punti_problema_per_risposta_errata
+                        configurazione.incremento_punti_problema_per_risposta_errata
                     ),
                     "penalita_punti_squadra_per_risposta_errata": (
-                        parametri.penalita_punti_squadra_per_risposta_errata
+                        configurazione.penalita_punti_squadra_per_risposta_errata
                     ),
                     "bonus_punti_per_ordine_risposte_corrette": (
-                        parametri.bonus_punti_per_ordine_risposte_corrette
+                        configurazione.bonus_punti_per_ordine_risposte_corrette
                     ),
                     "bonus_punti_per_soluzione_completa": (
-                        parametri.bonus_punti_per_soluzione_completa
+                        configurazione.bonus_punti_per_soluzione_completa
                     ),
-                    "criteri_spareggio": parametri.criteri_spareggio,
-                    "punti_iniziali_squadra": parametri.punti_iniziali_squadra,
-                    "moltiplicatore_jolly": parametri.moltiplicatore_jolly,
+                    "criteri_spareggio": configurazione.criteri_spareggio,
+                    "punti_iniziali_squadra": (
+                        configurazione.punti_iniziali_squadra
+                    ),
+                    "moltiplicatore_jolly": configurazione.moltiplicatore_jolly,
                     "criterio_assegnazione_premi": (
-                        parametri.criterio_assegnazione_premi
+                        configurazione.criterio_assegnazione_premi
                     ),
                 }
             )
@@ -1223,13 +1231,11 @@ async def revisiona_parametri_problema(
                 detail="La revisione sostituita non appartiene al problema",
             )
     async with tortoise.transactions.in_transaction() as connessione:
-        parametri_correnti = await (
-            mersenne_backend.persistenza.problema.proietta_problema(
-                problema, None
-            )
+        problema_corrente = await (
+            mersenne_backend.persistenza.problema.proietta_problema(problema)
         )
         altro_problema = None
-        if dati.num is not None and dati.num != parametri_correnti.num:
+        if dati.num is not None and dati.num != problema_corrente.num:
             problemi = (
                 await mersenne_backend.persistenza.problema.Problema.filter(
                     gara_id=gara_id
@@ -1238,11 +1244,10 @@ async def revisiona_parametri_problema(
             for elemento in problemi:
                 if elemento.id == problema_id:
                     continue
-                parametri_elemento = await mersenne_backend.persistenza.problema.proietta_problema(  # noqa: E501
+                problema_elemento = await mersenne_backend.persistenza.problema.proietta_problema(  # noqa: E501
                     elemento,
-                    None,
                 )
-                if parametri_elemento.num == dati.num:
+                if problema_elemento.num == dati.num:
                     altro_problema = elemento
                     break
             if altro_problema is None and dati.num > len(problemi):
@@ -1264,7 +1269,7 @@ async def revisiona_parametri_problema(
                     gara_id=gara_id,
                     problema_id=altro_problema.id,
                     inseritore_id=amministratore.id,
-                    num=parametri_correnti.num,
+                    num=problema_corrente.num,
                     sequenza=sequenza,
                 )
             )
@@ -1961,7 +1966,7 @@ async def elenca_bonus_manuali(
             gara_id=gara_id
         )
     )
-    bonus_per_id = {evento.id: evento for evento in bonus}
+    bonus_per_id = {bonus_manuale.id: bonus_manuale for bonus_manuale in bonus}
     bonus_effettivi = (
         await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
             gara_id
@@ -1970,23 +1975,23 @@ async def elenca_bonus_manuali(
     mostra_dati_riservati = utente is not None
     risultato = []
     for bonus_effettivo in bonus_effettivi:
-        evento = bonus_per_id[bonus_effettivo.id]
+        bonus_manuale = bonus_per_id[bonus_effettivo.id]
         risultato.append(
             BonusManualeRisposta(
-                id=evento.id,
+                id=bonus_manuale.id,
                 gara_id=gara_id,
-                squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
+                squadra_id=typing.cast(
+                    "int", bonus_manuale.__dict__["squadra_id"]
+                ),
                 inseritore_id=(
-                    typing.cast("int", evento.__dict__["inseritore_id"])
+                    typing.cast("int", bonus_manuale.__dict__["inseritore_id"])
                     if mostra_dati_riservati
                     else None
                 ),
                 punti=bonus_effettivo.punti,
-                tempo_gara=dt.timedelta(
-                    milliseconds=bonus_effettivo.tempo_gara_millisecondi
-                ),
-                sequenza=evento.sequenza,
-                creato_il=evento.creato_il,
+                tempo_gara=bonus_effettivo.tempo_gara,
+                sequenza=bonus_manuale.sequenza,
+                creato_il=bonus_manuale.creato_il,
             )
         )
     return risultato
@@ -2006,7 +2011,7 @@ async def revisiona_bonus_manuale(
         fastapi.Depends(amministratore_autenticato),
     ],
 ) -> RevisioneBonusManualeRisposta:
-    """Modifica un bonus manuale con un nuovo evento amministrativo."""
+    """Modifica un bonus manuale con una nuova revisione amministrativa."""
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -2227,28 +2232,34 @@ async def elenca_jolly(
     jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
         gara_id=gara_id
     )
-    jolly_per_id = {evento.id: evento for evento in jolly}
+    jolly_per_id = {
+        jolly_persistito.id: jolly_persistito for jolly_persistito in jolly
+    }
     jolly_effettivi = await mersenne_backend.persistenza.jolly.proietta_jolly(
         gara_id
     )
     mostra_dati_riservati = utente is not None
     risultato = []
     for jolly_effettivo in jolly_effettivi:
-        evento = jolly_per_id[jolly_effettivo.id]
+        jolly_persistito = jolly_per_id[jolly_effettivo.id]
         risultato.append(
             JollyRisposta(
-                id=evento.id,
+                id=jolly_persistito.id,
                 gara_id=gara_id,
-                squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
+                squadra_id=typing.cast(
+                    "int", jolly_persistito.__dict__["squadra_id"]
+                ),
                 problema_id=jolly_effettivo.problema_id,
                 inseritore_id=(
-                    typing.cast("int", evento.__dict__["inseritore_id"])
+                    typing.cast(
+                        "int", jolly_persistito.__dict__["inseritore_id"]
+                    )
                     if mostra_dati_riservati
                     else None
                 ),
                 tempo_gara=jolly_effettivo.tempo_gara,
-                sequenza=evento.sequenza,
-                creato_il=evento.creato_il,
+                sequenza=jolly_persistito.sequenza,
+                creato_il=jolly_persistito.creato_il,
             )
         )
     return risultato
@@ -2268,7 +2279,7 @@ async def revisiona_jolly(
         fastapi.Depends(inseritore_operativo),
     ],
 ) -> RevisioneJollyRisposta:
-    """Registra una modifica del jolly senza cancellare l'evento originale."""
+    """Registra una modifica del jolly senza cancellare il dato originale."""
     jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
         id=jolly_id, gara_id=gara_id
     )
@@ -2520,7 +2531,7 @@ async def elenca_consegne(
             gara_id=gara_id
         ).order_by("sequenza")
     )
-    eventi = [
+    consegne_dominio = [
         mersenne_backend.dominio.consegna.Consegna(
             id=consegna.id,
             problema_id=consegna.problema.id,
@@ -2534,10 +2545,10 @@ async def elenca_consegne(
         )
         for consegna in consegne
     ]
-    revisioni_eventi = []
+    revisioni_consegne = []
     for revisione in revisioni:
         consegna_revisionata = await revisione.consegna
-        revisioni_eventi.append(
+        revisioni_consegne.append(
             mersenne_backend.dominio.consegna.RevisioneConsegna(
                 consegna_id=consegna_revisionata.id,
                 tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
@@ -2600,21 +2611,21 @@ async def elenca_consegne(
         )
         for problema in parametri_iniziali
     ]
-    eventi_effettivi = {
-        evento.id: evento
-        for evento in mersenne_backend.dominio.consegna.proietta_consegne(
-            eventi,
-            revisioni_eventi,
+    consegne_effettive = {
+        consegna.id: consegna
+        for consegna in mersenne_backend.dominio.consegna.proietta_consegne(
+            consegne_dominio,
+            revisioni_consegne,
             problemi_proiettati,
         )
     }
     risultato: list[ConsegnaRisposta] = []
     mostra_dati_riservati = utente is not None
     for consegna in consegne:
-        evento = eventi_effettivi.get(consegna.id)
-        if evento is None:
+        consegna_effettiva = consegne_effettive.get(consegna.id)
+        if consegna_effettiva is None:
             continue
-        assert evento.corretta is not None
+        assert consegna_effettiva.corretta is not None
         risultato.append(
             ConsegnaRisposta(
                 id=consegna.id,
@@ -2627,13 +2638,13 @@ async def elenca_consegne(
                     else None
                 ),
                 risposta_consegnata=(
-                    evento.risposta_consegnata
+                    consegna_effettiva.risposta_consegnata
                     if mostra_dati_riservati
                     else None
                 ),
-                corretta=evento.corretta,
-                tempo_gara=evento.tempo_gara,
-                sequenza=evento.sequenza,
+                corretta=consegna_effettiva.corretta,
+                tempo_gara=consegna_effettiva.tempo_gara,
+                sequenza=consegna_effettiva.sequenza,
                 consegnata_il=consegna.consegnata_il,
             )
         )
@@ -2698,11 +2709,11 @@ async def elenca_contatori_problema(
     squadre_effettive = await (
         mersenne_backend.persistenza.squadra.proietta_squadre(gara_id)
     )
-    eventi = [
+    consegne_problema = [
         consegna for consegna in consegne if consegna.problema_id == problema_id
     ]
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
-        eventi, squadre_effettive
+        consegne_problema, squadre_effettive
     )
     tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
         await mersenne_backend.persistenza.tempo.cronologia_dominio(gara_id),
@@ -2716,7 +2727,9 @@ async def elenca_contatori_problema(
             problema_proiettato.valore_iniziale,
             dt.timedelta() if tempo_gara is None else tempo_gara,
             mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
-                eventi, squadre_effettive, configurazione.deriva
+                consegne_problema,
+                squadre_effettive,
+                configurazione.deriva,
             ),
         )
     )
@@ -2788,11 +2801,11 @@ async def elenca_stato_problemi(
     jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
         gara_id=gara_id
     )
-    for evento in jolly:
+    for jolly_persistito in jolly:
         revisione = (
             await (
                 mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-                    jolly_id=evento.id
+                    jolly_id=jolly_persistito.id
                 )
             )
             .order_by("-sequenza")
@@ -2803,11 +2816,13 @@ async def elenca_stato_problemi(
         ):
             continue
         problema_effettivo = (
-            evento.problema_id if revisione is None else revisione.problema_id
+            jolly_persistito.problema_id
+            if revisione is None
+            else revisione.problema_id
         )
         jolly_attivi.add(
             (
-                evento.__dict__["squadra_id"],
+                jolly_persistito.__dict__["squadra_id"],
                 problema_effettivo,
             )
         )
@@ -2857,10 +2872,9 @@ async def elenca_punteggi_problemi(
     risultato: list[PunteggioProblemaRisposta] = []
     for problema in problemi:
         contatori = await elenca_contatori_problema(gara_id, problema.id)
-        parametri = (
+        problema_effettivo = (
             await mersenne_backend.persistenza.problema.proietta_problema(
                 problema,
-                None,
             )
         )
         valore_problema = (
@@ -2888,8 +2902,8 @@ async def elenca_punteggi_problemi(
         risultato.append(
             PunteggioProblemaRisposta(
                 problema_id=problema.id,
-                num=parametri.num,
-                nome=parametri.nome,
+                num=problema_effettivo.num,
+                nome=problema_effettivo.nome,
                 valore_problema=valore_problema,
                 bonus_punti_per_ordine_risposte_corrette=bonus,
                 bloccato=(
@@ -2923,8 +2937,10 @@ async def elenca_classifica_squadre_gara(
         mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
     }
     if not amministratore_o_inseritore:
-        parametri = await mersenne_backend.persistenza.gara.proietta_gara(gara)
-        if parametri.durata_oscuramento_secondi > 0:
+        configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+            gara
+        )
+        if configurazione.durata_oscuramento_secondi > 0:
             cronologia = (
                 await mersenne_backend.persistenza.tempo.cronologia_dominio(
                     gara_id
@@ -2944,8 +2960,8 @@ async def elenca_classifica_squadre_gara(
                 tempo_di_gara is not None
                 and not terminata
                 and tempo_di_gara.total_seconds()
-                >= parametri.durata_secondi
-                - parametri.durata_oscuramento_secondi
+                >= configurazione.durata_secondi
+                - configurazione.durata_oscuramento_secondi
             ):
                 raise fastapi.HTTPException(
                     status_code=409,
@@ -3004,7 +3020,7 @@ async def revisiona_consegna(
         fastapi.Depends(inseritore_operativo),
     ],
 ) -> RevisioneConsegnaRisposta:
-    """Registra una revisione senza modificare l'evento originario."""
+    """Registra una revisione senza modificare il dato originario."""
     consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
         id=consegna_id,
         gara_id=gara_id,

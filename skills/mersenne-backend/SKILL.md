@@ -20,6 +20,9 @@ esterne non necessarie.
   corrispondenza tra modello persistente e modello di dominio è breve e
   importante per capire il calcolo, scriverla esplicitamente nell'endpoint o
   nel servizio che la utilizza.
+- Usare nomi locali specifici per il tipo proiettato (`gara`, `problema_effettivo`,
+  `squadra_effettiva`, `configurazione`) ed evitare il generico `parametri`
+  quando nasconde quale oggetto è stato proiettato.
 - Prima di effettuare un commit, mostrare il risultato e attendere
   l'approvazione esplicita dell'utente. Il messaggio di commit deve contenere
   una frase sintetica che descriva il lavoro svolto e concludersi con una
@@ -376,7 +379,10 @@ esterne non necessarie.
 - Problemi e squadre devono offrire entrambe le forme di proiezione, singola e
   collettiva. La forma singola deve interrogare solo l'elemento richiesto; la
   forma collettiva deve essere usata per elenchi, classifiche e controlli della
-  numerazione, evitando proiezioni singole ripetute dentro cicli.
+  numerazione, evitando proiezioni singole ripetute dentro cicli. Nei moduli
+  di dominio e persistenza, dichiarare la proiezione singola prima di quella
+  collettiva e dare a entrambe lo stesso argomento opzionale
+  `sequenza_massima`.
 - La gara è un'entità singola nel contesto della richiesta: deve avere una
   proiezione singola simmetrica (`dominio.gara.proietta_gara` e
   `persistenza.gara.proietta_gara`), non una proiezione collettiva artificiale.
@@ -439,6 +445,10 @@ esterne non necessarie.
   replay riceve separatamente l'elenco delle squadre proiettate, così può
   applicare le regole per gli ospiti senza leggere direttamente il modello
   Tortoise ORM e senza duplicare quel dato nella consegna.
+- Tutti gli eventi temporali del dominio, compresi `Consegna`, `Jolly` e
+  `BonusManuale`, devono usare `tempo_gara: datetime.timedelta`. Il formato
+  `tempo_gara_millisecondi` appartiene soltanto ai modelli persistenti e alle
+  conversioni verso l'API.
 - I test del database usano `--database=auto` per default: preferiscono
   PostgreSQL quando disponibile e usano SQLite in memoria come fallback. Le
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire

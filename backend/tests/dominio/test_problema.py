@@ -83,7 +83,7 @@ def test_proiezione_revisiona_numero_del_problema() -> None:
 
 
 def test_esito_usa_revisione_parametro_retroattiva() -> None:
-    """Una revisione del parametro può correggere eventi precedenti."""
+    """Una revisione del parametro può correggere consegne precedenti."""
     consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             squadra_id=1,
@@ -231,7 +231,7 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
     ]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -280,14 +280,14 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
     ]
 
     assert mersenne_backend.dominio.punteggio.calcola_contatori_problema(
-        eventi, squadre
+        consegne, squadre
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
         risposte_errate=4,
         risposte_errate_prima_della_prima_risposta_corretta=2,
     )
     assert mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(
-        eventi, squadre
+        consegne, squadre
     ) == {
         1: mersenne_backend.dominio.punteggio.ContatoriProblema(
             risposte_corrette=1,
@@ -310,7 +310,7 @@ def test_deriva_si_blocca_alla_soluzione_della_squadra_soglia() -> None:
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
     ]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -341,7 +341,7 @@ def test_deriva_si_blocca_alla_soluzione_della_squadra_soglia() -> None:
     ]
 
     assert mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
-        eventi, squadre, deriva=2
+        consegne, squadre, deriva=2
     ) == dt.timedelta(minutes=5)
 
 
@@ -389,13 +389,13 @@ def test_contributi_valore_problema_restano_separati() -> None:
     )
 
 
-def test_valore_problema_al_tempo_ignora_eventi_successivi() -> None:
+def test_valore_problema_al_tempo_ignora_consegne_successive() -> None:
     """Il valore assegnato a una soluzione usa solo la cronologia precedente."""
     squadre = [
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
     ]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -432,7 +432,7 @@ def test_valore_problema_al_tempo_ignora_eventi_successivi() -> None:
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
             ),
-            eventi,
+            consegne,
             squadre,
             valore_iniziale=20,
             tempo_gara=dt.timedelta(minutes=2),
@@ -446,7 +446,7 @@ def test_valore_problema_al_tempo_ignora_eventi_successivi() -> None:
 def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
     """La deriva errate limita il valore, non il tempo né la penalità."""
     squadre = [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -485,7 +485,7 @@ def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
     valore = (
         mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(
             configurazione,
-            eventi,
+            consegne,
             squadre,
             valore_iniziale=20,
             tempo_gara=dt.timedelta(minutes=3),
@@ -494,7 +494,7 @@ def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
     )
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
         configurazione,
-        eventi,
+        consegne,
         squadre,
         valore_problema=20,
     )
@@ -503,13 +503,13 @@ def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
     assert contributi[1].penalita_punti_per_risposte_errate == -20
 
 
-def test_valore_al_tempo_ignora_eventi_successivi_con_stesso_tempo() -> None:
-    """Il valore di una risposta non include eventi successivi a essa."""
+def test_valore_al_tempo_ignora_consegne_successive_con_stesso_tempo() -> None:
+    """Il valore di una risposta non include consegne successive a essa."""
     squadre = [
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
     ]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -537,7 +537,7 @@ def test_valore_al_tempo_ignora_eventi_successivi_con_stesso_tempo() -> None:
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
             ),
-            eventi,
+            consegne,
             squadre,
             valore_iniziale=20,
             tempo_gara=dt.timedelta(minutes=1),
@@ -611,12 +611,12 @@ def test_penalita_include_errori_dopo_risposta_corretta() -> None:
 
 
 def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
-    """Il replay di una squadra ignora gli eventi delle altre squadre."""
+    """Il replay di una squadra ignora le consegne delle altre squadre."""
     squadre = [
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
     ]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -642,7 +642,7 @@ def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
             mersenne_backend.dominio.gara.Gara(
                 penalita_punti_squadra_per_risposta_errata=10,
             ),
-            eventi,
+            consegne,
             squadre,
             squadra_id=1,
             valore_problema=20,
@@ -659,7 +659,7 @@ def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Ospite", True),
     ]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -682,7 +682,7 @@ def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
 
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
         mersenne_backend.dominio.gara.Gara(),
-        eventi,
+        consegne,
         squadre,
         valore_problema=20,
     )
@@ -694,10 +694,10 @@ def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
     assert contributi[2].punti_problema == 22
 
 
-def test_jolly_moltiplica_solo_gli_eventi_successivi() -> None:
+def test_jolly_moltiplica_solo_le_consegne_successive() -> None:
     """Il jolly moltiplica solo le risposte successive alla scelta."""
     squadre = [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -732,11 +732,11 @@ def test_jolly_moltiplica_solo_gli_eventi_successivi() -> None:
             mersenne_backend.dominio.gara.Gara(
                 incremento_punti_problema_per_risposta_errata=0,
             ),
-            eventi,
+            consegne,
             squadre,
             squadra_id=1,
             valore_problema=20,
-            evento_jolly=mersenne_backend.dominio.jolly.Jolly(
+            jolly=mersenne_backend.dominio.jolly.Jolly(
                 id=0,
                 problema_id=0,
                 squadra_id=1,
@@ -824,7 +824,7 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Ospite", True),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
     ]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -846,7 +846,7 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     ]
 
     assert mersenne_backend.dominio.punteggio.calcola_contatori_problema(
-        eventi, squadre
+        consegne, squadre
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
         risposte_errate=0,
@@ -856,7 +856,7 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
 def test_contributi_problema_includono_le_risposte_ospiti() -> None:
     """Le squadre ospiti ricevono i propri punti e penalità."""
     squadre = [mersenne_backend.dominio.squadra.Squadra(1, 1, "Ospite", True)]
-    eventi = [
+    consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=0,
             problema_id=0,
@@ -879,7 +879,7 @@ def test_contributi_problema_includono_le_risposte_ospiti() -> None:
 
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
         mersenne_backend.dominio.gara.Gara(),
-        eventi,
+        consegne,
         squadre,
         valore_problema=20,
     )

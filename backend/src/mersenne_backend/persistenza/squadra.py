@@ -73,6 +73,46 @@ class RevisioneSquadra(tortoise.models.Model):
         unique_together = (("gara", "sequenza"),)
 
 
+async def proietta_squadra(
+    squadra: Squadra,
+    sequenza_massima: int | None = None,
+) -> mersenne_backend.dominio.squadra.Squadra:
+    """Proietta una squadra persistita con le revisioni effettive."""
+    revisioni = await RevisioneSquadra.filter(squadra_id=squadra.id).order_by(
+        "sequenza"
+    )
+    if sequenza_massima is not None:
+        revisioni = [
+            revisione
+            for revisione in revisioni
+            if revisione.sequenza <= sequenza_massima
+        ]
+    revisioni_dominio = [
+        mersenne_backend.dominio.squadra.RevisioneSquadra(
+            id=revisione.id,
+            squadra_id=typing.cast("int", revisione.__dict__["squadra_id"]),
+            num=revisione.num,
+            nome=revisione.nome,
+            ospite=revisione.ospite,
+            sequenza=revisione.sequenza,
+            sostituisce_id=typing.cast(
+                "int | None", revisione.__dict__["sostituisce_id"]
+            ),
+        )
+        for revisione in revisioni
+    ]
+    squadra_dominio = mersenne_backend.dominio.squadra.Squadra(
+        id=squadra.id,
+        num=squadra.num,
+        nome=squadra.nome,
+        ospite=squadra.ospite,
+    )
+    return mersenne_backend.dominio.squadra.proietta_squadra(
+        squadra_dominio,
+        revisioni_dominio,
+    )
+
+
 async def proietta_squadre(
     gara_id: int,
     sequenza_massima: int | None = None,
@@ -111,44 +151,4 @@ async def proietta_squadre(
     ]
     return mersenne_backend.dominio.squadra.proietta_squadre(
         squadre_dominio, revisioni_dominio
-    )
-
-
-async def proietta_squadra(
-    squadra: Squadra,
-    sequenza_massima: int | None = None,
-) -> mersenne_backend.dominio.squadra.Squadra:
-    """Proietta una squadra persistita con le revisioni effettive."""
-    revisioni = await RevisioneSquadra.filter(squadra_id=squadra.id).order_by(
-        "sequenza"
-    )
-    if sequenza_massima is not None:
-        revisioni = [
-            revisione
-            for revisione in revisioni
-            if revisione.sequenza <= sequenza_massima
-        ]
-    revisioni_dominio = [
-        mersenne_backend.dominio.squadra.RevisioneSquadra(
-            id=revisione.id,
-            squadra_id=typing.cast("int", revisione.__dict__["squadra_id"]),
-            num=revisione.num,
-            nome=revisione.nome,
-            ospite=revisione.ospite,
-            sequenza=revisione.sequenza,
-            sostituisce_id=typing.cast(
-                "int | None", revisione.__dict__["sostituisce_id"]
-            ),
-        )
-        for revisione in revisioni
-    ]
-    squadra_dominio = mersenne_backend.dominio.squadra.Squadra(
-        id=squadra.id,
-        num=squadra.num,
-        nome=squadra.nome,
-        ospite=squadra.ospite,
-    )
-    return mersenne_backend.dominio.squadra.proietta_squadra(
-        squadra_dominio,
-        revisioni_dominio,
     )

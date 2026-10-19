@@ -137,7 +137,7 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
 
 
 def test_proiezione_ordina_per_tempo_di_gara() -> None:
-    """Il tempo prevale sulla sequenza tecnica nell'ordine degli eventi."""
+    """Il tempo prevale sulla sequenza tecnica nell'ordine delle consegne."""
     consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             squadra_id=1,

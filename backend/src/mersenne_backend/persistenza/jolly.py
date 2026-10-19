@@ -91,19 +91,22 @@ async def proietta_jolly(
     sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.jolly.Jolly]:
     """Carica e proietta i jolly attivi applicando le revisioni ordinate."""
-    jolly = await Jolly.filter(gara_id=gara_id)
+    jolly_persistiti = await Jolly.filter(gara_id=gara_id)
     jolly_dominio = [
         mersenne_backend.dominio.jolly.Jolly(
-            id=scelta.id,
-            squadra_id=typing.cast("int", scelta.__dict__["squadra_id"]),
-            problema_id=scelta.problema_id,
-            tempo_gara=dt.timedelta(
-                milliseconds=scelta.tempo_gara_millisecondi
+            id=jolly_persistito.id,
+            squadra_id=typing.cast(
+                "int", jolly_persistito.__dict__["squadra_id"]
             ),
-            sequenza=scelta.sequenza,
+            problema_id=jolly_persistito.problema_id,
+            tempo_gara=dt.timedelta(
+                milliseconds=jolly_persistito.tempo_gara_millisecondi
+            ),
+            sequenza=jolly_persistito.sequenza,
         )
-        for scelta in jolly
-        if sequenza_massima is None or scelta.sequenza <= sequenza_massima
+        for jolly_persistito in jolly_persistiti
+        if sequenza_massima is None
+        or jolly_persistito.sequenza <= sequenza_massima
     ]
     revisioni = await RevisioneJolly.filter(gara_id=gara_id)
     revisioni_dominio = [

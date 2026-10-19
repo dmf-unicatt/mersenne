@@ -3,8 +3,9 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Modello persistente degli eventi di bonus manuale."""
+"""Modello persistente dei bonus manuali."""
 
+import datetime as dt
 import enum
 import typing
 
@@ -91,7 +92,9 @@ async def proietta_bonus_manuali(
     revisioni = await RevisioneBonusManuale.filter(gara_id=gara_id)
     if sequenza_massima is not None:
         bonus = [
-            evento for evento in bonus if evento.sequenza <= sequenza_massima
+            bonus_manuale
+            for bonus_manuale in bonus
+            if bonus_manuale.sequenza <= sequenza_massima
         ]
         revisioni = [
             revisione
@@ -100,13 +103,15 @@ async def proietta_bonus_manuali(
         ]
     bonus_dominio = [
         mersenne_backend.dominio.bonus_manuale.BonusManuale(
-            id=evento.id,
-            squadra_id=typing.cast("int", evento.__dict__["squadra_id"]),
-            punti=evento.punti,
-            tempo_gara_millisecondi=evento.tempo_gara_millisecondi,
-            sequenza=evento.sequenza,
+            id=bonus_manuale.id,
+            squadra_id=typing.cast("int", bonus_manuale.__dict__["squadra_id"]),
+            punti=bonus_manuale.punti,
+            tempo_gara=dt.timedelta(
+                milliseconds=bonus_manuale.tempo_gara_millisecondi
+            ),
+            sequenza=bonus_manuale.sequenza,
         )
-        for evento in bonus
+        for bonus_manuale in bonus
     ]
     revisioni_dominio = [
         mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
@@ -115,7 +120,13 @@ async def proietta_bonus_manuali(
                 revisione.tipo.value
             ),
             punti=revisione.punti,
-            tempo_gara_millisecondi=revisione.tempo_gara_millisecondi,
+            tempo_gara=(
+                None
+                if revisione.tempo_gara_millisecondi is None
+                else dt.timedelta(
+                    milliseconds=revisione.tempo_gara_millisecondi
+                )
+            ),
             sequenza=revisione.sequenza,
         )
         for revisione in revisioni

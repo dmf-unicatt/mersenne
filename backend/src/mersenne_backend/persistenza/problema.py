@@ -74,7 +74,7 @@ class RevisioneProblema(tortoise.models.Model):
 
 async def proietta_problema(
     problema: Problema,
-    sequenza_massima: int | None,
+    sequenza_massima: int | None = None,
 ) -> mersenne_backend.dominio.problema.Problema:
     """Carica e proietta i parametri effettivi del problema."""
     revisioni = await RevisioneProblema.filter(

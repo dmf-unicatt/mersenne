@@ -86,7 +86,7 @@ def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
 
 
 @pytest.mark.anyio
-async def test_eventi_effettivi_applicano_una_revisione(
+async def test_consegne_effettive_applicano_una_revisione(
     database: None,
 ) -> None:
     """Il caricamento applica la revisione e conserva il tempo modificato."""
@@ -173,7 +173,7 @@ async def test_eventi_effettivi_applicano_una_revisione(
 async def test_bonus_manuale_persistito_con_sequenza_gara(
     database: None,
 ) -> None:
-    """Il bonus manuale conserva i riferimenti dell'evento di gara."""
+    """Il bonus manuale conserva i riferimenti della gara."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="inseritore",
@@ -210,7 +210,7 @@ async def test_bonus_manuale_persistito_con_sequenza_gara(
 async def test_revisione_bonus_manuale_persistita_separatamente(
     database: None,
 ) -> None:
-    """Una modifica del bonus conserva un evento storico separato."""
+    """Una modifica del bonus conserva una revisione storica separata."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="amministratore",

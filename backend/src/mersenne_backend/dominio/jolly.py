@@ -50,17 +50,19 @@ def proietta_jolly(
 ) -> list[Jolly]:
     """Proietta i jolly attivi applicando le revisioni ordinate."""
     revisioni_per_jolly: dict[int, RevisioneJolly] = {}
-    for revisione in sorted(revisioni, key=lambda elemento: elemento.sequenza):
+    for revisione in sorted(
+        revisioni, key=lambda revisione: revisione.sequenza
+    ):
         revisioni_per_jolly[revisione.jolly_id] = revisione
     risultato = []
-    for scelta in jolly:
-        revisione = revisioni_per_jolly.get(scelta.id)
+    for jolly_originale in jolly:
+        revisione = revisioni_per_jolly.get(jolly_originale.id)
         if revisione is None:
-            risultato.append(scelta)
+            risultato.append(jolly_originale)
         elif revisione.tipo is TipoRevisioneJolly.MODIFICA:
             risultato.append(
                 dataclasses.replace(
-                    scelta,
+                    jolly_originale,
                     problema_id=typing.cast("int", revisione.problema_id),
                     tempo_gara=typing.cast(
                         "dt.timedelta", revisione.tempo_gara
@@ -69,5 +71,5 @@ def proietta_jolly(
             )
     return sorted(
         risultato,
-        key=lambda scelta: (scelta.tempo_gara, scelta.sequenza),
+        key=lambda jolly: (jolly.tempo_gara, jolly.sequenza),
     )
