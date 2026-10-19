@@ -35,6 +35,17 @@ def test_revisione_configurazione_rifiuta_campo_non_supportato() -> None:
         )
 
 
+def test_revisione_configurazione_rifiuta_assenza_di_campi() -> None:
+    """Una revisione senza campi non rappresenta una modifica."""
+    with pytest.raises(ValueError, match="almeno un campo"):
+        mersenne_backend.dominio.gara.RevisioneGara(
+            id=3,
+            sequenza=8,
+            sostituisce_id=None,
+            campi_modificati=(),
+        )
+
+
 def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
     """La proiezione ordina le revisioni e conserva i valori nulli espliciti."""
     configurazione = mersenne_backend.dominio.gara.Gara()

@@ -610,6 +610,24 @@ coprono esplicitamente:
 I test sono quindi da trasferire progressivamente nella suite FastAPI, non da
 considerare soltanto test dell'interfaccia HTML.
 
+### Controllo obbligatorio della suite
+
+Dopo ogni modifica al backend bisogna eseguire la suite completa usando il venv
+del progetto e verificare anche la coverage dell'intero pacchetto
+`mersenne_backend`. Il controllo richiesto, da eseguire fuori dal sandbox di
+Codex, è:
+
+```text
+coverage run --source=mersenne_backend -m pytest
+coverage report --fail-under=100 --show-missing --skip-covered
+```
+
+La modifica può essere committata soltanto se tutti i test passano e la
+coverage raggiunge il 100%. L'esecuzione di una sola sottocartella non è
+sufficiente per dichiarare concluso il controllo; se la suite richiede più di
+alcuni secondi bisogna attenderne il completamento senza interpretare l'assenza
+di un riepilogo intermedio come un blocco.
+
 ## 12. Mappa iniziale degli endpoint da progettare
 
 Non sono endpoint già implementati: sono raggruppamenti suggeriti per la

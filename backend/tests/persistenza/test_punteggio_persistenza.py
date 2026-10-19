@@ -1,0 +1,248 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Verifica il calcolo persistente dei punteggi."""
+
+import datetime as dt
+import typing
+
+import pytest
+import tortoise
+
+import mersenne_backend.dominio.gara
+import mersenne_backend.dominio.punteggio
+import mersenne_backend.persistenza.database
+import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.jolly
+import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.punteggio
+import mersenne_backend.persistenza.squadra
+import mersenne_backend.persistenza.tempo
+import mersenne_backend.persistenza.utente
+
+
+@pytest.fixture
+async def database() -> typing.AsyncGenerator[None]:
+    """Prepara un database SQLite isolato per il test."""
+    await tortoise.Tortoise.init(
+        config=mersenne_backend.persistenza.database.configurazione_database(
+            "sqlite://:memory:"
+        )
+    )
+    await tortoise.Tortoise.generate_schemas(safe=True)
+    try:
+        yield
+    finally:
+        await tortoise.Tortoise.close_connections()
+
+
+@pytest.mark.anyio
+async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
+    database: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La classifica usa il numero di squadra come spareggio predefinito."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+
+    async def proietta_gara_senza_criteri(*args: object) -> object:
+        del args
+        configurazione = mersenne_backend.dominio.gara.Gara()
+        configurazione.criteri_spareggio = None
+        return configurazione
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.gara,
+        "proietta_gara",
+        proietta_gara_senza_criteri,
+    )
+    await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+
+    classifica = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [1]
+
+
+@pytest.mark.anyio
+async def test_premio_non_assegnato_se_non_ci_sono_candidati(
+    database: None,
+) -> None:
+    """Senza problemi risolti non viene assegnato alcun premio."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara",
+        criterio_assegnazione_premi=(
+            "migliore_risposta_esclusa_prima_classificata"
+        ),
+    )
+    await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+
+    contributi = mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+        punti_iniziali=0,
+        punti_problemi=0,
+        penalita_punti_per_risposte_errate=0,
+        bonus_punti_per_ordine_risposte_corrette=0,
+        bonus_punti_per_soluzione_completa=0,
+        bonus_manuali=0,
+    )
+    premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
+        gara.id, [(1, contributi)]
+    )
+
+    assert premio == {}
+
+
+@pytest.mark.anyio
+async def test_premio_ignora_squadra_senza_risposta_corretta(
+    database: None,
+) -> None:
+    """Una squadra senza risposta corretta non è candidata al premio."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara",
+        criterio_assegnazione_premi=(
+            "migliore_risposta_esclusa_prima_classificata"
+        ),
+    )
+    await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra"
+    )
+    await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=1,
+        nome="Problema",
+        risposta_corretta=42,
+    )
+    contributi = mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+        punti_iniziali=0,
+        punti_problemi=0,
+        penalita_punti_per_risposte_errate=0,
+        bonus_punti_per_ordine_risposte_corrette=0,
+        bonus_punti_per_soluzione_completa=0,
+        bonus_manuali=0,
+    )
+
+    premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
+        gara.id, [(1, contributi)]
+    )
+
+    assert premio == {}
+
+
+@pytest.mark.anyio
+async def test_premio_ignora_contributo_senza_tempo_prima_risposta(
+    database: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un contributo senza prima risposta corretta non è candidato."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=1,
+        nome="Problema",
+        risposta_corretta=42,
+    )
+    contributi = mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+        contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+        punti_problema=0,
+        penalita_punti_per_risposte_errate=0,
+        bonus_punti_per_ordine_risposte_corrette=0,
+    )
+
+    async def contributi_senza_risposta(*args: object) -> dict[int, object]:
+        del args
+        return {1: contributi}
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.punteggio,
+        "contributi_squadre_problema",
+        contributi_senza_risposta,
+    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    configurazione.criterio_assegnazione_premi = (
+        "migliore_risposta_esclusa_prima_classificata"
+    )
+
+    async def proietta_gara_con_premio(*args: object) -> object:
+        del args
+        return configurazione
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.gara,
+        "proietta_gara",
+        proietta_gara_con_premio,
+    )
+
+    premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
+        gara.id,
+        [
+            (
+                1,
+                mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+                    punti_iniziali=0,
+                    punti_problemi=0,
+                    penalita_punti_per_risposte_errate=0,
+                    bonus_punti_per_ordine_risposte_corrette=0,
+                    bonus_punti_per_soluzione_completa=0,
+                    bonus_manuali=0,
+                ),
+            ),
+        ],
+    )
+
+    assert premio == {}
+
+
+@pytest.mark.anyio
+async def test_contributi_ignorano_jolly_di_un_altro_problema(
+    database: None,
+) -> None:
+    """Un jolly assegnato a un altro problema non entra nei contributi."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-jolly", hash_password="hash"
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra"
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
+    )
+    await mersenne_backend.persistenza.jolly.Jolly.create(
+        gara=gara,
+        squadra=squadra,
+        problema_id=problema.id + 1,
+        inseritore=utente,
+        tempo_gara_millisecondi=1_000,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0),
+        sequenza=2,
+    )
+
+    risultato = await (
+        mersenne_backend.persistenza.punteggio.contributi_squadre_problema(
+            gara.id, problema.id
+        )
+    )
+
+    assert risultato == {}

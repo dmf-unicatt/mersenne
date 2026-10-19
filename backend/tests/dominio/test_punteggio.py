@@ -60,6 +60,7 @@ def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
     configurazione = mersenne_backend.dominio.gara.Gara(
         bonus_punti_per_ordine_risposte_corrette=(20, 15, 10)
     )
+
     squadre = [
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
@@ -129,6 +130,7 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
         tempo_gara=dt.timedelta(seconds=1),
         sequenza=1,
     )
+
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
             mersenne_backend.dominio.gara.Gara(),
@@ -154,6 +156,49 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
         )
         == 40
     )
+
+
+def test_punteggio_per_premio_rifiuta_criterio_sconosciuto() -> None:
+    """Un criterio premio sconosciuto viene rifiutato esplicitamente."""
+    contributi = mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+        contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+        punti_problema=1,
+        penalita_punti_per_risposte_errate=0,
+        bonus_punti_per_ordine_risposte_corrette=0,
+    )
+
+    with pytest.raises(ValueError, match="non supportato"):
+        mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
+            "criterio_sconosciuto", contributi
+        )
+
+
+def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
+    """Il moltiplicatore considera chiusura e duplicati del jolly."""
+    configurazione = mersenne_backend.dominio.gara.Gara()
+    jolly = mersenne_backend.dominio.jolly.Jolly(
+        id=1,
+        squadra_id=1,
+        problema_id=1,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=1,
+    )
+
+    calcola = (
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra
+    )
+    assert calcola(configurazione, [], 1, None, True) == 1
+    assert calcola(configurazione, [jolly], 1, None, False) == 1
+    with pytest.raises(ValueError, match="più di un jolly"):
+        calcola(configurazione, [jolly, jolly], 1, None, True)
+    with pytest.raises(ValueError, match="prima della prima"):
+        calcola(
+            configurazione,
+            [jolly],
+            1,
+            dt.timedelta(seconds=1),
+            True,
+        )
 
 
 def test_bonus_per_soluzione_completa_richiede_tutti_i_problemi() -> None:
@@ -648,3 +693,73 @@ def test_bonus_manuale_conserva_squadra_punti_e_sequenza() -> None:
     assert bonus.squadra_id == 4
     assert bonus.punti == -98
     assert bonus.sequenza == 12
+
+
+def test_rami_di_validazione_del_calcolo_punteggio() -> None:
+    """Verifica i limiti e i dati mancanti dei calcoli del punteggio."""
+    contributi = {
+        1: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=0,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        )
+    }
+    dati = {}
+    with pytest.raises(ValueError, match="coprire tutte"):
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            contributi, dati, ()
+        )
+
+    dati[1] = mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+        punteggio_jolly=0,
+        punteggi_risposte_corrette=(),
+        punteggi_problemi=(),
+        numero_squadra=1,
+    )
+    with pytest.raises(ValueError, match="non supportato"):
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            contributi, dati, ("criterio_sconosciuto",)
+        )
+    with pytest.raises(ValueError, match="non può essere negativo"):
+        mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(
+            -1, None
+        )
+    with pytest.raises(ValueError, match="non può essere negativo"):
+        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(
+            mersenne_backend.dominio.gara.Gara(),
+            dt.timedelta(),
+            dt.timedelta(minutes=-1),
+        )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+            [], [], None
+        )
+        is None
+    )
+
+
+def test_bonus_soluzione_completa_non_assegna_posizioni_assenti() -> None:
+    """Una posizione oltre i bonus configurati non assegna punti."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        id=1,
+        problema_id=1,
+        risposta_consegnata=1,
+        squadra_id=1,
+        corretta=True,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=1,
+    )
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            mersenne_backend.dominio.gara.Gara(
+                bonus_punti_per_soluzione_completa=()
+            ),
+            {1: [consegna]},
+            1,
+        )
+        == 0
+    )

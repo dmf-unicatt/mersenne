@@ -103,6 +103,14 @@ esterne non necessarie.
   tecnici: usare "Solo in mersenne" soltanto quando non esiste un
   corrispondente funzionale in Turing, non quando cambia il framework o il
   gestore della persistenza.
+- Dopo ogni modifica al backend, prima del commit, eseguire sempre la suite
+  completa con il venv del progetto e misurare la coverage dell'intero
+  pacchetto. Il controllo obbligatorio è `coverage run
+  --source=mersenne_backend -m pytest` seguito da `coverage report
+  --fail-under=100 --show-missing --skip-covered`, eseguito fuori dal sandbox
+  di Codex; il commit non deve procedere se la suite non passa o la coverage
+  è inferiore al 100%. Non sostituire questo controllo con una singola
+  sottocartella di test o con una soglia inferiore.
 - La gestione utenti deve distinguere accesso pubblico in lettura, inseritori
   con azioni operative limitate e amministratori con pieni poteri; ogni nuovo
   endpoint deve dichiarare esplicitamente il ruolo minimo richiesto.
