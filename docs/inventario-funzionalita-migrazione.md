@@ -245,14 +245,17 @@ chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.
 Le proiezioni persistenti dei tre tipi accettano anche `sequenza_massima` e
 devono escludere sia gli eventi originari sia le revisioni successive al limite.
+Le proiezioni pure del dominio ricevono invece dalla persistenza soltanto gli
+oggetti già selezionati: il filtro temporale non viene duplicato nel dominio.
 Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
 `proietta_problema`/`proietta_problemi` e
 `proietta_squadra`/`proietta_squadre`. Le proiezioni singole limitano le query
 all'elemento richiesto; quelle collettive caricano gli elementi della gara e
 sono necessarie per elenchi, classifiche e controlli di numerazione. Le
 revisioni persistenti sono definite nello stesso modulo del relativo modello.
-In entrambi i livelli la proiezione singola precede quella collettiva e le due
-forme ammettono lo stesso limite opzionale `sequenza_massima`.
+In entrambi i livelli la proiezione singola precede quella collettiva. Il limite
+opzionale `sequenza_massima` appartiene alle proiezioni persistenti: il dominio
+riceve gli oggetti già filtrati e applica soltanto le revisioni ricevute.
 Per la gara esiste invece una sola proiezione singola, perché il sistema gestisce
 una gara alla volta: `dominio.gara.proietta_gara` e
 `persistenza.gara.proietta_gara`. La configurazione proiettata non contiene

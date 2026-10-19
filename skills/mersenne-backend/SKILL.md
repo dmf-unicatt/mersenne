@@ -370,7 +370,10 @@ esterne non necessarie.
   l'ordine temporale effettivo.
 - Le proiezioni persistenti di consegne, jolly e bonus manuali devono accettare
   `sequenza_massima` e applicare il limite sia agli eventi originari sia alle
-  revisioni, così da poter essere riutilizzate nel replay storico.
+  revisioni, così da poter essere riutilizzate nel replay storico. Le proiezioni
+  pure del dominio ricevono invece le liste già selezionate dalla persistenza:
+  non devono duplicare il filtraggio né ricevere necessariamente
+  `sequenza_massima`.
 - Anche le squadre devono avere un modello di dominio e una proiezione
   simmetrica (`dominio.squadra.proietta_squadre` e
   `persistenza.squadra.proietta_squadre`). La revisione persistente deve stare
@@ -381,8 +384,8 @@ esterne non necessarie.
   forma collettiva deve essere usata per elenchi, classifiche e controlli della
   numerazione, evitando proiezioni singole ripetute dentro cicli. Nei moduli
   di dominio e persistenza, dichiarare la proiezione singola prima di quella
-  collettiva e dare a entrambe lo stesso argomento opzionale
-  `sequenza_massima`.
+  collettiva. Il modulo persistente può accettare `sequenza_massima`; il
+  dominio riceve invece gli oggetti già selezionati dalla persistenza.
 - La gara è un'entità singola nel contesto della richiesta: deve avere una
   proiezione singola simmetrica (`dominio.gara.proietta_gara` e
   `persistenza.gara.proietta_gara`), non una proiezione collettiva artificiale.
