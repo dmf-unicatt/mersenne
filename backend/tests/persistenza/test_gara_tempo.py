@@ -10,6 +10,7 @@ import typing
 
 import pytest
 import tortoise
+import tortoise.transactions
 
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
@@ -75,6 +76,24 @@ async def test_tempo_di_gara_derivato_dagli_stati_e_dalle_sospensioni(
     assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
         cronologia, inizio + dt.timedelta(minutes=30)
     ) == (dt.timedelta(minutes=20))
+
+
+@pytest.mark.anyio
+async def test_cronologia_rifiuta_ripresa_senza_sospensione(
+    database: None,
+) -> None:
+    """Una ripresa senza sospensione precedente non è valida."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0),
+        sequenza=1,
+    )
+
+    with pytest.raises(ValueError, match="non corrisponde"):
+        await mersenne_backend.persistenza.tempo.cronologia_dominio(gara.id)
 
 
 def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
@@ -462,3 +481,22 @@ async def test_sequenza_gara_inizia_da_zero(database: None) -> None:
         ).count()
         == 1
     )
+
+
+@pytest.mark.anyio
+async def test_assegna_prossima_crea_il_contatore_mancante(
+    database: None,
+) -> None:
+    """La prima sequenza crea il contatore tecnico della gara."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+
+    async with tortoise.transactions.in_transaction() as connessione:
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara.id,
+                connessione,
+            )
+        )
+
+    assert sequenza == 1

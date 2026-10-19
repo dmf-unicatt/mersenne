@@ -48,3 +48,64 @@ async def test_crea_amministratore_se_mancante(database: None) -> None:
         == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
     )
     assert hash_iniziale != "prima-password"
+
+
+def test_verifica_password_rifiuta_formati_e_algoritmi_non_validi() -> None:
+    """Un hash malformato o con algoritmo diverso non è accettato."""
+    hash_password = mersenne_backend.persistenza.utente.crea_hash_password(
+        "password"
+    )
+
+    assert mersenne_backend.persistenza.utente.verifica_password(
+        hash_password, "password"
+    )
+    assert not mersenne_backend.persistenza.utente.verifica_password(
+        hash_password, "altra-password"
+    )
+    assert not mersenne_backend.persistenza.utente.verifica_password(
+        "algoritmo:salt:digest", "password"
+    )
+    assert not mersenne_backend.persistenza.utente.verifica_password(
+        "hash-incompleto", "password"
+    )
+
+
+def test_verifica_token_rifiuta_token_non_validi(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La verifica rifiuta firma, scadenza e formato non validi."""
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente.time,
+        "time",
+        lambda: 1_000,
+    )
+    token = mersenne_backend.persistenza.utente.crea_token(
+        "admin", "chiave", 60
+    )
+
+    assert (
+        mersenne_backend.persistenza.utente.verifica_token(token, "chiave")
+        == "admin"
+    )
+    assert (
+        mersenne_backend.persistenza.utente.verifica_token(
+            token, "altra-chiave"
+        )
+        is None
+    )
+    assert (
+        mersenne_backend.persistenza.utente.verifica_token(
+            "token-malformato", "chiave"
+        )
+        is None
+    )
+
+    token_scaduto = mersenne_backend.persistenza.utente.crea_token(
+        "admin", "chiave", 0
+    )
+    assert (
+        mersenne_backend.persistenza.utente.verifica_token(
+            token_scaduto, "chiave"
+        )
+        is None
+    )

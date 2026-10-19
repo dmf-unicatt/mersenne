@@ -60,6 +60,22 @@ def test_determina_env_file_in_docker(monkeypatch: pytest.MonkeyPatch) -> None:
     assert env_file is None
 
 
+def test_url_database_richiede_la_configurazione_postgres() -> None:
+    """Senza le variabili PostgreSQL l'URL del database è rifiutato."""
+    impostazioni = (
+        mersenne_backend.config.impostazioni.Impostazioni.model_construct(
+            POSTGRES_USER=None,
+            POSTGRES_PASSWORD=None,
+            POSTGRES_DB=None,
+        )
+    )
+
+    with pytest.raises(
+        ValueError, match="Configurazione del database mancante"
+    ):
+        _ = impostazioni.url_database
+
+
 @pytest.mark.skipif(
     os.getenv("IN_DOCKER", "false") == "true",
     reason="Il file .env di default non esiste dentro a Docker",

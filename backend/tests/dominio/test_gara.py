@@ -170,6 +170,20 @@ def test_configurazione_rifiuta_valori_non_validi() -> None:
         mersenne_backend.dominio.gara.Gara(deriva=0)
     with pytest.raises(ValueError):
         mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=0)
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.Gara(punti_iniziali_squadra=-1)
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.Gara(
+            criterio_assegnazione_premi="criterio_inesistente"
+        )
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.Gara(
+            bonus_punti_per_ordine_risposte_corrette=(-1,)
+        )
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.Gara(
+            bonus_punti_per_soluzione_completa=(-1,)
+        )
 
 
 def test_configurazione_rifiuta_deriva_errate_negativa() -> None:

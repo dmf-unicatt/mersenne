@@ -84,3 +84,63 @@ def test_cronologia_rifiuta_sospensioni_non_ordinate() -> None:
                 ),
             ),
         )
+
+
+def test_cronologia_rifiuta_sospensione_conclusa_dopo_una_aperta() -> None:
+    """Una sospensione aperta può essere soltanto l'ultima."""
+    with pytest.raises(ValueError, match="ultima sospensione"):
+        mersenne_backend.dominio.tempo.CronologiaGara(
+            ISTANTE_INIZIO,
+            (
+                mersenne_backend.dominio.tempo.SospensioneGara(
+                    ISTANTE_INIZIO + dt.timedelta(minutes=10), None
+                ),
+                mersenne_backend.dominio.tempo.SospensioneGara(
+                    ISTANTE_INIZIO + dt.timedelta(minutes=20),
+                    ISTANTE_INIZIO + dt.timedelta(minutes=30),
+                ),
+            ),
+        )
+
+
+def test_cronologia_rifiuta_sospensione_inversa() -> None:
+    """Una sospensione deve iniziare prima della propria fine."""
+    with pytest.raises(ValueError, match="iniziare prima"):
+        mersenne_backend.dominio.tempo.CronologiaGara(
+            ISTANTE_INIZIO,
+            (
+                mersenne_backend.dominio.tempo.SospensioneGara(
+                    ISTANTE_INIZIO + dt.timedelta(minutes=20),
+                    ISTANTE_INIZIO + dt.timedelta(minutes=10),
+                ),
+            ),
+        )
+
+
+def test_tempo_di_gara_prima_dell_inizio_non_esiste() -> None:
+    """Prima dell'inizio il tempo di gara non è ancora disponibile."""
+    cronologia = mersenne_backend.dominio.tempo.CronologiaGara(ISTANTE_INIZIO)
+
+    assert (
+        mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+            cronologia, ISTANTE_INIZIO - dt.timedelta(seconds=1)
+        )
+        is None
+    )
+
+
+def test_tempo_di_gara_ignora_sospensione_precedente_all_inizio() -> None:
+    """Una sospensione conclusa prima dell'inizio non riduce il tempo."""
+    cronologia = mersenne_backend.dominio.tempo.CronologiaGara(
+        ISTANTE_INIZIO,
+        (
+            mersenne_backend.dominio.tempo.SospensioneGara(
+                ISTANTE_INIZIO - dt.timedelta(minutes=20),
+                ISTANTE_INIZIO - dt.timedelta(minutes=10),
+            ),
+        ),
+    )
+
+    assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, ISTANTE_INIZIO + dt.timedelta(minutes=5)
+    ) == dt.timedelta(minutes=5)
