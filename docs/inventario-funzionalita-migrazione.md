@@ -628,6 +628,12 @@ sufficiente per dichiarare concluso il controllo; se la suite richiede più di
 alcuni secondi bisogna attenderne il completamento senza interpretare l'assenza
 di un riepilogo intermedio come un blocco.
 
+I test di persistenza condividono la fixture in
+`backend/tests/persistenza/conftest.py`. I singoli moduli non devono creare
+connessioni Tortoise o imporre SQLite in memoria: la fixture applica la scelta
+`--database=auto|postgres|sqlite` all'intera sottosuite e usa SQLite in memoria
+soltanto come fallback automatico.
+
 ## 12. Mappa iniziale degli endpoint da progettare
 
 Non sono endpoint già implementati: sono raggruppamenti suggeriti per la

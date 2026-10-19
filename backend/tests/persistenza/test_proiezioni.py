@@ -6,33 +6,15 @@
 """Verifica le proiezioni persistenti con un limite storico."""
 
 import datetime as dt
-import typing
 
 import pytest
-import tortoise
 
 import mersenne_backend.persistenza.bonus_manuale
-import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
-
-
-@pytest.fixture
-async def database() -> typing.AsyncGenerator[None]:
-    """Prepara un database SQLite isolato per il test."""
-    await tortoise.Tortoise.init(
-        config=mersenne_backend.persistenza.database.configurazione_database(
-            "sqlite://:memory:"
-        )
-    )
-    await tortoise.Tortoise.generate_schemas(safe=True)
-    try:
-        yield
-    finally:
-        await tortoise.Tortoise.close_connections()
 
 
 @pytest.mark.anyio

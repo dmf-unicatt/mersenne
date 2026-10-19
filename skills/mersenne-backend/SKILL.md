@@ -465,6 +465,11 @@ esterne non necessarie.
   opzioni esplicite `--database=postgres` e `--database=sqlite` devono fallire
   se la configurazione non è coerente o il database richiesto non è disponibile;
   non devono trasformare il caso in uno skip.
+- Tutti i test di persistenza devono usare la fixture condivisa in
+  `backend/tests/persistenza/conftest.py`. I singoli file di test non devono
+  inizializzare direttamente Tortoise, generare schemi o fissare
+  `sqlite://:memory:`: la scelta del database deve restare quella dell'opzione
+  pytest comune, con SQLite soltanto come fallback di `auto`.
 - Nell'ambiente Codex i test asincroni con SQLite/Tortoise possono bloccarsi
   per l'isolamento dei thread del sandbox, anche quando il venv è corretto.
   `backend/tests/conftest.py` rifiuta automaticamente l'avvio quando il

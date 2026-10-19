@@ -5,28 +5,9 @@
 # SPDX-License-Identifier: MIT
 """Verifica la creazione dell'amministratore iniziale."""
 
-import typing
-
 import pytest
-import tortoise
 
-import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.utente
-
-
-@pytest.fixture
-async def database() -> typing.AsyncGenerator[None]:
-    """Prepara un database SQLite isolato per il test."""
-    await tortoise.Tortoise.init(
-        config=mersenne_backend.persistenza.database.configurazione_database(
-            "sqlite://:memory:"
-        )
-    )
-    await tortoise.Tortoise.generate_schemas(safe=True)
-    try:
-        yield
-    finally:
-        await tortoise.Tortoise.close_connections()
 
 
 @pytest.mark.anyio

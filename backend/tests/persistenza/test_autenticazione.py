@@ -7,13 +7,10 @@
 
 import importlib.util
 import pathlib
-import typing
 
 import fastapi
 import pytest
-import tortoise
 
-import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.utente
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
@@ -22,21 +19,6 @@ if spec is None or spec.loader is None:
     raise ImportError("Impossibile caricare il modulo principale")
 main = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(main)
-
-
-@pytest.fixture
-async def database() -> typing.AsyncGenerator[None]:
-    """Prepara un database SQLite isolato per il test."""
-    await tortoise.Tortoise.init(
-        config=mersenne_backend.persistenza.database.configurazione_database(
-            "sqlite://:memory:"
-        )
-    )
-    await tortoise.Tortoise.generate_schemas(safe=True)
-    try:
-        yield
-    finally:
-        await tortoise.Tortoise.close_connections()
 
 
 @pytest.mark.anyio

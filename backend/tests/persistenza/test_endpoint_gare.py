@@ -9,18 +9,14 @@ import asyncio
 import datetime as dt
 import importlib.util
 import pathlib
-import socket
 import typing
-import urllib.parse
 
-import asyncpg
 import httpx
 import pytest
 import tortoise.exceptions
 
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
-import mersenne_backend.persistenza.database
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
@@ -37,58 +33,13 @@ main = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(main)
 
 
-def _url_database_postgres() -> str | None:
-    """Restituisce l'URL PostgreSQL temporaneo configurato."""
-    impostazioni = main.impostazioni
-    if not all(
-        (
-            impostazioni.POSTGRES_USER,
-            impostazioni.POSTGRES_PASSWORD,
-            impostazioni.POSTGRES_DB,
-        )
-    ):
-        return None
-    url = impostazioni.url_database
-    if url.startswith(("postgres://", "postgresql://")):
-        parti = urllib.parse.urlsplit(url)
-        nome = parti.path.lstrip("/")
-        suffisso = dt.datetime.now(dt.UTC).strftime("%Y%m%d%H%M%S%f")
-        url_test = parti._replace(path=f"/{nome}_test_{suffisso}")
-        return urllib.parse.urlunsplit(url_test)
-    raise ValueError("Il database dei test deve usare SQLite o PostgreSQL")
-
-
-async def _crea_database_postgres(url: str) -> str:
-    """Crea il database temporaneo e restituisce il suo nome."""
-    parti = urllib.parse.urlsplit(url)
-    nome = parti.path.lstrip("/")
-    amministrazione = await asyncpg.connect(
-        urllib.parse.urlunsplit(parti._replace(path="/postgres")),
-        timeout=3,
-    )
-    try:
-        await amministrazione.execute(f'CREATE DATABASE "{nome}"')
-    finally:
-        await amministrazione.close()
-    return nome
-
-
-async def _elimina_database_postgres(url: str) -> None:
-    """Elimina il database temporaneo dopo il test."""
-    parti = urllib.parse.urlsplit(url)
-    nome = parti.path.lstrip("/")
-    amministrazione = await asyncpg.connect(
-        urllib.parse.urlunsplit(parti._replace(path="/postgres"))
-    )
-    try:
-        await amministrazione.execute(f'DROP DATABASE "{nome}"')
-    finally:
-        await amministrazione.close()
-
-
 @pytest.fixture
-async def client() -> typing.AsyncGenerator[httpx.AsyncClient]:
+async def client(database: None) -> typing.AsyncGenerator[httpx.AsyncClient]:
     """Restituisce un client HTTP per l'applicazione."""
+    del database
+    await mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
+        main.impostazioni.ADMIN_PASSWORD
+    )
     transport = httpx.ASGITransport(app=main.app)
     token = mersenne_backend.persistenza.utente.crea_token(
         "admin", main.impostazioni.ADMIN_PASSWORD, 3600
@@ -99,72 +50,6 @@ async def client() -> typing.AsyncGenerator[httpx.AsyncClient]:
         headers={"Authorization": f"Bearer {token}"},
     ) as c:
         yield c
-
-
-@pytest.fixture(autouse=True)
-async def database(
-    request: pytest.FixtureRequest,
-) -> typing.AsyncGenerator[None]:
-    """Inizializza il database scelto dall'opzione pytest."""
-    scelta = request.config.getoption("database")
-    url_postgres = _url_database_postgres()
-    if url_postgres is not None:
-        parti_postgres = urllib.parse.urlsplit(url_postgres)
-        try:
-            socket.getaddrinfo(
-                parti_postgres.hostname,
-                parti_postgres.port or 5432,
-                type=socket.SOCK_STREAM,
-            )
-        except OSError as errore:
-            if scelta == "postgres":
-                raise RuntimeError(
-                    "PostgreSQL richiesto ma l'host non è raggiungibile"
-                ) from errore
-            url_postgres = None
-    if scelta == "sqlite" and url_postgres is not None:
-        raise RuntimeError(
-            "È stato richiesto SQLite, ma la configurazione indica PostgreSQL"
-        )
-    url = "sqlite://:memory:"
-    database_postgres = False
-    if scelta in ("auto", "postgres") and url_postgres is not None:
-        try:
-            await asyncio.wait_for(
-                _crea_database_postgres(url_postgres),
-                timeout=5,
-            )
-            await asyncio.wait_for(
-                mersenne_backend.persistenza.database.inizializza_database(
-                    url_postgres
-                ),
-                timeout=5,
-            )
-            url = url_postgres
-            database_postgres = True
-        except (OSError, TimeoutError, asyncpg.PostgresError) as errore:
-            await mersenne_backend.persistenza.database.chiudi_database()
-            if scelta == "postgres":
-                raise RuntimeError(
-                    "PostgreSQL richiesto ma non disponibile"
-                ) from errore
-    elif scelta == "postgres":
-        raise RuntimeError(
-            "PostgreSQL richiesto ma non configurato nelle impostazioni"
-        )
-    if not database_postgres:
-        await mersenne_backend.persistenza.database.inizializza_database(url)
-    try:
-        await (
-            mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
-                main.impostazioni.ADMIN_PASSWORD
-            )
-        )
-        yield
-    finally:
-        await mersenne_backend.persistenza.database.chiudi_database()
-        if database_postgres:
-            await _elimina_database_postgres(url)
 
 
 @pytest.mark.anyio
