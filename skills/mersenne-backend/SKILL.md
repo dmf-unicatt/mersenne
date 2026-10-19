@@ -456,9 +456,12 @@ esterne non necessarie.
   non devono trasformare il caso in uno skip.
 - Nell'ambiente Codex i test asincroni con SQLite/Tortoise possono bloccarsi
   per l'isolamento dei thread del sandbox, anche quando il venv è corretto.
-  In questo caso eseguire pytest e gli hook prek fuori dal sandbox, usando
-  comunque il venv del progetto; non modificare il codice per aggirare il
-  problema ambientale. La suite completa può durare più di 30 secondi:
+  `backend/tests/conftest.py` rifiuta automaticamente l'avvio quando il
+  repository risulta non scrivibile, come nel sandbox. In questo caso
+  eseguire pytest fuori dal sandbox, usando comunque il venv del progetto;
+  non usare variabili di consenso per aggirare il controllo e non modificare
+  il codice per aggirare il problema ambientale. La suite completa può durare
+  più di 30 secondi:
   avviarla in una sessione persistente del terminale e attendere il
   completamento, invece di considerare l'assenza del riepilogo iniziale come
   un blocco.

@@ -7,10 +7,27 @@
 
 from __future__ import annotations
 
-import typing
+import os
+import pathlib
 
-if typing.TYPE_CHECKING:
-    import pytest
+import pytest
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Impedisce di avviare per errore i test nel sandbox di Codex."""
+    del session
+    repository = pathlib.Path.cwd()
+    while repository != repository.parent:
+        if (repository / ".git").exists():
+            break
+        repository = repository.parent
+    if os.environ.get("CODEX_CI") == "1" and not os.access(
+        repository / ".git", os.W_OK
+    ):
+        raise pytest.UsageError(
+            "I test del database non possono essere eseguiti nel sandbox "
+            "di Codex; eseguili fuori dal sandbox con il venv del progetto."
+        )
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
