@@ -88,6 +88,9 @@ esterne non necessarie.
   eventi, le revisioni degli eventi e lo stato temporale, ma conserva gara,
   squadre, problemi e relative configurazioni. Il contatore della sequenza
   viene riallineato all'ultima revisione di configurazione conservata.
+- La cancellazione della gara è distinta dal reset: è un'operazione distruttiva
+  riservata all'amministratore e rimuove la gara insieme a tutti i dati
+  associati.
 - La creazione della gara può ricevere
   `incremento_punti_problema_per_risposta_errata`,
   `penalita_punti_squadra_per_risposta_errata` e

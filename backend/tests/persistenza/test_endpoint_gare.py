@@ -178,6 +178,58 @@ async def test_reset_gara_richiede_amministratore(
 
 
 @pytest.mark.anyio
+async def test_elimina_gara_cancella_gara_e_dati_associati(
+    client: httpx.AsyncClient,
+) -> None:
+    """La cancellazione amministrativa elimina la gara e i dati associati."""
+    gara = (
+        await client.post(
+            "/api/gare",
+            json={"nome": "Gara da cancellare"},
+        )
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+
+    eliminazione = await client.delete(f"/api/gare/{gara['id']}")
+
+    assert eliminazione.status_code == 204
+    assert not await mersenne_backend.persistenza.gara.Gara.filter(
+        id=gara["id"]
+    ).exists()
+    assert not await mersenne_backend.persistenza.problema.Problema.filter(
+        id=problema["id"]
+    ).exists()
+    lettura = await client.get(f"/api/gare/{gara['id']}")
+    assert lettura.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_elimina_gara_richiede_amministratore(
+    client: httpx.AsyncClient,
+) -> None:
+    """Solo l'amministratore può cancellare definitivamente una gara."""
+    gara = (
+        await client.post(
+            "/api/gare",
+            json={"nome": "Gara protetta"},
+        )
+    ).json()
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        eliminazione = await client_pubblico.delete(f"/api/gare/{gara['id']}")
+
+    assert eliminazione.status_code == 401
+
+
+@pytest.mark.anyio
 async def test_amministratore_inserisce_e_chiude_i_jolly(
     client: httpx.AsyncClient,
 ) -> None:

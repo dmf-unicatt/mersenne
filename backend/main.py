@@ -857,6 +857,29 @@ async def leggi_gara(gara_id: int) -> GaraRisposta:
     )
 
 
+@app.delete("/api/gare/{gara_id}", status_code=204)
+async def elimina_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Cancella definitivamente una gara e tutti i dati associati."""
+    del amministratore
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        await gara.delete(using_db=connessione)
+
+
 @app.post("/api/gare", response_model=GaraRisposta, status_code=201)
 async def crea_gara(
     dati: GaraCreazione,

@@ -138,7 +138,7 @@ autorizzazioni, calcolo del punteggio né endpoint completi.
 | Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Differenza intenzionale: in mersenne la durata nominale serve al cronometro e non chiude automaticamente la gara; gli inseritori possono completare gli inserimenti fino al comando amministrativo `TERMINE`, mentre dopo quel comando solo l'amministratore può intervenire. Il caso è coperto da `test_consegna_consentita_dopo_la_durata_della_gara`; non è quindi previsto un termine automatico come in turing-dmf | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/termina` |
 | Riduzione/modifica del numero di problemi | `CreaGaraForm.clean`, `ModificaGaraForm`, `GaraParametriView` | Non migrata | Nessuno |
 | Reset degli eventi e dei risultati | `GaraResetView`, `Gara` e cancellazione di `Evento`/sottoclassi | Migrata con semantica distruttiva: l'amministratore cancella consegne, jolly, bonus manuali e relative revisioni, oltre allo stato temporale; gara, squadre, problemi e relative configurazioni restano invariati. Il contatore della sequenza viene riallineato all'ultima revisione di configurazione conservata | `POST /api/gare/{id}/reset` |
-| Cancellazione di una gara | `GaraDeleteView` | Non migrata | Nessuno |
+| Cancellazione di una gara | `GaraDeleteView` | Migrata: solo l'amministratore può eliminare definitivamente la gara e tutti i dati associati | `DELETE /api/gare/{id}` |
 | Caricamento di una gara da file | `UploadGaraView`, `UploadGaraForm`, `Gara.create_from_dict` | Non migrata | Nessuno |
 | Scaricamento di una gara | `DownloadGaraView`, `Gara.dump_to_json`, `Gara.to_dict` | Non migrata | Nessuno |
 
