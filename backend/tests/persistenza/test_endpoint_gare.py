@@ -2286,7 +2286,12 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema", "risposta_corretta": 42},
     )
-    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(hours=3),
+        sequenza=1,
+    )
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
         json={
@@ -2301,7 +2306,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
         json={
             "tipo": "modifica",
             "risposta_consegnata": 42,
-            "tempo_gara_millisecondi": 0,
+            "tempo_gara_millisecondi": 120_000,
         },
     )
     assert revisione.status_code == 201
@@ -2552,7 +2557,12 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
     """Una consegna eliminata non contribuisce più ai contatori."""
     gara = await client.post("/api/gare", json={"nome": "Gara eliminazione"})
     gara_id = gara.json()["id"]
-    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(hours=3),
+        sequenza=1,
+    )
     squadra = await client.post(
         f"/api/gare/{gara_id}/squadre",
         json={"num": 1, "nome": "Squadra 1"},
@@ -2571,7 +2581,7 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
         json={
             "tipo": "modifica",
             "risposta_consegnata": 42,
-            "tempo_gara_millisecondi": 7_200_001_000,
+            "tempo_gara_millisecondi": 7_200_001,
         },
     )
     assert revisione_oltre_durata.status_code == 201
@@ -3468,7 +3478,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
     await mersenne_backend.persistenza.tempo.StatoGara.create(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
-        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(hours=3),
         sequenza=1,
     )
     squadra = await client.post(
@@ -3519,7 +3529,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
             json={
                 "tipo": "modifica",
                 "risposta_consegnata": 41,
-                "tempo_gara_millisecondi": 7_200_001_000,
+                "tempo_gara_millisecondi": 7_200_001,
             },
         )
         jolly = await inseritore_client.post(
@@ -3931,7 +3941,12 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema", "risposta_corretta": 42},
     )
-    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
+        sequenza=1,
+    )
     consegna_uno = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra_uno.json()['id']}/consegne",
         json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
@@ -3946,7 +3961,7 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
         json={
             "tipo": "modifica",
             "risposta_consegnata": 42,
-            "tempo_gara_millisecondi": 0,
+            "tempo_gara_millisecondi": 120_000,
         },
     )
     assert revisione.status_code == 201
@@ -4029,7 +4044,12 @@ async def test_revisione_tempo_ricalcola_superbonus(
         )
         for numero in (1, 2)
     ]
-    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
+        sequenza=1,
+    )
     consegne: dict[int, httpx.Response] = {}
     for squadra in (squadra_uno, squadra_due):
         for problema in problemi:
@@ -4053,7 +4073,7 @@ async def test_revisione_tempo_ricalcola_superbonus(
         json={
             "tipo": "modifica",
             "risposta_consegnata": 42,
-            "tempo_gara_millisecondi": 0,
+            "tempo_gara_millisecondi": 120_000,
         },
     )
     assert revisione.status_code == 201
