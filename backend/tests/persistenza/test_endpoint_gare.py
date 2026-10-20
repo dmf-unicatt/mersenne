@@ -540,6 +540,14 @@ async def test_amministratore_crea_problema_e_lettura_pubblica(
     assert creazione_problema.json()["nome"] == "Problema 1"
     assert "risposta_corretta" not in creazione_problema.json()
 
+    secondo_problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema 2", "risposta_corretta": 5678},
+    )
+
+    assert secondo_problema.status_code == 201
+    assert secondo_problema.json()["num"] == 2
+
     elenco = await client.get(f"/api/gare/{gara_id}/problemi")
 
     assert elenco.status_code == 200

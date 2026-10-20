@@ -216,6 +216,11 @@ esterne non necessarie.
   `corretta` ai modelli persistenti o alle revisioni delle consegne e non
   salvarlo nel database; persistere soltanto la risposta consegnata e i dati
   temporali necessari al replay.
+- La creazione di un problema è riservata all'amministratore e assegna sempre
+  il numero successivo in coda. Il conteggio e la creazione devono avvenire
+  nella stessa transazione con blocco della gara, per impedire numeri duplicati
+  in caso di richieste concorrenti. La riduzione del numero di problemi non è
+  ancora parte della migrazione.
 - Il modello di dominio `Problema` deve conservare anche il proprio `id`
   persistente. Le consegne e le revisioni devono riferirsi a questo
   identificativo, evitando mappe che confondano l'identificativo del problema

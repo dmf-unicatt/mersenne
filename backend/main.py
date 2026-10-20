@@ -1177,21 +1177,32 @@ async def crea_problema(
 ) -> ProblemaRisposta:
     """Crea un problema con risposta corretta, solo per amministratori."""
     del amministratore
-    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    numero_successivo = (
-        await mersenne_backend.persistenza.problema.Problema.filter(
-            gara_id=gara_id
-        ).count()
-        + 1
-    )
-    problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara_id=gara_id,
-        num=numero_successivo,
-        nome=dati.nome,
-        risposta_corretta=dati.risposta_corretta,
-        valore_iniziale=dati.valore_iniziale,
-    )
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        numero_successivo = (
+            await mersenne_backend.persistenza.problema.Problema.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .count()
+            + 1
+        )
+        problema = await mersenne_backend.persistenza.problema.Problema.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            num=numero_successivo,
+            nome=dati.nome,
+            risposta_corretta=dati.risposta_corretta,
+            valore_iniziale=dati.valore_iniziale,
+        )
     return ProblemaRisposta.model_validate(problema)
 
 
