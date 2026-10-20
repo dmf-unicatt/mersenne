@@ -24,24 +24,36 @@ import mersenne_backend.persistenza.tempo
 async def calcola_dati_contatori_problemi(
     gara_id: int,
     problemi: list[mersenne_backend.dominio.problema.Problema],
+    sequenza_massima: int | None = None,
 ) -> dict[int, mersenne_backend.dominio.punteggio.DatiContatoriProblema]:
     """Calcola i dati dei contatori per tutti i problemi della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, sequenza_massima
+    )
     consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
-        gara_id, problemi
+        gara_id, problemi, sequenza_massima
     )
     squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
-        gara_id
+        gara_id, sequenza_massima
     )
     squadre = sorted(squadre, key=lambda squadra: squadra.num)
     cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
-        gara_id
+        gara_id, sequenza_massima
+    )
+    istante = (
+        dt.datetime.now(dt.UTC)
+        if sequenza_massima is None
+        else await mersenne_backend.persistenza.tempo.istante_a_sequenza(
+            gara_id, sequenza_massima
+        )
     )
     tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-        cronologia, dt.datetime.now(dt.UTC)
+        cronologia, dt.datetime.now(dt.UTC) if istante is None else istante
     )
-    jolly = await mersenne_backend.persistenza.jolly.proietta_jolly(gara_id)
+    jolly = await mersenne_backend.persistenza.jolly.proietta_jolly(
+        gara_id, sequenza_massima
+    )
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}

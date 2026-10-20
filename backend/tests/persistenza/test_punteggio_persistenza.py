@@ -21,6 +21,49 @@ import mersenne_backend.persistenza.utente
 
 
 @pytest.mark.anyio
+async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
+    database: None,
+) -> None:
+    """I contatori storici usano la configurazione e gli eventi del limite."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=1,
+        nome="Problema",
+        risposta_corretta=42,
+    )
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+
+    dati = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(
+        gara.id,
+        [
+            await mersenne_backend.persistenza.problema.proietta_problema(
+                problema,
+                sequenza_massima=1,
+            )
+        ],
+        sequenza_massima=1,
+    )
+
+    assert dati[problema.id].contatori.risposte_corrette == 0
+    assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 0
+
+
+@pytest.mark.anyio
 async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
     database: None,
     monkeypatch: pytest.MonkeyPatch,

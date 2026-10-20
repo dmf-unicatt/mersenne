@@ -407,6 +407,10 @@ esterne non necessarie.
   pure del dominio ricevono invece le liste già selezionate dalla persistenza:
   non devono duplicare il filtraggio né ricevere necessariamente
   `sequenza_massima`.
+- I calcoli persistenti aggregati che usano queste proiezioni devono propagare
+  `sequenza_massima` a tutti i tipi di evento e usare l’istante storico della
+  sequenza per la crescita temporale; senza limite devono usare l’istante
+  corrente del backend.
 - Anche le squadre devono avere un modello di dominio e una proiezione
   simmetrica (`dominio.squadra.proietta_squadre` e
   `persistenza.squadra.proietta_squadre`). La revisione persistente deve stare
