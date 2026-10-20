@@ -302,7 +302,7 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
         f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
         json={
             "problema_id": secondo_problema["id"],
-            "tempo_gara_millisecondi": 1234,
+            "tempo_gara_millisecondi": 0,
         },
     )
     assert revisione.status_code == 201
@@ -315,7 +315,7 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
         if jolly_risposta["id"] == jolly.json()["id"]
     )
     assert jolly_revisionato["problema_id"] == secondo_problema["id"]
-    assert jolly_revisionato["tempo_gara"] == "PT1.234S"
+    assert jolly_revisionato["tempo_gara"] == "PT0S"
     cronologia = await client.get(
         f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni"
     )
@@ -2244,7 +2244,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
         json={
             "tipo": "modifica",
             "risposta_consegnata": 42,
-            "tempo_gara_millisecondi": 120_000,
+            "tempo_gara_millisecondi": 0,
         },
     )
     assert revisione.status_code == 201
@@ -3889,7 +3889,7 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
         json={
             "tipo": "modifica",
             "risposta_consegnata": 42,
-            "tempo_gara_millisecondi": 120_000,
+            "tempo_gara_millisecondi": 0,
         },
     )
     assert revisione.status_code == 201
@@ -3900,14 +3900,52 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
         righe[squadra_uno.json()["id"]][
             "bonus_punti_per_ordine_risposte_corrette"
         ]
-        == 15
+        == 20
     )
     assert (
         righe[squadra_due.json()["id"]][
             "bonus_punti_per_ordine_risposte_corrette"
         ]
-        == 20
+        == 15
     )
+
+
+@pytest.mark.anyio
+async def test_revisione_consegna_rifiuta_tempo_di_gara_futuro(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una revisione non può spostare un evento nel futuro della gara."""
+    gara = (await client.post("/api/gare", json={"nome": "Gara futura"})).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara['id']}/consegne/{consegna.json()['id']}/revisioni",
+        json={
+            "tipo": "modifica",
+            "risposta_consegnata": 42,
+            "tempo_gara_millisecondi": 86_400_000,
+        },
+    )
+
+    assert revisione.status_code == 422
 
 
 @pytest.mark.anyio
@@ -3958,7 +3996,7 @@ async def test_revisione_tempo_ricalcola_superbonus(
         json={
             "tipo": "modifica",
             "risposta_consegnata": 42,
-            "tempo_gara_millisecondi": 120_000,
+            "tempo_gara_millisecondi": 0,
         },
     )
     assert revisione.status_code == 201
@@ -3967,11 +4005,11 @@ async def test_revisione_tempo_ricalcola_superbonus(
     righe = {riga["squadra_id"]: riga for riga in classifica.json()}
     assert (
         righe[squadra_uno.json()["id"]]["bonus_punti_per_soluzione_completa"]
-        == 40
+        == 50
     )
     assert (
         righe[squadra_due.json()["id"]]["bonus_punti_per_soluzione_completa"]
-        == 50
+        == 40
     )
 
 

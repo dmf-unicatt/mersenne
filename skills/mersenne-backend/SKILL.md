@@ -371,6 +371,10 @@ esterne non necessarie.
   originale oppure contiene il nuovo tempo scelto nella revisione. Il replay
   deve usare questi valori persistiti e non ricalcolarli dalla cronologia
   corrente.
+- Una revisione di consegna, jolly o bonus manuale può spostare il tempo di
+  gara soltanto nel passato o fino all’istante corrente. Un tempo futuro deve
+  essere rifiutato: non rappresenta un evento già avvenuto e falserebbe il
+  replay storico.
 - Una revisione di eliminazione non può contenere un nuovo tempo: il tempo è
   significativo soltanto per una consegna attiva o per una sua modifica.
 - Il tempo di gara si calcola sottraendo l'inizio della gara all'istante di

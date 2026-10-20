@@ -2216,6 +2216,23 @@ async def revisiona_bonus_manuale(
                 else precedente.tempo_gara_millisecondi
             )
         )
+        tempo_gara_attuale = (
+            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id
+                ),
+                dt.datetime.now(dt.UTC),
+            )
+        )
+        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
+            tempo_gara_attuale.total_seconds() * 1000
+        ):
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=(
+                    "Il tempo di gara della revisione non può essere futuro"
+                ),
+            )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
@@ -2529,6 +2546,28 @@ async def revisiona_jolly(
             .using_db(connessione)
             .get(id=gara_id)
         )
+        tempo_gara_millisecondi = (
+            jolly.tempo_gara_millisecondi
+            if dati.tempo_gara_millisecondi is None
+            else dati.tempo_gara_millisecondi
+        )
+        tempo_gara_attuale = (
+            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id
+                ),
+                dt.datetime.now(dt.UTC),
+            )
+        )
+        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
+            tempo_gara_attuale.total_seconds() * 1000
+        ):
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=(
+                    "Il tempo di gara della revisione non può essere futuro"
+                ),
+            )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
@@ -2541,11 +2580,7 @@ async def revisiona_jolly(
             inseritore_id=utente.id,
             tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
             problema_id=dati.problema_id,
-            tempo_gara_millisecondi=(
-                jolly.tempo_gara_millisecondi
-                if dati.tempo_gara_millisecondi is None
-                else dati.tempo_gara_millisecondi
-            ),
+            tempo_gara_millisecondi=tempo_gara_millisecondi,
             sequenza=sequenza,
         )
     return RevisioneJollyRisposta(
@@ -3098,6 +3133,33 @@ async def revisiona_consegna(
                 status_code=422,
                 detail="Un'eliminazione non può contenere dati della consegna",
             )
+    if dati.tipo is (
+        mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
+    ):
+        tempo_gara_millisecondi = (
+            consegna.tempo_gara_millisecondi
+            if dati.tempo_gara_millisecondi is None
+            else dati.tempo_gara_millisecondi
+        )
+        tempo_gara_attuale = (
+            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id
+                ),
+                dt.datetime.now(dt.UTC),
+            )
+        )
+        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
+            tempo_gara_attuale.total_seconds() * 1000
+        ):
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=(
+                    "Il tempo di gara della revisione non può essere futuro"
+                ),
+            )
+    else:
+        tempo_gara_millisecondi = None
     async with tortoise.transactions.in_transaction() as connessione:
         await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -3117,7 +3179,7 @@ async def revisiona_consegna(
             tipo=dati.tipo,
             risposta_consegnata=dati.risposta_consegnata,
             sequenza=sequenza,
-            tempo_gara_millisecondi=dati.tempo_gara_millisecondi,
+            tempo_gara_millisecondi=tempo_gara_millisecondi,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
 

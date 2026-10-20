@@ -5,12 +5,19 @@
 # SPDX-License-Identifier: MIT
 """Stati temporali persistenti di una gara."""
 
+import datetime as dt
 import enum
 
 import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.tempo
+import mersenne_backend.persistenza.bonus_manuale
+import mersenne_backend.persistenza.consegna
+import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.jolly
+import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.squadra
 
 
 class TipoStatoGara(enum.StrEnum):
@@ -51,9 +58,12 @@ class StatoGara(tortoise.models.Model):
 
 async def cronologia_dominio(
     gara_id: int,
+    sequenza_massima: int | None = None,
 ) -> mersenne_backend.dominio.tempo.CronologiaGara:
     """Ricostruisce la cronologia temporale immutabile della gara."""
     stati = await StatoGara.filter(gara_id=gara_id).order_by("sequenza")
+    if sequenza_massima is not None:
+        stati = [stato for stato in stati if stato.sequenza <= sequenza_massima]
     inizio = None
     sospensioni: list[mersenne_backend.dominio.tempo.SospensioneGara] = []
     for stato in stati:
@@ -78,6 +88,53 @@ async def cronologia_dominio(
         inizio=inizio,
         sospensioni=tuple(sospensioni),
     )
+
+
+async def istante_a_sequenza(
+    gara_id: int,
+    sequenza_massima: int,
+) -> dt.datetime | None:
+    """Restituisce l'istante dell'ultimo evento entro una sequenza."""
+    record_timestamp: list[dt.datetime] = []
+    modelli_timestamp = (
+        (mersenne_backend.persistenza.bonus_manuale.BonusManuale, "creato_il"),
+        (
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
+            "creata_il",
+        ),
+        (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
+        (
+            mersenne_backend.persistenza.consegna.RevisioneConsegna,
+            "creata_il",
+        ),
+        (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
+        (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
+        (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
+        (mersenne_backend.persistenza.problema.RevisioneProblema, "creata_il"),
+        (mersenne_backend.persistenza.squadra.RevisioneSquadra, "creata_il"),
+    )
+    for modello, campo_timestamp in modelli_timestamp:
+        record = await (
+            modello.filter(
+                gara_id=gara_id,
+                sequenza__lte=sequenza_massima,
+            )
+            .order_by(f"-{campo_timestamp}")
+            .first()
+        )
+        if record is not None:
+            record_timestamp.append(record.__dict__[campo_timestamp])
+    stato = await (
+        StatoGara.filter(
+            gara_id=gara_id,
+            sequenza__lte=sequenza_massima,
+        )
+        .order_by("-avvenuto_il")
+        .first()
+    )
+    if stato is not None:
+        record_timestamp.append(stato.avvenuto_il)
+    return max(record_timestamp) if record_timestamp else None
 
 
 async def attualmente_terminata(gara_id: int) -> bool:

@@ -78,6 +78,41 @@ async def test_cronologia_rifiuta_ripresa_senza_sospensione(
         await mersenne_backend.persistenza.tempo.cronologia_dominio(gara.id)
 
 
+@pytest.mark.anyio
+async def test_cronologia_e_istante_rispettano_la_sequenza_massima(
+    database: None,
+) -> None:
+    """Il replay temporale considera soltanto gli stati precedenti al limite."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+        avvenuto_il=inizio + dt.timedelta(minutes=5),
+        sequenza=2,
+    )
+
+    cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
+        gara.id,
+        sequenza_massima=1,
+    )
+    istante = await mersenne_backend.persistenza.tempo.istante_a_sequenza(
+        gara.id,
+        sequenza_massima=1,
+    )
+
+    assert cronologia.inizio == inizio
+    assert cronologia.sospensioni == ()
+    assert istante == inizio
+
+
 def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
     """Il tempo persistito mantiene la precisione dei millisecondi."""
     consegna = mersenne_backend.persistenza.consegna.Consegna(
