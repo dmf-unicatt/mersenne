@@ -809,6 +809,47 @@ async def test_viste_aggregate_problemi_accettano_una_sequenza_massima(
 
 
 @pytest.mark.anyio
+async def test_classifica_squadre_accetta_una_sequenza_massima(
+    client: httpx.AsyncClient,
+) -> None:
+    """La classifica delle squadre può essere letta a una sequenza storica."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Replay classifica"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+    assert consegna.status_code == 201
+
+    classifica_storica = await client.get(
+        f"/api/gare/{gara['id']}/classifica-squadre?sequenza_massima=1"
+    )
+    classifica_corrente = await client.get(
+        f"/api/gare/{gara['id']}/classifica-squadre"
+    )
+
+    assert classifica_storica.status_code == 200
+    assert classifica_storica.json()[0]["punti_problemi"] == 0
+    assert classifica_corrente.json()[0]["punti_problemi"] == 20
+
+
+@pytest.mark.anyio
 async def test_stato_problemi_restituisce_problemi_e_squadre(
     client: httpx.AsyncClient,
 ) -> None:

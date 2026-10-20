@@ -160,18 +160,21 @@ async def calcola_dati_contatori_problemi(
 async def contributi_squadre_problemi(
     gara_id: int,
     problemi: list[mersenne_backend.dominio.problema.Problema],
+    sequenza_massima: int | None = None,
 ) -> dict[
     int,
     dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
 ]:
     """Calcola in un'unica proiezione i contributi di tutti i problemi."""
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, sequenza_massima
+    )
     consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
-        gara_id, problemi
+        gara_id, problemi, sequenza_massima
     )
     squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
-        gara_id
+        gara_id, sequenza_massima
     )
     for consegna in consegne:
         assert consegna.corretta is not None
@@ -183,7 +186,7 @@ async def contributi_squadre_problemi(
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
     ).exists():
         for jolly in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
-            gara_id
+            gara_id, sequenza_massima
         ):
             if jolly.problema_id not in jolly_per_problema:
                 continue
@@ -212,16 +215,21 @@ async def contributi_squadre_problemi(
 
 async def classifica_squadre_gara(
     gara_id: int,
+    sequenza_massima: int | None = None,
 ) -> list[tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]]:
     """Calcola la classifica persistita usando il replay del dominio."""
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, sequenza_massima
+    )
     problemi = sorted(
-        await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id, sequenza_massima
+        ),
         key=lambda problema: problema.num,
     )
     squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
-        gara_id
+        gara_id, sequenza_massima
     )
     punti_iniziali = {
         squadra.id: mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(  # noqa: E501
@@ -230,11 +238,11 @@ async def classifica_squadre_gara(
         for squadra in squadre
     }
     contributi_per_problema = await contributi_squadre_problemi(
-        gara_id, problemi
+        gara_id, problemi, sequenza_massima
     )
     contributi = [contributi_per_problema[problema.id] for problema in problemi]
     consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
-        gara_id, problemi
+        gara_id, problemi, sequenza_massima
     )
     numeri = {squadra.id: squadra.num for squadra in squadre}
     consegne_per_problema: dict[
@@ -256,7 +264,7 @@ async def classifica_squadre_gara(
     bonus_manuali = {squadra.id: 0 for squadra in squadre}
     for bonus in await (
         mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
-            gara_id
+            gara_id, sequenza_massima
         )
     ):
         bonus_manuali[bonus.squadra_id] += bonus.punti
@@ -270,12 +278,15 @@ async def classifica_squadre_gara(
     )
     problema_jolly_per_squadra: dict[int, int] = {}
     jolly_per_squadra: dict[int, mersenne_backend.dominio.jolly.Jolly] = {}
-    if await mersenne_backend.persistenza.tempo.StatoGara.filter(
+    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-    ).exists():
+    )
+    if sequenza_massima is not None:
+        query_stato = query_stato.filter(sequenza__lte=sequenza_massima)
+    if await query_stato.exists():
         for jolly in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
-            gara_id
+            gara_id, sequenza_massima
         ):
             problema_jolly_per_squadra[jolly.squadra_id] = jolly.problema_id
             jolly_per_squadra[jolly.squadra_id] = jolly

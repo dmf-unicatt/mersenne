@@ -2972,6 +2972,7 @@ async def elenca_classifica_squadre_gara(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
+    sequenza_massima: typing.Annotated[int | None, fastapi.Query(ge=0)] = None,
 ) -> list[ClassificaSquadraRisposta]:
     """Restituisce la classifica pubblica calcolata dal dominio."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
@@ -3016,7 +3017,7 @@ async def elenca_classifica_squadre_gara(
                 )
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara_id
+            gara_id, sequenza_massima
         )
     )
     premi = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
