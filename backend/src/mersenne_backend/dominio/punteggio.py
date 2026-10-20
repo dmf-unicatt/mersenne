@@ -59,6 +59,11 @@ class DatiContatoriProblema:
     contributi_valore: ContributiValoreProblema
     contributi_squadre: dict[int, ContributiSquadraProblema]
     squadre_con_jolly: set[int]
+    valore_problema: int
+    bonus_punti_per_ordine_risposte_corrette: int
+    bloccato: bool
+    punteggi_per_premio: dict[int, int | None]
+    squadre: tuple[mersenne_backend.dominio.squadra.Squadra, ...]
 
 
 def calcola_punteggio_per_premio(

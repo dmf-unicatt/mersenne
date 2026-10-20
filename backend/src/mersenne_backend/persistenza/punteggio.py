@@ -34,6 +34,7 @@ async def calcola_dati_contatori_problemi(
     squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
         gara_id
     )
+    squadre = sorted(squadre, key=lambda squadra: squadra.num)
     cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
         gara_id
     )
@@ -81,6 +82,37 @@ async def calcola_dati_contatori_problemi(
                 jolly_per_problema[problema.id],
             )
         )
+        valore_problema = (
+            contributi_valore.valore_iniziale
+            + contributi_valore.incremento_punti_per_risposte_errate
+            + contributi_valore.crescita_punti_per_tempo
+        )
+        bonus_punti_per_ordine_risposte_corrette = (
+            configurazione.bonus_punti_per_ordine_risposte_corrette[
+                contatori.risposte_corrette - 1
+            ]
+            if 0
+            < contatori.risposte_corrette
+            <= len(configurazione.bonus_punti_per_ordine_risposte_corrette)
+            else 0
+        )
+        crescita_massima = (
+            (
+                configurazione.durata_secondi
+                - configurazione.durata_crescita_secondi
+            )
+            // 60
+            * configurazione.incremento_punti_problema_per_minuto
+        )
+        punteggi_per_premio = {
+            squadra_id: (
+                mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
+                    configurazione.criterio_assegnazione_premi,
+                    contributi_squadra,
+                )
+            )
+            for squadra_id, contributi_squadra in contributi_squadre.items()
+        }
         risultato[problema.id] = (
             mersenne_backend.dominio.punteggio.DatiContatoriProblema(
                 configurazione=configurazione,
@@ -93,6 +125,21 @@ async def calcola_dati_contatori_problemi(
                     for scelta in jolly
                     if scelta.problema_id == problema.id
                 },
+                valore_problema=valore_problema,
+                bonus_punti_per_ordine_risposte_corrette=(
+                    bonus_punti_per_ordine_risposte_corrette
+                ),
+                bloccato=(
+                    (
+                        contatori.risposte_corrette >= configurazione.deriva
+                        if configurazione.deriva is not None
+                        else False
+                    )
+                    or contributi_valore.crescita_punti_per_tempo
+                    >= crescita_massima
+                ),
+                punteggi_per_premio=punteggi_per_premio,
+                squadre=tuple(squadre),
             )
         )
     return risultato

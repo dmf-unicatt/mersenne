@@ -2657,12 +2657,9 @@ async def elenca_contatori_problemi(
                             contributi_squadra.bonus_punti_per_ordine_risposte_corrette
                         ),
                         "ha_jolly": squadra_id in dati.squadre_con_jolly,
-                        "punteggio_per_premio": (
-                            mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
-                                dati.configurazione.criterio_assegnazione_premi,
-                                contributi_squadra,
-                            )
-                        ),
+                        "punteggio_per_premio": dati.punteggi_per_premio[
+                            squadra_id
+                        ],
                     }
                 )
                 for squadra_id, contributi_squadra in (
@@ -2689,20 +2686,13 @@ async def elenca_stato_problemi(
         await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
         key=lambda problema: problema.num,
     )
-    squadre = sorted(
-        await mersenne_backend.persistenza.squadra.proietta_squadre(gara_id),
-        key=lambda squadra: squadra.num,
-    )
     risultato: list[StatoProblemaSquadraRisposta] = []
-    jolly_attivi = {
-        (jolly.squadra_id, jolly.problema_id)
-        for jolly in await mersenne_backend.persistenza.jolly.proietta_jolly(
-            gara_id
-        )
-    }
     dati_contatori = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
     )(gara_id, problemi)
+    squadre = (
+        [] if not problemi else list(dati_contatori[problemi[0].id].squadre)
+    )
     for problema in problemi:
         dati = dati_contatori[problema.id]
         for squadra in squadre:
@@ -2723,7 +2713,7 @@ async def elenca_stato_problemi(
                     squadra_id=squadra.id,
                     risolto=risposte_corrette > 0,
                     risposte_errate=risposte_errate,
-                    ha_jolly=(squadra.id, problema.id) in jolly_attivi,
+                    ha_jolly=squadra.id in dati.squadre_con_jolly,
                 )
             )
     return risultato
@@ -2744,53 +2734,22 @@ async def elenca_punteggi_problemi(
         await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
         key=lambda problema: problema.num,
     )
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
     dati_contatori = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
     )(gara_id, problemi)
     risultato: list[PunteggioProblemaRisposta] = []
     for problema in problemi:
         dati = dati_contatori[problema.id]
-        contatori = dati.contatori
-        contributi_valore = dati.contributi_valore
-        valore_problema = (
-            contributi_valore.valore_iniziale
-            + contributi_valore.incremento_punti_per_risposte_errate
-            + contributi_valore.crescita_punti_per_tempo
-        )
-        bonus = (
-            configurazione.bonus_punti_per_ordine_risposte_corrette[
-                contatori.risposte_corrette - 1
-            ]
-            if 0
-            < contatori.risposte_corrette
-            <= len(configurazione.bonus_punti_per_ordine_risposte_corrette)
-            else 0
-        )
-        crescita_massima = (
-            (
-                configurazione.durata_secondi
-                - configurazione.durata_crescita_secondi
-            )
-            // 60
-            * configurazione.incremento_punti_problema_per_minuto
-        )
         risultato.append(
             PunteggioProblemaRisposta(
                 problema_id=problema.id,
                 num=problema.num,
                 nome=problema.nome,
-                valore_problema=valore_problema,
-                bonus_punti_per_ordine_risposte_corrette=bonus,
-                bloccato=(
-                    contatori.risposte_corrette >= configurazione.deriva
-                    if configurazione.deriva is not None
-                    else False
-                )
-                or (
-                    contributi_valore.crescita_punti_per_tempo
-                    >= crescita_massima
+                valore_problema=dati.valore_problema,
+                bonus_punti_per_ordine_risposte_corrette=(
+                    dati.bonus_punti_per_ordine_risposte_corrette
                 ),
+                bloccato=dati.bloccato,
             )
         )
     return risultato

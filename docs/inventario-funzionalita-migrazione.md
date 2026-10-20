@@ -88,6 +88,13 @@ Il termine “classifica” senza specificazione va usato soltanto per il
 risultato ordinato delle squadre; per gli altri casi usare “punteggi dei
 problemi”, “stato squadra-problema” o “contatori del problema”.
 
+Gli endpoint `stato-problemi`, `punteggi-problemi` e `contatori-problemi`
+devono condividere la proiezione batch di problemi e squadre. Il calcolo dei valori,
+dei bonus, dello stato di blocco, del punteggio utile al premio e dello stato
+dei jolly appartiene al dominio e alla persistenza;
+`main.py` deve limitarsi a validare la gara e a serializzare i dati già
+calcolati.
+
 | Funzionalità | Implementazione | Stato |
 |---|---|---|
 | Controllo di salute del backend | `backend/main.py`, funzione `health`, endpoint `GET /api/health` | Solo in mersenne |

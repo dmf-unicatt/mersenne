@@ -150,7 +150,10 @@ esterne non necessarie.
   problema. Il jolly moltiplica il valore del problema e il bonus d'ordine se
   è già attivo al momento della prima risposta corretta; moltiplica inoltre le
   penalità degli eventi successivi alla selezione. Non creare un endpoint
-  separato per questa vista.
+  separato per questa vista. I tre endpoint aggregati devono condividere la
+  stessa proiezione batch di problemi e squadre; il dominio e la persistenza calcolano valore,
+  bonus, stato di blocco, punteggio utile al premio e stato dei jolly, mentre
+  `main.py` si limita a validare la gara e serializzare i risultati.
 - Nella migrazione storica, `classifica/<id>/problemi` di `turing-dmf`
   corrisponde ai punteggi aggregati dei problemi: il template mostra una riga
   per problema con valore base e bonus, senza distinguere le squadre.
