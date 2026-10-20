@@ -718,15 +718,44 @@ async def test_stato_problemi_ordina_problemi_e_squadre(
         )
     ).json()
 
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi/{problema_uno['id']}"
+            "/revisioni-parametri",
+            json={"num": 2},
+        )
+    ).status_code == 201
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi/{problema_due['id']}"
+            "/revisioni-parametri",
+            json={"num": 1},
+        )
+    ).status_code == 201
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra_uno['id']}"
+            "/revisioni-parametri",
+            json={"num": 2},
+        )
+    ).status_code == 201
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra_due['id']}"
+            "/revisioni-parametri",
+            json={"num": 1},
+        )
+    ).status_code == 201
+
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
 
     assert [
         (voce["problema_id"], voce["squadra_id"]) for voce in stato.json()
     ] == [
-        (problema_uno["id"], squadra_uno["id"]),
-        (problema_uno["id"], squadra_due["id"]),
-        (problema_due["id"], squadra_uno["id"]),
         (problema_due["id"], squadra_due["id"]),
+        (problema_due["id"], squadra_uno["id"]),
+        (problema_uno["id"], squadra_due["id"]),
+        (problema_uno["id"], squadra_uno["id"]),
     ]
 
 

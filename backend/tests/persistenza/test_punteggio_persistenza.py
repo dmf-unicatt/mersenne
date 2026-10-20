@@ -146,13 +146,15 @@ async def test_premio_ignora_contributo_senza_tempo_prima_risposta(
         bonus_punti_per_ordine_risposte_corrette=0,
     )
 
-    async def contributi_senza_risposta(*args: object) -> dict[int, object]:
+    async def contributi_senza_risposta(
+        *args: object,
+    ) -> dict[int, dict[int, object]]:
         del args
-        return {1: contributi}
+        return {1: {1: contributi}}
 
     monkeypatch.setattr(
         mersenne_backend.persistenza.punteggio,
-        "contributi_squadre_problema",
+        "contributi_squadre_problemi",
         contributi_senza_risposta,
     )
     configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
@@ -223,7 +225,13 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
 
     risultato = await (
         mersenne_backend.persistenza.punteggio.contributi_squadre_problema(
-            gara.id, problema.id
+            gara.id,
+            problema.id,
+            [
+                await mersenne_backend.persistenza.problema.proietta_problema(
+                    problema
+                )
+            ],
         )
     )
 

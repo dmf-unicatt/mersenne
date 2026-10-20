@@ -14,7 +14,6 @@ import tortoise.models
 
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
-import mersenne_backend.persistenza.problema
 
 
 class Consegna(tortoise.models.Model):
@@ -97,6 +96,7 @@ class RevisioneConsegna(tortoise.models.Model):
 
 async def proietta_consegne(
     gara_id: int,
+    problemi: list[mersenne_backend.dominio.problema.Problema],
     sequenza_massima: int | None = None,
 ) -> list[mersenne_backend.dominio.consegna.Consegna]:
     """Proietta le consegne attive del database applicando le revisioni."""
@@ -143,17 +143,6 @@ async def proietta_consegne(
         )
         for revisione in revisioni
     ]
-    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
-        gara_id=gara_id,
-        id__in={consegna.problema_id for consegna in consegne_dominio},
-    )
-    problemi_proiettati = [
-        await mersenne_backend.persistenza.problema.proietta_problema(
-            problema,
-            sequenza_massima,
-        )
-        for problema in problemi
-    ]
     return mersenne_backend.dominio.consegna.proietta_consegne(
-        consegne_dominio, revisioni_dominio, problemi_proiettati
+        consegne_dominio, revisioni_dominio, problemi
     )
