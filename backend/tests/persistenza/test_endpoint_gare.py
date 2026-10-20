@@ -112,6 +112,72 @@ async def test_leggi_gara_inesistente_restituisce_not_found(
 
 
 @pytest.mark.anyio
+async def test_reset_gara_cancella_eventi_e_stato_temporale(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il reset amministrativo cancella gli eventi in modo distruttivo."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Gara da resettare"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 41},
+    )
+    assert consegna.status_code == 201
+
+    reset = await client.post(f"/api/gare/{gara['id']}/reset")
+
+    assert reset.status_code == 204
+    assert not await mersenne_backend.persistenza.consegna.Consegna.filter(
+        gara_id=gara["id"]
+    ).exists()
+    assert not await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara["id"]
+    ).exists()
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    ).ultima == 0
+    stato = await client.get(f"/api/gare/{gara['id']}/stato")
+    assert stato.json()["iniziata"] is False
+
+
+@pytest.mark.anyio
+async def test_reset_gara_richiede_amministratore(
+    client: httpx.AsyncClient,
+) -> None:
+    """Solo l'amministratore può eseguire il reset distruttivo."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Gara protetta"})
+    ).json()
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        reset = await client_pubblico.post(f"/api/gare/{gara['id']}/reset")
+
+    assert reset.status_code == 401
+
+
+@pytest.mark.anyio
 async def test_amministratore_inserisce_e_chiude_i_jolly(
     client: httpx.AsyncClient,
 ) -> None:

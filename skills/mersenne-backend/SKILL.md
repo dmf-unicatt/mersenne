@@ -84,6 +84,10 @@ esterne non necessarie.
 - Gli stessi parametri modellati esposti da `GaraCreazione` devono essere
   revisionabili da `RevisioneGaraCreazione`; il nome della gara è escluso e
   resta una proprietà separata.
+- Il reset della gara è un'operazione amministrativa distruttiva: elimina gli
+  eventi, le revisioni degli eventi e lo stato temporale, ma conserva gara,
+  squadre, problemi e relative configurazioni. Il contatore della sequenza
+  viene riallineato all'ultima revisione di configurazione conservata.
 - La creazione della gara può ricevere
   `incremento_punti_problema_per_risposta_errata`,
   `penalita_punti_squadra_per_risposta_errata` e

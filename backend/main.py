@@ -1088,6 +1088,94 @@ async def termina_gara(
         )
 
 
+@app.post("/api/gare/{gara_id}/reset", status_code=204)
+async def reset_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Cancella gli eventi e lo stato temporale di una gara."""
+    del amministratore
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        await (
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .delete()
+        )
+        await (
+            mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .delete()
+        )
+        await (
+            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .delete()
+        )
+        await (
+            mersenne_backend.persistenza.jolly.Jolly.filter(gara_id=gara_id)
+            .using_db(connessione)
+            .delete()
+        )
+        await (
+            mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .delete()
+        )
+        await (
+            mersenne_backend.persistenza.consegna.Consegna.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .delete()
+        )
+        await (
+            mersenne_backend.persistenza.tempo.StatoGara.filter(gara_id=gara_id)
+            .using_db(connessione)
+            .delete()
+        )
+        ultime_revisioni = []
+        for modello_revisione in (
+            mersenne_backend.persistenza.gara.RevisioneGara,
+            mersenne_backend.persistenza.problema.RevisioneProblema,
+            mersenne_backend.persistenza.squadra.RevisioneSquadra,
+        ):
+            revisione = await (
+                modello_revisione.filter(gara_id=gara_id)
+                .using_db(connessione)
+                .order_by("-sequenza")
+                .first()
+            )
+            if revisione is not None:
+                ultime_revisioni.append(revisione.sequenza)
+        await (
+            mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .update(ultima=max(ultime_revisioni, default=0))
+        )
+
+
 @app.post("/api/gare/{gara_id}/sospendi", status_code=204)
 async def sospendi_gara(
     gara_id: int,
