@@ -2635,63 +2635,20 @@ async def elenca_contatori_problema(
             status_code=404,
             detail="Problema non trovato",
         )
-    gara = await problema.gara
-    problema_proiettato = (
-        await mersenne_backend.persistenza.problema.proietta_problema(problema)
-    )
-
-    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
-        gara_id,
-        await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
-    )
-    squadre_effettive = await (
-        mersenne_backend.persistenza.squadra.proietta_squadre(gara_id)
-    )
-    consegne_problema = [
-        consegna for consegna in consegne if consegna.problema_id == problema_id
-    ]
-    contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
-        consegne_problema, squadre_effettive
-    )
-    tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-        await mersenne_backend.persistenza.tempo.cronologia_dominio(gara_id),
-        dt.datetime.now(dt.UTC),
-    )
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
-    contributi = (
-        mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
-            configurazione,
-            contatori,
-            problema_proiettato.valore_iniziale,
-            dt.timedelta() if tempo_gara is None else tempo_gara,
-            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
-                consegne_problema,
-                squadre_effettive,
-                configurazione.deriva,
-            ),
+    dati = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problema(
+            gara_id, problema.id
         )
     )
-    contributi_per_squadra = (
-        await (
-            mersenne_backend.persistenza.punteggio.contributi_squadre_problemi
-        )(gara_id, [problema_proiettato])
-    )[problema_id]
-    jolly_per_squadra = {
-        scelta.squadra_id
-        for scelta in await mersenne_backend.persistenza.jolly.proietta_jolly(
-            gara_id
-        )
-        if scelta.problema_id == problema_id
-    }
     return ContatoriProblemaRisposta(
-        problema_id=problema_id,
-        valore_iniziale=contributi.valore_iniziale,
-        risposte_corrette=contatori.risposte_corrette,
-        risposte_errate=contatori.risposte_errate,
+        problema_id=dati.problema.id,
+        valore_iniziale=dati.contributi_valore.valore_iniziale,
+        risposte_corrette=dati.contatori.risposte_corrette,
+        risposte_errate=dati.contatori.risposte_errate,
         incremento_punti_per_risposte_errate=(
-            contributi.incremento_punti_per_risposte_errate
+            dati.contributi_valore.incremento_punti_per_risposte_errate
         ),
-        crescita_punti_per_tempo=contributi.crescita_punti_per_tempo,
+        crescita_punti_per_tempo=dati.contributi_valore.crescita_punti_per_tempo,
         per_squadra={
             squadra_id: ContatoriSquadraRisposta.model_validate(
                 {
@@ -2703,16 +2660,18 @@ async def elenca_contatori_problema(
                     "bonus_punti_per_ordine_risposte_corrette": (
                         contributi_squadra.bonus_punti_per_ordine_risposte_corrette
                     ),
-                    "ha_jolly": squadra_id in jolly_per_squadra,
+                    "ha_jolly": squadra_id in dati.squadre_con_jolly,
                     "punteggio_per_premio": (
                         mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
-                            configurazione.criterio_assegnazione_premi,
+                            dati.configurazione.criterio_assegnazione_premi,
                             contributi_squadra,
                         )
                     ),
                 }
             )
-            for squadra_id, contributi_squadra in contributi_per_squadra.items()
+            for squadra_id, contributi_squadra in (
+                dati.contributi_squadre.items()
+            )
         },
     )
 
@@ -2743,28 +2702,29 @@ async def elenca_stato_problemi(
             gara_id
         )
     }
+    dati_contatori = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(gara_id, problemi)
     for problema in problemi:
-        contatori = await elenca_contatori_problema(gara_id, problema.id)
+        dati = dati_contatori[problema.id]
         for squadra in squadre:
-            contatore = contatori.per_squadra.get(
-                squadra.id,
-                ContatoriSquadraRisposta(
-                    risposte_corrette=0,
-                    risposte_errate=0,
-                    punti_problema=0,
-                    penalita_punti_per_risposte_errate=0,
-                    sequenza_prima_risposta_corretta=None,
-                    bonus_punti_per_ordine_risposte_corrette=0,
-                    ha_jolly=False,
-                    punteggio_per_premio=None,
-                ),
+            contributi_squadra = dati.contributi_squadre.get(squadra.id)
+            risposte_corrette = (
+                0
+                if contributi_squadra is None
+                else contributi_squadra.contatori.risposte_corrette
+            )
+            risposte_errate = (
+                0
+                if contributi_squadra is None
+                else contributi_squadra.contatori.risposte_errate
             )
             risultato.append(
                 StatoProblemaSquadraRisposta(
                     problema_id=problema.id,
                     squadra_id=squadra.id,
-                    risolto=contatore.risposte_corrette > 0,
-                    risposte_errate=contatore.risposte_errate,
+                    risolto=risposte_corrette > 0,
+                    risposte_errate=risposte_errate,
                     ha_jolly=(squadra.id, problema.id) in jolly_attivi,
                 )
             )
@@ -2787,13 +2747,18 @@ async def elenca_punteggi_problemi(
         key=lambda problema: problema.num,
     )
     configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    dati_contatori = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(gara_id, problemi)
     risultato: list[PunteggioProblemaRisposta] = []
     for problema in problemi:
-        contatori = await elenca_contatori_problema(gara_id, problema.id)
+        dati = dati_contatori[problema.id]
+        contatori = dati.contatori
+        contributi_valore = dati.contributi_valore
         valore_problema = (
-            contatori.valore_iniziale
-            + contatori.incremento_punti_per_risposte_errate
-            + contatori.crescita_punti_per_tempo
+            contributi_valore.valore_iniziale
+            + contributi_valore.incremento_punti_per_risposte_errate
+            + contributi_valore.crescita_punti_per_tempo
         )
         bonus = (
             configurazione.bonus_punti_per_ordine_risposte_corrette[
@@ -2824,7 +2789,10 @@ async def elenca_punteggi_problemi(
                     if configurazione.deriva is not None
                     else False
                 )
-                or contatori.crescita_punti_per_tempo >= crescita_massima,
+                or (
+                    contributi_valore.crescita_punti_per_tempo
+                    >= crescita_massima
+                ),
             )
         )
     return risultato

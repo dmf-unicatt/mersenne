@@ -15,6 +15,7 @@ if typing.TYPE_CHECKING:
     import mersenne_backend.dominio.consegna
     import mersenne_backend.dominio.gara
     import mersenne_backend.dominio.jolly
+    import mersenne_backend.dominio.problema
     import mersenne_backend.dominio.squadra
 
 
@@ -46,6 +47,18 @@ class ContributiSquadraProblema:
     punti_problema: int
     penalita_punti_per_risposte_errate: int
     bonus_punti_per_ordine_risposte_corrette: int
+
+
+@dataclasses.dataclass(frozen=True)
+class DatiContatoriProblema:
+    """Risultati calcolati per i contatori di un problema."""
+
+    configurazione: mersenne_backend.dominio.gara.Gara
+    problema: mersenne_backend.dominio.problema.Problema
+    contatori: ContatoriProblema
+    contributi_valore: ContributiValoreProblema
+    contributi_squadre: dict[int, ContributiSquadraProblema]
+    squadre_con_jolly: set[int]
 
 
 def calcola_punteggio_per_premio(

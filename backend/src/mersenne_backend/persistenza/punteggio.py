@@ -5,12 +5,13 @@
 # SPDX-License-Identifier: MIT
 """Calcolo persistente dei contributi di un problema."""
 
-import datetime as dt  # noqa: TC003
+import datetime as dt
 
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.jolly
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
+import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -18,6 +19,151 @@ import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
+
+
+async def calcola_dati_contatori_problema(
+    gara_id: int,
+    problema_id: int,
+) -> mersenne_backend.dominio.punteggio.DatiContatoriProblema:
+    """Carica i dati e delega i calcoli puri al dominio."""
+    problema_persistito = (
+        await mersenne_backend.persistenza.problema.Problema.get(
+            id=problema_id,
+            gara_id=gara_id,
+        )
+    )
+    problema = await mersenne_backend.persistenza.problema.proietta_problema(
+        problema_persistito
+    )
+    gara = await problema_persistito.gara
+    problemi = await mersenne_backend.persistenza.problema.proietta_problemi(
+        gara_id
+    )
+    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
+        gara_id, problemi
+    )
+    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
+        gara_id
+    )
+    consegne_problema = [
+        consegna for consegna in consegne if consegna.problema_id == problema_id
+    ]
+    contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
+        consegne_problema, squadre
+    )
+    tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        await mersenne_backend.persistenza.tempo.cronologia_dominio(gara_id),
+        dt.datetime.now(dt.UTC),
+    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    contributi_valore = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
+            configurazione,
+            contatori,
+            problema.valore_iniziale,
+            dt.timedelta() if tempo_gara is None else tempo_gara,
+            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+                consegne_problema,
+                squadre,
+                configurazione.deriva,
+            ),
+        )
+    )
+    contributi_squadre = (
+        await contributi_squadre_problemi(gara_id, [problema])
+    )[problema_id]
+    squadre_con_jolly = {
+        scelta.squadra_id
+        for scelta in await mersenne_backend.persistenza.jolly.proietta_jolly(
+            gara_id
+        )
+        if scelta.problema_id == problema_id
+    }
+    return mersenne_backend.dominio.punteggio.DatiContatoriProblema(
+        configurazione=configurazione,
+        problema=problema,
+        contatori=contatori,
+        contributi_valore=contributi_valore,
+        contributi_squadre=contributi_squadre,
+        squadre_con_jolly=squadre_con_jolly,
+    )
+
+
+async def calcola_dati_contatori_problemi(
+    gara_id: int,
+    problemi: list[mersenne_backend.dominio.problema.Problema],
+) -> dict[int, mersenne_backend.dominio.punteggio.DatiContatoriProblema]:
+    """Calcola i dati dei contatori per tutti i problemi della gara."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
+        gara_id, problemi
+    )
+    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
+        gara_id
+    )
+    cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
+        gara_id
+    )
+    tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, dt.datetime.now(dt.UTC)
+    )
+    jolly = await mersenne_backend.persistenza.jolly.proietta_jolly(gara_id)
+    jolly_per_problema: dict[
+        int, dict[int, mersenne_backend.dominio.jolly.Jolly]
+    ] = {problema.id: {} for problema in problemi}
+    for scelta in jolly:
+        if scelta.problema_id in jolly_per_problema:
+            jolly_per_problema[scelta.problema_id][scelta.squadra_id] = scelta
+    risultato: dict[
+        int, mersenne_backend.dominio.punteggio.DatiContatoriProblema
+    ] = {}
+    for problema in problemi:
+        consegne_problema = [
+            consegna
+            for consegna in consegne
+            if consegna.problema_id == problema.id
+        ]
+        contatori = (
+            mersenne_backend.dominio.punteggio.calcola_contatori_problema(
+                consegne_problema, squadre
+            )
+        )
+        contributi_valore = mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(  # noqa: E501
+            configurazione,
+            contatori,
+            problema.valore_iniziale,
+            dt.timedelta() if tempo_gara is None else tempo_gara,
+            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+                consegne_problema,
+                squadre,
+                configurazione.deriva,
+            ),
+        )
+        contributi_squadre = (
+            mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
+                configurazione,
+                consegne_problema,
+                squadre,
+                problema.valore_iniziale,
+                jolly_per_problema[problema.id],
+            )
+        )
+        risultato[problema.id] = (
+            mersenne_backend.dominio.punteggio.DatiContatoriProblema(
+                configurazione=configurazione,
+                problema=problema,
+                contatori=contatori,
+                contributi_valore=contributi_valore,
+                contributi_squadre=contributi_squadre,
+                squadre_con_jolly={
+                    scelta.squadra_id
+                    for scelta in jolly
+                    if scelta.problema_id == problema.id
+                },
+            )
+        )
+    return risultato
 
 
 async def contributi_squadre_problemi(
