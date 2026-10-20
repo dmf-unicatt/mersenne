@@ -816,6 +816,47 @@ async def elenca_gare_assegnate(
     return risultati
 
 
+@app.get("/api/gare/{gara_id}", response_model=GaraRisposta)
+async def leggi_gara(gara_id: int) -> GaraRisposta:
+    """Legge una gara con la configurazione effettiva corrente."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara inesistente")
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    return GaraRisposta.model_validate(gara).model_copy(
+        update={
+            "durata_secondi": configurazione.durata_secondi,
+            "durata_crescita_secondi": configurazione.durata_crescita_secondi,
+            "durata_oscuramento_secondi": (
+                configurazione.durata_oscuramento_secondi
+            ),
+            "incremento_punti_problema_per_minuto": (
+                configurazione.incremento_punti_problema_per_minuto
+            ),
+            "deriva": configurazione.deriva,
+            "deriva_errate": configurazione.deriva_errate,
+            "incremento_punti_problema_per_risposta_errata": (
+                configurazione.incremento_punti_problema_per_risposta_errata
+            ),
+            "penalita_punti_squadra_per_risposta_errata": (
+                configurazione.penalita_punti_squadra_per_risposta_errata
+            ),
+            "bonus_punti_per_ordine_risposte_corrette": (
+                configurazione.bonus_punti_per_ordine_risposte_corrette
+            ),
+            "bonus_punti_per_soluzione_completa": (
+                configurazione.bonus_punti_per_soluzione_completa
+            ),
+            "criteri_spareggio": configurazione.criteri_spareggio,
+            "punti_iniziali_squadra": configurazione.punti_iniziali_squadra,
+            "moltiplicatore_jolly": configurazione.moltiplicatore_jolly,
+            "criterio_assegnazione_premi": (
+                configurazione.criterio_assegnazione_premi
+            ),
+        }
+    )
+
+
 @app.post("/api/gare", response_model=GaraRisposta, status_code=201)
 async def crea_gara(
     dati: GaraCreazione,

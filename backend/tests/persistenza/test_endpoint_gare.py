@@ -74,6 +74,44 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.anyio
+async def test_leggi_gara_restituisce_la_configurazione_effettiva(
+    client: httpx.AsyncClient,
+) -> None:
+    """La lettura singola restituisce la configurazione revisionata."""
+    creazione = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara da leggere",
+            "durata_secondi": 7200,
+            "durata_crescita_secondi": 6000,
+        },
+    )
+    gara = creazione.json()
+    revisione = await client.post(
+        f"/api/gare/{gara['id']}/revisioni-parametri",
+        json={"durata_secondi": 900, "durata_crescita_secondi": 600},
+    )
+
+    assert revisione.status_code == 201
+    risposta = await client.get(f"/api/gare/{gara['id']}")
+
+    assert risposta.status_code == 200
+    assert risposta.json()["id"] == gara["id"]
+    assert risposta.json()["nome"] == "Gara da leggere"
+    assert risposta.json()["durata_secondi"] == 900
+
+
+@pytest.mark.anyio
+async def test_leggi_gara_inesistente_restituisce_not_found(
+    client: httpx.AsyncClient,
+) -> None:
+    """La lettura singola rifiuta un identificativo inesistente."""
+    risposta = await client.get("/api/gare/999999")
+
+    assert risposta.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_amministratore_inserisce_e_chiude_i_jolly(
     client: httpx.AsyncClient,
 ) -> None:
