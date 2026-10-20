@@ -752,6 +752,63 @@ async def test_punteggi_problemi_rifiuta_gara_inesistente(
 
 
 @pytest.mark.anyio
+async def test_viste_aggregate_problemi_accettano_una_sequenza_massima(
+    client: httpx.AsyncClient,
+) -> None:
+    """Le viste aggregate dei problemi accettano una sequenza storica."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Replay problemi"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 41},
+    )
+    assert consegna.status_code == 201
+
+    stato = await client.get(
+        f"/api/gare/{gara['id']}/stato-problemi?sequenza_massima=1"
+    )
+    stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+    contatori = await client.get(
+        f"/api/gare/{gara['id']}/contatori-problemi?sequenza_massima=1"
+    )
+    contatori_correnti = await client.get(
+        f"/api/gare/{gara['id']}/contatori-problemi"
+    )
+    punteggi = await client.get(
+        f"/api/gare/{gara['id']}/punteggi-problemi?sequenza_massima=1"
+    )
+    punteggi_correnti = await client.get(
+        f"/api/gare/{gara['id']}/punteggi-problemi"
+    )
+
+    assert stato.status_code == 200
+    assert stato.json()[0]["risposte_errate"] == 0
+    assert stato_corrente.json()[0]["risposte_errate"] == 1
+    assert contatori.status_code == 200
+    assert contatori.json()[0]["risposte_errate"] == 0
+    assert contatori_correnti.json()[0]["risposte_errate"] == 1
+    assert punteggi.status_code == 200
+    assert punteggi.json()[0]["valore_problema"] == 20
+    assert punteggi_correnti.json()[0]["valore_problema"] == 20
+
+
+@pytest.mark.anyio
 async def test_stato_problemi_restituisce_problemi_e_squadre(
     client: httpx.AsyncClient,
 ) -> None:

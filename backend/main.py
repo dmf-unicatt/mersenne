@@ -2821,18 +2821,21 @@ async def elenca_consegne(
 )
 async def elenca_contatori_problemi(
     gara_id: int,
+    sequenza_massima: typing.Annotated[int | None, fastapi.Query(ge=0)] = None,
 ) -> list[ContatoriProblemaRisposta]:
     """Restituisce i contatori effettivi di tutti i problemi della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     problemi = sorted(
-        await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id, sequenza_massima
+        ),
         key=lambda problema: problema.num,
     )
     dati_contatori = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
-    )(gara_id, problemi)
+    )(gara_id, problemi, sequenza_massima)
     return [
         ContatoriProblemaRisposta(
             problema_id=dati.problema.id,
@@ -2875,19 +2878,22 @@ async def elenca_contatori_problemi(
 )
 async def elenca_stato_problemi(
     gara_id: int,
+    sequenza_massima: typing.Annotated[int | None, fastapi.Query(ge=0)] = None,
 ) -> list[StatoProblemaSquadraRisposta]:
     """Restituisce lo stato di ogni problema per ogni squadra."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     problemi = sorted(
-        await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id, sequenza_massima
+        ),
         key=lambda problema: problema.num,
     )
     risultato: list[StatoProblemaSquadraRisposta] = []
     dati_contatori = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
-    )(gara_id, problemi)
+    )(gara_id, problemi, sequenza_massima)
     squadre = (
         [] if not problemi else list(dati_contatori[problemi[0].id].squadre)
     )
@@ -2923,18 +2929,21 @@ async def elenca_stato_problemi(
 )
 async def elenca_punteggi_problemi(
     gara_id: int,
+    sequenza_massima: typing.Annotated[int | None, fastapi.Query(ge=0)] = None,
 ) -> list[PunteggioProblemaRisposta]:
     """Restituisce i punteggi aggregati di tutti i problemi della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     problemi = sorted(
-        await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id, sequenza_massima
+        ),
         key=lambda problema: problema.num,
     )
     dati_contatori = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
-    )(gara_id, problemi)
+    )(gara_id, problemi, sequenza_massima)
     risultato: list[PunteggioProblemaRisposta] = []
     for problema in problemi:
         dati = dati_contatori[problema.id]
