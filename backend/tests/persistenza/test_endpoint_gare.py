@@ -2767,6 +2767,43 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
 
 
 @pytest.mark.anyio
+async def test_revisione_gara_supporta_tutti_i_parametri_configurabili(
+    client: httpx.AsyncClient,
+) -> None:
+    """Tutti i parametri della gara possono essere revisionati insieme."""
+    gara = await client.post("/api/gare", json={"nome": "Gara completa"})
+    gara_id = gara.json()["id"]
+    parametri = {
+        "durata_secondi": 600,
+        "durata_crescita_secondi": 300,
+        "durata_oscuramento_secondi": 60,
+        "incremento_punti_problema_per_minuto": 4,
+        "deriva": 3,
+        "deriva_errate": 2,
+        "incremento_punti_problema_per_risposta_errata": 7,
+        "penalita_punti_squadra_per_risposta_errata": 11,
+        "bonus_punti_per_ordine_risposte_corrette": [30, 20],
+        "bonus_punti_per_soluzione_completa": [70, 50],
+        "criteri_spareggio": ["numero_squadra"],
+        "punti_iniziali_squadra": 9,
+        "moltiplicatore_jolly": 3,
+        "criterio_assegnazione_premi": (
+            "migliore_risposta_esclusa_prima_classificata"
+        ),
+    }
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json=parametri,
+    )
+
+    assert revisione.status_code == 201
+    for campo, valore in parametri.items():
+        assert revisione.json()[campo] == valore
+    assert revisione.json()["campi_modificati"] == sorted(parametri)
+
+
+@pytest.mark.anyio
 async def test_revisione_parametri_gara_modifica_bonus_ordinati(
     client: httpx.AsyncClient,
 ) -> None:
