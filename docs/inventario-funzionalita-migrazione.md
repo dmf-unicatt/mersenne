@@ -30,7 +30,7 @@ non come funzionalità autonome.
 
 | Area | Funzionalità Turing individuate | Migrata | Parziale | Non migrata |
 |---|---:|---:|---:|---:|
-| Gestione gare e parametri | 12 | 0 | 7 | 5 |
+| Gestione gare e parametri | 12 | 2 | 7 | 3 |
 | Modelli e calcolo del punteggio | 13 | 9 | 4 | 0 |
 | Squadre, problemi e soluzioni | 11 | 4 | 7 | 0 |
 | Consegne, jolly, bonus ed eventi | 18 | 11 | 6 | 1 |
