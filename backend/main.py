@@ -2671,11 +2671,11 @@ async def elenca_contatori_problema(
             ),
         )
     )
-    contributi_per_squadra = await (
-        mersenne_backend.persistenza.punteggio.contributi_squadre_problema(
-            gara_id, problema_id, [problema_proiettato]
-        )
-    )
+    contributi_per_squadra = (
+        await (
+            mersenne_backend.persistenza.punteggio.contributi_squadre_problemi
+        )(gara_id, [problema_proiettato])
+    )[problema_id]
     jolly_per_squadra = {
         scelta.squadra_id
         for scelta in await mersenne_backend.persistenza.jolly.proietta_jolly(

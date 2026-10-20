@@ -159,9 +159,8 @@ async def test_consegne_effettive_applicano_una_revisione(
     assert not consegne_storiche[0].corretta
     assert consegne_storiche[0].tempo_gara == dt.timedelta(milliseconds=1_000)
 
-    contributi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problema(  # noqa: E501
+    contributi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(  # noqa: E501
         gara.id,
-        problema.id,
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
                 problema
@@ -169,8 +168,9 @@ async def test_consegne_effettive_applicano_una_revisione(
         ],
     )
 
-    assert contributi[squadra.id].contatori.risposte_corrette == 1
-    assert contributi[squadra.id].punti_problema == 20
+    contributi_problema = contributi[problema.id]
+    assert contributi_problema[squadra.id].contatori.risposte_corrette == 1
+    assert contributi_problema[squadra.id].punti_problema == 20
 
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(

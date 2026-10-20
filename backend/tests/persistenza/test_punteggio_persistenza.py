@@ -224,9 +224,8 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
     )
 
     risultato = await (
-        mersenne_backend.persistenza.punteggio.contributi_squadre_problema(
+        mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(
             gara.id,
-            problema.id,
             [
                 await mersenne_backend.persistenza.problema.proietta_problema(
                     problema
@@ -235,4 +234,4 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
         )
     )
 
-    assert risultato == {}
+    assert risultato == {problema.id: {}}

@@ -20,16 +20,6 @@ import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 
 
-async def contributi_squadre_problema(
-    gara_id: int,
-    problema_id: int,
-    problemi: list[mersenne_backend.dominio.problema.Problema],
-) -> dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema]:
-    """Calcola i contributi correnti delle squadre per un problema."""
-    contributi = await contributi_squadre_problemi(gara_id, problemi)
-    return contributi[problema_id]
-
-
 async def contributi_squadre_problemi(
     gara_id: int,
     problemi: list[mersenne_backend.dominio.problema.Problema],
