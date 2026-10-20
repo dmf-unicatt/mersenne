@@ -338,8 +338,8 @@ non esiste ancora un endpoint FastAPI equivalente.
 |---|---|---|---|
 | Creazione del superutente da comando | `engine.management.commands.createsu.Command` | Non migrata | Nessuno |
 | Importazione delle squadre da CSV | `engine.management.commands.load_teams.Command` | Non migrata | Nessuno |
-| Importazione completa di una gara JSON | `Gara.create_from_dict` | Non migrata | Nessuno |
-| Esportazione completa di una gara JSON | `Gara.to_dict`, `Gara.dump_to_json` | Non migrata | Nessuno |
+| Importazione completa di una gara JSON | `Gara.create_from_dict` | Non migrata: saranno previsti il JSON nativo di mersenne, il JSON compatibile con turing e il journal dell'ultima revisione di mathrace-interaction | Nessuno |
+| Esportazione completa di una gara JSON | `Gara.to_dict`, `Gara.dump_to_json` | Non migrata: il JSON nativo di mersenne dovrà includere anche le classifiche derivate dopo ogni evento; saranno inoltre previsti il JSON compatibile con turing e il journal dell'ultima revisione di mathrace-interaction | Nessuno |
 | Gestione di file dei testi dei problemi | `get_file_path`, `UploadGaraForm`, `CreaGaraForm._read_text_upload` | Non migrata | Nessuno |
 | Database SQLite locale | `Turing.settings.DATABASES` | Non migrata | Nessuno |
 | Database PostgreSQL configurabile | `Turing.settings.DATABASES`, variabili `RDS_*` | Non migrata | Nessuno |
@@ -354,10 +354,10 @@ un insieme di lettori, scrittori, filtri e convertitori di giornali di gara.
 
 | Funzionalità | Implementazione | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata | Nessuno |
-| Elenco delle versioni supportate | `list_journal_versions.list_journal_versions` | Non migrata | Nessuno |
-| Lettura dei giornali Turing | `journal_reader.journal_reader`, gerarchia `JournalReaderR5539` fino a `JournalReaderR25013` | Non migrata | Nessuno |
-| Scrittura dei giornali Turing | `journal_writer.journal_writer`, gerarchia `JournalWriterR5539` fino a `JournalWriterR25013` | Non migrata | Nessuno |
+| Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata: mersenne utilizzerà direttamente l'ultima revisione supportata, `r25013`, senza riconoscere tutte le revisioni storiche | Nessuno |
+| Elenco delle versioni supportate | `list_journal_versions.list_journal_versions` | Non migrata: non sarà mantenuto un elenco di revisioni storiche; il formato previsto sarà `r25013` | Nessuno |
+| Lettura dei giornali Turing | `journal_reader.journal_reader`, ultima revisione `JournalReaderR25013` | Non migrata: sarà mantenuta soltanto la lettura semplificata dell'ultima revisione | Nessuno |
+| Scrittura dei giornali Turing | `journal_writer.journal_writer`, ultima revisione `JournalWriterR25013` | Non migrata: sarà mantenuta soltanto la scrittura semplificata dell'ultima revisione | Nessuno |
 | Conversione tra versioni del giornale | `journal_version_converter` | Non migrata | Nessuno |
 | Conversione giornale live verso Turing live | `live_journal_to_live_turing.live_journal_to_live_turing` | Non migrata | Nessuno |
 | Conversione Turing live verso giornale live | `live_turing_to_live_journal.live_turing_to_live_journal` | Non migrata | Nessuno |
@@ -584,11 +584,14 @@ invalidazione. Non sarà sufficiente memorizzare soltanto la classifica finale:
 una revisione di un evento o dei parametri deve poter invalidare gli stati
 successivi senza perdere la cronologia immutabile.
 
-Dopo il completamento della migrazione si lavorerà inoltre su export
-incrementali in formato JSON e journal. Il JSON avrà un nuovo formato per
-mersenne e un formato compatibile con le implementazioni storiche. Nella
-stessa fase futura si potrà duplicare ogni endpoint per operare su una gara
-clone, mantenendo separati i dati e la cronologia della gara originale.
+Dopo il completamento della migrazione si lavorerà inoltre su tre formati di
+import/export: JSON nativo di mersenne, completo di classifiche derivate dopo
+ogni evento; JSON compatibile con turing; journal compatibile con l'ultima
+revisione del sottoprogetto `mathrace-interaction`, `r25013`. La gestione del
+journal sarà semplificata e non riprodurrà la gerarchia delle revisioni
+storiche. Nella stessa fase futura si potrà duplicare ogni endpoint per
+operare su una gara clone, mantenendo separati i dati e la cronologia della
+gara originale.
 
 La prima implementazione del punteggio dovrà essere una funzione pura di
 dominio, con test delle transizioni una alla volta. In seguito potrà essere

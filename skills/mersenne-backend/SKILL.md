@@ -195,11 +195,14 @@ esterne non necessarie.
   diventare un nuovo evento di revisione, con riferimento all'evento
   originario, autore, istante e sequenza propri. Anche ogni eliminazione,
   riservata all'amministratore, deve essere logica e mai fisica.
-- Solo dopo aver completato la migrazione si lavorerà su export incrementali
-  della gara in formato JSON e journal: JSON avrà sia un nuovo formato per
-  mersenne sia un formato compatibile con le implementazioni storiche. Nella
-  stessa fase futura si potrà duplicare ciascun endpoint per operare su una
-  gara clone, mantenendo separati gara originale, cronologia ed eventi clonati.
+- Solo dopo aver completato la migrazione si lavorerà su import/export in tre
+  formati: JSON nativo di mersenne, che deve includere tutto e le classifiche
+  derivate dopo ogni evento; JSON compatibile con turing; journal compatibile
+  con l'ultima revisione `r25013` di `mathrace-interaction`. Per il journal si
+  userà un'implementazione semplificata, senza la gerarchia delle revisioni
+  storiche. Nella stessa fase futura si potrà duplicare ciascun endpoint per
+  operare su una gara clone, mantenendo separati gara originale, cronologia ed
+  eventi clonati.
 - Prima di iniziare cache, export incrementali o altre attività successive alla
   migrazione, verificare e implementare l'oscuramento della classifica: il
   pubblico non deve ricevere nuovi aggiornamenti, mentre inseritori e
