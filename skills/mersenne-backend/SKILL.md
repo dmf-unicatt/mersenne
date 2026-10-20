@@ -133,14 +133,14 @@ esterne non necessarie.
   squadra-problema è la matrice che indica, per ogni coppia, se il problema è
   stato risolto, quante risposte errate ci sono state e se è stato selezionato
   il jolly e usa
-  `GET /api/gare/{id}/stato-problemi`. I contatori dettagliati di un singolo
-  problema usano invece
-  `GET /api/gare/{id}/problemi/{problema_id}/contatori`, mentre i punteggi
+  `GET /api/gare/{id}/stato-problemi`. I contatori dettagliati dei problemi
+  usano invece
+  `GET /api/gare/{id}/contatori-problemi`, mentre i punteggi
   aggregati di tutti i problemi usano
   `GET /api/gare/{id}/punteggi-problemi`.
-  Questo endpoint deve restituire per ogni problema numero, nome, valore
+  Questo endpoint restituisce per ogni problema numero, nome, valore
   corrente, bonus corrente e stato di blocco, senza sostituire i contatori
-  dettagliati del singolo problema. I contatori dettagliati devono inoltre
+  dettagliati dei singoli problemi. I contatori dettagliati devono inoltre
   esporre, per ogni squadra presente nelle consegne, la presenza del jolly e
   il punteggio composto da valore del problema e bonus d'ordine rilevante per
   l'assegnazione del premio, oppure `None` quando non è configurato alcun

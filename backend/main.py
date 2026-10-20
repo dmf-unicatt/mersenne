@@ -2618,62 +2618,60 @@ async def elenca_consegne(
 
 
 @app.get(
-    "/api/gare/{gara_id}/problemi/{problema_id}/contatori",
-    response_model=ContatoriProblemaRisposta,
+    "/api/gare/{gara_id}/contatori-problemi",
+    response_model=list[ContatoriProblemaRisposta],
 )
-async def elenca_contatori_problema(
+async def elenca_contatori_problemi(
     gara_id: int,
-    problema_id: int,
-) -> ContatoriProblemaRisposta:
-    """Restituisce i contatori derivati dalle consegne effettive."""
-    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
-        id=problema_id,
-        gara_id=gara_id,
+) -> list[ContatoriProblemaRisposta]:
+    """Restituisce i contatori effettivi di tutti i problemi della gara."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    problemi = sorted(
+        await mersenne_backend.persistenza.problema.proietta_problemi(gara_id),
+        key=lambda problema: problema.num,
     )
-    if problema is None:
-        raise fastapi.HTTPException(
-            status_code=404,
-            detail="Problema non trovato",
+    dati_contatori = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(gara_id, problemi)
+    return [
+        ContatoriProblemaRisposta(
+            problema_id=dati.problema.id,
+            valore_iniziale=dati.contributi_valore.valore_iniziale,
+            risposte_corrette=dati.contatori.risposte_corrette,
+            risposte_errate=dati.contatori.risposte_errate,
+            incremento_punti_per_risposte_errate=(
+                dati.contributi_valore.incremento_punti_per_risposte_errate
+            ),
+            crescita_punti_per_tempo=dati.contributi_valore.crescita_punti_per_tempo,
+            per_squadra={
+                squadra_id: ContatoriSquadraRisposta.model_validate(
+                    {
+                        **contributi_squadra.contatori.__dict__,
+                        "punti_problema": contributi_squadra.punti_problema,
+                        "penalita_punti_per_risposte_errate": (
+                            contributi_squadra.penalita_punti_per_risposte_errate
+                        ),
+                        "bonus_punti_per_ordine_risposte_corrette": (
+                            contributi_squadra.bonus_punti_per_ordine_risposte_corrette
+                        ),
+                        "ha_jolly": squadra_id in dati.squadre_con_jolly,
+                        "punteggio_per_premio": (
+                            mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
+                                dati.configurazione.criterio_assegnazione_premi,
+                                contributi_squadra,
+                            )
+                        ),
+                    }
+                )
+                for squadra_id, contributi_squadra in (
+                    dati.contributi_squadre.items()
+                )
+            },
         )
-    dati = await (
-        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problema(
-            gara_id, problema.id
-        )
-    )
-    return ContatoriProblemaRisposta(
-        problema_id=dati.problema.id,
-        valore_iniziale=dati.contributi_valore.valore_iniziale,
-        risposte_corrette=dati.contatori.risposte_corrette,
-        risposte_errate=dati.contatori.risposte_errate,
-        incremento_punti_per_risposte_errate=(
-            dati.contributi_valore.incremento_punti_per_risposte_errate
-        ),
-        crescita_punti_per_tempo=dati.contributi_valore.crescita_punti_per_tempo,
-        per_squadra={
-            squadra_id: ContatoriSquadraRisposta.model_validate(
-                {
-                    **contributi_squadra.contatori.__dict__,
-                    "punti_problema": contributi_squadra.punti_problema,
-                    "penalita_punti_per_risposte_errate": (
-                        contributi_squadra.penalita_punti_per_risposte_errate
-                    ),
-                    "bonus_punti_per_ordine_risposte_corrette": (
-                        contributi_squadra.bonus_punti_per_ordine_risposte_corrette
-                    ),
-                    "ha_jolly": squadra_id in dati.squadre_con_jolly,
-                    "punteggio_per_premio": (
-                        mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
-                            dati.configurazione.criterio_assegnazione_premi,
-                            contributi_squadra,
-                        )
-                    ),
-                }
-            )
-            for squadra_id, contributi_squadra in (
-                dati.contributi_squadre.items()
-            )
-        },
-    )
+        for dati in dati_contatori.values()
+    ]
 
 
 @app.get(
