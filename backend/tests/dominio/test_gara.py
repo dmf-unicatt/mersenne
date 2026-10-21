@@ -5,9 +5,12 @@
 # SPDX-License-Identifier: MIT
 """Verifica la configurazione del dominio della gara."""
 
+import datetime as dt
+
 import pytest
 
 import mersenne_backend.dominio.gara
+import mersenne_backend.dominio.punteggio
 
 
 def test_revisione_configurazione_indica_i_campi_modificati() -> None:
@@ -99,6 +102,41 @@ def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
 
     assert risultato.deriva == 2
     assert risultato.moltiplicatore_jolly == 3
+
+
+def test_proiezione_configurazione_revisiona_intervallo_e_incremento() -> None:
+    """La revisione aggiorna periodo e punti di ogni evento temporale."""
+    configurazione = mersenne_backend.dominio.gara.Gara()
+    revisione = mersenne_backend.dominio.gara.RevisioneGara(
+        id=1,
+        sequenza=10,
+        sostituisce_id=None,
+        campi_modificati=(
+            "intervallo_incremento_punti_problema_secondi",
+            "incremento_punti_problema_per_intervallo",
+        ),
+        intervallo_incremento_punti_problema_secondi=11,
+        incremento_punti_problema_per_intervallo=3,
+    )
+
+    risultato = mersenne_backend.dominio.gara.proietta_gara(
+        configurazione, (revisione,)
+    )
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(
+            configurazione, dt.timedelta(seconds=33)
+        )
+        == 0
+    )
+    assert risultato.intervallo_incremento_punti_problema_secondi == 11
+    assert risultato.incremento_punti_problema_per_intervallo == 3
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(
+            risultato, dt.timedelta(seconds=33)
+        )
+        == 9
+    )
 
 
 def test_configurazione_predefinita_della_disfida() -> None:
