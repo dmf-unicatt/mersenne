@@ -394,9 +394,11 @@ esterne non necessarie.
   applica le revisioni delle consegne e calcola nello stesso passaggio il
   campo derivato `corretta`. Il parametro interno `sequenza_massima` deve
   escludere sia le consegne sia le loro revisioni e le revisioni dei parametri
-  del problema successive al limite. Questo non è
-  ancora un replay completo: prima di esporlo dagli endpoint bisogna applicare
-  lo stesso confine a jolly, bonus manuali e stati della gara.
+  del problema successive al limite. Le viste aggregate della classifica,
+  dei contatori, dello stato dei problemi e dei premi applicano lo stesso
+  confine anche a jolly, bonus manuali, configurazione della gara e stati
+  temporali; il replay completo degli eventi e l'export restano attività
+  successive.
 - Anche i bonus manuali devono avere un modello e una proiezione nel dominio,
   distinti dai modelli persistenti. La proiezione persistente deve limitarsi a
   convertire i record e le revisioni, mentre `proietta_bonus_manuali` nel
@@ -415,7 +417,9 @@ esterne non necessarie.
 - I calcoli persistenti aggregati che usano queste proiezioni devono propagare
   `sequenza_massima` a tutti i tipi di evento e usare l’istante storico della
   sequenza per la crescita temporale; senza limite devono usare l’istante
-  corrente del backend.
+  corrente del backend. Anche la chiusura degli inserimenti jolly deve essere
+  verificata entro la sequenza richiesta: un replay precedente alla chiusura
+  non può applicare il jolly soltanto perché la gara corrente è già chiusa.
 - Anche le squadre devono avere un modello di dominio e una proiezione
   simmetrica (`dominio.squadra.proietta_squadre` e
   `persistenza.squadra.proietta_squadre`). La revisione persistente deve stare

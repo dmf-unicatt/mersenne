@@ -51,9 +51,16 @@ async def calcola_dati_contatori_problemi(
     tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
         cronologia, dt.datetime.now(dt.UTC) if istante is None else istante
     )
-    jolly = await mersenne_backend.persistenza.jolly.proietta_jolly(
+    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+    )
+    if sequenza_massima is not None:
+        query_stato = query_stato.filter(sequenza__lte=sequenza_massima)
+    jolly_selezionati = await mersenne_backend.persistenza.jolly.proietta_jolly(
         gara_id, sequenza_massima
     )
+    jolly = jolly_selezionati if await query_stato.exists() else []
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}
@@ -134,7 +141,7 @@ async def calcola_dati_contatori_problemi(
                 contributi_squadre=contributi_squadre,
                 squadre_con_jolly={
                     scelta.squadra_id
-                    for scelta in jolly
+                    for scelta in jolly_selezionati
                     if scelta.problema_id == problema.id
                 },
                 valore_problema=valore_problema,
@@ -181,10 +188,13 @@ async def contributi_squadre_problemi(
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}
-    if await mersenne_backend.persistenza.tempo.StatoGara.filter(
+    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-    ).exists():
+    )
+    if sequenza_massima is not None:
+        query_stato = query_stato.filter(sequenza__lte=sequenza_massima)
+    if await query_stato.exists():
         for jolly in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
             gara_id, sequenza_massima
         ):

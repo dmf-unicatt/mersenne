@@ -1264,12 +1264,30 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
 
     prima_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     assert prima_chiusura.json()[0]["ha_jolly"] is True
+    prima_chiusura_contatori = await client.get(
+        f"/api/gare/{gara['id']}/contatori-problemi?sequenza_massima=3"
+    )
+    assert (
+        prima_chiusura_contatori.json()[0]["per_squadra"][str(squadra["id"])][
+            "punti_problema"
+        ]
+        == 20
+    )
     assert (
         await client.post(f"/api/gare/{gara['id']}/fine-inserimenti-jolly")
     ).status_code == 204
 
     dopo_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     assert dopo_chiusura.json()[0]["ha_jolly"] is True
+    dopo_chiusura_contatori = await client.get(
+        f"/api/gare/{gara['id']}/contatori-problemi"
+    )
+    assert (
+        dopo_chiusura_contatori.json()[0]["per_squadra"][str(squadra["id"])][
+            "punti_problema"
+        ]
+        == 40
+    )
 
 
 @pytest.mark.anyio

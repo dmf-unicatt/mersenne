@@ -134,6 +134,31 @@ async def test_cronologia_e_istante_rispettano_la_sequenza_massima(
     )
 
 
+@pytest.mark.anyio
+async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
+    database: None,
+) -> None:
+    """Il replay considera anche il timestamp di un record persistente."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inseritore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-timestamp",
+        hash_password="hash",
+    )
+    await mersenne_backend.persistenza.gara.RevisioneGara.create(
+        gara=gara,
+        inseritore=inseritore,
+        sequenza=1,
+    )
+
+    istante = await mersenne_backend.persistenza.tempo.istante_a_sequenza(
+        gara.id,
+        sequenza_massima=1,
+    )
+
+    assert istante is not None
+
+
 def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
     """Il tempo persistito mantiene la precisione dei millisecondi."""
     consegna = mersenne_backend.persistenza.consegna.Consegna(

@@ -2960,7 +2960,7 @@ async def elenca_classifica_squadre_gara(
     }
     if not amministratore_o_inseritore:
         configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
-            gara
+            gara, sequenza_massima
         )
         if configurazione.durata_oscuramento_secondi > 0:
             cronologia = await (
