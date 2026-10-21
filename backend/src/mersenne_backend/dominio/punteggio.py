@@ -11,12 +11,12 @@ import dataclasses
 import datetime as dt
 import typing
 
-if typing.TYPE_CHECKING:
-    import mersenne_backend.dominio.consegna
-    import mersenne_backend.dominio.gara
-    import mersenne_backend.dominio.jolly
-    import mersenne_backend.dominio.problema
-    import mersenne_backend.dominio.squadra
+import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.gara
+import mersenne_backend.dominio.jolly
+import mersenne_backend.dominio.problema
+import mersenne_backend.dominio.squadra
+import mersenne_backend.dominio.tempo
 
 
 @dataclasses.dataclass(frozen=True)
@@ -616,9 +616,9 @@ def calcola_incremento_temporale_problema(
 ) -> int:
     """Calcola la crescita del valore in funzione del tempo di gara.
 
-    La crescita è di un punto per minuto intero trascorso dall'inizio. Si
-    arresta alla soglia temporale della gara o, se presente, al momento in cui
-    la deriva ha raggiunto la soglia di risposte corrette.
+    La crescita è di un punto a ogni intervallo configurato trascorso
+    dall'inizio. Si arresta alla soglia temporale della gara o, se presente,
+    al momento in cui la deriva ha raggiunto la soglia di risposte corrette.
     """
     if tempo_gara < dt.timedelta():
         raise ValueError("Il tempo di gara non può essere negativo")
@@ -633,9 +633,15 @@ def calcola_incremento_temporale_problema(
             raise ValueError("Il tempo di blocco non può essere negativo")
         limite = min(limite, tempo_blocco)
     tempo_crescita = min(tempo_gara, limite)
-    return (
-        int(tempo_crescita.total_seconds() // 60)
-        * configurazione.incremento_punti_problema_per_minuto
+    eventi_temporali = mersenne_backend.dominio.tempo.genera_eventi_temporali(
+        dt.timedelta(),
+        tempo_crescita,
+        dt.timedelta(
+            seconds=configurazione.intervallo_incremento_punti_problema_secondi
+        ),
+    )
+    return len(eventi_temporali) * (
+        configurazione.incremento_punti_problema_per_intervallo
     )
 
 

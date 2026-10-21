@@ -605,10 +605,11 @@ def test_crescita_temporale_si_arresta_al_blocco_per_deriva() -> None:
     assert incremento == 15
 
 
-def test_crescita_temporale_usa_i_punti_configurati() -> None:
-    """La crescita usa il numero configurato di punti per minuto."""
+def test_crescita_temporale_usa_l_intervallo_configurato() -> None:
+    """La crescita usa l'intervallo temporale configurato."""
     configurazione = mersenne_backend.dominio.gara.Gara(
-        incremento_punti_problema_per_minuto=3,
+        intervallo_incremento_punti_problema_secondi=11,
+        incremento_punti_problema_per_intervallo=3,
     )
 
     calcola_incremento = (
@@ -619,7 +620,7 @@ def test_crescita_temporale_usa_i_punti_configurati() -> None:
         dt.timedelta(minutes=4),
     )
 
-    assert incremento == 12
+    assert incremento == 63
 
 
 @pytest.mark.parametrize(
@@ -640,7 +641,7 @@ def test_crescita_temporale_rifiuta_tempo_negativo(
 def test_calcola_punteggi_delle_risposte_corrette() -> None:
     """Calcola i punteggi individuali usati dallo spareggio di Cesenatico."""
     configurazione = mersenne_backend.dominio.gara.Gara(
-        incremento_punti_problema_per_minuto=0,
+        incremento_punti_problema_per_intervallo=1,
         incremento_punti_problema_per_risposta_errata=0,
     )
     consegne = [

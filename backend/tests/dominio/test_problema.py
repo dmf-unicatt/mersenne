@@ -367,7 +367,7 @@ def test_contributi_valore_problema_restano_separati() -> None:
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
             mersenne_backend.dominio.gara.Gara(
-                incremento_punti_problema_per_minuto=3,
+                incremento_punti_problema_per_intervallo=1,
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
             ),
@@ -384,7 +384,7 @@ def test_contributi_valore_problema_restano_separati() -> None:
         mersenne_backend.dominio.punteggio.ContributiValoreProblema(
             valore_iniziale=20,
             incremento_punti_per_risposte_errate=4,
-            crescita_punti_per_tempo=12,
+            crescita_punti_per_tempo=4,
         )
     )
 
@@ -428,7 +428,7 @@ def test_valore_problema_al_tempo_ignora_consegne_successive() -> None:
     valore = (
         mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(
             mersenne_backend.dominio.gara.Gara(
-                incremento_punti_problema_per_minuto=1,
+                incremento_punti_problema_per_intervallo=1,
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
             ),
@@ -477,7 +477,7 @@ def test_deriva_errate_limita_incremento_valore_ma_non_penalita() -> None:
     ]
 
     configurazione = mersenne_backend.dominio.gara.Gara(
-        incremento_punti_problema_per_minuto=1,
+        incremento_punti_problema_per_intervallo=1,
         incremento_punti_problema_per_risposta_errata=2,
         deriva_errate=1,
         penalita_punti_squadra_per_risposta_errata=10,
@@ -533,7 +533,7 @@ def test_valore_al_tempo_ignora_consegne_successive_con_stesso_tempo() -> None:
     valore = (
         mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(
             mersenne_backend.dominio.gara.Gara(
-                incremento_punti_problema_per_minuto=1,
+                incremento_punti_problema_per_intervallo=1,
                 incremento_punti_problema_per_risposta_errata=2,
                 deriva_errate=None,
             ),

@@ -21,7 +21,12 @@ class Gara(tortoise.models.Model):
     durata_secondi = tortoise.fields.IntField(default=120 * 60)
     durata_crescita_secondi = tortoise.fields.IntField(default=100 * 60)
     durata_oscuramento_secondi = tortoise.fields.IntField(default=0)
-    incremento_punti_problema_per_minuto = tortoise.fields.IntField(default=1)
+    intervallo_incremento_punti_problema_secondi = tortoise.fields.IntField(
+        default=60
+    )
+    incremento_punti_problema_per_intervallo = tortoise.fields.IntField(
+        default=1
+    )
     deriva = tortoise.fields.IntField(default=2, null=True)
     deriva_errate = tortoise.fields.IntField(default=0, null=True)
     incremento_punti_problema_per_risposta_errata = tortoise.fields.IntField(
@@ -72,7 +77,12 @@ class RevisioneGara(tortoise.models.Model):
     durata_secondi = tortoise.fields.IntField(null=True)
     durata_crescita_secondi = tortoise.fields.IntField(null=True)
     durata_oscuramento_secondi = tortoise.fields.IntField(null=True)
-    incremento_punti_problema_per_minuto = tortoise.fields.IntField(null=True)
+    intervallo_incremento_punti_problema_secondi = tortoise.fields.IntField(
+        null=True
+    )
+    incremento_punti_problema_per_intervallo = tortoise.fields.IntField(
+        null=True
+    )
     deriva = tortoise.fields.IntField(null=True)
     deriva_errate = tortoise.fields.IntField(null=True)
     incremento_punti_problema_per_risposta_errata = tortoise.fields.IntField(
@@ -116,8 +126,11 @@ async def proietta_gara(
         durata_secondi=gara.durata_secondi,
         durata_crescita_secondi=gara.durata_crescita_secondi,
         durata_oscuramento_secondi=gara.durata_oscuramento_secondi,
-        incremento_punti_problema_per_minuto=(
-            gara.incremento_punti_problema_per_minuto
+        intervallo_incremento_punti_problema_secondi=(
+            gara.intervallo_incremento_punti_problema_secondi
+        ),
+        incremento_punti_problema_per_intervallo=(
+            gara.incremento_punti_problema_per_intervallo
         ),
         deriva=gara.deriva,
         deriva_errate=gara.deriva_errate,
@@ -158,8 +171,11 @@ async def proietta_gara(
                 durata_secondi=revisione.durata_secondi,
                 durata_crescita_secondi=revisione.durata_crescita_secondi,
                 durata_oscuramento_secondi=revisione.durata_oscuramento_secondi,
-                incremento_punti_problema_per_minuto=(
-                    revisione.incremento_punti_problema_per_minuto
+                intervallo_incremento_punti_problema_secondi=(
+                    revisione.intervallo_incremento_punti_problema_secondi
+                ),
+                incremento_punti_problema_per_intervallo=(
+                    revisione.incremento_punti_problema_per_intervallo
                 ),
                 deriva=revisione.deriva,
                 deriva_errate=revisione.deriva_errate,

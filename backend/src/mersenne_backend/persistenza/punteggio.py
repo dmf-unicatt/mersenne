@@ -121,7 +121,7 @@ async def calcola_dati_contatori_problemi(
                 - configurazione.durata_crescita_secondi
             )
             // 60
-            * configurazione.incremento_punti_problema_per_minuto
+            * configurazione.incremento_punti_problema_per_intervallo
         )
         punteggi_per_premio = {
             squadra_id: (

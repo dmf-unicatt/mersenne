@@ -94,8 +94,11 @@ esterne non necessarie.
 - La creazione della gara può ricevere
   `incremento_punti_problema_per_risposta_errata`,
   `penalita_punti_squadra_per_risposta_errata` e
-  `incremento_punti_problema_per_minuto`; ogni
-  nuovo parametro esposto dall'API deve avere validazione non negativa e deve
+  `intervallo_incremento_punti_problema_secondi` e
+  `incremento_punti_problema_per_intervallo`; il primo indica ogni quanti
+  secondi si genera un evento temporale e il secondo quanti punti aggiunge
+  ciascun evento. Ogni nuovo parametro esposto dall'API deve avere
+  validazione positiva per l'intervallo e non negativa per l'incremento, e deve
   essere persistito prima di essere usato dal replay.
 - Distinguere sempre l'incremento dei punti del problema dovuto alle risposte
   errate (`incremento_punti_problema_per_risposta_errata`) dalla penalità dei
@@ -483,7 +486,8 @@ esterne non necessarie.
 - I parametri `deriva`, `deriva_errate`,
   `incremento_punti_problema_per_risposta_errata`,
   `penalita_punti_squadra_per_risposta_errata` e
-  `incremento_punti_problema_per_minuto` sono persistiti e
+  `intervallo_incremento_punti_problema_secondi` e
+  `incremento_punti_problema_per_intervallo` sono persistiti e
   restituiti dall'API.
   Il dominio espone già il calcolo puro della crescita temporale, ma finché
   il replay completo non sarà terminato questi parametri non devono essere

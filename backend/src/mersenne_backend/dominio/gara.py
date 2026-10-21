@@ -16,7 +16,8 @@ class Gara:
     durata_secondi: int = 120 * 60
     durata_crescita_secondi: int = 100 * 60
     durata_oscuramento_secondi: int = 0
-    incremento_punti_problema_per_minuto: int = 1
+    intervallo_incremento_punti_problema_secondi: int = 60
+    incremento_punti_problema_per_intervallo: int = 1
     deriva: int | None = 2
     deriva_errate: int | None = 0
     incremento_punti_problema_per_risposta_errata: int = 2
@@ -52,12 +53,15 @@ class Gara:
             self.durata_secondi,
             self.durata_crescita_secondi,
             self.durata_oscuramento_secondi,
-            self.incremento_punti_problema_per_minuto,
+            self.intervallo_incremento_punti_problema_secondi,
+            self.incremento_punti_problema_per_intervallo,
             self.incremento_punti_problema_per_risposta_errata,
             self.penalita_punti_squadra_per_risposta_errata,
         )
         if any(valore < 0 for valore in campi_non_negativi):
             raise ValueError("I punteggi e i tempi non possono essere negativi")
+        if self.intervallo_incremento_punti_problema_secondi <= 0:
+            raise ValueError("L'intervallo di incremento deve essere positivo")
         if (
             self.punti_iniziali_squadra is not None
             and self.punti_iniziali_squadra < 0
@@ -117,7 +121,8 @@ class RevisioneGara:
     durata_secondi: int | None = None
     durata_crescita_secondi: int | None = None
     durata_oscuramento_secondi: int | None = None
-    incremento_punti_problema_per_minuto: int | None = None
+    intervallo_incremento_punti_problema_secondi: int | None = None
+    incremento_punti_problema_per_intervallo: int | None = None
     deriva: int | None = None
     deriva_errate: int | None = None
     incremento_punti_problema_per_risposta_errata: int | None = None

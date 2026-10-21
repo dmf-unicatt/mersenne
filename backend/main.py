@@ -136,7 +136,12 @@ class GaraCreazione(pydantic.BaseModel):
     durata_secondi: int = pydantic.Field(default=120 * 60, ge=0)
     durata_crescita_secondi: int = pydantic.Field(default=100 * 60, ge=0)
     durata_oscuramento_secondi: int = pydantic.Field(default=0, ge=0)
-    incremento_punti_problema_per_minuto: int = pydantic.Field(default=1, ge=0)
+    intervallo_incremento_punti_problema_secondi: int = pydantic.Field(
+        default=60, gt=0
+    )
+    incremento_punti_problema_per_intervallo: int = pydantic.Field(
+        default=1, ge=0
+    )
     deriva: int | None = pydantic.Field(default=2, ge=1)
     deriva_errate: int | None = pydantic.Field(default=0, ge=0)
     incremento_punti_problema_per_risposta_errata: int = pydantic.Field(
@@ -186,7 +191,8 @@ class GaraRisposta(pydantic.BaseModel):
     durata_secondi: int
     durata_crescita_secondi: int
     durata_oscuramento_secondi: int
-    incremento_punti_problema_per_minuto: int
+    intervallo_incremento_punti_problema_secondi: int
+    incremento_punti_problema_per_intervallo: int
     deriva: int | None
     deriva_errate: int | None
     incremento_punti_problema_per_risposta_errata: int
@@ -217,7 +223,10 @@ class RevisioneGaraCreazione(pydantic.BaseModel):
     durata_secondi: int | None = pydantic.Field(default=None, ge=0)
     durata_crescita_secondi: int | None = pydantic.Field(default=None, ge=0)
     durata_oscuramento_secondi: int | None = pydantic.Field(default=None, ge=0)
-    incremento_punti_problema_per_minuto: int | None = pydantic.Field(
+    intervallo_incremento_punti_problema_secondi: int | None = pydantic.Field(
+        default=None, gt=0
+    )
+    incremento_punti_problema_per_intervallo: int | None = pydantic.Field(
         default=None, ge=0
     )
     deriva: int | None = pydantic.Field(default=None, ge=1)
@@ -255,7 +264,8 @@ class RevisioneGaraRisposta(pydantic.BaseModel):
     durata_secondi: int | None
     durata_crescita_secondi: int | None
     durata_oscuramento_secondi: int | None
-    incremento_punti_problema_per_minuto: int | None
+    intervallo_incremento_punti_problema_secondi: int | None
+    incremento_punti_problema_per_intervallo: int | None
     deriva: int | None
     deriva_errate: int | None
     incremento_punti_problema_per_risposta_errata: int | None
@@ -701,8 +711,11 @@ async def elenca_gare() -> list[GaraRisposta]:
                     "durata_oscuramento_secondi": (
                         configurazione.durata_oscuramento_secondi
                     ),
-                    "incremento_punti_problema_per_minuto": (
-                        configurazione.incremento_punti_problema_per_minuto
+                    "intervallo_incremento_punti_problema_secondi": (
+                        configurazione.intervallo_incremento_punti_problema_secondi
+                    ),
+                    "incremento_punti_problema_per_intervallo": (
+                        configurazione.incremento_punti_problema_per_intervallo
                     ),
                     "deriva": configurazione.deriva,
                     "deriva_errate": configurazione.deriva_errate,
@@ -794,8 +807,11 @@ async def elenca_gare_assegnate(
                     "durata_oscuramento_secondi": (
                         configurazione.durata_oscuramento_secondi
                     ),
-                    "incremento_punti_problema_per_minuto": (
-                        configurazione.incremento_punti_problema_per_minuto
+                    "intervallo_incremento_punti_problema_secondi": (
+                        configurazione.intervallo_incremento_punti_problema_secondi
+                    ),
+                    "incremento_punti_problema_per_intervallo": (
+                        configurazione.incremento_punti_problema_per_intervallo
                     ),
                     "deriva": configurazione.deriva,
                     "deriva_errate": configurazione.deriva_errate,
@@ -839,8 +855,11 @@ async def leggi_gara(gara_id: int) -> GaraRisposta:
             "durata_oscuramento_secondi": (
                 configurazione.durata_oscuramento_secondi
             ),
-            "incremento_punti_problema_per_minuto": (
-                configurazione.incremento_punti_problema_per_minuto
+            "intervallo_incremento_punti_problema_secondi": (
+                configurazione.intervallo_incremento_punti_problema_secondi
+            ),
+            "incremento_punti_problema_per_intervallo": (
+                configurazione.incremento_punti_problema_per_intervallo
             ),
             "deriva": configurazione.deriva,
             "deriva_errate": configurazione.deriva_errate,
@@ -904,7 +923,10 @@ async def crea_gara(
         durata_secondi=dati.durata_secondi,
         durata_crescita_secondi=dati.durata_crescita_secondi,
         durata_oscuramento_secondi=dati.durata_oscuramento_secondi,
-        incremento_punti_problema_per_minuto=dati.incremento_punti_problema_per_minuto,
+        intervallo_incremento_punti_problema_secondi=(
+            dati.intervallo_incremento_punti_problema_secondi
+        ),
+        incremento_punti_problema_per_intervallo=dati.incremento_punti_problema_per_intervallo,
         deriva=dati.deriva,
         deriva_errate=dati.deriva_errate,
         incremento_punti_problema_per_risposta_errata=(

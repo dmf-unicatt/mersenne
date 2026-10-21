@@ -14,7 +14,7 @@ CAMPI_REVISIONABILI = {
         "durata_secondi",
         "durata_crescita_secondi",
         "durata_oscuramento_secondi",
-        "incremento_punti_problema_per_minuto",
+        "incremento_punti_problema_per_intervallo",
         "deriva",
         "deriva_errate",
         "incremento_punti_problema_per_risposta_errata",

@@ -107,7 +107,8 @@ def test_configurazione_predefinita_della_disfida() -> None:
 
     assert configurazione.durata_secondi == 7200
     assert configurazione.durata_crescita_secondi == 6000
-    assert configurazione.incremento_punti_problema_per_minuto == 1
+    assert configurazione.intervallo_incremento_punti_problema_secondi == 60
+    assert configurazione.incremento_punti_problema_per_intervallo == 1
     assert configurazione.deriva == 2
     assert configurazione.deriva_errate == 0
     assert configurazione.criteri_spareggio == (
@@ -175,7 +176,7 @@ def test_configurazione_rifiuta_valori_non_validi() -> None:
         mersenne_backend.dominio.gara.Gara(durata_crescita_secondi=7201)
     with pytest.raises(ValueError):
         mersenne_backend.dominio.gara.Gara(
-            incremento_punti_problema_per_minuto=-1
+            intervallo_incremento_punti_problema_secondi=0
         )
     with pytest.raises(ValueError):
         mersenne_backend.dominio.gara.Gara(deriva=0)

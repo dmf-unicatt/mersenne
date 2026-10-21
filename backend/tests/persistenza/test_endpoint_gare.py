@@ -3097,7 +3097,7 @@ async def test_revisione_gara_supporta_tutti_i_parametri_configurabili(
         "durata_secondi": 600,
         "durata_crescita_secondi": 300,
         "durata_oscuramento_secondi": 60,
-        "incremento_punti_problema_per_minuto": 4,
+        "incremento_punti_problema_per_intervallo": 4,
         "deriva": 3,
         "deriva_errate": 2,
         "incremento_punti_problema_per_risposta_errata": 7,
