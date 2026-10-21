@@ -597,6 +597,92 @@ invalidazione. Non sarà sufficiente memorizzare soltanto la classifica finale:
 una revisione di un evento o dei parametri deve poter invalidare gli stati
 successivi senza perdere la cronologia immutabile.
 
+### Contratto dello stato per il replay incrementale
+
+La decisione API successiva alla prima versione descritta nel commit
+precedente supera la proposta di trattare il replay soltanto come un
+parametro di query. L'API pubblica sarà organizzata così:
+
+```text
+GET  /api/gare/{id}/classifica-unica
+POST /api/gare/{id}/classifica-unica/replay
+```
+
+Il `GET` senza stringa di query restituisce esclusivamente lo stato corrente.
+Ogni replay, completo o incrementale, usa il `POST`, perché può ricevere un
+corpo strutturato con lo stato già posseduto dal client.
+
+Il corpo del `POST` usa due nomi simmetrici:
+
+```json
+{
+  "punto_iniziale": {
+    "tipo": "sequenza",
+    "valore": 20
+  },
+  "punto_finale": {
+    "tipo": "tempo",
+    "valore": "2026-10-21T14:00:00+00:00"
+  },
+  "stato_iniziale": {}
+}
+```
+
+`punto_iniziale` e `punto_finale` possono essere entrambi una sequenza o un
+tempo. Se `punto_finale` è omesso, la destinazione è lo stato corrente. Se
+`punto_iniziale` è omesso, il replay è completo e `stato_iniziale` deve essere
+assente. Se `punto_iniziale` è presente, `stato_iniziale` è obbligatorio e deve
+contenere tutto lo stato necessario per avanzare o riavvolgere il replay. Le
+combinazioni incoerenti devono essere rifiutate dalla validazione dell'API.
+
+Lo stato passato a un replay incrementale non può essere soltanto la lista
+della classifica visualizzata. Deve contenere tutti i dati derivati necessari
+per applicare o annullare eventi senza reinterpretare implicitamente la
+cronologia:
+
+| Componente | Contenuto necessario |
+|---|---|
+| Punto dello stato | Sequenza `X` e istante autorevole corrispondente |
+| Configurazione effettiva | Parametri della gara proiettati a `X`, con la sequenza delle revisioni che li hanno prodotti |
+| Problemi | Problemi proiettati a `X`, inclusi identificativo, numero, risposta corretta e valore iniziale |
+| Squadre | Squadre proiettate a `X`, inclusi numero, stato ospite e identificativo |
+| Stato per problema | Contatori globali, contatori per squadra, prima risposta corretta, soglia della deriva, contributi temporali e contributi per risposte errate |
+| Stato per squadra | Punteggio iniziale, contributi dei problemi, penalità, bonus ordinati, superbonus e bonus manuali |
+| Jolly | Jolly effettivi, squadra e problema associati, tempo di attivazione e stato della chiusura degli inserimenti |
+| Spareggi e premi | Dati necessari per ricostruire l'ordinamento e l'eventuale premio, inclusa la prima risposta che lo ha prodotto |
+| Invalidazione | Prima sequenza da cui una revisione modifica l'interpretazione dello stato |
+
+Il risultato dell'operazione dovrà essere quindi uno stato completo e
+immutabile, non soltanto una lista di righe già ordinate. La classifica
+visualizzata sarà derivata da questo stato, come avviene nel replay completo.
+Per `X < Y` il calcolo potrà applicare soltanto gli eventi nell'intervallo
+`X < sequenza <= Y` se nessuna revisione nell'intervallo invalida lo stato a
+`X`. Per `Y < X` gli eventi dovranno essere annullati in ordine inverso,
+partendo dall'evento immediatamente precedente allo stato corrente e arrivando
+fino a `Y`. Per esempio, prima si annullano le consegne successive e poi
+l'attivazione di un jolly; analogamente, prima si annullano le risposte
+successive e poi la prima risposta corretta. In questo modo una risposta
+successiva non viene promossa mentre gli eventi che la precedono sono ancora
+presenti nello stato.
+
+Il passaggio avanti e quello indietro devono quindi essere operazioni
+incrementali sullo stesso stato: se si torna da `X` a `Y` e poi si riparte da
+`Y`, il nuovo avanzamento riprende esattamente da `Y`. Non si devono sottrarre
+aggregati già calcolati né saltare direttamente a un altro punto temporale.
+
+Questa ottimizzazione non deve gestire eventi retroattivi. Se un nuovo evento
+o una revisione cambia l'interpretazione di un punto già superato, il replay
+incrementale viene abbandonato e si usa il replay completo della cronologia,
+eventualmente partendo da uno snapshot valido precedente. Una revisione
+registrata nella cronologia resta comunque un evento da applicare o annullare
+nella posizione della propria sequenza quando si percorre una cronologia già
+stabile.
+
+Il replay completo resta l'implementazione di riferimento. Ogni futura
+funzione incrementale dovrà essere verificata confrontando il proprio stato
+finale con quello prodotto dal replay completo sugli stessi eventi e allo
+stesso punto `Y`.
+
 Dopo il completamento della migrazione si lavorerà inoltre su tre formati di
 import/export: JSON nativo di mersenne, completo di classifiche derivate dopo
 ogni evento; JSON compatibile con turing; journal compatibile con l'ultima
