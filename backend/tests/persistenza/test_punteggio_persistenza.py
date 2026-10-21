@@ -26,7 +26,11 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
 ) -> None:
     """I contatori storici usano la configurazione e gli eventi del limite."""
     del database
-    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara",
+        intervallo_incremento_punti_problema_secondi=11,
+        incremento_punti_problema_per_intervallo=3,
+    )
     await mersenne_backend.persistenza.squadra.Squadra.create(
         gara=gara,
         num=1,
@@ -45,6 +49,12 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         avvenuto_il=inizio,
         sequenza=1,
     )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        avvenuto_il=inizio + dt.timedelta(seconds=33),
+        sequenza=2,
+    )
 
     dati = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
@@ -56,11 +66,11 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
                 sequenza_massima=1,
             )
         ],
-        sequenza_massima=1,
+        sequenza_massima=2,
     )
 
     assert dati[problema.id].contatori.risposte_corrette == 0
-    assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 0
+    assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 9
 
 
 @pytest.mark.anyio
