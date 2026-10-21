@@ -882,10 +882,21 @@ async def test_classifica_squadre_accetta_un_replay_a_sequenza(
     classifica_corrente = await client.get(
         f"/api/gare/{gara['id']}/classifica-squadre"
     )
+    istante_dopo_consegna = (
+        (dt.datetime.now(dt.UTC) + dt.timedelta(seconds=1))
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+    classifica_a_istante = await client.get(
+        f"/api/gare/{gara['id']}/classifica-squadre?replay=istante:{istante_dopo_consegna}"
+    )
 
     assert classifica_storica.status_code == 200
+    assert classifica_corrente.status_code == 200
+    assert classifica_a_istante.status_code == 200
     assert classifica_storica.json()[0]["punti_problemi"] == 0
     assert classifica_corrente.json()[0]["punti_problemi"] == 20
+    assert classifica_a_istante.json()[0]["punti_problemi"] == 20
 
 
 @pytest.mark.anyio
