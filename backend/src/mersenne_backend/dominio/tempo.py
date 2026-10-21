@@ -10,6 +10,28 @@ import datetime as dt
 
 
 @dataclasses.dataclass(frozen=True)
+class ReplayASequenza:
+    """Punto di replay identificato dall'ultima sequenza persistita."""
+
+    sequenza_massima: int
+
+
+@dataclasses.dataclass(frozen=True)
+class ReplayAIstante:
+    """Punto di replay identificato da un istante temporale."""
+
+    istante: dt.datetime
+
+
+@dataclasses.dataclass(frozen=True)
+class ReplayCorrente:
+    """Punto di replay corrispondente allo stato corrente della gara."""
+
+
+PuntoReplay = ReplayASequenza | ReplayAIstante | ReplayCorrente
+
+
+@dataclasses.dataclass(frozen=True)
 class SospensioneGara:
     """Intervallo di sospensione della gara."""
 
