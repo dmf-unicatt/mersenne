@@ -12,6 +12,8 @@ import tortoise.models
 
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
+import mersenne_backend.persistenza
+import mersenne_backend.persistenza.tempo
 
 
 class Problema(tortoise.models.Model):
@@ -74,17 +76,18 @@ class RevisioneProblema(tortoise.models.Model):
 
 async def proietta_problema(
     problema: Problema,
-    sequenza_massima: int | None = None,
+    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
 ) -> mersenne_backend.dominio.problema.Problema:
     """Carica e proietta i parametri effettivi del problema."""
+    limite_sequenza = contesto_replay.limite_sequenza
     revisioni = await RevisioneProblema.filter(
         problema_id=problema.id
     ).order_by("sequenza")
-    if sequenza_massima is not None:
+    if limite_sequenza is not None:
         revisioni = [
             revisione
             for revisione in revisioni
-            if revisione.sequenza <= sequenza_massima
+            if revisione.sequenza <= limite_sequenza
         ]
     revisioni_dominio = []
     for revisione in revisioni:
@@ -115,18 +118,19 @@ async def proietta_problema(
 
 async def proietta_problemi(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
 ) -> list[mersenne_backend.dominio.problema.Problema]:
     """Proietta tutti i problemi di una gara con le revisioni effettive."""
+    limite_sequenza = contesto_replay.limite_sequenza
     problemi = await Problema.filter(gara_id=gara_id)
     revisioni = await RevisioneProblema.filter(gara_id=gara_id).order_by(
         "sequenza"
     )
-    if sequenza_massima is not None:
+    if limite_sequenza is not None:
         revisioni = [
             revisione
             for revisione in revisioni
-            if revisione.sequenza <= sequenza_massima
+            if revisione.sequenza <= limite_sequenza
         ]
     revisioni_per_problema: dict[
         int, list[mersenne_backend.dominio.problema.RevisioneProblema]

@@ -78,7 +78,7 @@ La nomenclatura backend di mersenne distingue quindi:
 
 | Concetto | Endpoint mersenne | Stato |
 |---|---|---|
-| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre`, con `sequenza_massima` opzionale per il replay storico | Presente |
+| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre`, con `replay=sequenza:N` o `replay=istante:ISO` per il replay storico | Presente |
 | Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi`, con numero, nome, valore corrente, bonus corrente e stato di blocco | Presente |
 | Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` | Presente |
 | Contatori dettagliati dei problemi | `GET /api/gare/{id}/contatori-problemi` | Presente |
@@ -250,8 +250,10 @@ risposte dell'API.
 Le proiezioni delle consegne, dei jolly e dei bonus manuali usano la stessa
 chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.
-Le proiezioni persistenti dei tre tipi accettano anche `sequenza_massima` e
-devono escludere sia gli eventi originari sia le revisioni successive al limite.
+Le proiezioni persistenti dei tre tipi ricevono `ContestoReplay` e devono
+escludere sia gli eventi originari sia le revisioni successive al limite di
+sequenza contenuto nel contesto. Il contesto contiene anche l'istante
+autorevole del replay.
 Le proiezioni pure del dominio ricevono invece dalla persistenza soltanto gli
 oggetti già selezionati: il filtro temporale non viene duplicato nel dominio.
 Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
@@ -261,7 +263,7 @@ all'elemento richiesto; quelle collettive caricano gli elementi della gara e
 sono necessarie per elenchi, classifiche e controlli di numerazione. Le
 revisioni persistenti sono definite nello stesso modulo del relativo modello.
 In entrambi i livelli la proiezione singola precede quella collettiva. Il limite
-opzionale `sequenza_massima` appartiene alle proiezioni persistenti: il dominio
+`ContestoReplay` appartiene alle proiezioni persistenti: il dominio
 riceve gli oggetti già filtrati e applica soltanto le revisioni ricevute.
 Per la gara esiste invece una sola proiezione singola, perché il sistema gestisce
 una gara alla volta: `dominio.gara.proietta_gara` e
@@ -278,7 +280,7 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Parziale: mersenne espone una classifica backend ordinata con punteggio iniziale, contributi dei problemi, penalità, bonus, superbonus, premi e criteri di spareggio configurabili. L'endpoint accetta anche `sequenza_massima` per ricostruire la classifica e l'assegnazione del premio a un punto storico della cronologia. L'oscuramento degli aggiornamenti pubblici è una differenza intenzionale configurata tramite `durata_oscuramento_secondi`: per esempio, 300 indica una finestra finale di cinque minuti. Durante la finestra finale l'endpoint pubblico corrente risponde `409`; un replay storico è soggetto allo stesso controllo solo se la sequenza richiesta ricade nella finestra oscurata. La classifica resta visibile a inseritori e amministratore; prima dell'avvio è visibile e, dopo l'evento esplicito `TERMINE`, torna pubblica. Restano da verificare soltanto le componenti storiche non ancora migrate, prima di cache ed export | `GET /api/gare/{id}/classifica-squadre` |
+| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Parziale: mersenne espone una classifica backend ordinata con punteggio iniziale, contributi dei problemi, penalità, bonus, superbonus, premi e criteri di spareggio configurabili. L'endpoint accetta `replay=sequenza:N` oppure `replay=istante:ISO` per ricostruire la classifica e l'assegnazione del premio a un punto storico della cronologia. L'oscuramento degli aggiornamenti pubblici è una differenza intenzionale configurata tramite `durata_oscuramento_secondi`: per esempio, 300 indica una finestra finale di cinque minuti. Durante la finestra finale l'endpoint pubblico corrente risponde `409`; un replay storico è soggetto allo stesso controllo solo se la sequenza richiesta ricade nella finestra oscurata. La classifica resta visibile a inseritori e amministratore; prima dell'avvio è visibile e, dopo l'evento esplicito `TERMINE`, torna pubblica. Restano da verificare soltanto le componenti storiche non ancora migrate, prima di cache ed export | `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Migrata per le componenti già presenti in mersenne: il punteggio totale è ricostruito dal replay, includendo punteggio iniziale, contributi dei problemi, penalità, jolly, bonus, superbonus, premi e spareggi; le visualizzazioni storiche mancanti sono documentate separatamente | `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Migrata per il backend: i contributi per problema sono calcolati dal dominio e restituiti dai contatori e dai punteggi aggregati, inclusi penalità, bonus ordinati, indicatore di jolly e, soltanto se è configurato un criterio di assegnazione, il punteggio rilevante per il premio. Questo punteggio è quello maturato al momento della prima risposta corretta, include il moltiplicatore del jolly sul valore del problema e sul bonus d'ordine se il jolly era già attivo in quel momento, mentre le penalità degli eventi successivi alla selezione sono moltiplicate separatamente; non usa il valore corrente del problema. Resta da completare soltanto la modalità di presentazione storica dedicata | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/punteggi-problemi` |
 | Spareggio nell'assegnazione del premio | criterio `migliore_risposta_esclusa_prima_classificata` e ordinamento della classifica | Migrata: se più squadre hanno lo stesso punteggio utile per il premio, prevale quella che ha consegnato per prima la risposta che ha prodotto quel punteggio; il caso è verificato da `test_premio_a_parita_va_alla_risposta_consegnata_prima` | `GET /api/gare/{id}/classifica` |
@@ -288,7 +290,7 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 | Vista unificata | `UnicaView`, template `classifiche/unica.html` | Backend migrato: usa `classifica-unica`, che restituisce classifica, stato squadra-problema, contatori e punteggi dei problemi usando una sola sequenza di snapshot; restano da migrare il template e la composizione frontend | `GET /api/gare/{id}/classifica-unica` |
 | Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Backend migrato: usa lo stesso payload di `classifica-unica` e cambia soltanto ordine e modalità di presentazione; restano da migrare il template e la composizione frontend | `GET /api/gare/{id}/classifica-unica` |
 | Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
-| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Parziale: le viste aggregate di mersenne accettano `sequenza_massima` e ricostruiscono classifica, contatori, stato dei problemi e premi con tutti gli eventi pertinenti fino al limite; il replay completo della cronologia degli eventi e l’export non sono ancora esposti | `GET /api/gare/{id}/classifica-squadre`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/stato-problemi`, `GET /api/gare/{id}/punteggi-problemi` |
+| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Parziale: le viste aggregate di mersenne accettano `replay=sequenza:N` o `replay=istante:ISO` e ricostruiscono classifica, contatori, stato dei problemi e premi con tutti gli eventi pertinenti fino al punto richiesto; il replay completo della cronologia degli eventi e l’export non sono ancora esposti | `GET /api/gare/{id}/classifica-squadre`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/stato-problemi`, `GET /api/gare/{id}/punteggi-problemi` |
 | Filtraggio degli eventi per amministratore | `Gara.get_all_eventi`, `QueryForm`, `QueryView` | Non migrata | Nessuno |
 | Aggiornamento incrementale dello stato | `Gara.get_last_update`, `StatusView`, URL `status/<pk>` | Non migrata | Nessuno |
 
@@ -667,7 +669,7 @@ successiva migrazione, ricavati dalle funzionalità sopra elencate.
 | `/api/gare/{id}/consegne` | consegne, validazione, esito, protocollo e storico |
 | `/api/gare/{id}/jolly` | scelta, vincoli temporali, unicità e raddoppio |
 | `/api/gare/{id}/bonus` | bonus manuali e superbonus |
-| `/api/gare/{id}/classifica-squadre` | classifica ordinata delle squadre, con spareggi e punteggio ricostruito dal replay |
+| `/api/gare/{id}/classifica-squadre` | classifica ordinata delle squadre, con spareggi e punteggio ricostruito dal replay (`sequenza:N` o `istante:ISO`) |
 | `/api/gare/{id}/eventi` | cronaca, filtri, modifica, eliminazione e audit |
 | `/api/utenti` | autenticazione, ruoli e autorizzazioni |
 | `/api/giornali` | compatibilità con import/export e formato `mathrace`, se confermata |

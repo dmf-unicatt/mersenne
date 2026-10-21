@@ -15,6 +15,7 @@ import httpx
 import pytest
 import tortoise.exceptions
 
+import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -635,7 +636,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
             f"/api/gare/{gara_id}/classifica-squadre"
         )
         replay_pre_oscuramento = await client_pubblico.get(
-            f"/api/gare/{gara_id}/classifica-squadre?sequenza_massima=1"
+            f"/api/gare/{gara_id}/classifica-squadre?replay=sequenza:1"
         )
     assert oscurata.status_code == 409
     assert replay_pre_oscuramento.status_code == 200
@@ -764,10 +765,10 @@ async def test_punteggi_problemi_rifiuta_gara_inesistente(
 
 
 @pytest.mark.anyio
-async def test_viste_aggregate_problemi_accettano_una_sequenza_massima(
+async def test_viste_aggregate_problemi_accettano_un_replay_a_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
-    """Le viste aggregate dei problemi accettano una sequenza storica."""
+    """Le viste aggregate dei problemi accettano un replay a sequenza."""
     gara = (
         await client.post("/api/gare", json={"nome": "Replay problemi"})
     ).json()
@@ -793,17 +794,17 @@ async def test_viste_aggregate_problemi_accettano_una_sequenza_massima(
     assert consegna.status_code == 201
 
     stato = await client.get(
-        f"/api/gare/{gara['id']}/stato-problemi?sequenza_massima=1"
+        f"/api/gare/{gara['id']}/stato-problemi?replay=sequenza:1"
     )
     stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     contatori = await client.get(
-        f"/api/gare/{gara['id']}/contatori-problemi?sequenza_massima=1"
+        f"/api/gare/{gara['id']}/contatori-problemi?replay=sequenza:1"
     )
     contatori_correnti = await client.get(
         f"/api/gare/{gara['id']}/contatori-problemi"
     )
     punteggi = await client.get(
-        f"/api/gare/{gara['id']}/punteggi-problemi?sequenza_massima=1"
+        f"/api/gare/{gara['id']}/punteggi-problemi?replay=sequenza:1"
     )
     punteggi_correnti = await client.get(
         f"/api/gare/{gara['id']}/punteggi-problemi"
@@ -847,7 +848,7 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
 
 
 @pytest.mark.anyio
-async def test_classifica_squadre_accetta_una_sequenza_massima(
+async def test_classifica_squadre_accetta_un_replay_a_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
     """La classifica delle squadre può essere letta a una sequenza storica."""
@@ -876,7 +877,7 @@ async def test_classifica_squadre_accetta_una_sequenza_massima(
     assert consegna.status_code == 201
 
     classifica_storica = await client.get(
-        f"/api/gare/{gara['id']}/classifica-squadre?sequenza_massima=1"
+        f"/api/gare/{gara['id']}/classifica-squadre?replay=sequenza:1"
     )
     classifica_corrente = await client.get(
         f"/api/gare/{gara['id']}/classifica-squadre"
@@ -1291,7 +1292,7 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
     prima_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     assert prima_chiusura.json()[0]["ha_jolly"] is True
     prima_chiusura_contatori = await client.get(
-        f"/api/gare/{gara['id']}/contatori-problemi?sequenza_massima=3"
+        f"/api/gare/{gara['id']}/contatori-problemi?replay=sequenza:3"
     )
     assert (
         prima_chiusura_contatori.json()[0]["per_squadra"][str(squadra["id"])][
@@ -2456,9 +2457,15 @@ async def test_classifica_ordina_i_problemi_con_i_numeri_revisionati(
         )
         assert revisione.status_code == 201
 
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara_id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        )
+    )
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara_id
+            gara_id, contesto_replay=contesto_replay
         )
     )
 

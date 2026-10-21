@@ -11,6 +11,8 @@ import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.squadra
+import mersenne_backend.persistenza
+import mersenne_backend.persistenza.tempo
 
 
 class Squadra(tortoise.models.Model):
@@ -75,17 +77,18 @@ class RevisioneSquadra(tortoise.models.Model):
 
 async def proietta_squadra(
     squadra: Squadra,
-    sequenza_massima: int | None = None,
+    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
 ) -> mersenne_backend.dominio.squadra.Squadra:
     """Proietta una squadra persistita con le revisioni effettive."""
+    limite_sequenza = contesto_replay.limite_sequenza
     revisioni = await RevisioneSquadra.filter(squadra_id=squadra.id).order_by(
         "sequenza"
     )
-    if sequenza_massima is not None:
+    if limite_sequenza is not None:
         revisioni = [
             revisione
             for revisione in revisioni
-            if revisione.sequenza <= sequenza_massima
+            if revisione.sequenza <= limite_sequenza
         ]
     revisioni_dominio = [
         mersenne_backend.dominio.squadra.RevisioneSquadra(
@@ -115,16 +118,17 @@ async def proietta_squadra(
 
 async def proietta_squadre(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
 ) -> list[mersenne_backend.dominio.squadra.Squadra]:
     """Proietta le squadre persistite applicando le revisioni ordinate."""
+    limite_sequenza = contesto_replay.limite_sequenza
     squadre = await Squadra.filter(gara_id=gara_id)
     revisioni = await RevisioneSquadra.filter(gara_id=gara_id)
-    if sequenza_massima is not None:
+    if limite_sequenza is not None:
         revisioni = [
             revisione
             for revisione in revisioni
-            if revisione.sequenza <= sequenza_massima
+            if revisione.sequenza <= limite_sequenza
         ]
     squadre_dominio = [
         mersenne_backend.dominio.squadra.Squadra(

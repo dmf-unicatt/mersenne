@@ -41,6 +41,25 @@ def test_decodifica_punto_replay() -> None:
     assert istante.istante == dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
 
 
+@pytest.mark.parametrize(
+    "valore",
+    (
+        "senza-separatore",
+        "sequenza:",
+        "sequenza:non-intero",
+        "sequenza:-1",
+        "istante:non-istanza",
+        "sconosciuto:7",
+    ),
+)
+def test_decodifica_punto_replay_rifiuta_valori_non_validi(
+    valore: str,
+) -> None:
+    """La decodifica rifiuta i cursori privi di una forma valida."""
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.tempo.decodifica_punto_replay(valore)
+
+
 def test_gara_non_iniziata_non_ha_tempo_di_gara() -> None:
     """Una gara senza inizio non ha tempo effettivo."""
     istante_inizio = dt.datetime(2026, 1, 1, 10, 0)

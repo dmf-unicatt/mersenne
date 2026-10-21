@@ -11,6 +11,8 @@ import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.gara
+import mersenne_backend.persistenza
+import mersenne_backend.persistenza.tempo
 
 
 class Gara(tortoise.models.Model):
@@ -119,9 +121,10 @@ class RevisioneGara(tortoise.models.Model):
 
 async def proietta_gara(
     gara: Gara,
-    sequenza_massima: int | None = None,
+    contesto_replay: mersenne_backend.persistenza.tempo.ContestoReplay,
 ) -> mersenne_backend.dominio.gara.Gara:
     """Applica le revisioni alla configurazione di gara."""
+    limite_sequenza = contesto_replay.limite_sequenza
     configurazione = mersenne_backend.dominio.gara.Gara(
         durata_secondi=gara.durata_secondi,
         durata_crescita_secondi=gara.durata_crescita_secondi,
@@ -152,11 +155,11 @@ async def proietta_gara(
         criterio_assegnazione_premi=gara.criterio_assegnazione_premi,
     )
     revisioni = await RevisioneGara.filter(gara_id=gara.id).order_by("sequenza")
-    if sequenza_massima is not None:
+    if limite_sequenza is not None:
         revisioni = [
             revisione
             for revisione in revisioni
-            if revisione.sequenza <= sequenza_massima
+            if revisione.sequenza <= limite_sequenza
         ]
     revisioni_dominio = []
     for revisione in revisioni:

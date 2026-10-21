@@ -11,6 +11,7 @@ import pytest
 
 import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.punteggio
+import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
@@ -55,6 +56,12 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         avvenuto_il=inizio + dt.timedelta(seconds=33),
         sequenza=2,
     )
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayASequenza(2),
+        )
+    )
 
     dati = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
@@ -63,10 +70,10 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
                 problema,
-                sequenza_massima=1,
+                contesto_replay=contesto_replay,
             )
         ],
-        sequenza_massima=2,
+        contesto_replay=contesto_replay,
     )
 
     assert dati[problema.id].contatori.risposte_corrette == 0
@@ -114,6 +121,12 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
         avvenuto_il=inizio + dt.timedelta(seconds=33),
         sequenza=3,
     )
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayASequenza(3),
+        )
+    )
 
     dati = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
@@ -122,10 +135,10 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
                 problema,
-                sequenza_massima=3,
+                contesto_replay=contesto_replay,
             )
         ],
-        sequenza_massima=3,
+        contesto_replay=contesto_replay,
     )
 
     assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 9
@@ -156,10 +169,16 @@ async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
         num=1,
         nome="Squadra",
     )
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        )
+    )
 
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id
+            gara.id, contesto_replay=contesto_replay
         )
     )
 
@@ -178,6 +197,12 @@ async def test_premio_non_assegnato_se_non_ci_sono_candidati(
             "migliore_risposta_esclusa_prima_classificata"
         ),
     )
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        )
+    )
     await mersenne_backend.persistenza.squadra.Squadra.create(
         gara=gara,
         num=1,
@@ -193,7 +218,7 @@ async def test_premio_non_assegnato_se_non_ci_sono_candidati(
         bonus_manuali=0,
     )
     premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
-        gara.id, [(1, contributi)]
+        gara.id, [(1, contributi)], contesto_replay=contesto_replay
     )
 
     assert premio == {}
@@ -210,6 +235,12 @@ async def test_premio_ignora_squadra_senza_risposta_corretta(
         criterio_assegnazione_premi=(
             "migliore_risposta_esclusa_prima_classificata"
         ),
+    )
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        )
     )
     await mersenne_backend.persistenza.squadra.Squadra.create(
         gara=gara, num=1, nome="Squadra"
@@ -230,7 +261,7 @@ async def test_premio_ignora_squadra_senza_risposta_corretta(
     )
 
     premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
-        gara.id, [(1, contributi)]
+        gara.id, [(1, contributi)], contesto_replay=contesto_replay
     )
 
     assert premio == {}
@@ -268,7 +299,15 @@ async def test_premio_ignora_contributo_senza_tempo_prima_risposta(
         "contributi_squadre_problemi",
         contributi_senza_risposta,
     )
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        )
+    )
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, contesto_replay=contesto_replay
+    )
     configurazione.criterio_assegnazione_premi = (
         "migliore_risposta_esclusa_prima_classificata"
     )
@@ -298,6 +337,7 @@ async def test_premio_ignora_contributo_senza_tempo_prima_risposta(
                 ),
             ),
         ],
+        contesto_replay=contesto_replay,
     )
 
     assert premio == {}
@@ -333,15 +373,22 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0),
         sequenza=2,
     )
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        )
+    )
 
     risultato = await (
         mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(
             gara.id,
             [
                 await mersenne_backend.persistenza.problema.proietta_problema(
-                    problema
+                    problema, contesto_replay=contesto_replay
                 )
             ],
+            contesto_replay=contesto_replay,
         )
     )
 

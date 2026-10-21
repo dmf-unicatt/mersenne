@@ -13,6 +13,8 @@ import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.jolly
+import mersenne_backend.persistenza
+import mersenne_backend.persistenza.tempo
 
 
 class Jolly(tortoise.models.Model):
@@ -88,9 +90,10 @@ class RevisioneJolly(tortoise.models.Model):
 
 async def proietta_jolly(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
 ) -> list[mersenne_backend.dominio.jolly.Jolly]:
     """Carica e proietta i jolly attivi applicando le revisioni ordinate."""
+    limite_sequenza = contesto_replay.limite_sequenza
     jolly_persistiti = await Jolly.filter(gara_id=gara_id)
     jolly_dominio = [
         mersenne_backend.dominio.jolly.Jolly(
@@ -105,8 +108,8 @@ async def proietta_jolly(
             sequenza=jolly_persistito.sequenza,
         )
         for jolly_persistito in jolly_persistiti
-        if sequenza_massima is None
-        or jolly_persistito.sequenza <= sequenza_massima
+        if limite_sequenza is None
+        or jolly_persistito.sequenza <= limite_sequenza
     ]
     revisioni = await RevisioneJolly.filter(gara_id=gara_id)
     revisioni_dominio = [
@@ -122,7 +125,7 @@ async def proietta_jolly(
             sequenza=revisione.sequenza,
         )
         for revisione in revisioni
-        if sequenza_massima is None or revisione.sequenza <= sequenza_massima
+        if limite_sequenza is None or revisione.sequenza <= limite_sequenza
     ]
     return mersenne_backend.dominio.jolly.proietta_jolly(
         jolly_dominio,

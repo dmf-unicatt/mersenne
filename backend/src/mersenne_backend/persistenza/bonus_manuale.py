@@ -13,6 +13,8 @@ import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.bonus_manuale
+import mersenne_backend.persistenza
+import mersenne_backend.persistenza.tempo
 
 
 class BonusManuale(tortoise.models.Model):
@@ -85,21 +87,22 @@ class RevisioneBonusManuale(tortoise.models.Model):
 
 async def proietta_bonus_manuali(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
 ) -> list[mersenne_backend.dominio.bonus_manuale.BonusManuale]:
     """Proietta i bonus manuali persistiti applicando le revisioni."""
+    limite_sequenza = contesto_replay.limite_sequenza
     bonus = await BonusManuale.filter(gara_id=gara_id)
     revisioni = await RevisioneBonusManuale.filter(gara_id=gara_id)
-    if sequenza_massima is not None:
+    if limite_sequenza is not None:
         bonus = [
             bonus_manuale
             for bonus_manuale in bonus
-            if bonus_manuale.sequenza <= sequenza_massima
+            if bonus_manuale.sequenza <= limite_sequenza
         ]
         revisioni = [
             revisione
             for revisione in revisioni
-            if revisione.sequenza <= sequenza_massima
+            if revisione.sequenza <= limite_sequenza
         ]
     bonus_dominio = [
         mersenne_backend.dominio.bonus_manuale.BonusManuale(

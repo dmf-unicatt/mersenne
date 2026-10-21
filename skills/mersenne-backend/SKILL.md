@@ -152,7 +152,10 @@ esterne non necessarie.
   aggregati di tutti i problemi usano
   `GET /api/gare/{id}/punteggi-problemi`.
   Le tre viste aggregate dei problemi e la classifica delle squadre accettano
-  `sequenza_massima` per ricostruire i risultati al punto storico richiesto.
+  il parametro `replay`: `sequenza:N` ricostruisce i risultati a una sequenza,
+  mentre `istante:ISO` li ricostruisce all'istante indicato; senza parametro si
+  usa lo stato corrente. La persistenza risolve questi punti in un unico
+  `ContestoReplay`, che contiene limite di sequenza e istante autorevole.
   Il replay storico va confrontato con la finestra di oscuramento usando il
   tempo di gara della sequenza richiesta: una sequenza precedente è leggibile
   dal pubblico, mentre una sequenza nella finestra resta oscurata.
@@ -399,7 +402,7 @@ esterne non necessarie.
 - La proiezione storica delle consegne è
   `persistenza.consegna.proietta_consegne`: riceve i problemi effettivi,
   applica le revisioni delle consegne e calcola nello stesso passaggio il
-  campo derivato `corretta`. Il parametro interno `sequenza_massima` deve
+  campo derivato `corretta`. Il parametro interno `ContestoReplay` deve
   escludere sia le consegne sia le loro revisioni e le revisioni dei parametri
   del problema successive al limite. Le viste aggregate della classifica,
   dei contatori, dello stato dei problemi e dei premi applicano lo stesso
@@ -416,13 +419,13 @@ esterne non necessarie.
   da sola serve soltanto a risolvere le parità del tempo e non deve sostituire
   l'ordine temporale effettivo.
 - Le proiezioni persistenti di consegne, jolly e bonus manuali devono accettare
-  `sequenza_massima` e applicare il limite sia agli eventi originari sia alle
+  `ContestoReplay` e applicare il limite contenuto nel contesto sia agli eventi originari sia alle
   revisioni, così da poter essere riutilizzate nel replay storico. Le proiezioni
   pure del dominio ricevono invece le liste già selezionate dalla persistenza:
   non devono duplicare il filtraggio né ricevere necessariamente
-  `sequenza_massima`.
+  `ContestoReplay`.
 - I calcoli persistenti aggregati che usano queste proiezioni devono propagare
-  `sequenza_massima` a tutti i tipi di evento e usare l’istante storico della
+  `ContestoReplay` a tutti i tipi di evento e usare l’istante storico del
   sequenza per la crescita temporale; senza limite devono usare l’istante
   corrente del backend. Anche la chiusura degli inserimenti jolly deve essere
   verificata entro la sequenza richiesta: un replay precedente alla chiusura
@@ -445,7 +448,7 @@ esterne non necessarie.
   forma collettiva deve essere usata per elenchi, classifiche e controlli della
   numerazione, evitando proiezioni singole ripetute dentro cicli. Nei moduli
   di dominio e persistenza, dichiarare la proiezione singola prima di quella
-  collettiva. Il modulo persistente può accettare `sequenza_massima`; il
+  collettiva. Il modulo persistente riceve `ContestoReplay`; il
   dominio riceve invece gli oggetti già selezionati dalla persistenza.
 - La gara è un'entità singola nel contesto della richiesta: deve avere una
   proiezione singola simmetrica (`dominio.gara.proietta_gara` e

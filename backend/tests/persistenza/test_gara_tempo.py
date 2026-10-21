@@ -218,10 +218,25 @@ async def test_consegne_effettive_applicano_una_revisione(
         risposta_corretta=42,
         sequenza=3,
     )
+    contesto_corrente = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        )
+    )
+    contesto_storico = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+        )
+    )
 
     consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
         gara.id,
-        await mersenne_backend.persistenza.problema.proietta_problemi(gara.id),
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, contesto_replay=contesto_corrente
+        ),
+        contesto_replay=contesto_corrente,
     )
 
     assert len(consegne) == 1
@@ -233,8 +248,10 @@ async def test_consegne_effettive_applicano_una_revisione(
         mersenne_backend.persistenza.consegna.proietta_consegne
     )(
         gara.id,
-        await mersenne_backend.persistenza.problema.proietta_problemi(gara.id),
-        sequenza_massima=1,
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, contesto_replay=contesto_storico
+        ),
+        contesto_replay=contesto_storico,
     )
     assert consegne_storiche[0].risposta_consegnata == 10
     assert not consegne_storiche[0].corretta
@@ -244,9 +261,10 @@ async def test_consegne_effettive_applicano_una_revisione(
         gara.id,
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
-                problema
+                problema, contesto_replay=contesto_corrente
             )
         ],
+        contesto_replay=contesto_corrente,
     )
 
     contributi_problema = contributi[problema.id]
@@ -255,7 +273,7 @@ async def test_consegne_effettive_applicano_una_revisione(
 
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id
+            gara.id, contesto_replay=contesto_corrente
         )
     )
 
