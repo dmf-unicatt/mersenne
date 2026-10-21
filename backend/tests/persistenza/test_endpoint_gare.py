@@ -635,8 +635,9 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         oscurata = await client_pubblico.get(
             f"/api/gare/{gara_id}/classifica-squadre"
         )
-        replay_pre_oscuramento = await client_pubblico.get(
-            f"/api/gare/{gara_id}/classifica-squadre?replay=sequenza:1"
+        replay_pre_oscuramento = await client_pubblico.post(
+            f"/api/gare/{gara_id}/classifica-squadre/replay",
+            json={"tipo": "sequenza", "valore": 1},
         )
     assert oscurata.status_code == 409
     assert replay_pre_oscuramento.status_code == 200
@@ -793,18 +794,21 @@ async def test_viste_aggregate_problemi_accettano_un_replay_a_sequenza(
     )
     assert consegna.status_code == 201
 
-    stato = await client.get(
-        f"/api/gare/{gara['id']}/stato-problemi?replay=sequenza:1"
+    stato = await client.post(
+        f"/api/gare/{gara['id']}/stato-problemi/replay",
+        json={"tipo": "sequenza", "valore": 1},
     )
     stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    contatori = await client.get(
-        f"/api/gare/{gara['id']}/contatori-problemi?replay=sequenza:1"
+    contatori = await client.post(
+        f"/api/gare/{gara['id']}/contatori-problemi/replay",
+        json={"tipo": "sequenza", "valore": 1},
     )
     contatori_correnti = await client.get(
         f"/api/gare/{gara['id']}/contatori-problemi"
     )
-    punteggi = await client.get(
-        f"/api/gare/{gara['id']}/punteggi-problemi?replay=sequenza:1"
+    punteggi = await client.post(
+        f"/api/gare/{gara['id']}/punteggi-problemi/replay",
+        json={"tipo": "sequenza", "valore": 1},
     )
     punteggi_correnti = await client.get(
         f"/api/gare/{gara['id']}/punteggi-problemi"
@@ -876,8 +880,9 @@ async def test_classifica_squadre_accetta_un_replay_a_sequenza(
     )
     assert consegna.status_code == 201
 
-    classifica_storica = await client.get(
-        f"/api/gare/{gara['id']}/classifica-squadre?replay=sequenza:1"
+    classifica_storica = await client.post(
+        f"/api/gare/{gara['id']}/classifica-squadre/replay",
+        json={"tipo": "sequenza", "valore": 1},
     )
     classifica_corrente = await client.get(
         f"/api/gare/{gara['id']}/classifica-squadre"
@@ -887,8 +892,9 @@ async def test_classifica_squadre_accetta_un_replay_a_sequenza(
         .isoformat()
         .replace("+00:00", "Z")
     )
-    classifica_a_istante = await client.get(
-        f"/api/gare/{gara['id']}/classifica-squadre?replay=istante:{istante_dopo_consegna}"
+    classifica_a_istante = await client.post(
+        f"/api/gare/{gara['id']}/classifica-squadre/replay",
+        json={"tipo": "tempo", "valore": istante_dopo_consegna},
     )
 
     assert classifica_storica.status_code == 200
@@ -1302,8 +1308,9 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
 
     prima_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     assert prima_chiusura.json()[0]["ha_jolly"] is True
-    prima_chiusura_contatori = await client.get(
-        f"/api/gare/{gara['id']}/contatori-problemi?replay=sequenza:3"
+    prima_chiusura_contatori = await client.post(
+        f"/api/gare/{gara['id']}/contatori-problemi/replay",
+        json={"tipo": "sequenza", "valore": 3},
     )
     assert (
         prima_chiusura_contatori.json()[0]["per_squadra"][str(squadra["id"])][

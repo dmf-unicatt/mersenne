@@ -64,6 +64,44 @@ app = fastapi.FastAPI(
 sicurezza_bearer = fastapi.security.HTTPBearer(auto_error=False)
 
 
+class PuntoReplayRichiesta(pydantic.BaseModel):
+    """Punto finale strutturato a cui proiettare una risposta di replay."""
+
+    tipo: typing.Literal["sequenza", "tempo"]
+    valore: int | dt.datetime
+
+    @pydantic.model_validator(mode="after")
+    def verifica_valore(self) -> "PuntoReplayRichiesta":
+        """Verifica che il valore corrisponda al tipo di punto indicato."""
+        if self.tipo == "sequenza":
+            if not isinstance(self.valore, int):
+                raise ValueError(
+                    "Il valore di una sequenza deve essere un intero"
+                )
+            if self.valore < 0:
+                raise ValueError(
+                    "La sequenza del replay non può essere negativa"
+                )
+        elif not isinstance(self.valore, dt.datetime):
+            raise ValueError("Il valore di un tempo deve essere una data e ora")
+        return self
+
+    def punto_replay(
+        self,
+    ) -> (
+        mersenne_backend.dominio.tempo.ReplayASequenza
+        | mersenne_backend.dominio.tempo.ReplayAIstante
+    ):
+        """Converte il punto nel tipo usato direttamente dal dominio."""
+        if self.tipo == "sequenza":
+            return mersenne_backend.dominio.tempo.ReplayASequenza(
+                typing.cast("int", self.valore)
+            )
+        return mersenne_backend.dominio.tempo.ReplayAIstante(
+            typing.cast("dt.datetime", self.valore)
+        )
+
+
 async def utente_autenticato(
     credenziali: typing.Annotated[
         fastapi.security.HTTPAuthorizationCredentials | None,
@@ -512,17 +550,16 @@ async def elenca_gare_assegnate(
     return risultati
 
 
-@app.get("/api/gare/{gara_id}", response_model=GaraRisposta)
-async def leggi_gara(
+async def _leggi_gara(
     gara_id: int,
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> GaraRisposta:
     """Legge una gara con la configurazione effettiva corrente."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara inesistente")
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = await (
         mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -567,6 +604,24 @@ async def leggi_gara(
             ),
         }
     )
+
+
+@app.get("/api/gare/{gara_id}", response_model=GaraRisposta)
+async def leggi_gara(gara_id: int) -> GaraRisposta:
+    """Legge una gara con la configurazione effettiva corrente."""
+    return await _leggi_gara(gara_id, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/replay",
+    response_model=GaraRisposta,
+)
+async def leggi_gara_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+) -> GaraRisposta:
+    """Legge una gara a un punto finale del replay."""
+    return await _leggi_gara(gara_id, richiesta.punto_replay())
 
 
 @app.post("/api/gare", response_model=GaraRisposta, status_code=201)
@@ -1167,19 +1222,15 @@ class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
-@app.get(
-    "/api/gare/{gara_id}/problemi",
-    response_model=list[ProblemaRisposta],
-)
-async def elenca_problemi(
+async def _elenca_problemi(
     gara_id: int,
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[ProblemaRisposta]:
     """Elenca i problemi pubblici di una gara senza la risposta corretta."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = await (
         mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -1199,6 +1250,27 @@ async def elenca_problemi(
         )
         for problema in problemi
     ]
+
+
+@app.get(
+    "/api/gare/{gara_id}/problemi",
+    response_model=list[ProblemaRisposta],
+)
+async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
+    """Elenca i problemi correnti di una gara."""
+    return await _elenca_problemi(gara_id, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/problemi/replay",
+    response_model=list[ProblemaRisposta],
+)
+async def elenca_problemi_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+) -> list[ProblemaRisposta]:
+    """Elenca i problemi a un punto finale del replay."""
+    return await _elenca_problemi(gara_id, richiesta.punto_replay())
 
 
 @app.post(
@@ -1452,19 +1524,15 @@ class RevisioneSquadraRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
-@app.get(
-    "/api/gare/{gara_id}/squadre",
-    response_model=list[SquadraRisposta],
-)
-async def elenca_squadre(
+async def _elenca_squadre(
     gara_id: int,
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[SquadraRisposta]:
     """Elenca le squadre di una gara."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = await (
         mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -1475,6 +1543,27 @@ async def elenca_squadre(
         gara_id, contesto_replay=contesto_replay
     )
     return [SquadraRisposta.model_validate(squadra) for squadra in squadre]
+
+
+@app.get(
+    "/api/gare/{gara_id}/squadre",
+    response_model=list[SquadraRisposta],
+)
+async def elenca_squadre(gara_id: int) -> list[SquadraRisposta]:
+    """Elenca le squadre correnti di una gara."""
+    return await _elenca_squadre(gara_id, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/squadre/replay",
+    response_model=list[SquadraRisposta],
+)
+async def elenca_squadre_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+) -> list[SquadraRisposta]:
+    """Elenca le squadre a un punto finale del replay."""
+    return await _elenca_squadre(gara_id, richiesta.punto_replay())
 
 
 @app.post(
@@ -1930,17 +2019,13 @@ async def crea_consegna(
     )
 
 
-@app.get(
-    "/api/gare/{gara_id}/consegne",
-    response_model=list[ConsegnaRisposta],
-)
-async def elenca_consegne(
+async def _elenca_consegne(
     gara_id: int,
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[ConsegnaRisposta]:
     """Restituisce le consegne nell'ordine autorevole della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
@@ -1991,8 +2076,8 @@ async def elenca_consegne(
             )
         )
 
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = await (
         mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -2043,6 +2128,37 @@ async def elenca_consegne(
             )
         )
     return risultato
+
+
+@app.get(
+    "/api/gare/{gara_id}/consegne",
+    response_model=list[ConsegnaRisposta],
+)
+async def elenca_consegne(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[ConsegnaRisposta]:
+    """Restituisce le consegne correnti nell'ordine autorevole della gara."""
+    return await _elenca_consegne(gara_id, utente, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/consegne/replay",
+    response_model=list[ConsegnaRisposta],
+)
+async def elenca_consegne_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[ConsegnaRisposta]:
+    """Restituisce le consegne a un punto finale del replay."""
+    return await _elenca_consegne(gara_id, utente, richiesta.punto_replay())
 
 
 @app.post(
@@ -2426,17 +2542,13 @@ async def crea_jolly(
     )
 
 
-@app.get(
-    "/api/gare/{gara_id}/jolly",
-    response_model=list[JollyRisposta],
-)
-async def elenca_jolly(
+async def _elenca_jolly(
     gara_id: int,
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[JollyRisposta]:
     """Elenca i jolly registrati nell'ordine della cronologia."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
@@ -2447,8 +2559,8 @@ async def elenca_jolly(
     jolly_per_id = {
         jolly_persistito.id: jolly_persistito for jolly_persistito in jolly
     }
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = await (
         mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -2483,6 +2595,37 @@ async def elenca_jolly(
             )
         )
     return risultato
+
+
+@app.get(
+    "/api/gare/{gara_id}/jolly",
+    response_model=list[JollyRisposta],
+)
+async def elenca_jolly(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[JollyRisposta]:
+    """Elenca i jolly correnti nell'ordine della cronologia."""
+    return await _elenca_jolly(gara_id, utente, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/jolly/replay",
+    response_model=list[JollyRisposta],
+)
+async def elenca_jolly_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[JollyRisposta]:
+    """Elenca i jolly a un punto finale del replay."""
+    return await _elenca_jolly(gara_id, utente, richiesta.punto_replay())
 
 
 @app.post(
@@ -2867,17 +3010,13 @@ async def crea_bonus_manuale(
     )
 
 
-@app.get(
-    "/api/gare/{gara_id}/bonus-manuali",
-    response_model=list[BonusManualeRisposta],
-)
-async def elenca_bonus_manuali(
+async def _elenca_bonus_manuali(
     gara_id: int,
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[BonusManualeRisposta]:
     """Elenca i bonus manuali nell'ordine della cronologia."""
     if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
@@ -2888,8 +3027,8 @@ async def elenca_bonus_manuali(
         )
     )
     bonus_per_id = {bonus_manuale.id: bonus_manuale for bonus_manuale in bonus}
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = await (
         mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -2924,6 +3063,39 @@ async def elenca_bonus_manuali(
             )
         )
     return risultato
+
+
+@app.get(
+    "/api/gare/{gara_id}/bonus-manuali",
+    response_model=list[BonusManualeRisposta],
+)
+async def elenca_bonus_manuali(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[BonusManualeRisposta]:
+    """Elenca i bonus manuali correnti nell'ordine della cronologia."""
+    return await _elenca_bonus_manuali(gara_id, utente, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/bonus-manuali/replay",
+    response_model=list[BonusManualeRisposta],
+)
+async def elenca_bonus_manuali_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[BonusManualeRisposta]:
+    """Elenca i bonus manuali a un punto finale del replay."""
+    return await _elenca_bonus_manuali(
+        gara_id, utente, richiesta.punto_replay()
+    )
 
 
 @app.post(
@@ -3194,20 +3366,16 @@ class ClassificaUnicaRisposta(pydantic.BaseModel):
     punteggi_problemi: list[PunteggioProblemaRisposta]
 
 
-@app.get(
-    "/api/gare/{gara_id}/contatori-problemi",
-    response_model=list[ContatoriProblemaRisposta],
-)
-async def elenca_contatori_problemi(
+async def _elenca_contatori_problemi(
     gara_id: int,
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[ContatoriProblemaRisposta]:
     """Restituisce i contatori effettivi di tutti i problemi della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = (
         await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -3260,19 +3428,38 @@ async def elenca_contatori_problemi(
 
 
 @app.get(
-    "/api/gare/{gara_id}/stato-problemi",
-    response_model=list[StatoProblemaSquadraRisposta],
+    "/api/gare/{gara_id}/contatori-problemi",
+    response_model=list[ContatoriProblemaRisposta],
 )
-async def elenca_stato_problemi(
+async def elenca_contatori_problemi(
     gara_id: int,
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+) -> list[ContatoriProblemaRisposta]:
+    """Restituisce i contatori correnti di tutti i problemi della gara."""
+    return await _elenca_contatori_problemi(gara_id, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/contatori-problemi/replay",
+    response_model=list[ContatoriProblemaRisposta],
+)
+async def elenca_contatori_problemi_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+) -> list[ContatoriProblemaRisposta]:
+    """Restituisce i contatori dei problemi a un punto finale del replay."""
+    return await _elenca_contatori_problemi(gara_id, richiesta.punto_replay())
+
+
+async def _elenca_stato_problemi(
+    gara_id: int,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[StatoProblemaSquadraRisposta]:
     """Restituisce lo stato di ogni problema per ogni squadra."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = (
         await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -3319,19 +3506,38 @@ async def elenca_stato_problemi(
 
 
 @app.get(
-    "/api/gare/{gara_id}/punteggi-problemi",
-    response_model=list[PunteggioProblemaRisposta],
+    "/api/gare/{gara_id}/stato-problemi",
+    response_model=list[StatoProblemaSquadraRisposta],
 )
-async def elenca_punteggi_problemi(
+async def elenca_stato_problemi(
     gara_id: int,
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+) -> list[StatoProblemaSquadraRisposta]:
+    """Restituisce lo stato corrente di ogni problema per ogni squadra."""
+    return await _elenca_stato_problemi(gara_id, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/stato-problemi/replay",
+    response_model=list[StatoProblemaSquadraRisposta],
+)
+async def elenca_stato_problemi_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+) -> list[StatoProblemaSquadraRisposta]:
+    """Restituisce lo stato dei problemi a un punto finale del replay."""
+    return await _elenca_stato_problemi(gara_id, richiesta.punto_replay())
+
+
+async def _elenca_punteggi_problemi(
+    gara_id: int,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[PunteggioProblemaRisposta]:
     """Restituisce i punteggi aggregati di tutti i problemi della gara."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = (
         await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -3366,23 +3572,42 @@ async def elenca_punteggi_problemi(
 
 
 @app.get(
-    "/api/gare/{gara_id}/classifica-squadre",
-    response_model=list[ClassificaSquadraRisposta],
+    "/api/gare/{gara_id}/punteggi-problemi",
+    response_model=list[PunteggioProblemaRisposta],
 )
-async def elenca_classifica_squadre_gara(
+async def elenca_punteggi_problemi(
+    gara_id: int,
+) -> list[PunteggioProblemaRisposta]:
+    """Restituisce i punteggi correnti di tutti i problemi della gara."""
+    return await _elenca_punteggi_problemi(gara_id, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/punteggi-problemi/replay",
+    response_model=list[PunteggioProblemaRisposta],
+)
+async def elenca_punteggi_problemi_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+) -> list[PunteggioProblemaRisposta]:
+    """Restituisce i punteggi dei problemi a un punto finale del replay."""
+    return await _elenca_punteggi_problemi(gara_id, richiesta.punto_replay())
+
+
+async def _elenca_classifica_squadre_gara(
     gara_id: int,
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
 ) -> list[ClassificaSquadraRisposta]:
     """Restituisce la classifica pubblica calcolata dal dominio."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
+    punto_replay = (
+        punto_finale or mersenne_backend.dominio.tempo.ReplayCorrente()
     )
     contesto_replay = (
         await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
@@ -3463,6 +3688,66 @@ async def elenca_classifica_squadre_gara(
 
 
 @app.get(
+    "/api/gare/{gara_id}/classifica-squadre",
+    response_model=list[ClassificaSquadraRisposta],
+)
+async def elenca_classifica_squadre_gara(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[ClassificaSquadraRisposta]:
+    """Restituisce la classifica corrente delle squadre."""
+    return await _elenca_classifica_squadre_gara(gara_id, utente, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/classifica-squadre/replay",
+    response_model=list[ClassificaSquadraRisposta],
+)
+async def elenca_classifica_squadre_gara_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[ClassificaSquadraRisposta]:
+    """Restituisce la classifica delle squadre a un punto finale del replay."""
+    return await _elenca_classifica_squadre_gara(
+        gara_id, utente, richiesta.punto_replay()
+    )
+
+
+async def _elenca_dati_classifica_unica(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+    punto_finale: mersenne_backend.dominio.tempo.PuntoReplay | None,
+) -> ClassificaUnicaRisposta:
+    """Restituisce i dati coerenti per unica e scorrimento."""
+    if punto_finale is None:
+        punto_finale = mersenne_backend.dominio.tempo.ReplayAIstante(
+            dt.datetime.now(dt.UTC)
+        )
+    classifica_squadre = await _elenca_classifica_squadre_gara(
+        gara_id, utente, punto_finale
+    )
+    stato_problemi = await _elenca_stato_problemi(gara_id, punto_finale)
+    contatori_problemi = await _elenca_contatori_problemi(gara_id, punto_finale)
+    punteggi_problemi = await _elenca_punteggi_problemi(gara_id, punto_finale)
+    return ClassificaUnicaRisposta(
+        classifica_squadre=classifica_squadre,
+        stato_problemi=stato_problemi,
+        contatori_problemi=contatori_problemi,
+        punteggi_problemi=punteggi_problemi,
+    )
+
+
+@app.get(
     "/api/gare/{gara_id}/classifica-unica",
     response_model=ClassificaUnicaRisposta,
 )
@@ -3472,22 +3757,26 @@ async def elenca_dati_classifica_unica(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
 ) -> ClassificaUnicaRisposta:
-    """Restituisce i dati coerenti per unica e scorrimento."""
-    if replay is None:
-        replay = f"istante:{dt.datetime.now(dt.UTC).isoformat()}"
-    classifica_squadre = await elenca_classifica_squadre_gara(
-        gara_id, utente, replay
-    )
-    stato_problemi = await elenca_stato_problemi(gara_id, replay)
-    contatori_problemi = await elenca_contatori_problemi(gara_id, replay)
-    punteggi_problemi = await elenca_punteggi_problemi(gara_id, replay)
-    return ClassificaUnicaRisposta(
-        classifica_squadre=classifica_squadre,
-        stato_problemi=stato_problemi,
-        contatori_problemi=contatori_problemi,
-        punteggi_problemi=punteggi_problemi,
+    """Restituisce i dati correnti coerenti per unica e scorrimento."""
+    return await _elenca_dati_classifica_unica(gara_id, utente, None)
+
+
+@app.post(
+    "/api/gare/{gara_id}/classifica-unica/replay",
+    response_model=ClassificaUnicaRisposta,
+)
+async def elenca_dati_classifica_unica_replay(
+    gara_id: int,
+    richiesta: PuntoReplayRichiesta,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> ClassificaUnicaRisposta:
+    """Restituisce i dati coerenti a un punto finale del replay."""
+    return await _elenca_dati_classifica_unica(
+        gara_id, utente, richiesta.punto_replay()
     )
 
 
