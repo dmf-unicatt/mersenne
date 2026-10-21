@@ -3021,7 +3021,7 @@ async def elenca_classifica_squadre_gara(
         )
     )
     premi = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
-        gara_id, classifica
+        gara_id, classifica, sequenza_massima
     )
     return [
         ClassificaSquadraRisposta(

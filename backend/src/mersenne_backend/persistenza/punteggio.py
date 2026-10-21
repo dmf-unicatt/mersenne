@@ -373,19 +373,22 @@ async def premi_migliore_risposta_esclusa_prima_classificata(
     classifica: list[
         tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
     ],
+    sequenza_massima: int | None = None,
 ) -> dict[int, tuple[int, int]]:
     """Restituisce problema e punteggio del premio eventualmente assegnato."""
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(gara)
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, sequenza_massima
+    )
     criterio_assegnazione_premi = configurazione.criterio_assegnazione_premi
     if criterio_assegnazione_premi is None:
         return {}
     problemi = await mersenne_backend.persistenza.problema.proietta_problemi(
-        gara_id
+        gara_id, sequenza_massima
     )
     candidati: dict[int, tuple[int, int, dt.timedelta, int]] = {}
     contributi_per_problema = await contributi_squadre_problemi(
-        gara_id, problemi
+        gara_id, problemi, sequenza_massima
     )
     for problema in problemi:
         contributi = contributi_per_problema[problema.id]
