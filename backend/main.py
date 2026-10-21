@@ -584,6 +584,15 @@ class ClassificaSquadraRisposta(pydantic.BaseModel):
     punteggio_premio: int | None
 
 
+class ClassificaUnicaRisposta(pydantic.BaseModel):
+    """Dati coerenti per le modalità unica e a scorrimento."""
+
+    classifica_squadre: list[ClassificaSquadraRisposta]
+    stato_problemi: list[StatoProblemaSquadraRisposta]
+    contatori_problemi: list[ContatoriProblemaRisposta]
+    punteggi_problemi: list[PunteggioProblemaRisposta]
+
+
 class LoginDati(pydantic.BaseModel):
     """Credenziali per ottenere un token di accesso."""
 
@@ -1300,6 +1309,44 @@ async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
         )
         for problema in problemi
     ]
+
+
+@app.get(
+    "/api/gare/{gara_id}/classifica-unica",
+    response_model=ClassificaUnicaRisposta,
+)
+async def elenca_dati_classifica_unica(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+    sequenza_massima: typing.Annotated[int | None, fastapi.Query(ge=0)] = None,
+) -> ClassificaUnicaRisposta:
+    """Restituisce i dati coerenti per unica e scorrimento."""
+    if sequenza_massima is None:
+        sequenza = await (
+            mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get_or_none(
+                gara_id=gara_id
+            )
+        )
+        sequenza_massima = 0 if sequenza is None else sequenza.ultima
+    classifica_squadre = await elenca_classifica_squadre_gara(
+        gara_id, utente, sequenza_massima
+    )
+    stato_problemi = await elenca_stato_problemi(gara_id, sequenza_massima)
+    contatori_problemi = await elenca_contatori_problemi(
+        gara_id, sequenza_massima
+    )
+    punteggi_problemi = await elenca_punteggi_problemi(
+        gara_id, sequenza_massima
+    )
+    return ClassificaUnicaRisposta(
+        classifica_squadre=classifica_squadre,
+        stato_problemi=stato_problemi,
+        contatori_problemi=contatori_problemi,
+        punteggi_problemi=punteggi_problemi,
+    )
 
 
 @app.post(

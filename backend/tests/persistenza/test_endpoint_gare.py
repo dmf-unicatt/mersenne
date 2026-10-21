@@ -821,6 +821,32 @@ async def test_viste_aggregate_problemi_accettano_una_sequenza_massima(
 
 
 @pytest.mark.anyio
+async def test_classifica_unica_restituisce_tutte_le_viste(
+    client: httpx.AsyncClient,
+) -> None:
+    """La classifica unica restituisce un payload composto coerente."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Classifica unica"})
+    ).json()
+    await client.post(
+        f"/api/gare/{gara['id']}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    await client.post(
+        f"/api/gare/{gara['id']}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+
+    risposta = await client.get(f"/api/gare/{gara['id']}/classifica-unica")
+
+    assert risposta.status_code == 200
+    assert len(risposta.json()["classifica_squadre"]) == 1
+    assert len(risposta.json()["stato_problemi"]) == 1
+    assert len(risposta.json()["contatori_problemi"]) == 1
+    assert len(risposta.json()["punteggi_problemi"]) == 1
+
+
+@pytest.mark.anyio
 async def test_classifica_squadre_accetta_una_sequenza_massima(
     client: httpx.AsyncClient,
 ) -> None:

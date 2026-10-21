@@ -178,8 +178,12 @@ esterne non necessarie.
   classifica backend. La loro futura migrazione frontend dovrà comporre i dati
   di `classifica-squadre`, `stato-problemi` e dei contatori dettagliati per
   problema: questi ultimi espongono anche jolly, penalità, bonus d'ordine e
-  punteggio utile al criterio di assegnazione del premio. Non introdurre un
-  endpoint specifico per la vista unificata o per lo scorrimento.
+  punteggio utile al criterio di assegnazione del premio. L'endpoint
+  `classifica-unica` può aggregare questi dati in una sola lettura coerente;
+  non introdurre un endpoint distinto per la modalità a scorrimento. Quando
+  non è richiesta una sequenza storica, deve catturare l'ultima sequenza della
+  gara una sola volta e passarla a tutte le viste, senza mantenere aperta una
+  transazione durante il calcolo.
 - L'ordine semantico degli eventi non deve dipendere dall'ordine delle
   richieste lato client né da ID locali a singole tabelle: ogni gara dovrà
   avere una sequenza globale assegnata dal backend dentro una transazione
