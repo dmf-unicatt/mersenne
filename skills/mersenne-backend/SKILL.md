@@ -424,6 +424,14 @@ esterne non necessarie.
   corrente del backend. Anche la chiusura degli inserimenti jolly deve essere
   verificata entro la sequenza richiesta: un replay precedente alla chiusura
   non può applicare il jolly soltanto perché la gara corrente è già chiusa.
+- La crescita temporale del punteggio deve essere rappresentata nel replay da
+  eventi temporali virtuali. Questi eventi non vengono persistiti e non
+  richiedono un processo in background: il backend li genera
+  deterministicamente quando calcola il risultato. Una revisione che cambia
+  l'intervallo di crescita invalida gli scatti successivi, che devono essere
+  ricostruiti con la nuova configurazione. Il contesto di replay deve tenere
+  insieme limite della cronologia e istante autorevole di calcolo; non si
+  devono passare separatamente a consumatori indipendenti.
 - Anche le squadre devono avere un modello di dominio e una proiezione
   simmetrica (`dominio.squadra.proietta_squadre` e
   `persistenza.squadra.proietta_squadre`). La revisione persistente deve stare

@@ -46,6 +46,38 @@ class CronologiaGara:
             precedente = sospensione
 
 
+@dataclasses.dataclass(frozen=True)
+class EventoTemporale:
+    """Evento virtuale generato dal trascorrere del tempo di gara."""
+
+    tempo_gara: dt.timedelta
+
+
+def genera_eventi_temporali(
+    tempo_iniziale: dt.timedelta,
+    tempo_finale: dt.timedelta,
+    intervallo: dt.timedelta,
+) -> tuple[EventoTemporale, ...]:
+    """Genera gli eventi temporali entro un intervallo di replay.
+
+    Gli eventi non sono persistiti: vengono ricostruiti ogni volta usando la
+    configurazione effettiva dell'intervallo di cronologia considerato.
+    L'estremo iniziale è escluso e quello finale è incluso.
+    """
+    if tempo_iniziale < dt.timedelta():
+        raise ValueError("Il tempo iniziale non può essere negativo")
+    if tempo_finale < tempo_iniziale:
+        raise ValueError("Il tempo finale non può precedere quello iniziale")
+    if intervallo <= dt.timedelta():
+        raise ValueError("L'intervallo deve essere positivo")
+    eventi: list[EventoTemporale] = []
+    tempo = tempo_iniziale + intervallo
+    while tempo <= tempo_finale:
+        eventi.append(EventoTemporale(tempo_gara=tempo))
+        tempo += intervallo
+    return tuple(eventi)
+
+
 def calcola_tempo_di_gara(
     cronologia: CronologiaGara,
     istante: dt.datetime,

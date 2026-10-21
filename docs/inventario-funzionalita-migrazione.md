@@ -511,6 +511,16 @@ potranno essere aggiunti in seguito senza diventare la fonte primaria. Anche
 la cancellazione sarà dunque una revisione logica, non una cancellazione
 fisica dell'evento originario.
 
+Il passaggio del tempo che produce incrementi di punteggio è modellato come
+evento virtuale: non viene scritto nel database e non richiede un processo in
+background. Durante il replay il backend genera deterministicamente gli
+scatti temporali necessari, usando la configurazione effettiva valida in ogni
+intervallo. Se una revisione cambia l'intervallo, gli scatti successivi
+vengono ricostruiti da quel punto; non si riutilizzano eventi generati con la
+configurazione precedente. Il contesto del replay deve fornire insieme il
+limite della cronologia e l'istante autorevole di calcolo, senza permettere
+che siano scelti indipendentemente da chiamanti diversi.
+
 La sequenza globale è già persistita per consegne, revisioni delle consegne,
 revisioni dei parametri dei problemi e revisioni dei parametri delle gare,
 con vincolo di unicità `(gara, sequenza)`. Le transazioni coordinate per tutte

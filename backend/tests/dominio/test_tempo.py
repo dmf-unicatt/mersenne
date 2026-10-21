@@ -144,3 +144,67 @@ def test_tempo_di_gara_ignora_sospensione_precedente_all_inizio() -> None:
     assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
         cronologia, ISTANTE_INIZIO + dt.timedelta(minutes=5)
     ) == dt.timedelta(minutes=5)
+
+
+def test_eventi_temporali_generati_fino_al_tempo_finale() -> None:
+    """Gli eventi temporali includono solo gli scatti entro il limite."""
+    eventi = mersenne_backend.dominio.tempo.genera_eventi_temporali(
+        dt.timedelta(seconds=0),
+        dt.timedelta(seconds=35),
+        dt.timedelta(seconds=11),
+    )
+
+    assert [evento.tempo_gara for evento in eventi] == [
+        dt.timedelta(seconds=11),
+        dt.timedelta(seconds=22),
+        dt.timedelta(seconds=33),
+    ]
+
+
+def test_eventi_temporali_non_ripetono_lo_scatto_iniziale() -> None:
+    """Un replay ripreso da uno scatto non rigenera quello già applicato."""
+    eventi = mersenne_backend.dominio.tempo.genera_eventi_temporali(
+        dt.timedelta(seconds=22),
+        dt.timedelta(seconds=35),
+        dt.timedelta(seconds=11),
+    )
+
+    assert [evento.tempo_gara for evento in eventi] == [
+        dt.timedelta(seconds=33),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tempo_iniziale", "tempo_finale", "intervallo", "messaggio"),
+    (
+        (
+            dt.timedelta(seconds=-1),
+            dt.timedelta(seconds=10),
+            dt.timedelta(seconds=1),
+            "iniziale",
+        ),
+        (
+            dt.timedelta(seconds=10),
+            dt.timedelta(seconds=9),
+            dt.timedelta(seconds=1),
+            "finale",
+        ),
+        (
+            dt.timedelta(),
+            dt.timedelta(seconds=10),
+            dt.timedelta(),
+            "positivo",
+        ),
+    ),
+)
+def test_eventi_temporali_rifiutano_intervalli_non_validi(
+    tempo_iniziale: dt.timedelta,
+    tempo_finale: dt.timedelta,
+    intervallo: dt.timedelta,
+    messaggio: str,
+) -> None:
+    """Gli eventi temporali richiedono limiti e intervallo validi."""
+    with pytest.raises(ValueError, match=messaggio):
+        mersenne_backend.dominio.tempo.genera_eventi_temporali(
+            tempo_iniziale, tempo_finale, intervallo
+        )
