@@ -129,478 +129,7 @@ async def amministratore_autenticato(
     return utente
 
 
-class GaraCreazione(pydantic.BaseModel):
-    """Dati necessari per creare una gara."""
-
-    nome: str = pydantic.Field(min_length=1, max_length=200)
-    durata_secondi: int = pydantic.Field(default=120 * 60, ge=0)
-    durata_crescita_secondi: int = pydantic.Field(default=100 * 60, ge=0)
-    durata_oscuramento_secondi: int = pydantic.Field(default=0, ge=0)
-    intervallo_incremento_punti_problema_secondi: int = pydantic.Field(
-        default=60, gt=0
-    )
-    incremento_punti_problema_per_intervallo: int = pydantic.Field(
-        default=1, ge=0
-    )
-    deriva: int | None = pydantic.Field(default=2, ge=1)
-    deriva_errate: int | None = pydantic.Field(default=0, ge=0)
-    incremento_punti_problema_per_risposta_errata: int = pydantic.Field(
-        default=2, ge=0
-    )
-    penalita_punti_squadra_per_risposta_errata: int = pydantic.Field(
-        default=10, ge=0
-    )
-    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] = (
-        20,
-        15,
-        10,
-        5,
-        3,
-    )
-    bonus_punti_per_soluzione_completa: tuple[int, ...] = (
-        50,
-        40,
-        30,
-        20,
-        10,
-    )
-    criteri_spareggio: tuple[str, ...] = (
-        "punteggio_jolly",
-        "punteggi_problemi",
-        "numero_squadra",
-    )
-    punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
-    moltiplicatore_jolly: int = pydantic.Field(default=2, ge=1)
-    criterio_assegnazione_premi: str | None = None
-
-    @pydantic.model_validator(mode="after")
-    def verifica_durata_crescita(self) -> "GaraCreazione":
-        """Verifica che la crescita rientri nella durata della gara."""
-        if self.durata_crescita_secondi > self.durata_secondi:
-            raise ValueError(
-                "La durata della crescita non può superare la durata della gara"
-            )
-        return self
-
-
-class GaraRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica minima di una gara."""
-
-    id: int
-    nome: str
-    durata_secondi: int
-    durata_crescita_secondi: int
-    durata_oscuramento_secondi: int
-    intervallo_incremento_punti_problema_secondi: int
-    incremento_punti_problema_per_intervallo: int
-    deriva: int | None
-    deriva_errate: int | None
-    incremento_punti_problema_per_risposta_errata: int
-    penalita_punti_squadra_per_risposta_errata: int
-    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...]
-    bonus_punti_per_soluzione_completa: tuple[int, ...]
-    criteri_spareggio: tuple[str, ...]
-    punti_iniziali_squadra: int | None
-    moltiplicatore_jolly: int
-    criterio_assegnazione_premi: str | None
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class StatoGaraRisposta(pydantic.BaseModel):
-    """Stato temporale attualmente proiettato di una gara."""
-
-    iniziata: bool
-    iniziata_il: dt.datetime | None
-    sospesa: bool
-    terminata: bool
-    terminata_il: dt.datetime | None
-
-
-class RevisioneGaraCreazione(pydantic.BaseModel):
-    """Parametri da modificare in una gara."""
-
-    durata_secondi: int | None = pydantic.Field(default=None, ge=0)
-    durata_crescita_secondi: int | None = pydantic.Field(default=None, ge=0)
-    durata_oscuramento_secondi: int | None = pydantic.Field(default=None, ge=0)
-    intervallo_incremento_punti_problema_secondi: int | None = pydantic.Field(
-        default=None, gt=0
-    )
-    incremento_punti_problema_per_intervallo: int | None = pydantic.Field(
-        default=None, ge=0
-    )
-    deriva: int | None = pydantic.Field(default=None, ge=1)
-    deriva_errate: int | None = pydantic.Field(default=None, ge=0)
-    incremento_punti_problema_per_risposta_errata: int | None = pydantic.Field(
-        default=None, ge=0
-    )
-    penalita_punti_squadra_per_risposta_errata: int | None = pydantic.Field(
-        default=None, ge=0
-    )
-    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
-    bonus_punti_per_soluzione_completa: tuple[int, ...] | None = None
-    criteri_spareggio: tuple[str, ...] | None = None
-    punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
-    moltiplicatore_jolly: int | None = pydantic.Field(default=None, ge=1)
-    criterio_assegnazione_premi: str | None = None
-    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
-
-    @pydantic.model_validator(mode="after")
-    def verifica_campi_modificati(
-        self,
-    ) -> "RevisioneGaraCreazione":
-        """Richiede almeno un parametro esplicitamente presente."""
-        if not self.model_fields_set - {"sostituisce_id"}:
-            raise ValueError("La revisione deve modificare almeno un parametro")
-        return self
-
-
-class RevisioneGaraRisposta(pydantic.BaseModel):
-    """Rappresentazione di una revisione dei parametri della gara."""
-
-    id: int
-    gara_id: int
-    inseritore_id: int
-    durata_secondi: int | None
-    durata_crescita_secondi: int | None
-    durata_oscuramento_secondi: int | None
-    intervallo_incremento_punti_problema_secondi: int | None
-    incremento_punti_problema_per_intervallo: int | None
-    deriva: int | None
-    deriva_errate: int | None
-    incremento_punti_problema_per_risposta_errata: int | None
-    penalita_punti_squadra_per_risposta_errata: int | None
-    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None
-    bonus_punti_per_soluzione_completa: tuple[int, ...] | None
-    criteri_spareggio: tuple[str, ...] | None
-    punti_iniziali_squadra: int | None
-    moltiplicatore_jolly: int | None
-    criterio_assegnazione_premi: str | None
-    campi_modificati: list[str]
-    sequenza: int
-    sostituisce_id: int | None
-    creata_il: typing.Any
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class ProblemaCreazione(pydantic.BaseModel):
-    """Dati necessari per creare un problema."""
-
-    nome: str = pydantic.Field(min_length=1, max_length=200)
-    risposta_corretta: int = pydantic.Field(ge=0, le=9999)
-    valore_iniziale: int = pydantic.Field(default=20, ge=0)
-
-
-class ProblemaRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di un problema."""
-
-    id: int
-    gara_id: int
-    num: int
-    nome: str
-    valore_iniziale: int
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
-    """Parametri da modificare in un problema."""
-
-    num: int | None = pydantic.Field(default=None, ge=1)
-    nome: str | None = pydantic.Field(
-        default=None,
-        min_length=1,
-        max_length=200,
-    )
-    risposta_corretta: int | None = pydantic.Field(default=None, ge=0, le=9999)
-    valore_iniziale: int | None = pydantic.Field(default=None, ge=0)
-    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
-
-
-class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
-    """Rappresentazione di una revisione dei parametri del problema."""
-
-    id: int
-    gara_id: int
-    problema_id: int
-    inseritore_id: int
-    num: int | None
-    nome: str | None
-    risposta_corretta: int | None
-    valore_iniziale: int | None
-    sequenza: int
-    sostituisce_id: int | None
-    creata_il: typing.Any
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class SquadraCreazione(pydantic.BaseModel):
-    """Dati necessari per creare una squadra."""
-
-    num: int = pydantic.Field(ge=1)
-    nome: str = pydantic.Field(min_length=1, max_length=200)
-    ospite: bool = False
-
-
-class RevisioneSquadraCreazione(pydantic.BaseModel):
-    """Parametri amministrativi da modificare in una squadra."""
-
-    num: int | None = pydantic.Field(default=None, ge=1)
-    nome: str | None = pydantic.Field(
-        default=None, min_length=1, max_length=200
-    )
-    ospite: bool | None = None
-
-    @pydantic.model_validator(mode="after")
-    def verifica_campo_modificato(
-        self,
-    ) -> "RevisioneSquadraCreazione":
-        """Richiede almeno un campo non nullo da modificare."""
-        if not self.model_fields_set:
-            raise ValueError("La modifica deve indicare almeno un campo")
-        if "num" in self.model_fields_set and self.num is None:
-            raise ValueError("Il numero non può essere nullo")
-        if "nome" in self.model_fields_set and self.nome is None:
-            raise ValueError("Il nome non può essere nullo")
-        if "ospite" in self.model_fields_set and self.ospite is None:
-            raise ValueError("Lo stato ospite non può essere nullo")
-        return self
-
-
-class RevisioneSquadraRisposta(pydantic.BaseModel):
-    """Rappresentazione di una revisione dei parametri della squadra."""
-
-    id: int
-    gara_id: int
-    squadra_id: int
-    amministratore_id: int
-    num: int | None
-    nome: str | None
-    ospite: bool | None
-    sequenza: int
-    sostituisce_id: int | None
-    creata_il: typing.Any
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class SquadraRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di una squadra."""
-
-    id: int
-    num: int
-    nome: str
-    ospite: bool
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class ConsegnaCreazione(pydantic.BaseModel):
-    """Dati necessari per registrare una risposta."""
-
-    problema_id: int = pydantic.Field(ge=1)
-    risposta_consegnata: int = pydantic.Field(ge=0, le=9999)
-
-
-class ConsegnaRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di una consegna."""
-
-    id: int
-    gara_id: int
-    squadra_id: int
-    problema_id: int
-    inseritore_id: int | None
-    risposta_consegnata: int | None
-    corretta: bool
-    tempo_gara: dt.timedelta
-    sequenza: int
-    consegnata_il: typing.Any
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class JollyCreazione(pydantic.BaseModel):
-    """Dati necessari per registrare un jolly."""
-
-    problema_id: int = pydantic.Field(ge=1)
-
-
-class JollyRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di un jolly."""
-
-    id: int
-    gara_id: int
-    squadra_id: int
-    problema_id: int
-    inseritore_id: int | None
-    tempo_gara: dt.timedelta
-    sequenza: int
-    creato_il: typing.Any
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class BonusManualeCreazione(pydantic.BaseModel):
-    """Dati necessari per assegnare un bonus manuale."""
-
-    punti: int
-
-
-class BonusManualeRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di un bonus manuale."""
-
-    id: int
-    gara_id: int
-    squadra_id: int
-    inseritore_id: int | None
-    punti: int
-    tempo_gara: dt.timedelta
-    sequenza: int
-    creato_il: typing.Any
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class RevisioneBonusManualeCreazione(pydantic.BaseModel):
-    """Dati necessari per modificare un bonus manuale."""
-
-    punti: int
-    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
-
-
-class RevisioneBonusManualeRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di una revisione di bonus manuale."""
-
-    id: int
-    gara_id: int
-    bonus_id: int
-    inseritore_id: int | None
-    tipo: mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale
-    punti: int | None
-    tempo_gara: dt.timedelta | None
-    sequenza: int
-    creata_il: typing.Any
-
-
-class RevisioneJollyCreazione(pydantic.BaseModel):
-    """Dati necessari per modificare un jolly."""
-
-    problema_id: int = pydantic.Field(ge=1)
-    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
-
-
-class RevisioneJollyRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di una revisione del jolly."""
-
-    id: int
-    gara_id: int
-    jolly_id: int
-    inseritore_id: int | None
-    tipo: mersenne_backend.persistenza.jolly.TipoRevisioneJolly
-    problema_id: int
-    tempo_gara: dt.timedelta
-    sequenza: int
-    creata_il: typing.Any
-
-
-class RevisioneConsegnaCreazione(pydantic.BaseModel):
-    """Dati necessari per registrare una revisione di una consegna."""
-
-    tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
-    risposta_consegnata: int | None = pydantic.Field(
-        default=None, ge=0, le=9999
-    )
-    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
-
-
-class RevisioneConsegnaRisposta(pydantic.BaseModel):
-    """Rappresentazione pubblica di una revisione."""
-
-    id: int
-    gara_id: int
-    consegna_id: int
-    inseritore_id: int
-    tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
-    risposta_consegnata: int | None
-    sequenza: int
-    tempo_gara_millisecondi: int | None
-    creata_il: typing.Any
-
-    model_config = pydantic.ConfigDict(from_attributes=True)
-
-
-class ContatoriSquadraRisposta(pydantic.BaseModel):
-    """Contatori di una squadra per un problema."""
-
-    risposte_corrette: int
-    risposte_errate: int
-    punti_problema: int
-    penalita_punti_per_risposte_errate: int
-    sequenza_prima_risposta_corretta: int | None
-    bonus_punti_per_ordine_risposte_corrette: int
-    ha_jolly: bool
-    punteggio_per_premio: int | None
-
-
-class ContatoriProblemaRisposta(pydantic.BaseModel):
-    """Contatori aggregati e distinti per squadra."""
-
-    problema_id: int
-    valore_iniziale: int
-    risposte_corrette: int
-    risposte_errate: int
-    incremento_punti_per_risposte_errate: int
-    crescita_punti_per_tempo: int
-    per_squadra: dict[int, ContatoriSquadraRisposta]
-
-
-class StatoProblemaSquadraRisposta(pydantic.BaseModel):
-    """Stato pubblico di un problema per una squadra."""
-
-    problema_id: int
-    squadra_id: int
-    risolto: bool
-    risposte_errate: int
-    ha_jolly: bool
-
-
-class PunteggioProblemaRisposta(pydantic.BaseModel):
-    """Punteggio aggregato corrente di un problema."""
-
-    problema_id: int
-    num: int
-    nome: str
-    valore_problema: int
-    bonus_punti_per_ordine_risposte_corrette: int
-    bloccato: bool
-
-
-class ClassificaSquadraRisposta(pydantic.BaseModel):
-    """Voce pubblica della classifica di una gara."""
-
-    posizione: int
-    squadra_id: int
-    punti_iniziali: int
-    punti_problemi: int
-    penalita_punti_per_risposte_errate: int
-    bonus_punti_per_ordine_risposte_corrette: int
-    bonus_punti_per_soluzione_completa: int
-    bonus_manuali: int
-    punteggio_totale: int
-    premio_assegnato: bool
-    premio_problema_id: int | None
-    punteggio_premio: int | None
-
-
-class ClassificaUnicaRisposta(pydantic.BaseModel):
-    """Dati coerenti per le modalità unica e a scorrimento."""
-
-    classifica_squadre: list[ClassificaSquadraRisposta]
-    stato_problemi: list[StatoProblemaSquadraRisposta]
-    contatori_problemi: list[ContatoriProblemaRisposta]
-    punteggi_problemi: list[PunteggioProblemaRisposta]
+# Modelli e API autenticazione.
 
 
 class LoginDati(pydantic.BaseModel):
@@ -692,6 +221,164 @@ async def crea_utente(
     return UtenteRisposta.model_validate(utente)
 
 
+# Modelli e API gare.
+
+
+class GaraRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica minima di una gara."""
+
+    id: int
+    nome: str
+    durata_secondi: int
+    durata_crescita_secondi: int
+    durata_oscuramento_secondi: int
+    intervallo_incremento_punti_problema_secondi: int
+    incremento_punti_problema_per_intervallo: int
+    deriva: int | None
+    deriva_errate: int | None
+    incremento_punti_problema_per_risposta_errata: int
+    penalita_punti_squadra_per_risposta_errata: int
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...]
+    bonus_punti_per_soluzione_completa: tuple[int, ...]
+    criteri_spareggio: tuple[str, ...]
+    punti_iniziali_squadra: int | None
+    moltiplicatore_jolly: int
+    criterio_assegnazione_premi: str | None
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class GaraCreazione(pydantic.BaseModel):
+    """Dati necessari per creare una gara."""
+
+    nome: str = pydantic.Field(min_length=1, max_length=200)
+    durata_secondi: int = pydantic.Field(default=120 * 60, ge=0)
+    durata_crescita_secondi: int = pydantic.Field(default=100 * 60, ge=0)
+    durata_oscuramento_secondi: int = pydantic.Field(default=0, ge=0)
+    intervallo_incremento_punti_problema_secondi: int = pydantic.Field(
+        default=60, gt=0
+    )
+    incremento_punti_problema_per_intervallo: int = pydantic.Field(
+        default=1, ge=0
+    )
+    deriva: int | None = pydantic.Field(default=2, ge=1)
+    deriva_errate: int | None = pydantic.Field(default=0, ge=0)
+    incremento_punti_problema_per_risposta_errata: int = pydantic.Field(
+        default=2, ge=0
+    )
+    penalita_punti_squadra_per_risposta_errata: int = pydantic.Field(
+        default=10, ge=0
+    )
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] = (
+        20,
+        15,
+        10,
+        5,
+        3,
+    )
+    bonus_punti_per_soluzione_completa: tuple[int, ...] = (
+        50,
+        40,
+        30,
+        20,
+        10,
+    )
+    criteri_spareggio: tuple[str, ...] = (
+        "punteggio_jolly",
+        "punteggi_problemi",
+        "numero_squadra",
+    )
+    punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
+    moltiplicatore_jolly: int = pydantic.Field(default=2, ge=1)
+    criterio_assegnazione_premi: str | None = None
+
+    @pydantic.model_validator(mode="after")
+    def verifica_durata_crescita(self) -> "GaraCreazione":
+        """Verifica che la crescita rientri nella durata della gara."""
+        if self.durata_crescita_secondi > self.durata_secondi:
+            raise ValueError(
+                "La durata della crescita non può superare la durata della gara"
+            )
+        return self
+
+
+class RevisioneGaraCreazione(pydantic.BaseModel):
+    """Parametri da modificare in una gara."""
+
+    durata_secondi: int | None = pydantic.Field(default=None, ge=0)
+    durata_crescita_secondi: int | None = pydantic.Field(default=None, ge=0)
+    durata_oscuramento_secondi: int | None = pydantic.Field(default=None, ge=0)
+    intervallo_incremento_punti_problema_secondi: int | None = pydantic.Field(
+        default=None, gt=0
+    )
+    incremento_punti_problema_per_intervallo: int | None = pydantic.Field(
+        default=None, ge=0
+    )
+    deriva: int | None = pydantic.Field(default=None, ge=1)
+    deriva_errate: int | None = pydantic.Field(default=None, ge=0)
+    incremento_punti_problema_per_risposta_errata: int | None = pydantic.Field(
+        default=None, ge=0
+    )
+    penalita_punti_squadra_per_risposta_errata: int | None = pydantic.Field(
+        default=None, ge=0
+    )
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
+    bonus_punti_per_soluzione_completa: tuple[int, ...] | None = None
+    criteri_spareggio: tuple[str, ...] | None = None
+    punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
+    moltiplicatore_jolly: int | None = pydantic.Field(default=None, ge=1)
+    criterio_assegnazione_premi: str | None = None
+    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
+
+    @pydantic.model_validator(mode="after")
+    def verifica_campi_modificati(
+        self,
+    ) -> "RevisioneGaraCreazione":
+        """Richiede almeno un parametro esplicitamente presente."""
+        if not self.model_fields_set - {"sostituisce_id"}:
+            raise ValueError("La revisione deve modificare almeno un parametro")
+        return self
+
+
+class RevisioneGaraRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione dei parametri della gara."""
+
+    id: int
+    gara_id: int
+    inseritore_id: int
+    durata_secondi: int | None
+    durata_crescita_secondi: int | None
+    durata_oscuramento_secondi: int | None
+    intervallo_incremento_punti_problema_secondi: int | None
+    incremento_punti_problema_per_intervallo: int | None
+    deriva: int | None
+    deriva_errate: int | None
+    incremento_punti_problema_per_risposta_errata: int | None
+    penalita_punti_squadra_per_risposta_errata: int | None
+    bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None
+    bonus_punti_per_soluzione_completa: tuple[int, ...] | None
+    criteri_spareggio: tuple[str, ...] | None
+    punti_iniziali_squadra: int | None
+    moltiplicatore_jolly: int | None
+    criterio_assegnazione_premi: str | None
+    campi_modificati: list[str]
+    sequenza: int
+    sostituisce_id: int | None
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class StatoGaraRisposta(pydantic.BaseModel):
+    """Stato temporale attualmente proiettato di una gara."""
+
+    iniziata: bool
+    iniziata_il: dt.datetime | None
+    sospesa: bool
+    terminata: bool
+    terminata_il: dt.datetime | None
+
+
 @app.get("/api/gare", response_model=list[GaraRisposta])
 async def elenca_gare() -> list[GaraRisposta]:
     """Elenca le gare ordinate dalla più recente."""
@@ -749,34 +436,6 @@ async def elenca_gare() -> list[GaraRisposta]:
             )
         )
     return risultati
-
-
-@app.get("/api/gare/{gara_id}/stato", response_model=StatoGaraRisposta)
-async def leggi_stato_gara(gara_id: int) -> StatoGaraRisposta:
-    """Legge lo stato temporale corrente della gara."""
-    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
-        raise fastapi.HTTPException(status_code=404, detail="Gara inesistente")
-    cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
-        gara_id
-    )
-    termine = (
-        await mersenne_backend.persistenza.tempo.StatoGara.filter(
-            gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
-        )
-        .order_by("-sequenza")
-        .first()
-    )
-    return StatoGaraRisposta(
-        iniziata=cronologia.inizio is not None,
-        iniziata_il=cronologia.inizio,
-        sospesa=(
-            bool(cronologia.sospensioni)
-            and cronologia.sospensioni[-1].fine is None
-        ),
-        terminata=termine is not None,
-        terminata_il=None if termine is None else termine.avvenuto_il,
-    )
 
 
 @app.get("/api/gare/assegnate", response_model=list[GaraRisposta])
@@ -908,29 +567,6 @@ async def leggi_gara(
             ),
         }
     )
-
-
-@app.delete("/api/gare/{gara_id}", status_code=204)
-async def elimina_gara(
-    gara_id: int,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(amministratore_autenticato),
-    ],
-) -> None:
-    """Cancella definitivamente una gara e tutti i dati associati."""
-    del amministratore
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get_or_none(id=gara_id)
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        await gara.delete(using_db=connessione)
 
 
 @app.post("/api/gare", response_model=GaraRisposta, status_code=201)
@@ -1085,6 +721,105 @@ async def elenca_revisioni_parametri_gara(
     ]
 
 
+@app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
+async def assegna_inseritore(
+    gara_id: int,
+    nome_utente: str,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Assegna un inseritore a una gara in modo idempotente."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=nome_utente,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    if inseritore is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Inseritore non trovato",
+        )
+    await gara.inseritori.add(inseritore)
+
+
+@app.delete("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
+async def rimuovi_inseritore(
+    gara_id: int,
+    nome_utente: str,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Rimuove un inseritore da una gara in modo idempotente."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
+        nome_utente=nome_utente,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    if inseritore is not None:
+        await gara.inseritori.remove(inseritore)
+
+
+@app.delete("/api/gare/{gara_id}", status_code=204)
+async def elimina_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Cancella definitivamente una gara e tutti i dati associati."""
+    del amministratore
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        await gara.delete(using_db=connessione)
+
+
+@app.get("/api/gare/{gara_id}/stato", response_model=StatoGaraRisposta)
+async def leggi_stato_gara(gara_id: int) -> StatoGaraRisposta:
+    """Legge lo stato temporale corrente della gara."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara inesistente")
+    cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
+        gara_id
+    )
+    termine = (
+        await mersenne_backend.persistenza.tempo.StatoGara.filter(
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        )
+        .order_by("-sequenza")
+        .first()
+    )
+    return StatoGaraRisposta(
+        iniziata=cronologia.inizio is not None,
+        iniziata_il=cronologia.inizio,
+        sospesa=(
+            bool(cronologia.sospensioni)
+            and cronologia.sospensioni[-1].fine is None
+        ),
+        terminata=termine is not None,
+        terminata_il=None if termine is None else termine.avvenuto_il,
+    )
+
+
 @app.post("/api/gare/{gara_id}/inizia", status_code=204)
 async def inizia_gara(
     gara_id: int,
@@ -1120,6 +855,132 @@ async def inizia_gara(
             gara_id=gara_id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
             avvenuto_il=iniziata_il,
+            sequenza=sequenza,
+        )
+
+
+@app.post("/api/gare/{gara_id}/sospendi", status_code=204)
+async def sospendi_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Apre una sospensione per una gara in corso."""
+    del amministratore
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        if not (
+            await mersenne_backend.persistenza.tempo.gara_iniziata(gara_id)
+        ):
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara non è iniziata"
+            )
+        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è già sospesa"
+            )
+        sospesa_il = dt.datetime.now(dt.UTC)
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+            avvenuto_il=sospesa_il,
+            sequenza=sequenza,
+        )
+
+
+@app.post("/api/gare/{gara_id}/riprendi", status_code=204)
+async def riprendi_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Chiude la sospensione aperta dell'ultima gara."""
+    del amministratore
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        if not (await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)):
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara non è sospesa"
+            )
+        ripresa_il = dt.datetime.now(dt.UTC)
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
+            avvenuto_il=ripresa_il,
+            sequenza=sequenza,
+        )
+
+
+@app.post("/api/gare/{gara_id}/fine-inserimenti-jolly", status_code=204)
+async def termina_inserimenti_jolly(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Chiude gli inserimenti dei jolly senza bloccare l'amministratore."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        if await mersenne_backend.persistenza.tempo.StatoGara.filter(
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        ).exists():
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="Gli inserimenti dei jolly sono già terminati",
+            )
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            amministratore_id=amministratore.id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+            avvenuto_il=dt.datetime.now(dt.UTC),
             sequenza=sequenza,
         )
 
@@ -1251,88 +1112,59 @@ async def reset_gara(
         )
 
 
-@app.post("/api/gare/{gara_id}/sospendi", status_code=204)
-async def sospendi_gara(
-    gara_id: int,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(amministratore_autenticato),
-    ],
-) -> None:
-    """Apre una sospensione per una gara in corso."""
-    del amministratore
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get_or_none(id=gara_id)
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        if not (
-            await mersenne_backend.persistenza.tempo.gara_iniziata(gara_id)
-        ):
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara non è iniziata"
-            )
-        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara è già sospesa"
-            )
-        sospesa_il = dt.datetime.now(dt.UTC)
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
-            using_db=connessione,
-            gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
-            avvenuto_il=sospesa_il,
-            sequenza=sequenza,
-        )
+# Modelli e API problemi.
 
 
-@app.post("/api/gare/{gara_id}/riprendi", status_code=204)
-async def riprendi_gara(
-    gara_id: int,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(amministratore_autenticato),
-    ],
-) -> None:
-    """Chiude la sospensione aperta dell'ultima gara."""
-    del amministratore
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get_or_none(id=gara_id)
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        if not (await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)):
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara non è sospesa"
-            )
-        ripresa_il = dt.datetime.now(dt.UTC)
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
-            using_db=connessione,
-            gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
-            avvenuto_il=ripresa_il,
-            sequenza=sequenza,
-        )
+class ProblemaRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di un problema."""
+
+    id: int
+    gara_id: int
+    num: int
+    nome: str
+    valore_iniziale: int
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class ProblemaCreazione(pydantic.BaseModel):
+    """Dati necessari per creare un problema."""
+
+    nome: str = pydantic.Field(min_length=1, max_length=200)
+    risposta_corretta: int = pydantic.Field(ge=0, le=9999)
+    valore_iniziale: int = pydantic.Field(default=20, ge=0)
+
+
+class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
+    """Parametri da modificare in un problema."""
+
+    num: int | None = pydantic.Field(default=None, ge=1)
+    nome: str | None = pydantic.Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+    )
+    risposta_corretta: int | None = pydantic.Field(default=None, ge=0, le=9999)
+    valore_iniziale: int | None = pydantic.Field(default=None, ge=0)
+    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
+
+
+class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione dei parametri del problema."""
+
+    id: int
+    gara_id: int
+    problema_id: int
+    inseritore_id: int
+    num: int | None
+    nome: str | None
+    risposta_corretta: int | None
+    valore_iniziale: int | None
+    sequenza: int
+    sostituisce_id: int | None
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
 
 
 @app.get(
@@ -1367,35 +1199,6 @@ async def elenca_problemi(
         )
         for problema in problemi
     ]
-
-
-@app.get(
-    "/api/gare/{gara_id}/classifica-unica",
-    response_model=ClassificaUnicaRisposta,
-)
-async def elenca_dati_classifica_unica(
-    gara_id: int,
-    utente: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente | None,
-        fastapi.Depends(utente_autenticato_se_presente),
-    ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
-) -> ClassificaUnicaRisposta:
-    """Restituisce i dati coerenti per unica e scorrimento."""
-    if replay is None:
-        replay = f"istante:{dt.datetime.now(dt.UTC).isoformat()}"
-    classifica_squadre = await elenca_classifica_squadre_gara(
-        gara_id, utente, replay
-    )
-    stato_problemi = await elenca_stato_problemi(gara_id, replay)
-    contatori_problemi = await elenca_contatori_problemi(gara_id, replay)
-    punteggi_problemi = await elenca_punteggi_problemi(gara_id, replay)
-    return ClassificaUnicaRisposta(
-        classifica_squadre=classifica_squadre,
-        stato_problemi=stato_problemi,
-        contatori_problemi=contatori_problemi,
-        punteggi_problemi=punteggi_problemi,
-    )
 
 
 @app.post(
@@ -1583,6 +1386,70 @@ async def elenca_revisioni_parametri_problema(
         RevisioneParametriProblemaRisposta.model_validate(revisione)
         for revisione in revisioni
     ]
+
+
+# Modelli e API squadre.
+
+
+class SquadraRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una squadra."""
+
+    id: int
+    num: int
+    nome: str
+    ospite: bool
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class SquadraCreazione(pydantic.BaseModel):
+    """Dati necessari per creare una squadra."""
+
+    num: int = pydantic.Field(ge=1)
+    nome: str = pydantic.Field(min_length=1, max_length=200)
+    ospite: bool = False
+
+
+class RevisioneSquadraCreazione(pydantic.BaseModel):
+    """Parametri amministrativi da modificare in una squadra."""
+
+    num: int | None = pydantic.Field(default=None, ge=1)
+    nome: str | None = pydantic.Field(
+        default=None, min_length=1, max_length=200
+    )
+    ospite: bool | None = None
+
+    @pydantic.model_validator(mode="after")
+    def verifica_campo_modificato(
+        self,
+    ) -> "RevisioneSquadraCreazione":
+        """Richiede almeno un campo non nullo da modificare."""
+        if not self.model_fields_set:
+            raise ValueError("La modifica deve indicare almeno un campo")
+        if "num" in self.model_fields_set and self.num is None:
+            raise ValueError("Il numero non può essere nullo")
+        if "nome" in self.model_fields_set and self.nome is None:
+            raise ValueError("Il nome non può essere nullo")
+        if "ospite" in self.model_fields_set and self.ospite is None:
+            raise ValueError("Lo stato ospite non può essere nullo")
+        return self
+
+
+class RevisioneSquadraRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione dei parametri della squadra."""
+
+    id: int
+    gara_id: int
+    squadra_id: int
+    amministratore_id: int
+    num: int | None
+    nome: str | None
+    ospite: bool | None
+    sequenza: int
+    sostituisce_id: int | None
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
 
 
 @app.get(
@@ -1882,6 +1749,59 @@ async def inseritore_operativo(
     return utente
 
 
+# Modelli e API consegne.
+
+
+class ConsegnaCreazione(pydantic.BaseModel):
+    """Dati necessari per registrare una risposta."""
+
+    problema_id: int = pydantic.Field(ge=1)
+    risposta_consegnata: int = pydantic.Field(ge=0, le=9999)
+
+
+class ConsegnaRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una consegna."""
+
+    id: int
+    gara_id: int
+    squadra_id: int
+    problema_id: int
+    inseritore_id: int | None
+    risposta_consegnata: int | None
+    corretta: bool
+    tempo_gara: dt.timedelta
+    sequenza: int
+    consegnata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneConsegnaCreazione(pydantic.BaseModel):
+    """Dati necessari per registrare una revisione di una consegna."""
+
+    tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
+    risposta_consegnata: int | None = pydantic.Field(
+        default=None, ge=0, le=9999
+    )
+    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
+
+
+class RevisioneConsegnaRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una revisione."""
+
+    id: int
+    gara_id: int
+    consegna_id: int
+    inseritore_id: int
+    tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
+    risposta_consegnata: int | None
+    sequenza: int
+    tempo_gara_millisecondi: int | None
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
 @app.post(
     "/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
     response_model=ConsegnaRisposta,
@@ -2008,6 +1928,354 @@ async def crea_consegna(
         sequenza=consegna.sequenza,
         consegnata_il=consegna.consegnata_il,
     )
+
+
+@app.get(
+    "/api/gare/{gara_id}/consegne",
+    response_model=list[ConsegnaRisposta],
+)
+async def elenca_consegne(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+) -> list[ConsegnaRisposta]:
+    """Restituisce le consegne nell'ordine autorevole della gara."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    consegne = (
+        await mersenne_backend.persistenza.consegna.Consegna.filter(
+            gara_id=gara_id
+        )
+        .order_by("tempo_gara_millisecondi", "sequenza")
+        .prefetch_related("squadra", "problema")
+    )
+    revisioni = (
+        await mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara_id
+        ).order_by("sequenza")
+    )
+    consegne_dominio = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=consegna.id,
+            problema_id=consegna.problema.id,
+            risposta_consegnata=consegna.risposta_consegnata,
+            corretta=None,
+            sequenza=consegna.sequenza,
+            tempo_gara=dt.timedelta(
+                milliseconds=consegna.tempo_gara_millisecondi
+            ),
+            squadra_id=consegna.squadra.id,
+        )
+        for consegna in consegne
+    ]
+    revisioni_consegne = []
+    for revisione in revisioni:
+        consegna_revisionata = await revisione.consegna
+        revisioni_consegne.append(
+            mersenne_backend.dominio.consegna.RevisioneConsegna(
+                consegna_id=consegna_revisionata.id,
+                tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
+                    revisione.tipo.value
+                ),
+                risposta_consegnata=revisione.risposta_consegnata,
+                sequenza=revisione.sequenza,
+                tempo_gara=(
+                    dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi)
+                    if revisione.tempo_gara_millisecondi is not None
+                    else None
+                ),
+            )
+        )
+
+    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
+        replay
+    )
+    contesto_replay = await (
+        mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara_id, punto_replay
+        )
+    )
+    problemi = sorted(
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id, contesto_replay=contesto_replay
+        ),
+        key=lambda problema: problema.num,
+    )
+    consegne_effettive = {
+        consegna.id: consegna
+        for consegna in mersenne_backend.dominio.consegna.proietta_consegne(
+            consegne_dominio,
+            revisioni_consegne,
+            problemi,
+        )
+    }
+    risultato: list[ConsegnaRisposta] = []
+    mostra_dati_riservati = utente is not None
+    for consegna in consegne:
+        consegna_effettiva = consegne_effettive.get(consegna.id)
+        if consegna_effettiva is None:
+            continue
+        assert consegna_effettiva.corretta is not None
+        risultato.append(
+            ConsegnaRisposta(
+                id=consegna.id,
+                gara_id=gara_id,
+                squadra_id=consegna.squadra.id,
+                problema_id=consegna.problema.id,
+                inseritore_id=(
+                    typing.cast("int", consegna.__dict__["inseritore_id"])
+                    if mostra_dati_riservati
+                    else None
+                ),
+                risposta_consegnata=(
+                    consegna_effettiva.risposta_consegnata
+                    if mostra_dati_riservati
+                    else None
+                ),
+                corretta=consegna_effettiva.corretta,
+                tempo_gara=consegna_effettiva.tempo_gara,
+                sequenza=consegna_effettiva.sequenza,
+                consegnata_il=consegna.consegnata_il,
+            )
+        )
+    return risultato
+
+
+@app.post(
+    "/api/gare/{gara_id}/consegne/{consegna_id}/revisioni",
+    response_model=RevisioneConsegnaRisposta,
+    status_code=201,
+)
+async def revisiona_consegna(
+    gara_id: int,
+    consegna_id: int,
+    dati: RevisioneConsegnaCreazione,
+    inseritore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(inseritore_operativo),
+    ],
+) -> RevisioneConsegnaRisposta:
+    """Registra una revisione senza modificare il dato originario."""
+    consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
+        id=consegna_id,
+        gara_id=gara_id,
+    )
+    if consegna is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Consegna non trovata",
+        )
+    squadra_consegna = await consegna.squadra
+    inseritore_consegna = await consegna.inseritore
+    if (
+        inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        and (
+            inseritore_consegna.id != inseritore.id
+            or not await mersenne_backend.persistenza.squadra.Squadra.filter(
+                id=squadra_consegna.id,
+                inseritori=inseritore,
+            ).exists()
+        )
+    ):
+        raise fastapi.HTTPException(
+            status_code=403,
+            detail="Inseritore non autorizzato a modificare questa consegna",
+        )
+    if (
+        inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        and await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
+    ):
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail="La gara è terminata per gli inseritori",
+        )
+    if (
+        inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
+            )
+    if (
+        dati.tipo
+        is (
+            mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.ELIMINAZIONE
+        )
+        and inseritore.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        raise fastapi.HTTPException(
+            status_code=403,
+            detail="Solo un amministratore può eliminare una consegna",
+        )
+    if dati.tipo is (
+        mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
+    ):
+        if dati.risposta_consegnata is None:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail="Una modifica deve contenere una risposta",
+            )
+    else:
+        if (
+            dati.risposta_consegnata is not None
+            or dati.tempo_gara_millisecondi is not None
+        ):
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail="Un'eliminazione non può contenere dati della consegna",
+            )
+    if dati.tipo is (
+        mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
+    ):
+        tempo_gara_millisecondi = (
+            consegna.tempo_gara_millisecondi
+            if dati.tempo_gara_millisecondi is None
+            else dati.tempo_gara_millisecondi
+        )
+        tempo_gara_attuale = (
+            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id
+                ),
+                dt.datetime.now(dt.UTC),
+            )
+        )
+        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
+            tempo_gara_attuale.total_seconds() * 1000
+        ):
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=(
+                    "Il tempo di gara della revisione non può essere futuro"
+                ),
+            )
+    else:
+        tempo_gara_millisecondi = None
+    async with tortoise.transactions.in_transaction() as connessione:
+        await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get(id=gara_id)
+        )
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
+        revisione = await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(  # noqa: E501
+            using_db=connessione,
+            gara_id=gara_id,
+            consegna_id=consegna_id,
+            inseritore_id=inseritore.id,
+            tipo=dati.tipo,
+            risposta_consegnata=dati.risposta_consegnata,
+            sequenza=sequenza,
+            tempo_gara_millisecondi=tempo_gara_millisecondi,
+        )
+    return RevisioneConsegnaRisposta.model_validate(revisione)
+
+
+@app.get(
+    "/api/gare/{gara_id}/consegne/{consegna_id}/revisioni",
+    response_model=list[RevisioneConsegnaRisposta],
+)
+async def elenca_revisioni_consegna(
+    gara_id: int,
+    consegna_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[RevisioneConsegnaRisposta]:
+    """Elenca le revisioni della consegna nell'ordine della cronologia."""
+    consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
+        id=consegna_id,
+        gara_id=gara_id,
+    )
+    if consegna is None:
+        raise fastapi.HTTPException(
+            status_code=404,
+            detail="Consegna non trovata",
+        )
+    revisioni = await (
+        mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara_id,
+            consegna_id=consegna_id,
+        )
+        .order_by("sequenza")
+        .all()
+    )
+    mostra_dati_riservati = utente is not None
+    return [
+        RevisioneConsegnaRisposta.model_validate(revisione).model_copy(
+            update={
+                "inseritore_id": (
+                    typing.cast("int", revisione.__dict__["inseritore_id"])
+                    if mostra_dati_riservati
+                    else None
+                ),
+                "risposta_consegnata": (
+                    revisione.risposta_consegnata
+                    if mostra_dati_riservati
+                    else None
+                ),
+            }
+        )
+        for revisione in revisioni
+    ]
+
+
+# Modelli e API jolly.
+
+
+class JollyCreazione(pydantic.BaseModel):
+    """Dati necessari per registrare un jolly."""
+
+    problema_id: int = pydantic.Field(ge=1)
+
+
+class JollyRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di un jolly."""
+
+    id: int
+    gara_id: int
+    squadra_id: int
+    problema_id: int
+    inseritore_id: int | None
+    tempo_gara: dt.timedelta
+    sequenza: int
+    creato_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneJollyCreazione(pydantic.BaseModel):
+    """Dati necessari per modificare un jolly."""
+
+    problema_id: int = pydantic.Field(ge=1)
+    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
+
+
+class RevisioneJollyRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una revisione del jolly."""
+
+    id: int
+    gara_id: int
+    jolly_id: int
+    inseritore_id: int | None
+    tipo: mersenne_backend.persistenza.jolly.TipoRevisioneJolly
+    problema_id: int
+    tempo_gara: dt.timedelta
+    sequenza: int
+    creata_il: typing.Any
 
 
 @app.post(
@@ -2156,6 +2424,376 @@ async def crea_jolly(
         sequenza=jolly.sequenza,
         creato_il=jolly.creato_il,
     )
+
+
+@app.get(
+    "/api/gare/{gara_id}/jolly",
+    response_model=list[JollyRisposta],
+)
+async def elenca_jolly(
+    gara_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+) -> list[JollyRisposta]:
+    """Elenca i jolly registrati nell'ordine della cronologia."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
+        gara_id=gara_id
+    )
+    jolly_per_id = {
+        jolly_persistito.id: jolly_persistito for jolly_persistito in jolly
+    }
+    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
+        replay
+    )
+    contesto_replay = await (
+        mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara_id, punto_replay
+        )
+    )
+    jolly_effettivi = await mersenne_backend.persistenza.jolly.proietta_jolly(
+        gara_id, contesto_replay=contesto_replay
+    )
+    mostra_dati_riservati = utente is not None
+    risultato = []
+    for jolly_effettivo in jolly_effettivi:
+        jolly_persistito = jolly_per_id[jolly_effettivo.id]
+        risultato.append(
+            JollyRisposta(
+                id=jolly_persistito.id,
+                gara_id=gara_id,
+                squadra_id=typing.cast(
+                    "int", jolly_persistito.__dict__["squadra_id"]
+                ),
+                problema_id=jolly_effettivo.problema_id,
+                inseritore_id=(
+                    typing.cast(
+                        "int", jolly_persistito.__dict__["inseritore_id"]
+                    )
+                    if mostra_dati_riservati
+                    else None
+                ),
+                tempo_gara=jolly_effettivo.tempo_gara,
+                sequenza=jolly_persistito.sequenza,
+                creato_il=jolly_persistito.creato_il,
+            )
+        )
+    return risultato
+
+
+@app.post(
+    "/api/gare/{gara_id}/jolly/{jolly_id}/revisioni",
+    response_model=RevisioneJollyRisposta,
+    status_code=201,
+)
+async def revisiona_jolly(
+    gara_id: int,
+    jolly_id: int,
+    dati: RevisioneJollyCreazione,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(inseritore_operativo),
+    ],
+) -> RevisioneJollyRisposta:
+    """Registra una modifica del jolly senza cancellare il dato originale."""
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
+        id=jolly_id, gara_id=gara_id
+    )
+    if jolly is None:
+        raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
+    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
+        id=dati.problema_id, gara_id=gara_id
+    )
+    if problema is None:
+        raise fastapi.HTTPException(
+            status_code=404, detail="Problema non trovato"
+        )
+    consegne_effettive = await (
+        mersenne_backend.persistenza.consegna.proietta_consegne
+    )(
+        gara_id,
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id,
+            contesto_replay=await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(  # noqa: E501
+                gara_id,
+                mersenne_backend.dominio.tempo.ReplayCorrente(),
+            ),
+        ),
+        contesto_replay=await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(  # noqa: E501
+            gara_id,
+            mersenne_backend.dominio.tempo.ReplayCorrente(),
+        ),
+    )
+    if any(
+        consegna.squadra_id == typing.cast("int", jolly.__dict__["squadra_id"])
+        and consegna.problema_id == dati.problema_id
+        and consegna.corretta
+        for consegna in consegne_effettive
+    ) and (
+        utente.ruolo
+        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    ):
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail=(
+                "Il jolly deve essere scelto prima della prima "
+                "risposta corretta"
+            ),
+        )
+    amministratore = (
+        utente.ruolo
+        == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    )
+    if not amministratore:
+        await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+        if await mersenne_backend.persistenza.tempo.gara_terminata(gara_id):
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="La gara è terminata per gli inseritori",
+            )
+        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
+            )
+        if typing.cast("int", jolly.__dict__["inseritore_id"]) != utente.id:
+            raise fastapi.HTTPException(
+                status_code=403,
+                detail="Inseritore non autorizzato a modificare questo jolly",
+            )
+        if not await mersenne_backend.persistenza.squadra.Squadra.filter(
+            id=typing.cast("int", jolly.__dict__["squadra_id"]),
+            inseritori=utente,
+        ).exists():
+            raise fastapi.HTTPException(
+                status_code=403,
+                detail="Inseritore non assegnato alla squadra del jolly",
+            )
+        if await mersenne_backend.persistenza.tempo.StatoGara.filter(
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        ).exists():
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="Gli inserimenti dei jolly sono terminati",
+            )
+    async with tortoise.transactions.in_transaction() as connessione:
+        await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get(id=gara_id)
+        )
+        tempo_gara_millisecondi = (
+            jolly.tempo_gara_millisecondi
+            if dati.tempo_gara_millisecondi is None
+            else dati.tempo_gara_millisecondi
+        )
+        tempo_gara_attuale = (
+            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id
+                ),
+                dt.datetime.now(dt.UTC),
+            )
+        )
+        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
+            tempo_gara_attuale.total_seconds() * 1000
+        ):
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=(
+                    "Il tempo di gara della revisione non può essere futuro"
+                ),
+            )
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
+        revisione = await mersenne_backend.persistenza.jolly.RevisioneJolly.create(  # noqa: E501
+            using_db=connessione,
+            gara_id=gara_id,
+            jolly_id=jolly_id,
+            inseritore_id=utente.id,
+            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
+            problema_id=dati.problema_id,
+            tempo_gara_millisecondi=tempo_gara_millisecondi,
+            sequenza=sequenza,
+        )
+    return RevisioneJollyRisposta(
+        id=revisione.id,
+        gara_id=gara_id,
+        jolly_id=jolly_id,
+        inseritore_id=utente.id,
+        tipo=revisione.tipo,
+        problema_id=revisione.problema_id,
+        tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
+        sequenza=revisione.sequenza,
+        creata_il=revisione.creata_il,
+    )
+
+
+@app.get(
+    "/api/gare/{gara_id}/jolly/{jolly_id}/revisioni",
+    response_model=list[RevisioneJollyRisposta],
+)
+async def elenca_revisioni_jolly(
+    gara_id: int,
+    jolly_id: int,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente | None,
+        fastapi.Depends(utente_autenticato_se_presente),
+    ],
+) -> list[RevisioneJollyRisposta]:
+    """Elenca le revisioni del jolly nell'ordine della cronologia."""
+    if not await mersenne_backend.persistenza.jolly.Jolly.exists(
+        id=jolly_id, gara_id=gara_id
+    ):
+        raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
+    revisioni = await (
+        mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+            gara_id=gara_id, jolly_id=jolly_id
+        )
+        .order_by("sequenza")
+        .all()
+    )
+    mostra_dati_riservati = utente is not None
+    return [
+        RevisioneJollyRisposta(
+            id=revisione.id,
+            gara_id=gara_id,
+            jolly_id=jolly_id,
+            inseritore_id=(
+                typing.cast("int", revisione.__dict__["inseritore_id"])
+                if mostra_dati_riservati
+                else None
+            ),
+            tipo=revisione.tipo,
+            problema_id=revisione.problema_id,
+            tempo_gara=dt.timedelta(
+                milliseconds=revisione.tempo_gara_millisecondi
+            ),
+            sequenza=revisione.sequenza,
+            creata_il=revisione.creata_il,
+        )
+        for revisione in revisioni
+    ]
+
+
+@app.delete(
+    "/api/gare/{gara_id}/jolly/{jolly_id}",
+    status_code=204,
+)
+async def elimina_jolly(
+    gara_id: int,
+    jolly_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(amministratore_autenticato),
+    ],
+) -> None:
+    """Registra l'eliminazione amministrativa di un jolly."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
+            id=jolly_id, gara_id=gara_id
+        )
+        if jolly is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Jolly non trovato"
+            )
+        precedente = await (
+            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+                jolly_id=jolly_id
+            )
+            .order_by("-sequenza")
+            .first()
+        )
+        if precedente is not None and precedente.tipo == (
+            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
+        ):
+            raise fastapi.HTTPException(
+                status_code=409, detail="Il jolly è già eliminato"
+            )
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
+        await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            jolly_id=jolly_id,
+            inseritore_id=amministratore.id,
+            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE,
+            problema_id=(
+                jolly.problema_id
+                if precedente is None
+                else precedente.problema_id
+            ),
+            tempo_gara_millisecondi=(
+                jolly.tempo_gara_millisecondi
+                if precedente is None
+                else precedente.tempo_gara_millisecondi
+            ),
+            sequenza=sequenza,
+        )
+
+
+# Modelli e API bonus manuali.
+
+
+class BonusManualeCreazione(pydantic.BaseModel):
+    """Dati necessari per assegnare un bonus manuale."""
+
+    punti: int
+
+
+class BonusManualeRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di un bonus manuale."""
+
+    id: int
+    gara_id: int
+    squadra_id: int
+    inseritore_id: int | None
+    punti: int
+    tempo_gara: dt.timedelta
+    sequenza: int
+    creato_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneBonusManualeCreazione(pydantic.BaseModel):
+    """Dati necessari per modificare un bonus manuale."""
+
+    punti: int
+    tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
+
+
+class RevisioneBonusManualeRisposta(pydantic.BaseModel):
+    """Rappresentazione pubblica di una revisione di bonus manuale."""
+
+    id: int
+    gara_id: int
+    bonus_id: int
+    inseritore_id: int | None
+    tipo: mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale
+    punti: int | None
+    tempo_gara: dt.timedelta | None
+    sequenza: int
+    creata_il: typing.Any
 
 
 @app.post(
@@ -2481,486 +3119,79 @@ async def elimina_bonus_manuale(
         )
 
 
-@app.post("/api/gare/{gara_id}/fine-inserimenti-jolly", status_code=204)
-async def termina_inserimenti_jolly(
-    gara_id: int,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(amministratore_autenticato),
-    ],
-) -> None:
-    """Chiude gli inserimenti dei jolly senza bloccare l'amministratore."""
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get_or_none(id=gara_id)
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        if await mersenne_backend.persistenza.tempo.StatoGara.filter(
-            gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-        ).exists():
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail="Gli inserimenti dei jolly sono già terminati",
-            )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
-            using_db=connessione,
-            gara_id=gara_id,
-            amministratore_id=amministratore.id,
-            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-            avvenuto_il=dt.datetime.now(dt.UTC),
-            sequenza=sequenza,
-        )
+# Modelli e API classifiche.
 
 
-@app.get(
-    "/api/gare/{gara_id}/jolly",
-    response_model=list[JollyRisposta],
-)
-async def elenca_jolly(
-    gara_id: int,
-    utente: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente | None,
-        fastapi.Depends(utente_autenticato_se_presente),
-    ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
-) -> list[JollyRisposta]:
-    """Elenca i jolly registrati nell'ordine della cronologia."""
-    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    jolly = await mersenne_backend.persistenza.jolly.Jolly.filter(
-        gara_id=gara_id
-    )
-    jolly_per_id = {
-        jolly_persistito.id: jolly_persistito for jolly_persistito in jolly
-    }
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
-    )
-    contesto_replay = await (
-        mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
-            gara_id, punto_replay
-        )
-    )
-    jolly_effettivi = await mersenne_backend.persistenza.jolly.proietta_jolly(
-        gara_id, contesto_replay=contesto_replay
-    )
-    mostra_dati_riservati = utente is not None
-    risultato = []
-    for jolly_effettivo in jolly_effettivi:
-        jolly_persistito = jolly_per_id[jolly_effettivo.id]
-        risultato.append(
-            JollyRisposta(
-                id=jolly_persistito.id,
-                gara_id=gara_id,
-                squadra_id=typing.cast(
-                    "int", jolly_persistito.__dict__["squadra_id"]
-                ),
-                problema_id=jolly_effettivo.problema_id,
-                inseritore_id=(
-                    typing.cast(
-                        "int", jolly_persistito.__dict__["inseritore_id"]
-                    )
-                    if mostra_dati_riservati
-                    else None
-                ),
-                tempo_gara=jolly_effettivo.tempo_gara,
-                sequenza=jolly_persistito.sequenza,
-                creato_il=jolly_persistito.creato_il,
-            )
-        )
-    return risultato
+class ContatoriSquadraRisposta(pydantic.BaseModel):
+    """Contatori di una squadra per un problema."""
+
+    risposte_corrette: int
+    risposte_errate: int
+    punti_problema: int
+    penalita_punti_per_risposte_errate: int
+    sequenza_prima_risposta_corretta: int | None
+    bonus_punti_per_ordine_risposte_corrette: int
+    ha_jolly: bool
+    punteggio_per_premio: int | None
 
 
-@app.post(
-    "/api/gare/{gara_id}/jolly/{jolly_id}/revisioni",
-    response_model=RevisioneJollyRisposta,
-    status_code=201,
-)
-async def revisiona_jolly(
-    gara_id: int,
-    jolly_id: int,
-    dati: RevisioneJollyCreazione,
-    utente: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(inseritore_operativo),
-    ],
-) -> RevisioneJollyRisposta:
-    """Registra una modifica del jolly senza cancellare il dato originale."""
-    jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
-        id=jolly_id, gara_id=gara_id
-    )
-    if jolly is None:
-        raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
-    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
-        id=dati.problema_id, gara_id=gara_id
-    )
-    if problema is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Problema non trovato"
-        )
-    consegne_effettive = await (
-        mersenne_backend.persistenza.consegna.proietta_consegne
-    )(
-        gara_id,
-        await mersenne_backend.persistenza.problema.proietta_problemi(
-            gara_id,
-            contesto_replay=await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(  # noqa: E501
-                gara_id,
-                mersenne_backend.dominio.tempo.ReplayCorrente(),
-            ),
-        ),
-        contesto_replay=await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(  # noqa: E501
-            gara_id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
-        ),
-    )
-    if any(
-        consegna.squadra_id == typing.cast("int", jolly.__dict__["squadra_id"])
-        and consegna.problema_id == dati.problema_id
-        and consegna.corretta
-        for consegna in consegne_effettive
-    ) and (
-        utente.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    ):
-        raise fastapi.HTTPException(
-            status_code=409,
-            detail=(
-                "Il jolly deve essere scelto prima della prima "
-                "risposta corretta"
-            ),
-        )
-    amministratore = (
-        utente.ruolo
-        == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    )
-    if not amministratore:
-        await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-        if await mersenne_backend.persistenza.tempo.gara_terminata(gara_id):
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail="La gara è terminata per gli inseritori",
-            )
-        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara è attualmente sospesa"
-            )
-        if typing.cast("int", jolly.__dict__["inseritore_id"]) != utente.id:
-            raise fastapi.HTTPException(
-                status_code=403,
-                detail="Inseritore non autorizzato a modificare questo jolly",
-            )
-        if not await mersenne_backend.persistenza.squadra.Squadra.filter(
-            id=typing.cast("int", jolly.__dict__["squadra_id"]),
-            inseritori=utente,
-        ).exists():
-            raise fastapi.HTTPException(
-                status_code=403,
-                detail="Inseritore non assegnato alla squadra del jolly",
-            )
-        if await mersenne_backend.persistenza.tempo.StatoGara.filter(
-            gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-        ).exists():
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail="Gli inserimenti dei jolly sono terminati",
-            )
-    async with tortoise.transactions.in_transaction() as connessione:
-        await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get(id=gara_id)
-        )
-        tempo_gara_millisecondi = (
-            jolly.tempo_gara_millisecondi
-            if dati.tempo_gara_millisecondi is None
-            else dati.tempo_gara_millisecondi
-        )
-        tempo_gara_attuale = (
-            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-                await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                    gara_id
-                ),
-                dt.datetime.now(dt.UTC),
-            )
-        )
-        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
-            tempo_gara_attuale.total_seconds() * 1000
-        ):
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail=(
-                    "Il tempo di gara della revisione non può essere futuro"
-                ),
-            )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        revisione = await mersenne_backend.persistenza.jolly.RevisioneJolly.create(  # noqa: E501
-            using_db=connessione,
-            gara_id=gara_id,
-            jolly_id=jolly_id,
-            inseritore_id=utente.id,
-            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
-            problema_id=dati.problema_id,
-            tempo_gara_millisecondi=tempo_gara_millisecondi,
-            sequenza=sequenza,
-        )
-    return RevisioneJollyRisposta(
-        id=revisione.id,
-        gara_id=gara_id,
-        jolly_id=jolly_id,
-        inseritore_id=utente.id,
-        tipo=revisione.tipo,
-        problema_id=revisione.problema_id,
-        tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
-        sequenza=revisione.sequenza,
-        creata_il=revisione.creata_il,
-    )
+class ContatoriProblemaRisposta(pydantic.BaseModel):
+    """Contatori aggregati e distinti per squadra."""
+
+    problema_id: int
+    valore_iniziale: int
+    risposte_corrette: int
+    risposte_errate: int
+    incremento_punti_per_risposte_errate: int
+    crescita_punti_per_tempo: int
+    per_squadra: dict[int, ContatoriSquadraRisposta]
 
 
-@app.delete(
-    "/api/gare/{gara_id}/jolly/{jolly_id}",
-    status_code=204,
-)
-async def elimina_jolly(
-    gara_id: int,
-    jolly_id: int,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(amministratore_autenticato),
-    ],
-) -> None:
-    """Registra l'eliminazione amministrativa di un jolly."""
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get_or_none(id=gara_id)
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
-            id=jolly_id, gara_id=gara_id
-        )
-        if jolly is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Jolly non trovato"
-            )
-        precedente = await (
-            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-                jolly_id=jolly_id
-            )
-            .order_by("-sequenza")
-            .first()
-        )
-        if precedente is not None and precedente.tipo == (
-            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
-        ):
-            raise fastapi.HTTPException(
-                status_code=409, detail="Il jolly è già eliminato"
-            )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
-            using_db=connessione,
-            gara_id=gara_id,
-            jolly_id=jolly_id,
-            inseritore_id=amministratore.id,
-            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE,
-            problema_id=(
-                jolly.problema_id
-                if precedente is None
-                else precedente.problema_id
-            ),
-            tempo_gara_millisecondi=(
-                jolly.tempo_gara_millisecondi
-                if precedente is None
-                else precedente.tempo_gara_millisecondi
-            ),
-            sequenza=sequenza,
-        )
+class StatoProblemaSquadraRisposta(pydantic.BaseModel):
+    """Stato pubblico di un problema per una squadra."""
+
+    problema_id: int
+    squadra_id: int
+    risolto: bool
+    risposte_errate: int
+    ha_jolly: bool
 
 
-@app.get(
-    "/api/gare/{gara_id}/jolly/{jolly_id}/revisioni",
-    response_model=list[RevisioneJollyRisposta],
-)
-async def elenca_revisioni_jolly(
-    gara_id: int,
-    jolly_id: int,
-    utente: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente | None,
-        fastapi.Depends(utente_autenticato_se_presente),
-    ],
-) -> list[RevisioneJollyRisposta]:
-    """Elenca le revisioni del jolly nell'ordine della cronologia."""
-    if not await mersenne_backend.persistenza.jolly.Jolly.exists(
-        id=jolly_id, gara_id=gara_id
-    ):
-        raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
-    revisioni = await (
-        mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-            gara_id=gara_id, jolly_id=jolly_id
-        )
-        .order_by("sequenza")
-        .all()
-    )
-    mostra_dati_riservati = utente is not None
-    return [
-        RevisioneJollyRisposta(
-            id=revisione.id,
-            gara_id=gara_id,
-            jolly_id=jolly_id,
-            inseritore_id=(
-                typing.cast("int", revisione.__dict__["inseritore_id"])
-                if mostra_dati_riservati
-                else None
-            ),
-            tipo=revisione.tipo,
-            problema_id=revisione.problema_id,
-            tempo_gara=dt.timedelta(
-                milliseconds=revisione.tempo_gara_millisecondi
-            ),
-            sequenza=revisione.sequenza,
-            creata_il=revisione.creata_il,
-        )
-        for revisione in revisioni
-    ]
+class PunteggioProblemaRisposta(pydantic.BaseModel):
+    """Punteggio aggregato corrente di un problema."""
+
+    problema_id: int
+    num: int
+    nome: str
+    valore_problema: int
+    bonus_punti_per_ordine_risposte_corrette: int
+    bloccato: bool
 
 
-@app.get(
-    "/api/gare/{gara_id}/consegne",
-    response_model=list[ConsegnaRisposta],
-)
-async def elenca_consegne(
-    gara_id: int,
-    utente: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente | None,
-        fastapi.Depends(utente_autenticato_se_presente),
-    ],
-    replay: typing.Annotated[str | None, fastapi.Query()] = None,
-) -> list[ConsegnaRisposta]:
-    """Restituisce le consegne nell'ordine autorevole della gara."""
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    consegne = (
-        await mersenne_backend.persistenza.consegna.Consegna.filter(
-            gara_id=gara_id
-        )
-        .order_by("tempo_gara_millisecondi", "sequenza")
-        .prefetch_related("squadra", "problema")
-    )
-    revisioni = (
-        await mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
-            gara_id=gara_id
-        ).order_by("sequenza")
-    )
-    consegne_dominio = [
-        mersenne_backend.dominio.consegna.Consegna(
-            id=consegna.id,
-            problema_id=consegna.problema.id,
-            risposta_consegnata=consegna.risposta_consegnata,
-            corretta=None,
-            sequenza=consegna.sequenza,
-            tempo_gara=dt.timedelta(
-                milliseconds=consegna.tempo_gara_millisecondi
-            ),
-            squadra_id=consegna.squadra.id,
-        )
-        for consegna in consegne
-    ]
-    revisioni_consegne = []
-    for revisione in revisioni:
-        consegna_revisionata = await revisione.consegna
-        revisioni_consegne.append(
-            mersenne_backend.dominio.consegna.RevisioneConsegna(
-                consegna_id=consegna_revisionata.id,
-                tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
-                    revisione.tipo.value
-                ),
-                risposta_consegnata=revisione.risposta_consegnata,
-                sequenza=revisione.sequenza,
-                tempo_gara=(
-                    dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi)
-                    if revisione.tempo_gara_millisecondi is not None
-                    else None
-                ),
-            )
-        )
+class ClassificaSquadraRisposta(pydantic.BaseModel):
+    """Voce pubblica della classifica di una gara."""
 
-    punto_replay = mersenne_backend.dominio.tempo.decodifica_punto_replay(
-        replay
-    )
-    contesto_replay = await (
-        mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
-            gara_id, punto_replay
-        )
-    )
-    problemi = sorted(
-        await mersenne_backend.persistenza.problema.proietta_problemi(
-            gara_id, contesto_replay=contesto_replay
-        ),
-        key=lambda problema: problema.num,
-    )
-    consegne_effettive = {
-        consegna.id: consegna
-        for consegna in mersenne_backend.dominio.consegna.proietta_consegne(
-            consegne_dominio,
-            revisioni_consegne,
-            problemi,
-        )
-    }
-    risultato: list[ConsegnaRisposta] = []
-    mostra_dati_riservati = utente is not None
-    for consegna in consegne:
-        consegna_effettiva = consegne_effettive.get(consegna.id)
-        if consegna_effettiva is None:
-            continue
-        assert consegna_effettiva.corretta is not None
-        risultato.append(
-            ConsegnaRisposta(
-                id=consegna.id,
-                gara_id=gara_id,
-                squadra_id=consegna.squadra.id,
-                problema_id=consegna.problema.id,
-                inseritore_id=(
-                    typing.cast("int", consegna.__dict__["inseritore_id"])
-                    if mostra_dati_riservati
-                    else None
-                ),
-                risposta_consegnata=(
-                    consegna_effettiva.risposta_consegnata
-                    if mostra_dati_riservati
-                    else None
-                ),
-                corretta=consegna_effettiva.corretta,
-                tempo_gara=consegna_effettiva.tempo_gara,
-                sequenza=consegna_effettiva.sequenza,
-                consegnata_il=consegna.consegnata_il,
-            )
-        )
-    return risultato
+    posizione: int
+    squadra_id: int
+    punti_iniziali: int
+    punti_problemi: int
+    penalita_punti_per_risposte_errate: int
+    bonus_punti_per_ordine_risposte_corrette: int
+    bonus_punti_per_soluzione_completa: int
+    bonus_manuali: int
+    punteggio_totale: int
+    premio_assegnato: bool
+    premio_problema_id: int | None
+    punteggio_premio: int | None
+
+
+class ClassificaUnicaRisposta(pydantic.BaseModel):
+    """Dati coerenti per le modalità unica e a scorrimento."""
+
+    classifica_squadre: list[ClassificaSquadraRisposta]
+    stato_problemi: list[StatoProblemaSquadraRisposta]
+    contatori_problemi: list[ContatoriProblemaRisposta]
+    punteggi_problemi: list[PunteggioProblemaRisposta]
 
 
 @app.get(
@@ -3231,240 +3462,36 @@ async def elenca_classifica_squadre_gara(
     ]
 
 
-@app.post(
-    "/api/gare/{gara_id}/consegne/{consegna_id}/revisioni",
-    response_model=RevisioneConsegnaRisposta,
-    status_code=201,
-)
-async def revisiona_consegna(
-    gara_id: int,
-    consegna_id: int,
-    dati: RevisioneConsegnaCreazione,
-    inseritore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(inseritore_operativo),
-    ],
-) -> RevisioneConsegnaRisposta:
-    """Registra una revisione senza modificare il dato originario."""
-    consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
-        id=consegna_id,
-        gara_id=gara_id,
-    )
-    if consegna is None:
-        raise fastapi.HTTPException(
-            status_code=404,
-            detail="Consegna non trovata",
-        )
-    squadra_consegna = await consegna.squadra
-    inseritore_consegna = await consegna.inseritore
-    if (
-        inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and (
-            inseritore_consegna.id != inseritore.id
-            or not await mersenne_backend.persistenza.squadra.Squadra.filter(
-                id=squadra_consegna.id,
-                inseritori=inseritore,
-            ).exists()
-        )
-    ):
-        raise fastapi.HTTPException(
-            status_code=403,
-            detail="Inseritore non autorizzato a modificare questa consegna",
-        )
-    if (
-        inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
-    ):
-        raise fastapi.HTTPException(
-            status_code=409,
-            detail="La gara è terminata per gli inseritori",
-        )
-    if (
-        inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    ):
-        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara è attualmente sospesa"
-            )
-    if (
-        dati.tipo
-        is (
-            mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.ELIMINAZIONE
-        )
-        and inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    ):
-        raise fastapi.HTTPException(
-            status_code=403,
-            detail="Solo un amministratore può eliminare una consegna",
-        )
-    if dati.tipo is (
-        mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
-    ):
-        if dati.risposta_consegnata is None:
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail="Una modifica deve contenere una risposta",
-            )
-    else:
-        if (
-            dati.risposta_consegnata is not None
-            or dati.tempo_gara_millisecondi is not None
-        ):
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail="Un'eliminazione non può contenere dati della consegna",
-            )
-    if dati.tipo is (
-        mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
-    ):
-        tempo_gara_millisecondi = (
-            consegna.tempo_gara_millisecondi
-            if dati.tempo_gara_millisecondi is None
-            else dati.tempo_gara_millisecondi
-        )
-        tempo_gara_attuale = (
-            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-                await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                    gara_id
-                ),
-                dt.datetime.now(dt.UTC),
-            )
-        )
-        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
-            tempo_gara_attuale.total_seconds() * 1000
-        ):
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail=(
-                    "Il tempo di gara della revisione non può essere futuro"
-                ),
-            )
-    else:
-        tempo_gara_millisecondi = None
-    async with tortoise.transactions.in_transaction() as connessione:
-        await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get(id=gara_id)
-        )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        revisione = await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(  # noqa: E501
-            using_db=connessione,
-            gara_id=gara_id,
-            consegna_id=consegna_id,
-            inseritore_id=inseritore.id,
-            tipo=dati.tipo,
-            risposta_consegnata=dati.risposta_consegnata,
-            sequenza=sequenza,
-            tempo_gara_millisecondi=tempo_gara_millisecondi,
-        )
-    return RevisioneConsegnaRisposta.model_validate(revisione)
-
-
 @app.get(
-    "/api/gare/{gara_id}/consegne/{consegna_id}/revisioni",
-    response_model=list[RevisioneConsegnaRisposta],
+    "/api/gare/{gara_id}/classifica-unica",
+    response_model=ClassificaUnicaRisposta,
 )
-async def elenca_revisioni_consegna(
+async def elenca_dati_classifica_unica(
     gara_id: int,
-    consegna_id: int,
     utente: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> list[RevisioneConsegnaRisposta]:
-    """Elenca le revisioni della consegna nell'ordine della cronologia."""
-    consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
-        id=consegna_id,
-        gara_id=gara_id,
+    replay: typing.Annotated[str | None, fastapi.Query()] = None,
+) -> ClassificaUnicaRisposta:
+    """Restituisce i dati coerenti per unica e scorrimento."""
+    if replay is None:
+        replay = f"istante:{dt.datetime.now(dt.UTC).isoformat()}"
+    classifica_squadre = await elenca_classifica_squadre_gara(
+        gara_id, utente, replay
     )
-    if consegna is None:
-        raise fastapi.HTTPException(
-            status_code=404,
-            detail="Consegna non trovata",
-        )
-    revisioni = await (
-        mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
-            gara_id=gara_id,
-            consegna_id=consegna_id,
-        )
-        .order_by("sequenza")
-        .all()
+    stato_problemi = await elenca_stato_problemi(gara_id, replay)
+    contatori_problemi = await elenca_contatori_problemi(gara_id, replay)
+    punteggi_problemi = await elenca_punteggi_problemi(gara_id, replay)
+    return ClassificaUnicaRisposta(
+        classifica_squadre=classifica_squadre,
+        stato_problemi=stato_problemi,
+        contatori_problemi=contatori_problemi,
+        punteggi_problemi=punteggi_problemi,
     )
-    mostra_dati_riservati = utente is not None
-    return [
-        RevisioneConsegnaRisposta.model_validate(revisione).model_copy(
-            update={
-                "inseritore_id": (
-                    typing.cast("int", revisione.__dict__["inseritore_id"])
-                    if mostra_dati_riservati
-                    else None
-                ),
-                "risposta_consegnata": (
-                    revisione.risposta_consegnata
-                    if mostra_dati_riservati
-                    else None
-                ),
-            }
-        )
-        for revisione in revisioni
-    ]
 
 
-@app.put("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
-async def assegna_inseritore(
-    gara_id: int,
-    nome_utente: str,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(amministratore_autenticato),
-    ],
-) -> None:
-    """Assegna un inseritore a una gara in modo idempotente."""
-    del amministratore
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
-        nome_utente=nome_utente,
-        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-    )
-    if inseritore is None:
-        raise fastapi.HTTPException(
-            status_code=404,
-            detail="Inseritore non trovato",
-        )
-    await gara.inseritori.add(inseritore)
-
-
-@app.delete("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
-async def rimuovi_inseritore(
-    gara_id: int,
-    nome_utente: str,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(amministratore_autenticato),
-    ],
-) -> None:
-    """Rimuove un inseritore da una gara in modo idempotente."""
-    del amministratore
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
-        nome_utente=nome_utente,
-        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-    )
-    if inseritore is not None:
-        await gara.inseritori.remove(inseritore)
+# API health.
 
 
 @app.get("/api/health")
