@@ -31,6 +31,31 @@ class ReplayCorrente:
 PuntoReplay = ReplayASequenza | ReplayAIstante | ReplayCorrente
 
 
+def decodifica_punto_replay(valore: str | None) -> PuntoReplay:
+    """Decodifica il cursore di replay usato dagli endpoint."""
+    if valore is None:
+        return ReplayCorrente()
+    prefisso, separatore, contenuto = valore.partition(":")
+    if not separatore or not contenuto:
+        raise ValueError("Il punto di replay deve avere prefisso e valore")
+    if prefisso == "sequenza":
+        try:
+            sequenza = int(contenuto)
+        except ValueError as errore:
+            raise ValueError(
+                "La sequenza del replay deve essere un intero"
+            ) from errore
+        if sequenza < 0:
+            raise ValueError("La sequenza del replay non può essere negativa")
+        return ReplayASequenza(sequenza)
+    if prefisso == "istante":
+        try:
+            return ReplayAIstante(dt.datetime.fromisoformat(contenuto))
+        except ValueError as errore:
+            raise ValueError("L'istante del replay non è valido") from errore
+    raise ValueError("Il prefisso del replay deve essere sequenza o istante")
+
+
 @dataclasses.dataclass(frozen=True)
 class SospensioneGara:
     """Intervallo di sospensione della gara."""

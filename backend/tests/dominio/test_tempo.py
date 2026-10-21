@@ -24,6 +24,23 @@ def test_punto_replay_distingue_sequenza_istante_e_stato_corrente() -> None:
     assert isinstance(corrente, mersenne_backend.dominio.tempo.ReplayCorrente)
 
 
+def test_decodifica_punto_replay() -> None:
+    """La decodifica costruisce il cursore richiesto dall'endpoint."""
+    corrente = mersenne_backend.dominio.tempo.decodifica_punto_replay(None)
+    sequenza = mersenne_backend.dominio.tempo.decodifica_punto_replay(
+        "sequenza:7"
+    )
+    istante = mersenne_backend.dominio.tempo.decodifica_punto_replay(
+        "istante:2026-01-01T10:00:00+00:00"
+    )
+
+    assert isinstance(corrente, mersenne_backend.dominio.tempo.ReplayCorrente)
+    assert isinstance(sequenza, mersenne_backend.dominio.tempo.ReplayASequenza)
+    assert sequenza.sequenza_massima == 7
+    assert isinstance(istante, mersenne_backend.dominio.tempo.ReplayAIstante)
+    assert istante.istante == dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+
+
 def test_gara_non_iniziata_non_ha_tempo_di_gara() -> None:
     """Una gara senza inizio non ha tempo effettivo."""
     istante_inizio = dt.datetime(2026, 1, 1, 10, 0)
