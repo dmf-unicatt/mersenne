@@ -137,23 +137,35 @@ async def istante_a_sequenza(
     return max(record_timestamp) if record_timestamp else None
 
 
-async def attualmente_terminata(gara_id: int) -> bool:
-    """Indica se nella cronologia è stata registrata la fine della gara."""
-    return await StatoGara.filter(
-        gara_id=gara_id,
-        tipo=TipoStatoGara.TERMINE,
-    ).exists()
+async def gara_iniziata(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> bool:
+    """Indica se la gara è iniziata nella cronologia considerata."""
+    cronologia = await cronologia_dominio(gara_id, sequenza_massima)
+    return cronologia.inizio is not None
 
 
-async def attualmente_sospesa(gara_id: int) -> bool:
-    """Indica se l'ultimo stato di sospensione non è ancora stato ripreso."""
-    cronologia = await cronologia_dominio(gara_id)
+async def gara_sospesa(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> bool:
+    """Indica se la gara è sospesa nella cronologia considerata."""
+    cronologia = await cronologia_dominio(gara_id, sequenza_massima)
     return (
         bool(cronologia.sospensioni) and cronologia.sospensioni[-1].fine is None
     )
 
 
-async def attualmente_iniziata(gara_id: int) -> bool:
-    """Indica se nella cronologia è stato registrato l'avvio della gara."""
-    cronologia = await cronologia_dominio(gara_id)
-    return cronologia.inizio is not None
+async def gara_terminata(
+    gara_id: int,
+    sequenza_massima: int | None = None,
+) -> bool:
+    """Indica se la gara è terminata nella cronologia considerata."""
+    query = StatoGara.filter(
+        gara_id=gara_id,
+        tipo=TipoStatoGara.TERMINE,
+    )
+    if sequenza_massima is not None:
+        query = query.filter(sequenza__lte=sequenza_massima)
+    return await query.exists()

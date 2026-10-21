@@ -1049,9 +1049,7 @@ async def inizia_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        if await mersenne_backend.persistenza.tempo.attualmente_iniziata(
-            gara_id
-        ):
+        if await mersenne_backend.persistenza.tempo.gara_iniziata(gara_id):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già iniziata"
             )
@@ -1090,9 +1088,7 @@ async def termina_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        if await mersenne_backend.persistenza.tempo.attualmente_terminata(
-            gara_id
-        ):
+        if await mersenne_backend.persistenza.tempo.gara_terminata(gara_id):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già terminata"
             )
@@ -1220,16 +1216,12 @@ async def sospendi_gara(
                 status_code=404, detail="Gara non trovata"
             )
         if not (
-            await mersenne_backend.persistenza.tempo.attualmente_iniziata(
-                gara_id
-            )
+            await mersenne_backend.persistenza.tempo.gara_iniziata(gara_id)
         ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è iniziata"
             )
-        if await mersenne_backend.persistenza.tempo.attualmente_sospesa(
-            gara_id
-        ):
+        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già sospesa"
             )
@@ -1268,11 +1260,7 @@ async def riprendi_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        if not (
-            await mersenne_backend.persistenza.tempo.attualmente_sospesa(
-                gara_id
-            )
-        ):
+        if not (await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è sospesa"
             )
@@ -1826,9 +1814,7 @@ async def crea_consegna(
             .get(id=gara_id)
         )
         if (
-            await mersenne_backend.persistenza.tempo.attualmente_terminata(
-                gara_id
-            )
+            await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -1837,9 +1823,7 @@ async def crea_consegna(
                 detail="La gara è terminata per gli inseritori",
             )
         if (
-            await mersenne_backend.persistenza.tempo.attualmente_sospesa(
-                gara_id
-            )
+            await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -1944,9 +1928,7 @@ async def crea_jolly(
             .get(id=gara_id)
         )
         if (
-            await mersenne_backend.persistenza.tempo.attualmente_terminata(
-                gara_id
-            )
+            await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -1955,9 +1937,7 @@ async def crea_jolly(
                 detail="La gara è terminata per gli inseritori",
             )
         if (
-            await mersenne_backend.persistenza.tempo.attualmente_sospesa(
-                gara_id
-            )
+            await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -2506,16 +2486,12 @@ async def revisiona_jolly(
     )
     if not amministratore:
         await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-        if await mersenne_backend.persistenza.tempo.attualmente_terminata(
-            gara_id
-        ):
+        if await mersenne_backend.persistenza.tempo.gara_terminata(gara_id):
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="La gara è terminata per gli inseritori",
             )
-        if await mersenne_backend.persistenza.tempo.attualmente_sospesa(
-            gara_id
-        ):
+        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
@@ -2992,10 +2968,8 @@ async def elenca_classifica_squadre_gara(
                     gara_id
                 )
             )
-            terminata = (
-                await mersenne_backend.persistenza.tempo.attualmente_terminata(
-                    gara_id
-                )
+            terminata = await mersenne_backend.persistenza.tempo.gara_terminata(
+                gara_id
             )
             tempo_di_gara = (
                 mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
@@ -3096,9 +3070,7 @@ async def revisiona_consegna(
     if (
         inseritore.ruolo
         != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and await mersenne_backend.persistenza.tempo.attualmente_terminata(
-            gara_id
-        )
+        and await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
     ):
         raise fastapi.HTTPException(
             status_code=409,
@@ -3108,9 +3080,7 @@ async def revisiona_consegna(
         inseritore.ruolo
         != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
     ):
-        if await mersenne_backend.persistenza.tempo.attualmente_sospesa(
-            gara_id
-        ):
+        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
