@@ -20,7 +20,7 @@ import mersenne_backend.persistenza.utente
 
 
 @pytest.mark.anyio
-async def test_proiezione_problemi_rispetta_la_sequenza_massima(
+async def test_proiezione_problemi_rispetta_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """La proiezione multipla dei problemi rispetta il limite storico."""
@@ -61,7 +61,7 @@ async def test_proiezione_problemi_rispetta_la_sequenza_massima(
 
 
 @pytest.mark.anyio
-async def test_proiezione_squadre_rispetta_la_sequenza_massima(
+async def test_proiezione_squadre_rispetta_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """La proiezione multipla delle squadre rispetta il limite storico."""
@@ -102,7 +102,7 @@ async def test_proiezione_squadre_rispetta_la_sequenza_massima(
 
 
 @pytest.mark.anyio
-async def test_proiezione_jolly_rispetta_la_sequenza_massima(
+async def test_proiezione_jolly_rispetta_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """La proiezione storica del jolly rispetta il limite."""
@@ -146,7 +146,7 @@ async def test_proiezione_jolly_rispetta_la_sequenza_massima(
 
 
 @pytest.mark.anyio
-async def test_proiezione_bonus_manuali_rispetta_la_sequenza_massima(
+async def test_proiezione_bonus_manuali_rispetta_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """La proiezione storica dei bonus manuali rispetta il limite."""
@@ -196,7 +196,7 @@ async def test_proiezione_bonus_manuali_rispetta_la_sequenza_massima(
 
 
 @pytest.mark.anyio
-async def test_proiezione_problema_rispetta_la_sequenza_massima(
+async def test_proiezione_problema_rispetta_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """La proiezione storica del problema rispetta il limite."""
@@ -229,7 +229,7 @@ async def test_proiezione_problema_rispetta_la_sequenza_massima(
 
 
 @pytest.mark.anyio
-async def test_proiezione_squadra_rispetta_la_sequenza_massima(
+async def test_proiezione_squadra_rispetta_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """La proiezione storica della squadra rispetta il limite."""
@@ -264,7 +264,7 @@ async def test_proiezione_squadra_rispetta_la_sequenza_massima(
 
 
 @pytest.mark.anyio
-async def test_proiezione_gara_rispetta_la_sequenza_massima(
+async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """La proiezione storica della gara rispetta il limite."""

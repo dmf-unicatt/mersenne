@@ -13,7 +13,7 @@ import datetime as dt
 class ReplayASequenza:
     """Punto di replay identificato dall'ultima sequenza persistita."""
 
-    sequenza_massima: int
+    sequenza: int
 
 
 @dataclasses.dataclass(frozen=True)

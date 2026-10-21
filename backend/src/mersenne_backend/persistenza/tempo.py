@@ -68,12 +68,12 @@ class ContestoReplay:
 
 async def cronologia_dominio(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    limite_sequenza: int | None = None,
 ) -> mersenne_backend.dominio.tempo.CronologiaGara:
     """Ricostruisce la cronologia temporale immutabile della gara."""
     stati = await StatoGara.filter(gara_id=gara_id).order_by("sequenza")
-    if sequenza_massima is not None:
-        stati = [stato for stato in stati if stato.sequenza <= sequenza_massima]
+    if limite_sequenza is not None:
+        stati = [stato for stato in stati if stato.sequenza <= limite_sequenza]
     inizio = None
     sospensioni: list[mersenne_backend.dominio.tempo.SospensioneGara] = []
     terminata = False
@@ -106,7 +106,7 @@ async def cronologia_dominio(
 
 async def istante_a_sequenza(
     gara_id: int,
-    sequenza_massima: int,
+    limite_sequenza: int,
 ) -> dt.datetime | None:
     """Restituisce l'istante dell'ultimo evento entro una sequenza."""
     record_timestamp: list[dt.datetime] = []
@@ -131,7 +131,7 @@ async def istante_a_sequenza(
         record = await (
             modello.filter(
                 gara_id=gara_id,
-                sequenza__lte=sequenza_massima,
+                sequenza__lte=limite_sequenza,
             )
             .order_by(f"-{campo_timestamp}")
             .first()
@@ -141,7 +141,7 @@ async def istante_a_sequenza(
     stato = await (
         StatoGara.filter(
             gara_id=gara_id,
-            sequenza__lte=sequenza_massima,
+            sequenza__lte=limite_sequenza,
         )
         .order_by("-avvenuto_il")
         .first()
@@ -164,10 +164,10 @@ async def risolvi_contesto_replay(
     if isinstance(punto_replay, mersenne_backend.dominio.tempo.ReplayASequenza):
         istante = await istante_a_sequenza(
             gara_id,
-            punto_replay.sequenza_massima,
+            punto_replay.sequenza,
         )
         return ContestoReplay(
-            limite_sequenza=punto_replay.sequenza_massima,
+            limite_sequenza=punto_replay.sequenza,
             istante=dt.datetime.now(dt.UTC) if istante is None else istante,
         )
     sequenze: list[int] = []
@@ -213,19 +213,19 @@ async def risolvi_contesto_replay(
 
 async def gara_iniziata(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    limite_sequenza: int | None = None,
 ) -> bool:
     """Indica se la gara è iniziata nella cronologia considerata."""
-    cronologia = await cronologia_dominio(gara_id, sequenza_massima)
+    cronologia = await cronologia_dominio(gara_id, limite_sequenza)
     return cronologia.inizio is not None
 
 
 async def gara_sospesa(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    limite_sequenza: int | None = None,
 ) -> bool:
     """Indica se la gara è sospesa nella cronologia considerata."""
-    cronologia = await cronologia_dominio(gara_id, sequenza_massima)
+    cronologia = await cronologia_dominio(gara_id, limite_sequenza)
     return (
         bool(cronologia.sospensioni) and cronologia.sospensioni[-1].fine is None
     )
@@ -233,8 +233,8 @@ async def gara_sospesa(
 
 async def gara_terminata(
     gara_id: int,
-    sequenza_massima: int | None = None,
+    limite_sequenza: int | None = None,
 ) -> bool:
     """Indica se la gara è terminata nella cronologia considerata."""
-    cronologia = await cronologia_dominio(gara_id, sequenza_massima)
+    cronologia = await cronologia_dominio(gara_id, limite_sequenza)
     return cronologia.terminata

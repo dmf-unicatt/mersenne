@@ -79,7 +79,7 @@ async def test_cronologia_rifiuta_ripresa_senza_sospensione(
 
 
 @pytest.mark.anyio
-async def test_cronologia_e_istante_rispettano_la_sequenza_massima(
+async def test_cronologia_e_istante_rispettano_il_limite_di_sequenza(
     database: None,
 ) -> None:
     """Il replay temporale considera soltanto gli stati precedenti al limite."""
@@ -107,11 +107,11 @@ async def test_cronologia_e_istante_rispettano_la_sequenza_massima(
 
     cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
         gara.id,
-        sequenza_massima=1,
+        limite_sequenza=1,
     )
     istante = await mersenne_backend.persistenza.tempo.istante_a_sequenza(
         gara.id,
-        sequenza_massima=1,
+        limite_sequenza=1,
     )
 
     assert cronologia.inizio == inizio
@@ -121,14 +121,14 @@ async def test_cronologia_e_istante_rispettano_la_sequenza_massima(
     assert (
         await mersenne_backend.persistenza.tempo.gara_terminata(
             gara.id,
-            sequenza_massima=2,
+            limite_sequenza=2,
         )
         is False
     )
     assert (
         await mersenne_backend.persistenza.tempo.gara_terminata(
             gara.id,
-            sequenza_massima=3,
+            limite_sequenza=3,
         )
         is True
     )
@@ -153,7 +153,7 @@ async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
 
     istante = await mersenne_backend.persistenza.tempo.istante_a_sequenza(
         gara.id,
-        sequenza_massima=1,
+        limite_sequenza=1,
     )
 
     assert istante is not None

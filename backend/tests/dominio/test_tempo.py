@@ -36,7 +36,7 @@ def test_decodifica_punto_replay() -> None:
 
     assert isinstance(corrente, mersenne_backend.dominio.tempo.ReplayCorrente)
     assert isinstance(sequenza, mersenne_backend.dominio.tempo.ReplayASequenza)
-    assert sequenza.sequenza_massima == 7
+    assert sequenza.sequenza == 7
     assert isinstance(istante, mersenne_backend.dominio.tempo.ReplayAIstante)
     assert istante.istante == dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
 
