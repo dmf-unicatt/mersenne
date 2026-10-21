@@ -74,6 +74,64 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
 
 
 @pytest.mark.anyio
+async def test_contatori_usano_la_revisione_temporale_retroattiva(
+    database: None,
+) -> None:
+    """La revisione temporale ricalcola gli scatti dall'inizio."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="amministratore-revisione-tempo",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    await mersenne_backend.persistenza.gara.RevisioneGara.create(
+        gara=gara,
+        inseritore=utente,
+        intervallo_incremento_punti_problema_secondi=11,
+        incremento_punti_problema_per_intervallo=3,
+        campi_modificati=[
+            "intervallo_incremento_punti_problema_secondi",
+            "incremento_punti_problema_per_intervallo",
+        ],
+        sequenza=2,
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=1,
+        nome="Problema",
+        risposta_corretta=42,
+    )
+    inizio = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=33)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        avvenuto_il=inizio + dt.timedelta(seconds=33),
+        sequenza=3,
+    )
+
+    dati = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(
+        gara.id,
+        [
+            await mersenne_backend.persistenza.problema.proietta_problema(
+                problema,
+                sequenza_massima=3,
+            )
+        ],
+        sequenza_massima=3,
+    )
+
+    assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 9
+
+
+@pytest.mark.anyio
 async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
     database: None,
     monkeypatch: pytest.MonkeyPatch,
