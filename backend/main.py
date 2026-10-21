@@ -2963,17 +2963,26 @@ async def elenca_classifica_squadre_gara(
             gara
         )
         if configurazione.durata_oscuramento_secondi > 0:
-            cronologia = (
-                await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                    gara_id
+            cronologia = await (
+                mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id, sequenza_massima
                 )
             )
             terminata = await mersenne_backend.persistenza.tempo.gara_terminata(
-                gara_id
+                gara_id, sequenza_massima
+            )
+            istante = (
+                dt.datetime.now(dt.UTC)
+                if sequenza_massima is None
+                else await mersenne_backend.persistenza.tempo.istante_a_sequenza(  # noqa: E501
+                    gara_id,
+                    sequenza_massima,
+                )
             )
             tempo_di_gara = (
                 mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-                    cronologia, dt.datetime.now(dt.UTC)
+                    cronologia,
+                    dt.datetime.now(dt.UTC) if istante is None else istante,
                 )
             )
             if (

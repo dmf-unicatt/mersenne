@@ -19,10 +19,11 @@ class SospensioneGara:
 
 @dataclasses.dataclass(frozen=True)
 class CronologiaGara:
-    """Inizio e sospensioni che definiscono il tempo effettivo della gara."""
+    """Stati temporali che definiscono il tempo effettivo della gara."""
 
     inizio: dt.datetime | None = None
     sospensioni: tuple[SospensioneGara, ...] = ()
+    terminata: bool = False
 
     def __post_init__(self) -> None:
         """Verifica ordine e forma degli intervalli di sospensione."""

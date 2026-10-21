@@ -66,6 +66,7 @@ async def cronologia_dominio(
         stati = [stato for stato in stati if stato.sequenza <= sequenza_massima]
     inizio = None
     sospensioni: list[mersenne_backend.dominio.tempo.SospensioneGara] = []
+    terminata = False
     for stato in stati:
         if stato.tipo is TipoStatoGara.AVVIO:
             inizio = stato.avvenuto_il
@@ -84,9 +85,12 @@ async def cronologia_dominio(
                 inizio=sospensione.inizio,
                 fine=stato.avvenuto_il,
             )
+        elif stato.tipo is TipoStatoGara.TERMINE:
+            terminata = True
     return mersenne_backend.dominio.tempo.CronologiaGara(
         inizio=inizio,
         sospensioni=tuple(sospensioni),
+        terminata=terminata,
     )
 
 
@@ -162,10 +166,5 @@ async def gara_terminata(
     sequenza_massima: int | None = None,
 ) -> bool:
     """Indica se la gara è terminata nella cronologia considerata."""
-    query = StatoGara.filter(
-        gara_id=gara_id,
-        tipo=TipoStatoGara.TERMINE,
-    )
-    if sequenza_massima is not None:
-        query = query.filter(sequenza__lte=sequenza_massima)
-    return await query.exists()
+    cronologia = await cronologia_dominio(gara_id, sequenza_massima)
+    return cronologia.terminata

@@ -608,7 +608,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
             "nome": "Gara con classifica oscurata",
             "durata_secondi": 60,
             "durata_crescita_secondi": 60,
-            "durata_oscuramento_secondi": 60,
+            "durata_oscuramento_secondi": 30,
         },
     )
     gara_id = creazione.json()["id"]
@@ -616,7 +616,15 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         f"/api/gare/{gara_id}/classifica-squadre"
     )
     assert prima_dell_avvio.status_code == 200
-    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=45),
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+        gara_id=gara_id
+    ).update(ultima=1)
 
     trasporto = httpx.ASGITransport(app=main.app)
     async with httpx.AsyncClient(
@@ -626,7 +634,11 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         oscurata = await client_pubblico.get(
             f"/api/gare/{gara_id}/classifica-squadre"
         )
+        replay_pre_oscuramento = await client_pubblico.get(
+            f"/api/gare/{gara_id}/classifica-squadre?sequenza_massima=1"
+        )
     assert oscurata.status_code == 409
+    assert replay_pre_oscuramento.status_code == 200
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"

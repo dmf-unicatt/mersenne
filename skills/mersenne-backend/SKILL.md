@@ -150,6 +150,9 @@ esterne non necessarie.
   `GET /api/gare/{id}/punteggi-problemi`.
   Le tre viste aggregate dei problemi e la classifica delle squadre accettano
   `sequenza_massima` per ricostruire i risultati al punto storico richiesto.
+  Il replay storico va confrontato con la finestra di oscuramento usando il
+  tempo di gara della sequenza richiesta: una sequenza precedente è leggibile
+  dal pubblico, mentre una sequenza nella finestra resta oscurata.
   Questo endpoint restituisce per ogni problema numero, nome, valore
   corrente, bonus corrente e stato di blocco, senza sostituire i contatori
   dettagliati dei singoli problemi. I contatori dettagliati devono inoltre

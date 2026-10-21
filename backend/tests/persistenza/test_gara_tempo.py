@@ -98,6 +98,12 @@ async def test_cronologia_e_istante_rispettano_la_sequenza_massima(
         avvenuto_il=inizio + dt.timedelta(minutes=5),
         sequenza=2,
     )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        avvenuto_il=inizio + dt.timedelta(minutes=10),
+        sequenza=3,
+    )
 
     cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
         gara.id,
@@ -110,7 +116,22 @@ async def test_cronologia_e_istante_rispettano_la_sequenza_massima(
 
     assert cronologia.inizio == inizio
     assert cronologia.sospensioni == ()
+    assert cronologia.terminata is False
     assert istante == inizio
+    assert (
+        await mersenne_backend.persistenza.tempo.gara_terminata(
+            gara.id,
+            sequenza_massima=2,
+        )
+        is False
+    )
+    assert (
+        await mersenne_backend.persistenza.tempo.gara_terminata(
+            gara.id,
+            sequenza_massima=3,
+        )
+        is True
+    )
 
 
 def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
