@@ -115,13 +115,14 @@ async def calcola_dati_contatori_problemi(
             <= len(configurazione.bonus_punti_per_ordine_risposte_corrette)
             else 0
         )
-        crescita_massima = (
-            (
-                configurazione.durata_secondi
-                - configurazione.durata_crescita_secondi
-            )
-            // 60
-            * configurazione.incremento_punti_problema_per_intervallo
+        crescita_massima = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
+            configurazione,
+            dt.timedelta(
+                seconds=(
+                    configurazione.durata_secondi
+                    - configurazione.durata_crescita_secondi
+                )
+            ),
         )
         punteggi_per_premio = {
             squadra_id: (
