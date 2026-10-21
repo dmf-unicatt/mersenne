@@ -5,8 +5,10 @@
 # SPDX-License-Identifier: MIT
 """Stati temporali persistenti di una gara."""
 
+import dataclasses
 import datetime as dt
 import enum
+import typing
 
 import tortoise.fields
 import tortoise.models
@@ -54,6 +56,14 @@ class StatoGara(tortoise.models.Model):
         """Vincoli della cronologia degli stati della gara."""
 
         unique_together = (("gara", "sequenza"),)
+
+
+@dataclasses.dataclass(frozen=True)
+class ContestoReplay:
+    """Limite storico e istante autorevole di un replay coerente."""
+
+    limite_sequenza: int | None
+    istante: dt.datetime
 
 
 async def cronologia_dominio(
@@ -139,6 +149,66 @@ async def istante_a_sequenza(
     if stato is not None:
         record_timestamp.append(stato.avvenuto_il)
     return max(record_timestamp) if record_timestamp else None
+
+
+async def risolvi_contesto_replay(
+    gara_id: int,
+    punto_replay: mersenne_backend.dominio.tempo.PuntoReplay,
+) -> ContestoReplay:
+    """Risolve un punto di replay senza accettare limiti indipendenti."""
+    if isinstance(punto_replay, mersenne_backend.dominio.tempo.ReplayCorrente):
+        return ContestoReplay(
+            limite_sequenza=None,
+            istante=dt.datetime.now(dt.UTC),
+        )
+    if isinstance(punto_replay, mersenne_backend.dominio.tempo.ReplayASequenza):
+        istante = await istante_a_sequenza(
+            gara_id,
+            punto_replay.sequenza_massima,
+        )
+        return ContestoReplay(
+            limite_sequenza=punto_replay.sequenza_massima,
+            istante=dt.datetime.now(dt.UTC) if istante is None else istante,
+        )
+    sequenze: list[int] = []
+    modelli_timestamp = (
+        (mersenne_backend.persistenza.bonus_manuale.BonusManuale, "creato_il"),
+        (
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
+            "creata_il",
+        ),
+        (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
+        (
+            mersenne_backend.persistenza.consegna.RevisioneConsegna,
+            "creata_il",
+        ),
+        (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
+        (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
+        (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
+        (mersenne_backend.persistenza.problema.RevisioneProblema, "creata_il"),
+        (mersenne_backend.persistenza.squadra.RevisioneSquadra, "creata_il"),
+        (StatoGara, "avvenuto_il"),
+    )
+    for modello, campo_timestamp in modelli_timestamp:
+        sequenze_modello = await (
+            modello.filter(
+                gara_id=gara_id,
+                **{f"{campo_timestamp}__lte": punto_replay.istante},
+            )
+            .order_by("-sequenza")
+            .values_list("sequenza", flat=True)
+        )
+        sequenza = (
+            typing.cast("int", sequenze_modello[0])
+            if sequenze_modello
+            else None
+        )
+        if sequenza is not None:
+            sequenze.append(sequenza)
+    return ContestoReplay(
+        limite_sequenza=max(sequenze) if sequenze else 0,
+        istante=punto_replay.istante,
+    )
 
 
 async def gara_iniziata(
