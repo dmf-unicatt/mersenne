@@ -160,9 +160,9 @@ esterne non necessarie.
   `GET /api/gare/{id}/contatori-problemi`, mentre i punteggi
   aggregati di tutti i problemi usano
   `GET /api/gare/{id}/punteggi-problemi`.
-  Le risorse problemi, squadre, consegne, jolly e bonus manuali, le tre viste
-  aggregate dei problemi e la classifica delle squadre espongono un `GET`
-  corrente e un `POST /incrementale`. Entrambe le risposte contengono
+  La gara, le risorse problemi, squadre, consegne, jolly e bonus manuali, le
+  tre viste aggregate dei problemi e la classifica delle squadre espongono un
+  `GET` corrente e un `POST /incrementale`. Entrambe le risposte contengono
   `punto_corrente` e `dati`;
   il corpo del `POST` contiene
   `punto_finale`, che identifica sempre il punto finale richiesto, con

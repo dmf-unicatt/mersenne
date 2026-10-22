@@ -323,6 +323,19 @@ class GaraRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class GaraConPuntoRisposta(pydantic.BaseModel):
+    """Configurazione della gara e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: GaraRisposta
+
+
+class GaraIncrementaleRisposta(GaraConPuntoRisposta):
+    """Configurazione completa e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class GaraCreazione(pydantic.BaseModel):
     """Dati necessari per creare una gara."""
 
@@ -640,27 +653,45 @@ async def _leggi_gara(
     )
 
 
-@app.get("/api/gare/{gara_id}", response_model=GaraRisposta)
-async def leggi_gara(gara_id: int) -> GaraRisposta:
+@app.get("/api/gare/{gara_id}", response_model=GaraConPuntoRisposta)
+async def leggi_gara(gara_id: int) -> GaraConPuntoRisposta:
     """Legge una gara con la configurazione effettiva corrente."""
-    return await _leggi_gara(gara_id, None)
+    return GaraConPuntoRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, None),
+        dati=await _leggi_gara(gara_id, None),
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/incrementale",
-    response_model=GaraRisposta,
+    response_model=GaraIncrementaleRisposta,
 )
 async def leggi_gara_incrementale(
     gara_id: int,
     richiesta: RichiestaProiezioneIncrementale,
-) -> GaraRisposta:
+) -> GaraIncrementaleRisposta:
     """Legge una gara a un punto richiesto."""
-    return await _leggi_gara(
-        gara_id,
-        mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_finale.sequenza,
-            tempo=richiesta.punto_finale.tempo,
-        ),
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
+    )
+    dati = await _leggi_gara(gara_id, punto_finale)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _leggi_gara(gara_id, punto_iniziale)
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            [dati],
+            [dati_iniziali],
+            lambda elemento: {"gara_id": elemento.id},
+        )
+    return GaraIncrementaleRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_finale),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 

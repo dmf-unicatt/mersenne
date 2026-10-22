@@ -98,9 +98,9 @@ async def test_leggi_gara_restituisce_la_configurazione_effettiva(
     risposta = await client.get(f"/api/gare/{gara['id']}")
 
     assert risposta.status_code == 200
-    assert risposta.json()["id"] == gara["id"]
-    assert risposta.json()["nome"] == "Gara da leggere"
-    assert risposta.json()["durata_secondi"] == 900
+    assert risposta.json()["dati"]["id"] == gara["id"]
+    assert risposta.json()["dati"]["nome"] == "Gara da leggere"
+    assert risposta.json()["dati"]["durata_secondi"] == 900
 
 
 @pytest.mark.anyio
@@ -1217,12 +1217,22 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
         200,
         200,
     ]
+    assert "punto_corrente" in risposte[0].json()
+    assert "dati" in risposte[0].json()
+    assert risposte[0].json()["elementi_modificati"] == {}
     for risposta in risposte[1:]:
         assert "punto_corrente" in risposta.json()
         assert "dati" in risposta.json()
         assert risposta.json()["elementi_modificati"] == {}
 
     risposte_con_punto_iniziale = await asyncio.gather(
+        client.post(
+            f"/api/gare/{gara['id']}/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": 0},
+                "punto_finale": {"sequenza": 0},
+            },
+        ),
         client.post(
             f"/api/gare/{gara['id']}/problemi/incrementale",
             json={
@@ -1261,11 +1271,11 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
     )
     assert [
         risposta.status_code for risposta in risposte_con_punto_iniziale
-    ] == [200, 200, 200, 200, 200]
+    ] == [200, 200, 200, 200, 200, 200]
     assert [
         risposta.json()["elementi_modificati"]
         for risposta in risposte_con_punto_iniziale
-    ] == [{"dati": []}] * 5
+    ] == [{"dati": []}] * 6
 
 
 @pytest.mark.anyio
