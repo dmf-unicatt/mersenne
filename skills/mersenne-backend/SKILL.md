@@ -183,7 +183,20 @@ esterne non necessarie.
   modifiche da restituire. Non rappresenterà una classifica o uno snapshot
   fornito dal client e non dovrà mai essere usato come fonte del calcolo.
   La risposta dovrà continuare a contenere lo stato completo a `punto_finale`,
-  con eventuali dati differenziali in un campo separato. Se la parte
+  con eventuali dati differenziali in un campo separato. Il formato proposto
+  per questo campo è `elementi_modificati`, posto nello stesso involucro di
+  `punto_corrente` e dei dati completi. In una risposta dedicata a una sola
+  vista, come classifica delle squadre o punteggi dei problemi, includerà
+  comunque il nome esplicito della sezione. `elementi_modificati` sarà una
+  mappa tra sezione (`classifica_squadre`, `stato_problemi`,
+  `contatori_problemi` o `punteggi_problemi`) ed elenco delle chiavi stabili
+  modificate; ogni elemento contiene `identificatore` e `valori_precedenti`, limitati ai campi
+  cambiati; la stessa risposta può contenere più sezioni. Il differenziale
+  indica quali elementi e campi del dato completo possono essere ridisegnati e
+  fornisce i valori precedenti. I nuovi valori sono già presenti nella risposta
+  completa e non vanno duplicati. Per una
+  modifica non rappresentabile localmente si può indicare la sezione intera
+  con una lista vuota. Se la parte
   differenziale non è ricostruibile in modo affidabile, si dovrà restituire lo
   stato completo senza usare dati client per alterarlo.
   Il replay storico va confrontato con la finestra di oscuramento usando il

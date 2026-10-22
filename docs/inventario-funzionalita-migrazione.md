@@ -663,7 +663,38 @@ dal client e non può diventare una fonte autorevole; serve soltanto a chiedere
 che la risposta evidenzi le modifiche rispetto a quel punto. Il server deve
 quindi verificare e risolvere autonomamente anche il punto iniziale. La
 risposta dovrà comunque contenere lo stato completo a `punto_finale`, oltre
-alle eventuali informazioni differenziali in un campo separato. Se non sarà
+alle eventuali informazioni differenziali in un campo separato. La forma
+proposta per questo campo è una lista `elementi_modificati` presente nello
+stesso involucro che contiene `punto_corrente` e i dati completi. Per una
+risposta dedicata a una sola vista, come `classifica-squadre` o
+`punteggi-problemi`, userà comunque il nome esplicito della sezione. Per
+`classifica-unica`, che contiene più viste aggregate, la stessa struttura
+potrà contenere più sezioni:
+
+```json
+{
+  "elementi_modificati": {
+    "classifica_squadre": [{
+      "identificatore": {"squadra_id": 7},
+      "valori_precedenti": {"posizione": 2}
+    }],
+    "stato_problemi": [
+      {
+        "identificatore": {"squadra_id": 7, "problema_id": 3},
+        "valori_precedenti": {"risolto": false, "risposte_errate": 1}
+      }
+    ]
+  }
+}
+```
+
+La mappa indica, per ogni sezione, quali elementi del dato completo possono
+essere aggiornati o ridisegnati, con i valori precedenti dei campi cambiati;
+i nuovi valori sono già presenti nei dati completi e non sostituisce
+`dati` o le altre sezioni complete della risposta. Le chiavi devono essere
+sufficienti a individuare univocamente gli elementi nella sezione. Per una
+modifica che non può essere rappresentata localmente, il server può indicare
+la sezione intera con una lista vuota. Se non sarà
 possibile produrre in modo affidabile la parte differenziale, il contratto
 dovrà prevedere il ritorno dello stato completo senza dati differenziali,
 senza usare dati inviati dal client per alterare il calcolo.
