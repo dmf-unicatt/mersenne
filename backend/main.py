@@ -91,7 +91,7 @@ class PuntoGaraRichiesta(pydantic.BaseModel):
             ) from errore
 
     @pydantic.model_validator(mode="after")
-    def verifica_punto(self) -> "PuntoGaraRichiesta":
+    def verifica_punto(self) -> typing.Self:
         """Verifica il punto eventualmente parziale."""
         if self.sequenza is not None and self.sequenza < 0:
             raise ValueError(
@@ -337,7 +337,7 @@ class GaraCreazione(pydantic.BaseModel):
     criterio_assegnazione_premi: str | None = None
 
     @pydantic.model_validator(mode="after")
-    def verifica_durata_crescita(self) -> "GaraCreazione":
+    def verifica_durata_crescita(self) -> typing.Self:
         """Verifica che la crescita rientri nella durata della gara."""
         if self.durata_crescita_secondi > self.durata_secondi:
             raise ValueError(
@@ -377,7 +377,7 @@ class RevisioneGaraCreazione(pydantic.BaseModel):
     @pydantic.model_validator(mode="after")
     def verifica_campi_modificati(
         self,
-    ) -> "RevisioneGaraCreazione":
+    ) -> typing.Self:
         """Richiede almeno un parametro esplicitamente presente."""
         if not self.model_fields_set - {"sostituisce_id"}:
             raise ValueError("La revisione deve modificare almeno un parametro")
@@ -1506,7 +1506,7 @@ class RevisioneSquadraCreazione(pydantic.BaseModel):
     @pydantic.model_validator(mode="after")
     def verifica_campo_modificato(
         self,
-    ) -> "RevisioneSquadraCreazione":
+    ) -> typing.Self:
         """Richiede almeno un campo non nullo da modificare."""
         if not self.model_fields_set:
             raise ValueError("La modifica deve indicare almeno un campo")

@@ -5,8 +5,6 @@
 # SPDX-License-Identifier: MIT
 """Configurazione comune dei test del backend."""
 
-from __future__ import annotations
-
 import os
 import pathlib
 

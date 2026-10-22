@@ -5,8 +5,6 @@
 # SPDX-License-Identifier: MIT
 """Modello di dominio e proiezione delle squadre."""
 
-from __future__ import annotations
-
 import dataclasses
 import typing
 

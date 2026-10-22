@@ -5,8 +5,6 @@
 # SPDX-License-Identifier: MIT
 """Calcolo puro dello stato progressivo di un problema."""
 
-from __future__ import annotations
-
 import dataclasses
 import datetime as dt
 import typing

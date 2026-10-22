@@ -5,8 +5,6 @@
 # SPDX-License-Identifier: MIT
 """Modello persistente di una gara."""
 
-from __future__ import annotations
-
 import tortoise.fields
 import tortoise.models
 

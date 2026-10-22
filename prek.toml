@@ -50,6 +50,13 @@ hooks = [
         types = ["python"]
     },
     {
+        id = "annotazioni-senza-virgolette",
+        name = "Rifiuta virgolette e future import nelle annotazioni",
+        entry = "python skills/mersenne-backend/verifica-annotazioni.py",
+        language = "system",
+        types = ["python"]
+    },
+    {
         id = "accessi-parametri-originari",
         name = "Rifiuta accessi ai parametri originari fuori dalla proiezione",
         entry = "python skills/mersenne-backend/verifica-accessi-parametri-originari.py",

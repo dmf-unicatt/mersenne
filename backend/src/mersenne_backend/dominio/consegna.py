@@ -5,16 +5,12 @@
 # SPDX-License-Identifier: MIT
 """Modello di dominio delle consegne di una risposta."""
 
-from __future__ import annotations
-
 import dataclasses
+import datetime as dt
 import enum
 import typing
 
-if typing.TYPE_CHECKING:
-    import datetime as dt
-
-    import mersenne_backend.dominio.problema
+import mersenne_backend.dominio.problema
 
 
 @dataclasses.dataclass(frozen=True)
