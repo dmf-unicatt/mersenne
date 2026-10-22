@@ -114,6 +114,31 @@ class RichiestaProiezioneIncrementale(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(extra="forbid")
 
 
+class PuntoCorrenteRisposta(pydantic.BaseModel):
+    """Punto autorevole a cui sono riferiti i dati restituiti."""
+
+    sequenza: int | None
+    tempo: dt.timedelta | None
+
+    @pydantic.field_serializer("tempo")
+    def serializza_tempo(self, valore: dt.timedelta | None) -> str | None:
+        """Serializza il tempo di gara con precisione al millisecondo."""
+        if valore is None:
+            return None
+        millisecondi = valore // dt.timedelta(milliseconds=1)
+        ore, resto = divmod(millisecondi, 3_600_000)
+        minuti, resto = divmod(resto, 60_000)
+        secondi, millisecondi = divmod(resto, 1_000)
+        return f"{ore:02d}:{minuti:02d}:{secondi:02d}.{millisecondi:03d}"
+
+
+class ElementoModificatoRisposta(pydantic.BaseModel):
+    """Elemento e valori cambiati rispetto al punto iniziale."""
+
+    identificatore: dict[str, int]
+    valori_precedenti: dict[str, object]
+
+
 async def utente_autenticato(
     credenziali: typing.Annotated[
         fastapi.security.HTTPAuthorizationCredentials | None,
@@ -1197,6 +1222,19 @@ class ProblemaRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class ProblemiRisposta(pydantic.BaseModel):
+    """Problemi e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[ProblemaRisposta]
+
+
+class ProblemiIncrementaleRisposta(ProblemiRisposta):
+    """Problemi completi e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class ProblemaCreazione(pydantic.BaseModel):
     """Dati necessari per creare un problema."""
 
@@ -1266,28 +1304,46 @@ async def _elenca_problemi(
 
 @app.get(
     "/api/gare/{gara_id}/problemi",
-    response_model=list[ProblemaRisposta],
+    response_model=ProblemiRisposta,
 )
-async def elenca_problemi(gara_id: int) -> list[ProblemaRisposta]:
+async def elenca_problemi(gara_id: int) -> ProblemiRisposta:
     """Elenca i problemi correnti di una gara."""
-    return await _elenca_problemi(gara_id, None)
+    return ProblemiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, None),
+        dati=await _elenca_problemi(gara_id, None),
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/problemi/incrementale",
-    response_model=list[ProblemaRisposta],
+    response_model=ProblemiIncrementaleRisposta,
 )
 async def elenca_problemi_incrementale(
     gara_id: int,
     richiesta: RichiestaProiezioneIncrementale,
-) -> list[ProblemaRisposta]:
+) -> ProblemiIncrementaleRisposta:
     """Elenca i problemi a un punto richiesto."""
-    return await _elenca_problemi(
-        gara_id,
-        mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_finale.sequenza,
-            tempo=richiesta.punto_finale.tempo,
-        ),
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
+    )
+    dati = await _elenca_problemi(gara_id, punto_finale)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_problemi(gara_id, punto_iniziale)
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"problema_id": elemento.id},
+        )
+    return ProblemiIncrementaleRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_finale),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 
@@ -1492,6 +1548,19 @@ class SquadraRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class SquadreRisposta(pydantic.BaseModel):
+    """Squadre e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[SquadraRisposta]
+
+
+class SquadreIncrementaleRisposta(SquadreRisposta):
+    """Squadre complete e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class SquadraCreazione(pydantic.BaseModel):
     """Dati necessari per creare una squadra."""
 
@@ -1562,28 +1631,46 @@ async def _elenca_squadre(
 
 @app.get(
     "/api/gare/{gara_id}/squadre",
-    response_model=list[SquadraRisposta],
+    response_model=SquadreRisposta,
 )
-async def elenca_squadre(gara_id: int) -> list[SquadraRisposta]:
+async def elenca_squadre(gara_id: int) -> SquadreRisposta:
     """Elenca le squadre correnti di una gara."""
-    return await _elenca_squadre(gara_id, None)
+    return SquadreRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, None),
+        dati=await _elenca_squadre(gara_id, None),
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/squadre/incrementale",
-    response_model=list[SquadraRisposta],
+    response_model=SquadreIncrementaleRisposta,
 )
 async def elenca_squadre_incrementale(
     gara_id: int,
     richiesta: RichiestaProiezioneIncrementale,
-) -> list[SquadraRisposta]:
+) -> SquadreIncrementaleRisposta:
     """Elenca le squadre a un punto richiesto."""
-    return await _elenca_squadre(
-        gara_id,
-        mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_finale.sequenza,
-            tempo=richiesta.punto_finale.tempo,
-        ),
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
+    )
+    dati = await _elenca_squadre(gara_id, punto_finale)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_squadre(gara_id, punto_iniziale)
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"squadra_id": elemento.id},
+        )
+    return SquadreIncrementaleRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_finale),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 
@@ -3388,36 +3475,11 @@ class ClassificaSquadraRisposta(pydantic.BaseModel):
     punteggio_premio: int | None
 
 
-class PuntoCorrenteRisposta(pydantic.BaseModel):
-    """Punto autorevole a cui sono riferiti i dati restituiti."""
-
-    sequenza: int | None
-    tempo: dt.timedelta | None
-
-    @pydantic.field_serializer("tempo")
-    def serializza_tempo(self, valore: dt.timedelta | None) -> str | None:
-        """Serializza il tempo di gara con precisione al millisecondo."""
-        if valore is None:
-            return None
-        millisecondi = valore // dt.timedelta(milliseconds=1)
-        ore, resto = divmod(millisecondi, 3_600_000)
-        minuti, resto = divmod(resto, 60_000)
-        secondi, millisecondi = divmod(resto, 1_000)
-        return f"{ore:02d}:{minuti:02d}:{secondi:02d}.{millisecondi:03d}"
-
-
 class ClassificaSquadreRisposta(pydantic.BaseModel):
     """Classifica e punto autorevole della proiezione."""
 
     punto_corrente: PuntoCorrenteRisposta
     dati: list[ClassificaSquadraRisposta]
-
-
-class ElementoModificatoRisposta(pydantic.BaseModel):
-    """Elemento e valori cambiati rispetto al punto iniziale."""
-
-    identificatore: dict[str, int]
-    valori_precedenti: dict[str, object]
 
 
 def costruisci_elementi_modificati(

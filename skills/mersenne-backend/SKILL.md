@@ -160,8 +160,10 @@ esterne non necessarie.
   `GET /api/gare/{id}/contatori-problemi`, mentre i punteggi
   aggregati di tutti i problemi usano
   `GET /api/gare/{id}/punteggi-problemi`.
-  Le tre viste aggregate dei problemi e la classifica delle squadre espongono
-  un `GET` corrente e un `POST /incrementale`. Il corpo del `POST` contiene
+  Le risorse problemi e squadre, le tre viste aggregate dei problemi e la
+  classifica delle squadre espongono un `GET` corrente e un `POST
+  /incrementale`. Entrambe le risposte contengono `punto_corrente` e `dati`;
+  il corpo del `POST` contiene
   `punto_finale`, che identifica sempre il punto finale richiesto, con
   `sequenza` e/o `tempo` di gara (`ora:minuti:secondi`)
   eventualmente presenti; senza coordinate si usa lo stato corrente. La
@@ -177,8 +179,7 @@ esterne non necessarie.
   distinte per sequenza, istante e stato corrente. Il campo `tempo` è una durata di gara,
   non una data e ora assoluta; nelle risposte API viene serializzato come
   `ora:minuti:secondi.millisecondi` e può essere `null` prima dell'avvio.
-  In una versione futura la richiesta potrà contenere anche `punto_iniziale`.
-  `punto_finale` resterà il solo punto usato per il calcolo autorevole dello
+  `punto_iniziale` è opzionale e `punto_finale` resta il solo punto usato per il calcolo autorevole dello
   stato completo; `punto_iniziale` servirà esclusivamente a delimitare le
   modifiche da restituire. Non rappresenterà una classifica o uno snapshot
   fornito dal client e non dovrà mai essere usato come fonte del calcolo.

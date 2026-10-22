@@ -722,9 +722,10 @@ async def test_amministratore_crea_problema_e_lettura_pubblica(
     elenco = await client.get(f"/api/gare/{gara_id}/problemi")
 
     assert elenco.status_code == 200
-    assert elenco.json()[0]["num"] == 1
-    assert elenco.json()[0]["nome"] == "Problema 1"
-    assert "risposta_corretta" not in elenco.json()[0]
+    assert "punto_corrente" in elenco.json()
+    assert elenco.json()["dati"][0]["num"] == 1
+    assert elenco.json()["dati"][0]["nome"] == "Problema 1"
+    assert "risposta_corretta" not in elenco.json()["dati"][0]
 
 
 @pytest.mark.anyio
@@ -1216,6 +1217,37 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
         200,
         200,
     ]
+    for risposta in risposte[1:3]:
+        assert "punto_corrente" in risposta.json()
+        assert "dati" in risposta.json()
+        assert risposta.json()["elementi_modificati"] == {}
+
+    risposte_con_punto_iniziale = await asyncio.gather(
+        client.post(
+            f"/api/gare/{gara['id']}/problemi/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": 0},
+                "punto_finale": {"sequenza": 0},
+            },
+        ),
+        client.post(
+            f"/api/gare/{gara['id']}/squadre/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": 0},
+                "punto_finale": {"sequenza": 0},
+            },
+        ),
+    )
+    assert [
+        risposta.status_code for risposta in risposte_con_punto_iniziale
+    ] == [
+        200,
+        200,
+    ]
+    assert [
+        risposta.json()["elementi_modificati"]
+        for risposta in risposte_con_punto_iniziale
+    ] == [{"dati": []}, {"dati": []}]
 
 
 @pytest.mark.anyio
@@ -1704,8 +1736,8 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
     assert scambio.json()["num"] == 2
     assert scambio.json()["nome"] == "Squadra 1 aggiornata"
     elenco = await client.get(f"/api/gare/{gara_id}/squadre")
-    assert [squadra["num"] for squadra in elenco.json()] == [1, 2]
-    assert {squadra["nome"] for squadra in elenco.json()} == {
+    assert [squadra["num"] for squadra in elenco.json()["dati"]] == [1, 2]
+    assert {squadra["nome"] for squadra in elenco.json()["dati"]} == {
         "Squadra 1 aggiornata",
         "Squadra 2",
     }
@@ -2905,8 +2937,8 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
     )
     assert invalida.status_code == 422
     problemi = await client.get(f"/api/gare/{gara_id}/problemi")
-    assert problemi.json()[0]["nome"] == "Problema sostituito"
-    assert problemi.json()[0]["valore_iniziale"] == 25
+    assert problemi.json()["dati"][0]["nome"] == "Problema sostituito"
+    assert problemi.json()["dati"][0]["valore_iniziale"] == 25
 
 
 @pytest.mark.anyio
