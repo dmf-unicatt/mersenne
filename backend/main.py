@@ -3450,6 +3450,12 @@ class StatoProblemiRisposta(pydantic.BaseModel):
     dati: list[StatoProblemaSquadraRisposta]
 
 
+class StatoProblemiIncrementaleRisposta(StatoProblemiRisposta):
+    """Stato completo e modifiche dei problemi nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class PunteggiProblemiRisposta(pydantic.BaseModel):
     """Punteggi dei problemi e punto autorevole della proiezione."""
 
@@ -3643,20 +3649,58 @@ async def elenca_stato_problemi(
 
 @app.post(
     "/api/gare/{gara_id}/stato-problemi/incrementale",
-    response_model=StatoProblemiRisposta,
+    response_model=StatoProblemiIncrementaleRisposta,
 )
 async def elenca_stato_problemi_incrementale(
     gara_id: int,
     richiesta: RichiestaProiezioneIncrementale,
-) -> StatoProblemiRisposta:
+) -> StatoProblemiIncrementaleRisposta:
     """Restituisce lo stato dei problemi a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
         sequenza=richiesta.punto_finale.sequenza,
         tempo=richiesta.punto_finale.tempo,
     )
-    return StatoProblemiRisposta(
+    dati = await _elenca_stato_problemi(gara_id, punto_gara)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_stato_problemi(gara_id, punto_iniziale)
+        dati_per_coppia = {
+            (dato.squadra_id, dato.problema_id): dato.model_dump()
+            for dato in dati
+        }
+        dati_iniziali_per_coppia = {
+            (dato.squadra_id, dato.problema_id): dato.model_dump()
+            for dato in dati_iniziali
+        }
+        elementi_modificati["stato_problemi"] = [
+            ElementoModificatoRisposta(
+                identificatore={
+                    "squadra_id": squadra_id,
+                    "problema_id": problema_id,
+                },
+                valori_precedenti={
+                    campo: dati_iniziali_per_coppia.get(coppia, {}).get(campo)
+                    for campo in set(dati_per_coppia.get(coppia, {}))
+                    | set(dati_iniziali_per_coppia.get(coppia, {}))
+                    if dati_iniziali_per_coppia.get(coppia, {}).get(campo)
+                    != dati_per_coppia.get(coppia, {}).get(campo)
+                },
+            )
+            for coppia in sorted(
+                set(dati_per_coppia) | set(dati_iniziali_per_coppia)
+            )
+            for squadra_id, problema_id in [coppia]
+            if dati_per_coppia.get(coppia)
+            != dati_iniziali_per_coppia.get(coppia)
+        ]
+    return StatoProblemiIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
-        dati=await _elenca_stato_problemi(gara_id, punto_gara),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 

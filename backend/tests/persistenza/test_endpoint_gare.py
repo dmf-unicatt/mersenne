@@ -1074,7 +1074,27 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
 
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
 
+    stato_incrementale = await client.post(
+        f"/api/gare/{gara['id']}/stato-problemi/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": 2},
+            "punto_finale": {"sequenza": 3},
+        },
+    )
+
     assert stato.status_code == 200
+    assert stato_incrementale.status_code == 200
+    assert stato_incrementale.json()["elementi_modificati"] == {
+        "stato_problemi": [
+            {
+                "identificatore": {
+                    "squadra_id": squadra["id"],
+                    "problema_id": problema["id"],
+                },
+                "valori_precedenti": {"risolto": False},
+            }
+        ]
+    }
     assert stato.json()["dati"][0]["risolto"] is True
     assert stato.json()["dati"][0]["risposte_errate"] == 1
     assert stato.json()["dati"][0]["risolto"] is True
