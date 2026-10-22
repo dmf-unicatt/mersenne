@@ -165,32 +165,30 @@ def test_tempo_di_gara_ignora_sospensione_precedente_all_inizio() -> None:
     ) == dt.timedelta(minutes=5)
 
 
-def test_eventi_temporali_generati_fino_al_tempo_finale() -> None:
-    """Gli eventi temporali includono solo gli scatti entro il limite."""
-    eventi = mersenne_backend.dominio.tempo.genera_eventi_temporali(
-        dt.timedelta(seconds=0),
-        dt.timedelta(seconds=35),
-        dt.timedelta(seconds=11),
+def test_numero_incrementi_temporali_fino_al_tempo_finale() -> None:
+    """Gli incrementi temporali includono solo gli scatti entro il limite."""
+    numero_incrementi = (
+        mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(
+            dt.timedelta(),
+            dt.timedelta(seconds=35),
+            dt.timedelta(seconds=11),
+        )
     )
 
-    assert [evento.tempo_gara for evento in eventi] == [
-        dt.timedelta(seconds=11),
-        dt.timedelta(seconds=22),
-        dt.timedelta(seconds=33),
-    ]
+    assert numero_incrementi == 3
 
 
-def test_eventi_temporali_non_ripetono_lo_scatto_iniziale() -> None:
-    """Un replay ripreso da uno scatto non rigenera quello già applicato."""
-    eventi = mersenne_backend.dominio.tempo.genera_eventi_temporali(
-        dt.timedelta(seconds=22),
-        dt.timedelta(seconds=35),
-        dt.timedelta(seconds=11),
+def test_numero_incrementi_temporali_esclude_il_punto_iniziale() -> None:
+    """Un replay ripreso da uno scatto non conta quello già applicato."""
+    numero_incrementi = (
+        mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(
+            dt.timedelta(seconds=22),
+            dt.timedelta(seconds=35),
+            dt.timedelta(seconds=11),
+        )
     )
 
-    assert [evento.tempo_gara for evento in eventi] == [
-        dt.timedelta(seconds=33),
-    ]
+    assert numero_incrementi == 1
 
 
 @pytest.mark.parametrize(
@@ -216,14 +214,14 @@ def test_eventi_temporali_non_ripetono_lo_scatto_iniziale() -> None:
         ),
     ),
 )
-def test_eventi_temporali_rifiutano_intervalli_non_validi(
+def test_numero_incrementi_temporali_rifiuta_intervalli_non_validi(
     tempo_iniziale: dt.timedelta,
     tempo_finale: dt.timedelta,
     intervallo: dt.timedelta,
     messaggio: str,
 ) -> None:
-    """Gli eventi temporali richiedono limiti e intervallo validi."""
+    """Gli incrementi temporali richiedono limiti e intervallo validi."""
     with pytest.raises(ValueError, match=messaggio):
-        mersenne_backend.dominio.tempo.genera_eventi_temporali(
+        mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(
             tempo_iniziale, tempo_finale, intervallo
         )

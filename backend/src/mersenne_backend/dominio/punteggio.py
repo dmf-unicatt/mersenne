@@ -633,14 +633,14 @@ def calcola_incremento_temporale_problema(
             raise ValueError("Il tempo di blocco non può essere negativo")
         limite = min(limite, tempo_blocco)
     tempo_crescita = min(tempo_gara, limite)
-    eventi_temporali = mersenne_backend.dominio.tempo.genera_eventi_temporali(
+    numero_incrementi = mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(  # noqa: E501
         dt.timedelta(),
         tempo_crescita,
         dt.timedelta(
             seconds=configurazione.intervallo_incremento_punti_problema_secondi
         ),
     )
-    return len(eventi_temporali) * (
+    return numero_incrementi * (
         configurazione.incremento_punti_problema_per_intervallo
     )
 

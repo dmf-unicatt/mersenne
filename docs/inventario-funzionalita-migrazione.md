@@ -157,7 +157,7 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 | Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Migrata: mersenne conserva la durata della crescita, calcola la soglia come durata della gara meno la finestra finale e la usa nel contributo temporale del replay, saltando le sospensioni tramite il tempo effettivo di gara | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Migrata: mersenne persiste il parametro e, quando è assente, applica il default storico di dieci punti per problema nel calcolo dei contributi della classifica; il comportamento è verificato da `test_punti_iniziali_squadra_usano_il_default_derivato` | `POST /api/gare`, `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Migrata: in mersenne è `Problema.valore_iniziale`, con default storico di 20, persistito per ogni problema, revisionabile e usato sia nei contatori sia nella classifica | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Migrata: `dominio.punteggio.calcola_contributi_valore_problema` espone separatamente valore iniziale, incremento per risposte errate e crescita per eventi temporali virtuali; `intervallo_incremento_punti_problema_secondi` indica ogni quanti secondi si genera un evento e `incremento_punti_problema_per_intervallo` quanti punti aggiunge ciascun evento. Il replay completo e la classifica rispettano il limite temporale e la `deriva` | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Migrata: `dominio.punteggio.calcola_contributi_valore_problema` espone separatamente valore iniziale, incremento per risposte errate e crescita temporale; `intervallo_incremento_punti_problema_secondi` indica la durata del periodo e `incremento_punti_problema_per_intervallo` quanti punti aggiunge ogni periodo. Il dominio calcola direttamente il numero di periodi, senza materializzare eventi virtuali. Il replay completo e la classifica rispettano il limite temporale e la `deriva` | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Migrata: il dominio distingue l'incremento del valore del problema dalla penalità della squadra, applica il limite agli errori precedenti alla prima risposta corretta e conserva la penalità per ogni errore; il replay della classifica applica entrambi i contributi | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Migrata: `dominio.punteggio.calcola_tempo_blocco_deriva` individua il tempo della soluzione della squadra soglia, escludendo ospiti e duplicati; il limite è applicato sia nei contatori sia nel replay della classifica | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Parziale: mersenne persiste e revisiona il parametro, calcola il bonus e lo usa nella classifica; le revisioni delle consegne ricalcolano l'ordine anche quando modificano l'esito o il tempo di gara; una squadra ospite riceve il bonus corrente ma non fa avanzare l'ordine ufficiale (perciò un ospite primo e una squadra ufficiale subito dopo ricevono entrambi il primo bonus). Mancano ancora le altre componenti storiche collegate ai bonus | `GET /api/gare/{id}/classifica-squadre`, `POST /api/gare/{id}/revisioni-parametri`, `POST /api/gare/{id}/consegne/{consegna_id}/revisioni` |
@@ -514,15 +514,15 @@ potranno essere aggiunti in seguito senza diventare la fonte primaria. Anche
 la cancellazione sarà dunque una revisione logica, non una cancellazione
 fisica dell'evento originario.
 
-Il passaggio del tempo che produce incrementi di punteggio è modellato come
-evento virtuale: non viene scritto nel database e non richiede un processo in
-background. Durante il replay il backend genera deterministicamente gli
-scatti temporali necessari, usando la configurazione effettiva valida in ogni
-intervallo. Se una revisione cambia l'intervallo, gli scatti successivi
-vengono ricostruiti da quel punto; non si riutilizzano eventi generati con la
-configurazione precedente. Il contesto del replay deve fornire insieme il
-limite della cronologia e l'istante autorevole di calcolo, senza permettere
-che siano scelti indipendentemente da chiamanti diversi.
+Il passaggio del tempo che produce incrementi di punteggio non è un evento
+persistente e non richiede un processo in background. Durante il replay il
+backend calcola direttamente quanti periodi completi sono trascorsi tra i
+limiti effettivi, usando la configurazione valida per la proiezione. Se una
+revisione cambia l'intervallo, il numero dei periodi viene ricalcolato con il
+nuovo valore; non esiste una lista di eventi temporali da eliminare o
+riordinare. Il contesto del replay deve fornire insieme il limite della
+cronologia e l'istante autorevole di calcolo, senza permettere che siano
+scelti indipendentemente da chiamanti diversi.
 
 La sequenza globale è già persistita per consegne, revisioni delle consegne,
 revisioni dei parametri dei problemi e revisioni dei parametri delle gare,
