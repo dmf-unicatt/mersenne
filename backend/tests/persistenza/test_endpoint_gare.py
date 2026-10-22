@@ -823,6 +823,27 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
     punteggi_correnti = await client.get(
         f"/api/gare/{gara['id']}/punteggi-problemi"
     )
+    stato_senza_modifiche = await client.post(
+        f"/api/gare/{gara['id']}/stato-problemi/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": 2},
+            "punto_finale": {"sequenza": 2},
+        },
+    )
+    contatori_senza_modifiche = await client.post(
+        f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": 2},
+            "punto_finale": {"sequenza": 2},
+        },
+    )
+    punteggi_senza_modifiche = await client.post(
+        f"/api/gare/{gara['id']}/punteggi-problemi/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": 2},
+            "punto_finale": {"sequenza": 2},
+        },
+    )
 
     assert stato.status_code == 200
     assert "punto_corrente" in stato.json()
@@ -846,6 +867,13 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
     assert punteggi.json()["dati"][0]["valore_problema"] == 20
     assert punteggi.json()["elementi_modificati"] == {"dati": []}
     assert punteggi_correnti.json()["dati"][0]["valore_problema"] == 20
+    assert stato_senza_modifiche.json()["elementi_modificati"] == {"dati": []}
+    assert contatori_senza_modifiche.json()["elementi_modificati"] == {
+        "dati": []
+    }
+    assert punteggi_senza_modifiche.json()["elementi_modificati"] == {
+        "dati": []
+    }
 
 
 @pytest.mark.anyio
@@ -921,6 +949,20 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     assert len(risposta.json()["stato_problemi"]) == 1
     assert len(risposta.json()["contatori_problemi"]) == 1
     assert len(risposta.json()["punteggi_problemi"]) == 1
+
+    risposta_senza_modifiche = await client.post(
+        f"/api/gare/{gara['id']}/classifica-unica/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": 2},
+            "punto_finale": {"sequenza": 2},
+        },
+    )
+    assert risposta_senza_modifiche.json()["elementi_modificati"] == {
+        "classifica_squadre": [],
+        "stato_problemi": [],
+        "contatori_problemi": [],
+        "punteggi_problemi": [],
+    }
 
 
 @pytest.mark.anyio
