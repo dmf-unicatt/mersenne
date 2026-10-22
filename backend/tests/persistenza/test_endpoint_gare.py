@@ -272,9 +272,9 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     assert jolly.json()["problema_id"] == problema["id"]
     elenco_jolly = await client.get(f"/api/gare/{gara_id}/jolly")
     assert elenco_jolly.status_code == 200
-    assert [jolly_risposta["id"] for jolly_risposta in elenco_jolly.json()] == [
-        jolly.json()["id"]
-    ]
+    assert [
+        jolly_risposta["id"] for jolly_risposta in elenco_jolly.json()["dati"]
+    ] == [jolly.json()["id"]]
     trasporto = httpx.ASGITransport(app=main.app)
     async with httpx.AsyncClient(
         transport=trasporto,
@@ -284,7 +284,7 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
             f"/api/gare/{gara_id}/jolly"
         )
     assert elenco_jolly_pubblico.status_code == 200
-    assert elenco_jolly_pubblico.json()[0]["inseritore_id"] is None
+    assert elenco_jolly_pubblico.json()["dati"][0]["inseritore_id"] is None
 
     chiusura = await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
     assert chiusura.status_code == 204
@@ -313,7 +313,7 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     assert elenco_revisionato.status_code == 200
     jolly_revisionato = next(
         jolly_risposta
-        for jolly_risposta in elenco_revisionato.json()
+        for jolly_risposta in elenco_revisionato.json()["dati"]
         if jolly_risposta["id"] == jolly.json()["id"]
     )
     assert jolly_revisionato["problema_id"] == secondo_problema["id"]
@@ -340,7 +340,7 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
         jolly_risposta["id"]
         for jolly_risposta in (
             await client.get(f"/api/gare/{gara_id}/jolly")
-        ).json()
+        ).json()["dati"]
     ] == [jolly_amministratore.json()["id"]]
     cronologia_finale = await client.get(
         f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni"
@@ -1217,7 +1217,7 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
         200,
         200,
     ]
-    for risposta in risposte[1:3]:
+    for risposta in risposte[1:]:
         assert "punto_corrente" in risposta.json()
         assert "dati" in risposta.json()
         assert risposta.json()["elementi_modificati"] == {}
@@ -1237,17 +1237,35 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
                 "punto_finale": {"sequenza": 0},
             },
         ),
+        client.post(
+            f"/api/gare/{gara['id']}/consegne/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": 0},
+                "punto_finale": {"sequenza": 0},
+            },
+        ),
+        client.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": 0},
+                "punto_finale": {"sequenza": 0},
+            },
+        ),
+        client.post(
+            f"/api/gare/{gara['id']}/bonus-manuali/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": 0},
+                "punto_finale": {"sequenza": 0},
+            },
+        ),
     )
     assert [
         risposta.status_code for risposta in risposte_con_punto_iniziale
-    ] == [
-        200,
-        200,
-    ]
+    ] == [200, 200, 200, 200, 200]
     assert [
         risposta.json()["elementi_modificati"]
         for risposta in risposte_con_punto_iniziale
-    ] == [{"dati": []}, {"dati": []}]
+    ] == [{"dati": []}] * 5
 
 
 @pytest.mark.anyio
@@ -2072,7 +2090,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     assert bonus.json()["punti"] == -75
     elenco = await client.get(f"/api/gare/{gara_id}/bonus-manuali")
     assert elenco.status_code == 200
-    assert elenco.json()[0]["sequenza"] == bonus.json()["sequenza"]
+    assert elenco.json()["dati"][0]["sequenza"] == bonus.json()["sequenza"]
     trasporto = httpx.ASGITransport(app=main.app)
     async with httpx.AsyncClient(
         transport=trasporto,
@@ -2085,7 +2103,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
             f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni"
         )
     assert elenco_pubblico.status_code == 200
-    assert elenco_pubblico.json()[0]["inseritore_id"] is None
+    assert elenco_pubblico.json()["dati"][0]["inseritore_id"] is None
     assert cronologia_pubblica.status_code == 200
     assert (
         await client.post(f"/api/gare/{gara_id}/termina")
@@ -2104,7 +2122,9 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     assert revisione.json()["punti"] == -50
     assert revisione.json()["tempo_gara"] == bonus.json()["tempo_gara"]
     elenco_revisionato = await client.get(f"/api/gare/{gara_id}/bonus-manuali")
-    assert {elemento["punti"] for elemento in elenco_revisionato.json()} == {
+    assert {
+        elemento["punti"] for elemento in elenco_revisionato.json()["dati"]
+    } == {
         -50,
         -25,
     }
@@ -2116,7 +2136,9 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
         f"/api/gare/{gara_id}/bonus-manuali/{nuovo_bonus.json()['id']}"
     )
     assert eliminazione_nuovo.status_code == 204
-    assert (await client.get(f"/api/gare/{gara_id}/bonus-manuali")).json() == []
+    assert (await client.get(f"/api/gare/{gara_id}/bonus-manuali")).json()[
+        "dati"
+    ] == []
     cronologia = await client.get(
         f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni"
     )

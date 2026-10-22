@@ -2515,6 +2515,19 @@ class JollyRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class JollyRispostaConPunto(pydantic.BaseModel):
+    """Jolly e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[JollyRisposta]
+
+
+class JollyIncrementaleRisposta(JollyRispostaConPunto):
+    """Jolly completi e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class RevisioneJollyCreazione(pydantic.BaseModel):
     """Dati necessari per modificare un jolly."""
 
@@ -2738,7 +2751,7 @@ async def _elenca_jolly(
 
 @app.get(
     "/api/gare/{gara_id}/jolly",
-    response_model=list[JollyRisposta],
+    response_model=JollyRispostaConPunto,
 )
 async def elenca_jolly(
     gara_id: int,
@@ -2746,14 +2759,17 @@ async def elenca_jolly(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> list[JollyRisposta]:
+) -> JollyRispostaConPunto:
     """Elenca i jolly correnti nell'ordine della cronologia."""
-    return await _elenca_jolly(gara_id, utente, None)
+    return JollyRispostaConPunto(
+        punto_corrente=await _punto_corrente_risposta(gara_id, None),
+        dati=await _elenca_jolly(gara_id, utente, None),
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/jolly/incrementale",
-    response_model=list[JollyRisposta],
+    response_model=JollyIncrementaleRisposta,
 )
 async def elenca_jolly_incrementale(
     gara_id: int,
@@ -2762,15 +2778,29 @@ async def elenca_jolly_incrementale(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> list[JollyRisposta]:
+) -> JollyIncrementaleRisposta:
     """Elenca i jolly a un punto richiesto."""
-    return await _elenca_jolly(
-        gara_id,
-        utente,
-        mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_finale.sequenza,
-            tempo=richiesta.punto_finale.tempo,
-        ),
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
+    )
+    dati = await _elenca_jolly(gara_id, utente, punto_finale)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_jolly(gara_id, utente, punto_iniziale)
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"jolly_id": elemento.id},
+        )
+    return JollyIncrementaleRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_finale),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 
@@ -3064,6 +3094,19 @@ class BonusManualeRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class BonusManualiRisposta(pydantic.BaseModel):
+    """Bonus manuali e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[BonusManualeRisposta]
+
+
+class BonusManualiIncrementaleRisposta(BonusManualiRisposta):
+    """Bonus manuali completi e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class RevisioneBonusManualeCreazione(pydantic.BaseModel):
     """Dati necessari per modificare un bonus manuale."""
 
@@ -3210,7 +3253,7 @@ async def _elenca_bonus_manuali(
 
 @app.get(
     "/api/gare/{gara_id}/bonus-manuali",
-    response_model=list[BonusManualeRisposta],
+    response_model=BonusManualiRisposta,
 )
 async def elenca_bonus_manuali(
     gara_id: int,
@@ -3218,14 +3261,17 @@ async def elenca_bonus_manuali(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> list[BonusManualeRisposta]:
+) -> BonusManualiRisposta:
     """Elenca i bonus manuali correnti nell'ordine della cronologia."""
-    return await _elenca_bonus_manuali(gara_id, utente, None)
+    return BonusManualiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, None),
+        dati=await _elenca_bonus_manuali(gara_id, utente, None),
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/bonus-manuali/incrementale",
-    response_model=list[BonusManualeRisposta],
+    response_model=BonusManualiIncrementaleRisposta,
 )
 async def elenca_bonus_manuali_incrementale(
     gara_id: int,
@@ -3234,15 +3280,31 @@ async def elenca_bonus_manuali_incrementale(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> list[BonusManualeRisposta]:
+) -> BonusManualiIncrementaleRisposta:
     """Elenca i bonus manuali a un punto richiesto."""
-    return await _elenca_bonus_manuali(
-        gara_id,
-        utente,
-        mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_finale.sequenza,
-            tempo=richiesta.punto_finale.tempo,
-        ),
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
+    )
+    dati = await _elenca_bonus_manuali(gara_id, utente, punto_finale)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_bonus_manuali(
+            gara_id, utente, punto_iniziale
+        )
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"bonus_manuale_id": elemento.id},
+        )
+    return BonusManualiIncrementaleRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_finale),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 

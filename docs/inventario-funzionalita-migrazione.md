@@ -719,11 +719,11 @@ la cronologia:
 
 Il risultato dell'operazione è uno stato completo e immutabile al punto finale
 richiesto. Anche per il `POST /incrementale` il server calcola internamente lo
-stato completo. Per problemi e squadre il `GET` e il `POST /incrementale`
-restituiscono `punto_corrente` e `dati`; il POST include inoltre il punto
-iniziale opzionale e, quando è presente, `elementi_modificati["dati"]`. Le
-altre risorse verranno uniformate allo stesso contratto. La classifica
-visualizzata sarà derivata dallo stato completo.
+stato completo. Per problemi, squadre, consegne, jolly e bonus manuali il
+`GET` e il `POST /incrementale` restituiscono `punto_corrente` e `dati`; il
+POST include inoltre il punto iniziale opzionale e, quando è presente,
+`elementi_modificati["dati"]`. La classifica visualizzata sarà derivata dallo
+stato completo.
 Per `X < Y` il calcolo potrà applicare soltanto gli eventi nell'intervallo
 `X < sequenza <= Y` se nessuna revisione nell'intervallo invalida lo stato a
 `X`. Per `Y < X` gli eventi dovranno essere annullati in ordine inverso,
