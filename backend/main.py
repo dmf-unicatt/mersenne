@@ -1973,6 +1973,19 @@ class ConsegnaRisposta(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(from_attributes=True)
 
 
+class ConsegneRisposta(pydantic.BaseModel):
+    """Consegne e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[ConsegnaRisposta]
+
+
+class ConsegneIncrementaleRisposta(ConsegneRisposta):
+    """Consegne complete e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class RevisioneConsegnaCreazione(pydantic.BaseModel):
     """Dati necessari per registrare una revisione di una consegna."""
 
@@ -2237,7 +2250,7 @@ async def _elenca_consegne(
 
 @app.get(
     "/api/gare/{gara_id}/consegne",
-    response_model=list[ConsegnaRisposta],
+    response_model=ConsegneRisposta,
 )
 async def elenca_consegne(
     gara_id: int,
@@ -2245,14 +2258,17 @@ async def elenca_consegne(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> list[ConsegnaRisposta]:
+) -> ConsegneRisposta:
     """Restituisce le consegne correnti nell'ordine autorevole della gara."""
-    return await _elenca_consegne(gara_id, utente, None)
+    return ConsegneRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, None),
+        dati=await _elenca_consegne(gara_id, utente, None),
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/consegne/incrementale",
-    response_model=list[ConsegnaRisposta],
+    response_model=ConsegneIncrementaleRisposta,
 )
 async def elenca_consegne_incrementale(
     gara_id: int,
@@ -2261,15 +2277,29 @@ async def elenca_consegne_incrementale(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> list[ConsegnaRisposta]:
+) -> ConsegneIncrementaleRisposta:
     """Restituisce le consegne a un punto richiesto."""
-    return await _elenca_consegne(
-        gara_id,
-        utente,
-        mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_finale.sequenza,
-            tempo=richiesta.punto_finale.tempo,
-        ),
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
+    )
+    dati = await _elenca_consegne(gara_id, utente, punto_finale)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_consegne(gara_id, utente, punto_iniziale)
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"consegna_id": elemento.id},
+        )
+    return ConsegneIncrementaleRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_finale),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 

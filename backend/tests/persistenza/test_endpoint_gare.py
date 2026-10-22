@@ -3781,7 +3781,7 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
 
     consegne = await client.get(f"/api/gare/{gara_id}/consegne")
 
-    assert consegne.json()[0]["corretta"] is True
+    assert consegne.json()["dati"][0]["corretta"] is True
     revisione_consegna = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
         json={"tipo": "modifica", "risposta_consegnata": 42},
@@ -4258,7 +4258,10 @@ async def test_lettura_consegne_usa_il_tempo_di_gara(
     elenco = await client.get(f"/api/gare/{gara_id}/consegne")
 
     assert elenco.status_code == 200
-    assert [consegna["sequenza"] for consegna in elenco.json()] == [2, 3]
+    assert [consegna["sequenza"] for consegna in elenco.json()["dati"]] == [
+        2,
+        3,
+    ]
 
 
 @pytest.mark.anyio
@@ -4330,8 +4333,8 @@ async def test_inseritore_registra_una_revisione_separata(
     assert eliminazione.status_code == 403
 
     lettura = await client.get(f"/api/gare/{gara_id}/consegne")
-    assert lettura.json()[0]["risposta_consegnata"] == 42
-    assert lettura.json()[0]["corretta"] is True
+    assert lettura.json()["dati"][0]["risposta_consegnata"] == 42
+    assert lettura.json()["dati"][0]["corretta"] is True
     trasporto = httpx.ASGITransport(app=main.app)
     async with httpx.AsyncClient(
         transport=trasporto,
@@ -4363,7 +4366,9 @@ async def test_inseritore_registra_una_revisione_separata(
         "modifica",
         "eliminazione",
     ]
-    assert (await client.get(f"/api/gare/{gara_id}/consegne")).json() == []
+    assert (await client.get(f"/api/gare/{gara_id}/consegne")).json()[
+        "dati"
+    ] == []
 
 
 @pytest.mark.anyio
