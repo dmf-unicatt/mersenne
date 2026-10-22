@@ -638,7 +638,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         )
         proiezione_pre_oscuramento = await client_pubblico.post(
             f"/api/gare/{gara_id}/classifica-squadre/incrementale",
-            json={"punto_corrente": {"sequenza": 1}},
+            json={"punto_finale": {"sequenza": 1}},
         )
     assert oscurata.status_code == 409
     assert proiezione_pre_oscuramento.status_code == 200
@@ -797,19 +797,19 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
 
     stato = await client.post(
         f"/api/gare/{gara['id']}/stato-problemi/incrementale",
-        json={"punto_corrente": {"sequenza": 1}},
+        json={"punto_finale": {"sequenza": 1}},
     )
     stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     contatori = await client.post(
         f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
-        json={"punto_corrente": {"sequenza": 1}},
+        json={"punto_finale": {"sequenza": 1}},
     )
     contatori_correnti = await client.get(
         f"/api/gare/{gara['id']}/contatori-problemi"
     )
     punteggi = await client.post(
         f"/api/gare/{gara['id']}/punteggi-problemi/incrementale",
-        json={"punto_corrente": {"sequenza": 1}},
+        json={"punto_finale": {"sequenza": 1}},
     )
     punteggi_correnti = await client.get(
         f"/api/gare/{gara['id']}/punteggi-problemi"
@@ -852,7 +852,7 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     risposta = await client.get(f"/api/gare/{gara['id']}/classifica-unica")
     risposta_proiezione = await client.post(
         f"/api/gare/{gara['id']}/classifica-unica/incrementale",
-        json={"punto_corrente": {"sequenza": 0}},
+        json={"punto_finale": {"sequenza": 0}},
     )
 
     assert risposta.status_code == 200
@@ -896,7 +896,7 @@ async def test_classifica_squadre_accetta_una_proiezione_a_sequenza(
 
     classifica_storica = await client.post(
         f"/api/gare/{gara['id']}/classifica-squadre/incrementale",
-        json={"punto_corrente": {"sequenza": 1}},
+        json={"punto_finale": {"sequenza": 1}},
     )
     classifica_corrente = await client.get(
         f"/api/gare/{gara['id']}/classifica-squadre"
@@ -904,7 +904,7 @@ async def test_classifica_squadre_accetta_una_proiezione_a_sequenza(
     tempo_dopo_consegna = classifica_corrente.json()["punto_corrente"]["tempo"]
     classifica_a_istante = await client.post(
         f"/api/gare/{gara['id']}/classifica-squadre/incrementale",
-        json={"punto_corrente": {"tempo": tempo_dopo_consegna}},
+        json={"punto_finale": {"tempo": tempo_dopo_consegna}},
     )
 
     assert classifica_storica.status_code == 200
@@ -936,7 +936,7 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
         f"/api/gare/{gara['id']}/squadre",
         json={"num": 1, "nome": "Squadra"},
     )
-    richiesta = {"punto_corrente": {"sequenza": 0}}
+    richiesta = {"punto_finale": {"sequenza": 0}}
 
     risposte = await asyncio.gather(
         client.post(f"/api/gare/{gara['id']}/incrementale", json=richiesta),
@@ -1377,7 +1377,7 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
     assert prima_chiusura.json()["dati"][0]["ha_jolly"] is True
     prima_chiusura_contatori = await client.post(
         f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
-        json={"punto_corrente": {"sequenza": 3}},
+        json={"punto_finale": {"sequenza": 3}},
     )
     assert (
         prima_chiusura_contatori.json()["dati"][0]["per_squadra"][

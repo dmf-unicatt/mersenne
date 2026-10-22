@@ -78,10 +78,10 @@ La nomenclatura backend di mersenne distingue quindi:
 
 | Concetto | Endpoint mersenne | Stato |
 |---|---|---|
-| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` per lo stato corrente; `POST /api/gare/{id}/classifica-squadre/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
-| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi` per lo stato corrente; `POST /api/gare/{id}/punteggi-problemi/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
-| Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` per lo stato corrente; `POST /api/gare/{id}/stato-problemi/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
-| Contatori dettagliati dei problemi | `GET /api/gare/{id}/contatori-problemi` per lo stato corrente; `POST /api/gare/{id}/contatori-problemi/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` per lo stato corrente; `POST /api/gare/{id}/classifica-squadre/incrementale` con `punto_finale` strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi` per lo stato corrente; `POST /api/gare/{id}/punteggi-problemi/incrementale` con `punto_finale` strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` per lo stato corrente; `POST /api/gare/{id}/stato-problemi/incrementale` con `punto_finale` strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Contatori dettagliati dei problemi | `GET /api/gare/{id}/contatori-problemi` per lo stato corrente; `POST /api/gare/{id}/contatori-problemi/incrementale` con `punto_finale` strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
 | Vista unificata e vista a scorrimento | Modalità di presentazione distinte in Turing | Backend migrato tramite `GET /api/gare/{id}/classifica-unica` per lo stato corrente e `POST /api/gare/{id}/classifica-unica/incrementale` con `punto_corrente`: le due modalità usano lo stesso payload, che contiene `punto_corrente` e le quattro viste sotto chiavi separate, e aggiungono soltanto ordinamento, intervallo di posizioni e aggiornamento della presentazione; resta da migrare il frontend |
 
 Il termine “classifica” senza specificazione va usato soltanto per il
@@ -293,7 +293,7 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 | Vista unificata | `UnicaView`, template `classifiche/unica.html` | Backend migrato: usa `classifica-unica`, che restituisce classifica, stato squadra-problema, contatori e punteggi dei problemi usando una sola sequenza di snapshot; il `GET` restituisce lo stato corrente e il `POST /incrementale` riceve `punto_corrente`; restano da migrare il template e la composizione frontend | `GET /api/gare/{id}/classifica-unica`, `POST /api/gare/{id}/classifica-unica/incrementale` |
 | Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Backend migrato: usa lo stesso payload di `classifica-unica` e cambia soltanto ordine e modalità di presentazione; restano da migrare il template e la composizione frontend | `GET /api/gare/{id}/classifica-unica` |
 | Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
-| Aggiornamento incrementale di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Migrata nel backend per il calcolo a sequenza o tempo di gara: le viste aggregate ricostruiscono gara, problemi, squadre, consegne, jolly, bonus manuali, classifica, contatori, stato dei problemi e premi fino al punto richiesto. Il punto corrente strutturato è passato nel corpo dei `POST /incrementale`; resta da implementare la risposta differenziale e la cronologia/export completi | Endpoint `POST /incrementale` delle risorse e viste aggregate |
+| Aggiornamento incrementale di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Migrata nel backend per il calcolo a sequenza o tempo di gara: le viste aggregate ricostruiscono gara, problemi, squadre, consegne, jolly, bonus manuali, classifica, contatori, stato dei problemi e premi fino al punto finale richiesto. Il punto finale strutturato è passato nel corpo dei `POST /incrementale`; resta da implementare la risposta differenziale e la cronologia/export completi | Endpoint `POST /incrementale` delle risorse e viste aggregate |
 | Filtraggio degli eventi per amministratore | `Gara.get_all_eventi`, `QueryForm`, `QueryView` | Non migrata | Nessuno |
 | Aggiornamento incrementale dello stato | `Gara.get_last_update`, `StatusView`, URL `status/<pk>` | Non migrata | Nessuno |
 
@@ -614,28 +614,31 @@ POST /api/gare/{id}/classifica-unica/incrementale
 
 Il `GET` senza stringa di query restituisce esclusivamente lo stato corrente.
 Ogni aggiornamento incrementale usa il `POST`, perché riceve un corpo
-strutturato con il punto richiesto.
+strutturato con il punto finale richiesto.
 
-Il corpo del `POST` contiene il punto corrente richiesto. Il punto può essere
+Il corpo del `POST` contiene il punto finale richiesto. Il punto può essere
 parziale: `sequenza` e `tempo` possono comparire insieme, oppure uno dei due
-può essere omesso. Un corpo vuoto equivale al punto corrente senza coordinate
+può essere omesso. Un corpo vuoto equivale al punto finale senza coordinate
 esplicite:
 
 ```json
 {
-  "punto_corrente": {
+  "punto_finale": {
     "sequenza": 42,
     "tempo": "00:17:35.250"
   }
 }
 ```
 
-`punto_corrente` non contiene una data e ora assoluta: `tempo` è il tempo di
-gara, con precisione al millisecondo, e tiene conto delle sospensioni. Quando
+`punto_finale` identifica il punto finale della proiezione e non contiene una
+data e ora assoluta: `tempo` è il tempo di gara, con precisione al millisecondo,
+e tiene conto delle sospensioni. Quando
 sono presenti entrambe le coordinate, il server verifica che siano coerenti.
 Il server calcola autonomamente lo stato autorevole al punto richiesto; il
 client non invia una classifica o un altro stato derivato da considerare fonte
-autorevole.
+autorevole. I modelli Pydantic della richiesta rifiutano i campi sconosciuti,
+così un payload con una struttura diversa non viene interpretato
+silenziosamente come una richiesta al punto corrente.
 
 Uno snapshot interno usato per un replay incrementale non può essere soltanto
 la lista della classifica visualizzata. Deve contenere tutti i dati derivati
@@ -654,12 +657,13 @@ la cronologia:
 | Spareggi e premi | Dati necessari per ricostruire l'ordinamento e l'eventuale premio, inclusa la prima risposta che lo ha prodotto |
 | Invalidazione | Prima sequenza da cui una revisione modifica l'interpretazione dello stato |
 
-Il risultato dell'operazione dovrà essere quindi uno stato completo e
-immutabile quando non è richiesto l'aggiornamento incrementale. In caso
-incrementale, il server calcola comunque internamente gli stati completi e
-restituisce soltanto le modifiche rispetto al punto iniziale. La classifica
-visualizzata sarà derivata dallo stato completo, come avviene nel calcolo
-incrementale o completo.
+Il risultato dell'operazione è uno stato completo e immutabile al punto finale
+richiesto. Anche per il `POST /incrementale` il server calcola internamente lo
+stato completo e restituisce lo stesso formato del `GET` corrente. Il contratto
+non contiene ancora un punto iniziale né una risposta differenziale: questi
+elementi saranno introdotti soltanto quando sarà definito il protocollo degli
+snapshot e della cache lato server. La classifica visualizzata sarà derivata
+dallo stato completo.
 Per `X < Y` il calcolo potrà applicare soltanto gli eventi nell'intervallo
 `X < sequenza <= Y` se nessuna revisione nell'intervallo invalida lo stato a
 `X`. Per `Y < X` gli eventi dovranno essere annullati in ordine inverso,

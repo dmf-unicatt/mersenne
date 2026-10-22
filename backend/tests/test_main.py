@@ -10,6 +10,7 @@ import importlib.util
 import pathlib
 
 import fastapi.testclient
+import pytest
 
 percorso_main = pathlib.Path(__file__).parents[1] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
@@ -27,3 +28,12 @@ def test_health() -> None:
 
     assert risposta.status_code == 200
     assert risposta.json() == {"stato": "ok"}
+
+
+def test_richiesta_incrementale_rifiuta_campi_sconosciuti() -> None:
+    """La richiesta incrementale accetta soltanto il punto finale."""
+    with pytest.raises(main.pydantic.ValidationError):
+        main.RichiestaProiezioneIncrementale(
+            punto_finale={"sequenza": 1},
+            altro_campo=1,
+        )

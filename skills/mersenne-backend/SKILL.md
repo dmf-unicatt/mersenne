@@ -162,8 +162,11 @@ esterne non necessarie.
   `GET /api/gare/{id}/punteggi-problemi`.
   Le tre viste aggregate dei problemi e la classifica delle squadre espongono
   un `GET` corrente e un `POST /incrementale`. Il corpo del `POST` contiene
-  `punto_corrente`, con `sequenza` e/o `tempo` di gara (`ora:minuti:secondi`)
+  `punto_finale`, che identifica sempre il punto finale richiesto, con
+  `sequenza` e/o `tempo` di gara (`ora:minuti:secondi`)
   eventualmente presenti; senza coordinate si usa lo stato corrente. La
+  richiesta deve rifiutare i campi sconosciuti; non ignorare silenziosamente
+  una struttura JSON diversa da quella prevista.
   persistenza risolve il punto richiesto in un proprio `PuntoGara`, che contiene
   `sequenza` e `tempo` autorevoli. `dominio.punto_gara.PuntoGara` rappresenta
   il punto eventualmente parziale richiesto dall'API, mentre

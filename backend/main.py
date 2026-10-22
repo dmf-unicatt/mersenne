@@ -72,6 +72,8 @@ class PuntoGaraRichiesta(pydantic.BaseModel):
     sequenza: int | None = None
     tempo: dt.timedelta | None = None
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     @pydantic.field_validator("tempo", mode="before")
     @classmethod
     def verifica_tempo(
@@ -101,11 +103,13 @@ class PuntoGaraRichiesta(pydantic.BaseModel):
 
 
 class RichiestaProiezioneIncrementale(pydantic.BaseModel):
-    """Punto corrente richiesto per una proiezione incrementale."""
+    """Punto finale richiesto per una proiezione incrementale."""
 
-    punto_corrente: PuntoGaraRichiesta = pydantic.Field(
+    punto_finale: PuntoGaraRichiesta = pydantic.Field(
         default_factory=PuntoGaraRichiesta
     )
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
 
 async def utente_autenticato(
@@ -627,8 +631,8 @@ async def leggi_gara_incrementale(
     return await _leggi_gara(
         gara_id,
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_corrente.sequenza,
-            tempo=richiesta.punto_corrente.tempo,
+            sequenza=richiesta.punto_finale.sequenza,
+            tempo=richiesta.punto_finale.tempo,
         ),
     )
 
@@ -1279,8 +1283,8 @@ async def elenca_problemi_incrementale(
     return await _elenca_problemi(
         gara_id,
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_corrente.sequenza,
-            tempo=richiesta.punto_corrente.tempo,
+            sequenza=richiesta.punto_finale.sequenza,
+            tempo=richiesta.punto_finale.tempo,
         ),
     )
 
@@ -1575,8 +1579,8 @@ async def elenca_squadre_incrementale(
     return await _elenca_squadre(
         gara_id,
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_corrente.sequenza,
-            tempo=richiesta.punto_corrente.tempo,
+            sequenza=richiesta.punto_finale.sequenza,
+            tempo=richiesta.punto_finale.tempo,
         ),
     )
 
@@ -2174,8 +2178,8 @@ async def elenca_consegne_incrementale(
         gara_id,
         utente,
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_corrente.sequenza,
-            tempo=richiesta.punto_corrente.tempo,
+            sequenza=richiesta.punto_finale.sequenza,
+            tempo=richiesta.punto_finale.tempo,
         ),
     )
 
@@ -2645,8 +2649,8 @@ async def elenca_jolly_incrementale(
         gara_id,
         utente,
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_corrente.sequenza,
-            tempo=richiesta.punto_corrente.tempo,
+            sequenza=richiesta.punto_finale.sequenza,
+            tempo=richiesta.punto_finale.tempo,
         ),
     )
 
@@ -3117,8 +3121,8 @@ async def elenca_bonus_manuali_incrementale(
         gara_id,
         utente,
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_corrente.sequenza,
-            tempo=richiesta.punto_corrente.tempo,
+            sequenza=richiesta.punto_finale.sequenza,
+            tempo=richiesta.punto_finale.tempo,
         ),
     )
 
@@ -3546,8 +3550,8 @@ async def elenca_contatori_problemi_incrementale(
 ) -> ContatoriProblemiRisposta:
     """Restituisce i contatori dei problemi a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
-        sequenza=richiesta.punto_corrente.sequenza,
-        tempo=richiesta.punto_corrente.tempo,
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
     )
     return ContatoriProblemiRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
@@ -3632,8 +3636,8 @@ async def elenca_stato_problemi_incrementale(
 ) -> StatoProblemiRisposta:
     """Restituisce lo stato dei problemi a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
-        sequenza=richiesta.punto_corrente.sequenza,
-        tempo=richiesta.punto_corrente.tempo,
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
     )
     return StatoProblemiRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
@@ -3706,8 +3710,8 @@ async def elenca_punteggi_problemi_incrementale(
 ) -> PunteggiProblemiRisposta:
     """Restituisce i punteggi dei problemi a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
-        sequenza=richiesta.punto_corrente.sequenza,
-        tempo=richiesta.punto_corrente.tempo,
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
     )
     return PunteggiProblemiRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
@@ -3827,8 +3831,8 @@ async def elenca_classifica_squadre_gara_incrementale(
 ) -> ClassificaSquadreRisposta:
     """Restituisce la classifica delle squadre a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
-        sequenza=richiesta.punto_corrente.sequenza,
-        tempo=richiesta.punto_corrente.tempo,
+        sequenza=richiesta.punto_finale.sequenza,
+        tempo=richiesta.punto_finale.tempo,
     )
     dati = await _elenca_classifica_squadre_gara(gara_id, utente, punto_gara)
     return ClassificaSquadreRisposta(
@@ -3893,8 +3897,8 @@ async def elenca_dati_classifica_unica_incrementale(
         gara_id,
         utente,
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=richiesta.punto_corrente.sequenza,
-            tempo=richiesta.punto_corrente.tempo,
+            sequenza=richiesta.punto_finale.sequenza,
+            tempo=richiesta.punto_finale.tempo,
         ),
     )
 
