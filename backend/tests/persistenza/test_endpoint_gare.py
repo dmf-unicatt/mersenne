@@ -642,6 +642,50 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         )
     assert oscurata.status_code == 409
     assert proiezione_pre_oscuramento.status_code == 200
+    punto_oscuramento = (
+        await client.get(f"/api/gare/{gara_id}/classifica-squadre")
+    ).json()["punto_corrente"]
+
+    async with httpx.AsyncClient(
+        transport=trasporto,
+        base_url="http://test",
+    ) as client_pubblico:
+        viste_pubbliche = [
+            f"/api/gare/{gara_id}",
+            f"/api/gare/{gara_id}/stato",
+            f"/api/gare/{gara_id}/problemi",
+            f"/api/gare/{gara_id}/squadre",
+            f"/api/gare/{gara_id}/consegne",
+            f"/api/gare/{gara_id}/jolly",
+            f"/api/gare/{gara_id}/bonus-manuali",
+            f"/api/gare/{gara_id}/contatori-problemi",
+            f"/api/gare/{gara_id}/stato-problemi",
+            f"/api/gare/{gara_id}/punteggi-problemi",
+            f"/api/gare/{gara_id}/classifica-unica",
+        ]
+        for percorso in viste_pubbliche:
+            assert (await client_pubblico.get(percorso)).status_code == 409
+
+        viste_incrementali = [
+            "problemi",
+            "squadre",
+            "consegne",
+            "jolly",
+            "bonus-manuali",
+            "contatori-problemi",
+            "stato-problemi",
+            "punteggi-problemi",
+            "classifica-unica",
+        ]
+        for vista in viste_incrementali:
+            assert (
+                await client_pubblico.post(
+                    f"/api/gare/{gara_id}/{vista}/incrementale",
+                    json={
+                        "punto_finale": {"tempo": punto_oscuramento["tempo"]}
+                    },
+                )
+            ).status_code == 409
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"

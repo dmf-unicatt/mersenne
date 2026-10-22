@@ -265,15 +265,17 @@ esterne non necessarie.
   operare su una gara clone, mantenendo separati gara originale, cronologia ed
   eventi clonati.
 - Prima di iniziare cache, export incrementali o altre attività successive alla
-  migrazione, verificare e implementare l'oscuramento della classifica: il
-  pubblico non deve ricevere nuovi aggiornamenti, mentre inseritori e
-  amministratore devono continuare a vedere la classifica aggiornata. La
+  migrazione, verificare e implementare l'oscuramento di tutte le viste
+  pubbliche della gara: il pubblico non deve ricevere nuovi dati di gara,
+  mentre inseritori e amministratore devono continuare a vedere i dati
+  aggiornati. La
   regola va confrontata con i regolamenti e con il comportamento di turing-dmf
   prima di scegliere la forma definitiva dell'endpoint. L'opzione di gara
   `durata_oscuramento_secondi` esprime la durata della finestra finale: per
-  esempio, 300 secondi significa oscurare al pubblico gli aggiornamenti della classifica
-  negli ultimi 5 minuti della gara, senza oscurarli a inseritori e
-  amministratore. L'endpoint pubblico risponde `409` durante l'oscuramento;
+  esempio, 300 secondi significa oscurare al pubblico i dati negli ultimi 5
+  minuti della gara, senza oscurarli a inseritori e amministratore. Tutti gli
+  endpoint pubblici di lettura, comprese viste aggregate, eventi e relative
+  revisioni, rispondono `409` durante l'oscuramento;
   prima dell'avvio la classifica resta visibile. Dopo la registrazione dell'evento esplicito `TERMINE`, la
   classifica finale torna visibile al pubblico; il termine della gara è quindi
   anche l'evento autorevole di pubblicazione finale.
