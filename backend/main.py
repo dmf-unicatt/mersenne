@@ -3708,6 +3708,8 @@ async def _punto_corrente_risposta(
     punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara | None,
 ) -> PuntoCorrenteRisposta:
     """Restituisce sequenza e tempo di gara autorevoli della proiezione."""
+    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara_id, punto_finale

@@ -4379,9 +4379,9 @@ async def test_inseritore_registra_una_revisione_separata(
             f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni"
         )
     assert lettura_pubblica.status_code == 200
-    assert lettura_pubblica.json()[0]["risposta_consegnata"] is None
-    assert lettura_pubblica.json()[0]["inseritore_id"] is None
-    assert lettura_pubblica.json()[0]["corretta"] is True
+    assert lettura_pubblica.json()["dati"][0]["risposta_consegnata"] is None
+    assert lettura_pubblica.json()["dati"][0]["inseritore_id"] is None
+    assert lettura_pubblica.json()["dati"][0]["corretta"] is True
     assert cronologia_pubblica.status_code == 200
     assert cronologia_pubblica.json()[0]["risposta_consegnata"] is None
     assert cronologia_pubblica.json()[0]["inseritore_id"] is None
