@@ -1101,6 +1101,73 @@ async def test_differenziale_classifica_squadre_segnala_solo_squadra_modificata(
 
 
 @pytest.mark.anyio
+async def test_differenziale_classifica_unica_separa_le_sezioni(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il differenziale della classifica unica separa le viste cambiate."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Differenziale unica"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra_uno = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra uno"},
+        )
+    ).json()
+    squadra_due = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 2, "nome": "Squadra due"},
+        )
+    ).json()
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra_uno['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 41},
+        )
+    ).status_code == 201
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra_due['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 42},
+        )
+    ).status_code == 201
+
+    risposta = await client.post(
+        f"/api/gare/{gara['id']}/classifica-unica/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": 2},
+            "punto_finale": {"sequenza": 3},
+        },
+    )
+
+    assert risposta.status_code == 200
+    modifiche = risposta.json()["elementi_modificati"]
+    assert modifiche["classifica_squadre"][0]["identificatore"] == {
+        "squadra_id": squadra_due["id"]
+    }
+    assert modifiche["stato_problemi"][0]["identificatore"] == {
+        "squadra_id": squadra_due["id"],
+        "problema_id": problema["id"],
+    }
+    assert modifiche["contatori_problemi"][0]["identificatore"] == {
+        "problema_id": problema["id"]
+    }
+    assert modifiche["punteggi_problemi"][0]["identificatore"] == {
+        "problema_id": problema["id"]
+    }
+
+
+@pytest.mark.anyio
 async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
