@@ -856,35 +856,67 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     gara = (
         await client.post("/api/gare", json={"nome": "Classifica unica"})
     ).json()
-    await client.post(
+    problema = await client.post(
         f"/api/gare/{gara['id']}/problemi",
         json={"nome": "Problema", "risposta_corretta": 42},
     )
-    await client.post(
+    squadra = await client.post(
         f"/api/gare/{gara['id']}/squadre",
         json={"num": 1, "nome": "Squadra"},
     )
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra.json()['id']}/consegne",
+            json={
+                "problema_id": problema.json()["id"],
+                "risposta_consegnata": 42,
+            },
+        )
+    ).status_code == 201
 
     risposta = await client.get(f"/api/gare/{gara['id']}/classifica-unica")
     risposta_proiezione = await client.post(
         f"/api/gare/{gara['id']}/classifica-unica/incrementale",
-        json={"punto_finale": {"sequenza": 0}},
+        json={"punto_finale": {"sequenza": 2}},
     )
     risposta_con_punto_iniziale = await client.post(
         f"/api/gare/{gara['id']}/classifica-unica/incrementale",
         json={
             "punto_iniziale": {"sequenza": 0},
-            "punto_finale": {"sequenza": 0},
+            "punto_finale": {"sequenza": 2},
         },
     )
 
     assert risposta.status_code == 200
     assert risposta_proiezione.status_code == 200
     assert risposta_con_punto_iniziale.status_code == 200
-    assert set(risposta.json()) == set(risposta_proiezione.json())
-    assert risposta_con_punto_iniziale.json() == risposta_proiezione.json()
+    assert set(risposta.json()) | {"elementi_modificati"} == set(
+        risposta_proiezione.json()
+    )
+    assert {
+        chiave: valore
+        for chiave, valore in risposta_con_punto_iniziale.json().items()
+        if chiave != "elementi_modificati"
+    } == {
+        chiave: valore
+        for chiave, valore in risposta_proiezione.json().items()
+        if chiave != "elementi_modificati"
+    }
     assert "punto_corrente" in risposta.json()
     assert "punto_corrente" in risposta_proiezione.json()
+    modifiche = risposta_con_punto_iniziale.json()["elementi_modificati"]
+    for nome_sezione in (
+        "classifica_squadre",
+        "stato_problemi",
+        "contatori_problemi",
+        "punteggi_problemi",
+    ):
+        assert len(modifiche[nome_sezione]) >= 1
+        assert "identificatore" in modifiche[nome_sezione][0]
+        assert "valori_precedenti" in modifiche[nome_sezione][0]
     assert len(risposta.json()["classifica_squadre"]) == 1
     assert len(risposta.json()["stato_problemi"]) == 1
     assert len(risposta.json()["contatori_problemi"]) == 1

@@ -3436,6 +3436,12 @@ class ClassificaUnicaRisposta(pydantic.BaseModel):
     punteggi_problemi: list[PunteggioProblemaRisposta]
 
 
+class ClassificaUnicaIncrementaleRisposta(ClassificaUnicaRisposta):
+    """Dati completi e modifiche delle viste aggregate."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class ContatoriProblemiRisposta(pydantic.BaseModel):
     """Contatori dei problemi e punto autorevole della proiezione."""
 
@@ -4060,7 +4066,7 @@ async def elenca_dati_classifica_unica(
 
 @app.post(
     "/api/gare/{gara_id}/classifica-unica/incrementale",
-    response_model=ClassificaUnicaRisposta,
+    response_model=ClassificaUnicaIncrementaleRisposta,
 )
 async def elenca_dati_classifica_unica_incrementale(
     gara_id: int,
@@ -4069,15 +4075,93 @@ async def elenca_dati_classifica_unica_incrementale(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> ClassificaUnicaRisposta:
+) -> ClassificaUnicaIncrementaleRisposta:
     """Restituisce i dati coerenti a un punto richiesto."""
-    return await _elenca_dati_classifica_unica(
+    dati = await _elenca_dati_classifica_unica(
         gara_id,
         utente,
         mersenne_backend.dominio.punto_gara.PuntoGara(
             sequenza=richiesta.punto_finale.sequenza,
             tempo=richiesta.punto_finale.tempo,
         ),
+    )
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        dati_iniziali = await _elenca_dati_classifica_unica(
+            gara_id,
+            utente,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=richiesta.punto_iniziale.sequenza,
+                tempo=richiesta.punto_iniziale.tempo,
+            ),
+        )
+        sezioni = (
+            (
+                "classifica_squadre",
+                dati.classifica_squadre,
+                dati_iniziali.classifica_squadre,
+                lambda elemento: {"squadra_id": elemento.squadra_id},
+            ),
+            (
+                "stato_problemi",
+                dati.stato_problemi,
+                dati_iniziali.stato_problemi,
+                lambda elemento: {
+                    "squadra_id": elemento.squadra_id,
+                    "problema_id": elemento.problema_id,
+                },
+            ),
+            (
+                "contatori_problemi",
+                dati.contatori_problemi,
+                dati_iniziali.contatori_problemi,
+                lambda elemento: {"problema_id": elemento.problema_id},
+            ),
+            (
+                "punteggi_problemi",
+                dati.punteggi_problemi,
+                dati_iniziali.punteggi_problemi,
+                lambda elemento: {"problema_id": elemento.problema_id},
+            ),
+        )
+        for nome_sezione, elementi, elementi_iniziali, identifica in sezioni:
+            elementi_per_identificatore = {
+                tuple(identifica(elemento).items()): elemento.model_dump()
+                for elemento in elementi
+            }
+            elementi_iniziali_per_identificatore = {
+                tuple(identifica(elemento).items()): elemento.model_dump()
+                for elemento in elementi_iniziali
+            }
+            modifiche = []
+            for identificatore in sorted(
+                set(elementi_per_identificatore)
+                | set(elementi_iniziali_per_identificatore)
+            ):
+                valori = elementi_per_identificatore.get(identificatore, {})
+                valori_iniziali = elementi_iniziali_per_identificatore.get(
+                    identificatore, {}
+                )
+                if valori != valori_iniziali:
+                    modifiche.append(
+                        ElementoModificatoRisposta(
+                            identificatore=dict(identificatore),
+                            valori_precedenti={
+                                campo: valori_iniziali.get(campo)
+                                for campo in set(valori) | set(valori_iniziali)
+                                if valori_iniziali.get(campo)
+                                != valori.get(campo)
+                            },
+                        )
+                    )
+            elementi_modificati[nome_sezione] = modifiche
+    return ClassificaUnicaIncrementaleRisposta(
+        punto_corrente=dati.punto_corrente,
+        classifica_squadre=dati.classifica_squadre,
+        stato_problemi=dati.stato_problemi,
+        contatori_problemi=dati.contatori_problemi,
+        punteggi_problemi=dati.punteggi_problemi,
+        elementi_modificati=elementi_modificati,
     )
 
 
