@@ -3420,6 +3420,43 @@ class ElementoModificatoRisposta(pydantic.BaseModel):
     valori_precedenti: dict[str, object]
 
 
+def costruisci_elementi_modificati(
+    elementi: typing.Sequence[typing.Any],
+    elementi_precedenti: typing.Sequence[typing.Any],
+    identifica: typing.Callable[[typing.Any], dict[str, int]],
+) -> list[ElementoModificatoRisposta]:
+    """Confronta gli elementi ai due punti della proiezione."""
+    elementi_per_identificatore = {
+        tuple(identifica(elemento).items()): elemento.model_dump()
+        for elemento in elementi
+    }
+    elementi_precedenti_per_identificatore = {
+        tuple(identifica(elemento).items()): elemento.model_dump()
+        for elemento in elementi_precedenti
+    }
+    risultato: list[ElementoModificatoRisposta] = []
+    for identificatore in sorted(
+        set(elementi_per_identificatore)
+        | set(elementi_precedenti_per_identificatore)
+    ):
+        valori = elementi_per_identificatore.get(identificatore, {})
+        valori_precedenti = elementi_precedenti_per_identificatore.get(
+            identificatore, {}
+        )
+        if valori != valori_precedenti:
+            risultato.append(
+                ElementoModificatoRisposta(
+                    identificatore=dict(identificatore),
+                    valori_precedenti={
+                        campo: valori_precedenti.get(campo)
+                        for campo in set(valori) | set(valori_precedenti)
+                        if valori_precedenti.get(campo) != valori.get(campo)
+                    },
+                )
+            )
+    return risultato
+
+
 class ClassificaSquadreIncrementaleRisposta(ClassificaSquadreRisposta):
     """Classifica completa e squadre modificate nella proiezione."""
 
@@ -3602,33 +3639,11 @@ async def elenca_contatori_problemi_incrementale(
         dati_iniziali = await _elenca_contatori_problemi(
             gara_id, punto_iniziale
         )
-        dati_per_problema = {
-            dato.problema_id: dato.model_dump() for dato in dati
-        }
-        dati_iniziali_per_problema = {
-            dato.problema_id: dato.model_dump() for dato in dati_iniziali
-        }
-        elementi_modificati["dati"] = [
-            ElementoModificatoRisposta(
-                identificatore={"problema_id": problema_id},
-                valori_precedenti={
-                    campo: dati_iniziali_per_problema.get(problema_id, {}).get(
-                        campo
-                    )
-                    for campo in set(dati_per_problema.get(problema_id, {}))
-                    | set(dati_iniziali_per_problema.get(problema_id, {}))
-                    if dati_iniziali_per_problema.get(problema_id, {}).get(
-                        campo
-                    )
-                    != dati_per_problema.get(problema_id, {}).get(campo)
-                },
-            )
-            for problema_id in sorted(
-                set(dati_per_problema) | set(dati_iniziali_per_problema)
-            )
-            if dati_per_problema.get(problema_id)
-            != dati_iniziali_per_problema.get(problema_id)
-        ]
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"problema_id": elemento.problema_id},
+        )
     return ContatoriProblemiIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
         dati=dati,
@@ -3724,35 +3739,14 @@ async def elenca_stato_problemi_incrementale(
             tempo=richiesta.punto_iniziale.tempo,
         )
         dati_iniziali = await _elenca_stato_problemi(gara_id, punto_iniziale)
-        dati_per_coppia = {
-            (dato.squadra_id, dato.problema_id): dato.model_dump()
-            for dato in dati
-        }
-        dati_iniziali_per_coppia = {
-            (dato.squadra_id, dato.problema_id): dato.model_dump()
-            for dato in dati_iniziali
-        }
-        elementi_modificati["dati"] = [
-            ElementoModificatoRisposta(
-                identificatore={
-                    "squadra_id": squadra_id,
-                    "problema_id": problema_id,
-                },
-                valori_precedenti={
-                    campo: dati_iniziali_per_coppia.get(coppia, {}).get(campo)
-                    for campo in set(dati_per_coppia.get(coppia, {}))
-                    | set(dati_iniziali_per_coppia.get(coppia, {}))
-                    if dati_iniziali_per_coppia.get(coppia, {}).get(campo)
-                    != dati_per_coppia.get(coppia, {}).get(campo)
-                },
-            )
-            for coppia in sorted(
-                set(dati_per_coppia) | set(dati_iniziali_per_coppia)
-            )
-            for squadra_id, problema_id in [coppia]
-            if dati_per_coppia.get(coppia)
-            != dati_iniziali_per_coppia.get(coppia)
-        ]
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {
+                "squadra_id": elemento.squadra_id,
+                "problema_id": elemento.problema_id,
+            },
+        )
     return StatoProblemiIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
         dati=dati,
@@ -3836,33 +3830,11 @@ async def elenca_punteggi_problemi_incrementale(
             tempo=richiesta.punto_iniziale.tempo,
         )
         dati_iniziali = await _elenca_punteggi_problemi(gara_id, punto_iniziale)
-        dati_per_problema = {
-            dato.problema_id: dato.model_dump() for dato in dati
-        }
-        dati_iniziali_per_problema = {
-            dato.problema_id: dato.model_dump() for dato in dati_iniziali
-        }
-        elementi_modificati["dati"] = [
-            ElementoModificatoRisposta(
-                identificatore={"problema_id": problema_id},
-                valori_precedenti={
-                    campo: dati_iniziali_per_problema.get(problema_id, {}).get(
-                        campo
-                    )
-                    for campo in set(dati_per_problema.get(problema_id, {}))
-                    | set(dati_iniziali_per_problema.get(problema_id, {}))
-                    if dati_iniziali_per_problema.get(problema_id, {}).get(
-                        campo
-                    )
-                    != dati_per_problema.get(problema_id, {}).get(campo)
-                },
-            )
-            for problema_id in sorted(
-                set(dati_per_problema) | set(dati_iniziali_per_problema)
-            )
-            if dati_per_problema.get(problema_id)
-            != dati_iniziali_per_problema.get(problema_id)
-        ]
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"problema_id": elemento.problema_id},
+        )
     return PunteggiProblemiIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
         dati=dati,
@@ -3995,29 +3967,11 @@ async def elenca_classifica_squadre_gara_incrementale(
         dati_iniziali = await _elenca_classifica_squadre_gara(
             gara_id, utente, punto_iniziale
         )
-        dati_per_squadra = {dato.squadra_id: dato.model_dump() for dato in dati}
-        dati_iniziali_per_squadra = {
-            dato.squadra_id: dato.model_dump() for dato in dati_iniziali
-        }
-        elementi_modificati["dati"] = [
-            ElementoModificatoRisposta(
-                identificatore={"squadra_id": squadra_id},
-                valori_precedenti={
-                    campo: dati_iniziali_per_squadra.get(squadra_id, {}).get(
-                        campo
-                    )
-                    for campo in set(dati_per_squadra.get(squadra_id, {}))
-                    | set(dati_iniziali_per_squadra.get(squadra_id, {}))
-                    if dati_iniziali_per_squadra.get(squadra_id, {}).get(campo)
-                    != dati_per_squadra.get(squadra_id, {}).get(campo)
-                },
-            )
-            for squadra_id in sorted(
-                set(dati_per_squadra) | set(dati_iniziali_per_squadra)
-            )
-            if dati_per_squadra.get(squadra_id)
-            != dati_iniziali_per_squadra.get(squadra_id)
-        ]
+        elementi_modificati["dati"] = costruisci_elementi_modificati(
+            dati,
+            dati_iniziali,
+            lambda elemento: {"squadra_id": elemento.squadra_id},
+        )
     return ClassificaSquadreIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
         dati=dati,
@@ -4125,36 +4079,11 @@ async def elenca_dati_classifica_unica_incrementale(
             ),
         )
         for nome_sezione, elementi, elementi_iniziali, identifica in sezioni:
-            elementi_per_identificatore = {
-                tuple(identifica(elemento).items()): elemento.model_dump()
-                for elemento in elementi
-            }
-            elementi_iniziali_per_identificatore = {
-                tuple(identifica(elemento).items()): elemento.model_dump()
-                for elemento in elementi_iniziali
-            }
-            modifiche = []
-            for identificatore in sorted(
-                set(elementi_per_identificatore)
-                | set(elementi_iniziali_per_identificatore)
-            ):
-                valori = elementi_per_identificatore.get(identificatore, {})
-                valori_iniziali = elementi_iniziali_per_identificatore.get(
-                    identificatore, {}
-                )
-                if valori != valori_iniziali:
-                    modifiche.append(
-                        ElementoModificatoRisposta(
-                            identificatore=dict(identificatore),
-                            valori_precedenti={
-                                campo: valori_iniziali.get(campo)
-                                for campo in set(valori) | set(valori_iniziali)
-                                if valori_iniziali.get(campo)
-                                != valori.get(campo)
-                            },
-                        )
-                    )
-            elementi_modificati[nome_sezione] = modifiche
+            elementi_modificati[nome_sezione] = costruisci_elementi_modificati(
+                elementi,
+                elementi_iniziali,
+                identifica,
+            )
     return ClassificaUnicaIncrementaleRisposta(
         punto_corrente=dati.punto_corrente,
         classifica_squadre=dati.classifica_squadre,
