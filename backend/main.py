@@ -3443,6 +3443,12 @@ class ContatoriProblemiRisposta(pydantic.BaseModel):
     dati: list[ContatoriProblemaRisposta]
 
 
+class ContatoriProblemiIncrementaleRisposta(ContatoriProblemiRisposta):
+    """Contatori completi e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class StatoProblemiRisposta(pydantic.BaseModel):
     """Stato dei problemi e punto autorevole della proiezione."""
 
@@ -3461,6 +3467,12 @@ class PunteggiProblemiRisposta(pydantic.BaseModel):
 
     punto_corrente: PuntoCorrenteRisposta
     dati: list[PunteggioProblemaRisposta]
+
+
+class PunteggiProblemiIncrementaleRisposta(PunteggiProblemiRisposta):
+    """Punteggi completi e modifiche nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
 
 
 async def _punto_corrente_risposta(
@@ -3563,20 +3575,58 @@ async def elenca_contatori_problemi(
 
 @app.post(
     "/api/gare/{gara_id}/contatori-problemi/incrementale",
-    response_model=ContatoriProblemiRisposta,
+    response_model=ContatoriProblemiIncrementaleRisposta,
 )
 async def elenca_contatori_problemi_incrementale(
     gara_id: int,
     richiesta: RichiestaProiezioneIncrementale,
-) -> ContatoriProblemiRisposta:
+) -> ContatoriProblemiIncrementaleRisposta:
     """Restituisce i contatori dei problemi a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
         sequenza=richiesta.punto_finale.sequenza,
         tempo=richiesta.punto_finale.tempo,
     )
-    return ContatoriProblemiRisposta(
+    dati = await _elenca_contatori_problemi(gara_id, punto_gara)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_contatori_problemi(
+            gara_id, punto_iniziale
+        )
+        dati_per_problema = {
+            dato.problema_id: dato.model_dump() for dato in dati
+        }
+        dati_iniziali_per_problema = {
+            dato.problema_id: dato.model_dump() for dato in dati_iniziali
+        }
+        elementi_modificati["contatori_problemi"] = [
+            ElementoModificatoRisposta(
+                identificatore={"problema_id": problema_id},
+                valori_precedenti={
+                    campo: dati_iniziali_per_problema.get(problema_id, {}).get(
+                        campo
+                    )
+                    for campo in set(dati_per_problema.get(problema_id, {}))
+                    | set(dati_iniziali_per_problema.get(problema_id, {}))
+                    if dati_iniziali_per_problema.get(problema_id, {}).get(
+                        campo
+                    )
+                    != dati_per_problema.get(problema_id, {}).get(campo)
+                },
+            )
+            for problema_id in sorted(
+                set(dati_per_problema) | set(dati_iniziali_per_problema)
+            )
+            if dati_per_problema.get(problema_id)
+            != dati_iniziali_per_problema.get(problema_id)
+        ]
+    return ContatoriProblemiIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
-        dati=await _elenca_contatori_problemi(gara_id, punto_gara),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 
@@ -3761,20 +3811,56 @@ async def elenca_punteggi_problemi(
 
 @app.post(
     "/api/gare/{gara_id}/punteggi-problemi/incrementale",
-    response_model=PunteggiProblemiRisposta,
+    response_model=PunteggiProblemiIncrementaleRisposta,
 )
 async def elenca_punteggi_problemi_incrementale(
     gara_id: int,
     richiesta: RichiestaProiezioneIncrementale,
-) -> PunteggiProblemiRisposta:
+) -> PunteggiProblemiIncrementaleRisposta:
     """Restituisce i punteggi dei problemi a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
         sequenza=richiesta.punto_finale.sequenza,
         tempo=richiesta.punto_finale.tempo,
     )
-    return PunteggiProblemiRisposta(
+    dati = await _elenca_punteggi_problemi(gara_id, punto_gara)
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_punteggi_problemi(gara_id, punto_iniziale)
+        dati_per_problema = {
+            dato.problema_id: dato.model_dump() for dato in dati
+        }
+        dati_iniziali_per_problema = {
+            dato.problema_id: dato.model_dump() for dato in dati_iniziali
+        }
+        elementi_modificati["punteggi_problemi"] = [
+            ElementoModificatoRisposta(
+                identificatore={"problema_id": problema_id},
+                valori_precedenti={
+                    campo: dati_iniziali_per_problema.get(problema_id, {}).get(
+                        campo
+                    )
+                    for campo in set(dati_per_problema.get(problema_id, {}))
+                    | set(dati_iniziali_per_problema.get(problema_id, {}))
+                    if dati_iniziali_per_problema.get(problema_id, {}).get(
+                        campo
+                    )
+                    != dati_per_problema.get(problema_id, {}).get(campo)
+                },
+            )
+            for problema_id in sorted(
+                set(dati_per_problema) | set(dati_iniziali_per_problema)
+            )
+            if dati_per_problema.get(problema_id)
+            != dati_iniziali_per_problema.get(problema_id)
+        ]
+    return PunteggiProblemiIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
-        dati=await _elenca_punteggi_problemi(gara_id, punto_gara),
+        dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 

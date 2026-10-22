@@ -799,7 +799,7 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
         f"/api/gare/{gara['id']}/stato-problemi/incrementale",
         json={
             "punto_iniziale": {"sequenza": 0},
-            "punto_finale": {"sequenza": 2},
+            "punto_finale": {"sequenza": 1},
         },
     )
     stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
@@ -817,7 +817,7 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
         f"/api/gare/{gara['id']}/punteggi-problemi/incrementale",
         json={
             "punto_iniziale": {"sequenza": 0},
-            "punto_finale": {"sequenza": 1},
+            "punto_finale": {"sequenza": 2},
         },
     )
     punteggi_correnti = await client.get(
@@ -832,12 +832,21 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
     assert contatori.status_code == 200
     assert "punto_corrente" in contatori.json()
     assert "punto_corrente" in contatori_correnti.json()
-    assert contatori.json()["dati"][0]["risposte_errate"] == 0
+    assert contatori.json()["dati"][0]["risposte_errate"] == 1
+    modifiche_contatori = contatori.json()["elementi_modificati"][
+        "contatori_problemi"
+    ]
+    assert len(modifiche_contatori) == 1
+    assert modifiche_contatori[0]["identificatore"] == {
+        "problema_id": problema["id"]
+    }
+    assert modifiche_contatori[0]["valori_precedenti"]["risposte_errate"] == 0
     assert contatori_correnti.json()["dati"][0]["risposte_errate"] == 1
     assert punteggi.status_code == 200
     assert "punto_corrente" in punteggi.json()
     assert "punto_corrente" in punteggi_correnti.json()
     assert punteggi.json()["dati"][0]["valore_problema"] == 20
+    assert punteggi.json()["elementi_modificati"] == {"punteggi_problemi": []}
     assert punteggi_correnti.json()["dati"][0]["valore_problema"] == 20
 
 
