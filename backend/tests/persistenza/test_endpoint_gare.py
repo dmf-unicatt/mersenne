@@ -797,19 +797,28 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
 
     stato = await client.post(
         f"/api/gare/{gara['id']}/stato-problemi/incrementale",
-        json={"punto_finale": {"sequenza": 1}},
+        json={
+            "punto_iniziale": {"sequenza": 0},
+            "punto_finale": {"sequenza": 1},
+        },
     )
     stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     contatori = await client.post(
         f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
-        json={"punto_finale": {"sequenza": 1}},
+        json={
+            "punto_iniziale": {"sequenza": 0},
+            "punto_finale": {"sequenza": 1},
+        },
     )
     contatori_correnti = await client.get(
         f"/api/gare/{gara['id']}/contatori-problemi"
     )
     punteggi = await client.post(
         f"/api/gare/{gara['id']}/punteggi-problemi/incrementale",
-        json={"punto_finale": {"sequenza": 1}},
+        json={
+            "punto_iniziale": {"sequenza": 0},
+            "punto_finale": {"sequenza": 1},
+        },
     )
     punteggi_correnti = await client.get(
         f"/api/gare/{gara['id']}/punteggi-problemi"
@@ -854,10 +863,19 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
         f"/api/gare/{gara['id']}/classifica-unica/incrementale",
         json={"punto_finale": {"sequenza": 0}},
     )
+    risposta_con_punto_iniziale = await client.post(
+        f"/api/gare/{gara['id']}/classifica-unica/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": 0},
+            "punto_finale": {"sequenza": 0},
+        },
+    )
 
     assert risposta.status_code == 200
     assert risposta_proiezione.status_code == 200
+    assert risposta_con_punto_iniziale.status_code == 200
     assert set(risposta.json()) == set(risposta_proiezione.json())
+    assert risposta_con_punto_iniziale.json() == risposta_proiezione.json()
     assert "punto_corrente" in risposta.json()
     assert "punto_corrente" in risposta_proiezione.json()
     assert len(risposta.json()["classifica_squadre"]) == 1
