@@ -177,6 +177,15 @@ esterne non necessarie.
   distinte per sequenza, istante e stato corrente. Il campo `tempo` è una durata di gara,
   non una data e ora assoluta; nelle risposte API viene serializzato come
   `ora:minuti:secondi.millisecondi` e può essere `null` prima dell'avvio.
+  In una versione futura la richiesta potrà contenere anche `punto_iniziale`.
+  `punto_finale` resterà il solo punto usato per il calcolo autorevole dello
+  stato completo; `punto_iniziale` servirà esclusivamente a delimitare le
+  modifiche da restituire. Non rappresenterà una classifica o uno snapshot
+  fornito dal client e non dovrà mai essere usato come fonte del calcolo.
+  La risposta dovrà continuare a contenere lo stato completo a `punto_finale`,
+  con eventuali dati differenziali in un campo separato. Se la parte
+  differenziale non è ricostruibile in modo affidabile, si dovrà restituire lo
+  stato completo senza usare dati client per alterarlo.
   Il replay storico va confrontato con la finestra di oscuramento usando il
   tempo di gara della sequenza richiesta: una sequenza precedente è leggibile
   dal pubblico, mentre una sequenza nella finestra resta oscurata.
@@ -561,9 +570,10 @@ esterne non necessarie.
   completamento, invece di considerare l'assenza del riepilogo iniziale come
   un blocco.
 - Prima di introdurre cache o altre ottimizzazioni, il calcolo dovrà prevedere
-  anche un replay incrementale tra due sequenze: data la classifica allo stato
-  della sequenza `X`, si deve poter richiedere la classifica allo stato della
-  sequenza `Y`. Se `X < Y` dovrà applicare gli eventi con
+  anche un aggiornamento incrementale tra due punti: dato lo stato a un punto
+  iniziale `X`, si deve poter richiedere lo stato completo a un punto finale
+  `Y`. Il punto iniziale serve soltanto per il sottoinsieme differenziale della
+  risposta e non sostituisce il calcolo autorevole fino a `Y`. Se `X < Y` dovrà applicare gli eventi con
   `X < sequenza <= Y`; se `X > Y` dovrà riavvolgere annullando gli eventi con
   `Y < sequenza <= X`; se `X == Y` non dovrà applicare eventi. L'intervallo
   può quindi contenere più eventi oppure essere vuoto. Un intervallo che contiene

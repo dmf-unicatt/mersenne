@@ -640,6 +640,34 @@ autorevole. I modelli Pydantic della richiesta rifiutano i campi sconosciuti,
 così un payload con una struttura diversa non viene interpretato
 silenziosamente come una richiesta al punto corrente.
 
+In una versione successiva il corpo potrà contenere anche un
+`punto_iniziale`, per esempio:
+
+```json
+{
+  "punto_iniziale": {
+    "sequenza": 20,
+    "tempo": "00:10:00.000"
+  },
+  "punto_finale": {
+    "sequenza": 25,
+    "tempo": "00:12:30.000"
+  }
+}
+```
+
+I due punti hanno ruoli distinti. `punto_finale` è il solo punto richiesto
+per il calcolo autorevole: il server deve ricostruire lo stato completo a
+quel punto. `punto_iniziale` non è una classifica, non è uno snapshot fornito
+dal client e non può diventare una fonte autorevole; serve soltanto a chiedere
+che la risposta evidenzi le modifiche rispetto a quel punto. Il server deve
+quindi verificare e risolvere autonomamente anche il punto iniziale. La
+risposta dovrà comunque contenere lo stato completo a `punto_finale`, oltre
+alle eventuali informazioni differenziali in un campo separato. Se non sarà
+possibile produrre in modo affidabile la parte differenziale, il contratto
+dovrà prevedere il ritorno dello stato completo senza dati differenziali,
+senza usare dati inviati dal client per alterare il calcolo.
+
 Uno snapshot interno usato per un replay incrementale non può essere soltanto
 la lista della classifica visualizzata. Deve contenere tutti i dati derivati
 necessari per applicare o annullare eventi senza reinterpretare implicitamente
@@ -764,10 +792,12 @@ o indicare quali elementi sono cambiati, ma il risultato canonico deve sempre
 essere calcolato dal server.
 
 Il risultato di una proiezione a punto deve essere sempre lo stato completo
-del punto richiesto, non una somma di differenze rispetto allo stato iniziale.
-Eventuali informazioni sui campi modificati possono essere aggiunte
+del punto finale richiesto, non una somma di differenze rispetto al punto
+iniziale. Eventuali informazioni sui campi modificati possono essere aggiunte
 separatamente per supportare aggiornamenti visivi, lampeggi e riduzione dei
-dati trasferiti.
+dati trasferiti. Il punto iniziale, quando sarà introdotto nell'API, delimita
+soltanto questa parte differenziale e non modifica il punto da cui il server
+calcola la proiezione.
 
 La cache futura deve usare una chiave basata sul punto normalizzato, non
 sull'istante arbitrario ricevuto dal client. Un istante richiesto deve essere
