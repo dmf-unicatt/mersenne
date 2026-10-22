@@ -12,6 +12,7 @@ import pytest
 import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.tempo
+import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
@@ -78,6 +79,92 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
 
     assert dati[problema.id].contatori.risposte_corrette == 0
     assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 9
+
+
+@pytest.mark.anyio
+async def test_contatori_arrestano_la_crescita_al_limite_della_deriva(
+    database: None,
+) -> None:
+    """Il calcolo persistente non conta periodi oltre il blocco della deriva."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="amministratore-deriva-temporale",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara",
+        intervallo_incremento_punti_problema_secondi=11,
+        incremento_punti_problema_per_intervallo=3,
+        deriva=2,
+    )
+    squadra_uno = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra uno",
+    )
+    squadra_due = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=2,
+        nome="Squadra due",
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=1,
+        nome="Problema",
+        risposta_corretta=42,
+    )
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra_uno,
+        problema=problema,
+        inseritore=utente,
+        risposta_consegnata=42,
+        sequenza=2,
+        tempo_gara_millisecondi=11_000,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra_due,
+        problema=problema,
+        inseritore=utente,
+        risposta_consegnata=42,
+        sequenza=3,
+        tempo_gara_millisecondi=15_000,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        avvenuto_il=inizio + dt.timedelta(seconds=40),
+        sequenza=4,
+    )
+    contesto_replay = (
+        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+            gara.id,
+            mersenne_backend.dominio.tempo.ReplayASequenza(4),
+        )
+    )
+
+    dati = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(
+        gara.id,
+        [
+            await mersenne_backend.persistenza.problema.proietta_problema(
+                problema,
+                contesto_replay=contesto_replay,
+            )
+        ],
+        contesto_replay=contesto_replay,
+    )
+
+    assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 3
 
 
 @pytest.mark.anyio
