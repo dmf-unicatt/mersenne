@@ -900,9 +900,11 @@ async def test_classifica_squadre_accetta_un_replay_a_sequenza(
     assert classifica_storica.status_code == 200
     assert classifica_corrente.status_code == 200
     assert classifica_a_istante.status_code == 200
-    assert classifica_storica.json()[0]["punti_problemi"] == 0
-    assert classifica_corrente.json()[0]["punti_problemi"] == 20
-    assert classifica_a_istante.json()[0]["punti_problemi"] == 20
+    assert classifica_storica.json()["punto_corrente"]["sequenza"] == 1
+    assert "tempo" in classifica_corrente.json()["punto_corrente"]
+    assert classifica_storica.json()["dati"][0]["punti_problemi"] == 0
+    assert classifica_corrente.json()["dati"][0]["punti_problemi"] == 20
+    assert classifica_a_istante.json()["dati"][0]["punti_problemi"] == 20
 
 
 @pytest.mark.anyio
@@ -1799,7 +1801,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
         "eliminazione",
     ]
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    assert classifica.json()[0]["bonus_manuali"] == 0
+    assert classifica.json()["dati"][0]["bonus_manuali"] == 0
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
@@ -1947,7 +1949,7 @@ async def test_classifica_gara_leggibile_dall_api(
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
-    assert classifica.json() == [
+    assert classifica.json()["dati"] == [
         {
             "posizione": 1,
             "squadra_id": squadra_id,
@@ -2089,7 +2091,7 @@ async def test_classifica_assegna_il_premio_esclusa_la_prima(
     assert consegna.status_code == 201
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()["dati"]}
 
     assert righe[squadre[0]]["premio_assegnato"] is False
     assert righe[squadre[1]]["premio_assegnato"] is True
@@ -2145,7 +2147,7 @@ async def test_premio_a_parita_va_alla_risposta_consegnata_prima(
     assert bonus.status_code == 201
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()["dati"]}
 
     assert righe[squadre[0]]["premio_assegnato"] is False
     assert righe[squadre[1]]["premio_assegnato"] is True
@@ -2187,9 +2189,10 @@ async def test_jolly_dopo_corretta_non_raddoppia_il_punteggio_precedente(
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
-    assert classifica.json()[0]["punti_problemi"] == 20
+    assert classifica.json()["dati"][0]["punti_problemi"] == 20
     assert (
-        classifica.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == 20
+        classifica.json()["dati"][0]["bonus_punti_per_ordine_risposte_corrette"]
+        == 20
     )
 
 
@@ -2244,11 +2247,15 @@ async def test_classifica_applica_il_jolly_solo_alle_consegne_successive(
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
-    assert classifica.json()[0]["punti_problemi"] == 40
+    assert classifica.json()["dati"][0]["punti_problemi"] == 40
     assert (
-        classifica.json()[0]["bonus_punti_per_ordine_risposte_corrette"] == 40
+        classifica.json()["dati"][0]["bonus_punti_per_ordine_risposte_corrette"]
+        == 40
     )
-    assert classifica.json()[0]["penalita_punti_per_risposte_errate"] == -30
+    assert (
+        classifica.json()["dati"][0]["penalita_punti_per_risposte_errate"]
+        == -30
+    )
 
 
 @pytest.mark.anyio
@@ -2315,7 +2322,7 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.status_code == 200
-    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()["dati"]}
     assert set(righe) == {squadra.json()["id"], ospite.json()["id"]}
     assert (
         righe[squadra.json()["id"]]["bonus_punti_per_ordine_risposte_corrette"]
@@ -2352,7 +2359,8 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
         f"/api/gare/{gara_id}/classifica-squadre"
     )
     righe_revisionate = {
-        riga["squadra_id"]: riga for riga in classifica_revisionata.json()
+        riga["squadra_id"]: riga
+        for riga in classifica_revisionata.json()["dati"]
     }
     assert (
         righe_revisionate[ospite.json()["id"]][
@@ -2469,7 +2477,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
-    assert classifica.json()[0]["punti_problemi"] == 22
+    assert classifica.json()["dati"][0]["punti_problemi"] == 22
 
 
 @pytest.mark.anyio
@@ -2556,7 +2564,7 @@ async def test_classifica_leggibile_senza_autenticazione(
         await lettore.aclose()
 
     assert risposta.status_code == 200
-    assert risposta.json() == []
+    assert risposta.json()["dati"] == []
 
 
 @pytest.mark.anyio
@@ -3443,7 +3451,9 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
     )
     assert revisione_consegna.status_code == 201
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
+    assert (
+        classifica.json()["dati"][0]["bonus_punti_per_soluzione_completa"] == 50
+    )
 
 
 @pytest.mark.anyio
@@ -3475,7 +3485,9 @@ async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
         f"/api/gare/{gara_id}/classifica-squadre"
     )
     assert (
-        classifica_iniziale.json()[0]["penalita_punti_per_risposte_errate"]
+        classifica_iniziale.json()["dati"][0][
+            "penalita_punti_per_risposte_errate"
+        ]
         == -10
     )
 
@@ -3489,7 +3501,9 @@ async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
         f"/api/gare/{gara_id}/classifica-squadre"
     )
     assert (
-        classifica_revisionata.json()[0]["penalita_punti_per_risposte_errate"]
+        classifica_revisionata.json()["dati"][0][
+            "penalita_punti_per_risposte_errate"
+        ]
         == -25
     )
 
@@ -3515,7 +3529,9 @@ async def test_eliminazione_consegna_rimuove_superbonus(
         json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 50
+    assert (
+        classifica.json()["dati"][0]["bonus_punti_per_soluzione_completa"] == 50
+    )
 
     eliminazione = await client.post(
         f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
@@ -3523,7 +3539,9 @@ async def test_eliminazione_consegna_rimuove_superbonus(
     )
     assert eliminazione.status_code == 201
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    assert classifica.json()[0]["bonus_punti_per_soluzione_completa"] == 0
+    assert (
+        classifica.json()["dati"][0]["bonus_punti_per_soluzione_completa"] == 0
+    )
 
 
 @pytest.mark.anyio
@@ -4043,7 +4061,9 @@ async def test_revisione_consegna_ricalcola_bonus_ordinato(
     prima_classifica = await client.get(
         f"/api/gare/{gara_id}/classifica-squadre"
     )
-    prima_righe = {riga["squadra_id"]: riga for riga in prima_classifica.json()}
+    prima_righe = {
+        riga["squadra_id"]: riga for riga in prima_classifica.json()["dati"]
+    }
     assert (
         prima_righe[squadra_uno.json()["id"]][
             "bonus_punti_per_ordine_risposte_corrette"
@@ -4067,7 +4087,7 @@ async def test_revisione_consegna_ricalcola_bonus_ordinato(
         f"/api/gare/{gara_id}/classifica-squadre"
     )
     seconda_righe = {
-        riga["squadra_id"]: riga for riga in seconda_classifica.json()
+        riga["squadra_id"]: riga for riga in seconda_classifica.json()["dati"]
     }
     assert (
         seconda_righe[squadra_uno.json()["id"]][
@@ -4128,7 +4148,7 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
     assert revisione.status_code == 201
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()["dati"]}
     assert (
         righe[squadra_uno.json()["id"]][
             "bonus_punti_per_ordine_risposte_corrette"
@@ -4240,7 +4260,7 @@ async def test_revisione_tempo_ricalcola_superbonus(
     assert revisione.status_code == 201
 
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
-    righe = {riga["squadra_id"]: riga for riga in classifica.json()}
+    righe = {riga["squadra_id"]: riga for riga in classifica.json()["dati"]}
     assert (
         righe[squadra_uno.json()["id"]]["bonus_punti_per_soluzione_completa"]
         == 50
