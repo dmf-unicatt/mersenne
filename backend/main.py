@@ -3374,10 +3374,32 @@ class ClassificaSquadreRisposta(pydantic.BaseModel):
 class ClassificaUnicaRisposta(pydantic.BaseModel):
     """Dati coerenti per le modalità unica e a scorrimento."""
 
+    punto_corrente: PuntoCorrenteRisposta
     classifica_squadre: list[ClassificaSquadraRisposta]
     stato_problemi: list[StatoProblemaSquadraRisposta]
     contatori_problemi: list[ContatoriProblemaRisposta]
     punteggi_problemi: list[PunteggioProblemaRisposta]
+
+
+class ContatoriProblemiRisposta(pydantic.BaseModel):
+    """Contatori dei problemi e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[ContatoriProblemaRisposta]
+
+
+class StatoProblemiRisposta(pydantic.BaseModel):
+    """Stato dei problemi e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[StatoProblemaSquadraRisposta]
+
+
+class PunteggiProblemiRisposta(pydantic.BaseModel):
+    """Punteggi dei problemi e punto autorevole della proiezione."""
+
+    punto_corrente: PuntoCorrenteRisposta
+    dati: list[PunteggioProblemaRisposta]
 
 
 async def _punto_corrente_risposta(
@@ -3468,25 +3490,34 @@ async def _elenca_contatori_problemi(
 
 @app.get(
     "/api/gare/{gara_id}/contatori-problemi",
-    response_model=list[ContatoriProblemaRisposta],
+    response_model=ContatoriProblemiRisposta,
 )
 async def elenca_contatori_problemi(
     gara_id: int,
-) -> list[ContatoriProblemaRisposta]:
+) -> ContatoriProblemiRisposta:
     """Restituisce i contatori correnti di tutti i problemi della gara."""
-    return await _elenca_contatori_problemi(gara_id, None)
+    punto_replay = mersenne_backend.dominio.tempo.ReplayCorrente()
+    dati = await _elenca_contatori_problemi(gara_id, punto_replay)
+    return ContatoriProblemiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_replay),
+        dati=dati,
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/contatori-problemi/replay",
-    response_model=list[ContatoriProblemaRisposta],
+    response_model=ContatoriProblemiRisposta,
 )
 async def elenca_contatori_problemi_replay(
     gara_id: int,
     richiesta: PuntoReplayRichiesta,
-) -> list[ContatoriProblemaRisposta]:
+) -> ContatoriProblemiRisposta:
     """Restituisce i contatori dei problemi a un punto finale del replay."""
-    return await _elenca_contatori_problemi(gara_id, richiesta.punto_replay())
+    punto_replay = richiesta.punto_replay()
+    return ContatoriProblemiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_replay),
+        dati=await _elenca_contatori_problemi(gara_id, punto_replay),
+    )
 
 
 async def _elenca_stato_problemi(
@@ -3546,25 +3577,34 @@ async def _elenca_stato_problemi(
 
 @app.get(
     "/api/gare/{gara_id}/stato-problemi",
-    response_model=list[StatoProblemaSquadraRisposta],
+    response_model=StatoProblemiRisposta,
 )
 async def elenca_stato_problemi(
     gara_id: int,
-) -> list[StatoProblemaSquadraRisposta]:
+) -> StatoProblemiRisposta:
     """Restituisce lo stato corrente di ogni problema per ogni squadra."""
-    return await _elenca_stato_problemi(gara_id, None)
+    punto_replay = mersenne_backend.dominio.tempo.ReplayCorrente()
+    dati = await _elenca_stato_problemi(gara_id, punto_replay)
+    return StatoProblemiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_replay),
+        dati=dati,
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/stato-problemi/replay",
-    response_model=list[StatoProblemaSquadraRisposta],
+    response_model=StatoProblemiRisposta,
 )
 async def elenca_stato_problemi_replay(
     gara_id: int,
     richiesta: PuntoReplayRichiesta,
-) -> list[StatoProblemaSquadraRisposta]:
+) -> StatoProblemiRisposta:
     """Restituisce lo stato dei problemi a un punto finale del replay."""
-    return await _elenca_stato_problemi(gara_id, richiesta.punto_replay())
+    punto_replay = richiesta.punto_replay()
+    return StatoProblemiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_replay),
+        dati=await _elenca_stato_problemi(gara_id, punto_replay),
+    )
 
 
 async def _elenca_punteggi_problemi(
@@ -3612,25 +3652,34 @@ async def _elenca_punteggi_problemi(
 
 @app.get(
     "/api/gare/{gara_id}/punteggi-problemi",
-    response_model=list[PunteggioProblemaRisposta],
+    response_model=PunteggiProblemiRisposta,
 )
 async def elenca_punteggi_problemi(
     gara_id: int,
-) -> list[PunteggioProblemaRisposta]:
+) -> PunteggiProblemiRisposta:
     """Restituisce i punteggi correnti di tutti i problemi della gara."""
-    return await _elenca_punteggi_problemi(gara_id, None)
+    punto_replay = mersenne_backend.dominio.tempo.ReplayCorrente()
+    dati = await _elenca_punteggi_problemi(gara_id, punto_replay)
+    return PunteggiProblemiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_replay),
+        dati=dati,
+    )
 
 
 @app.post(
     "/api/gare/{gara_id}/punteggi-problemi/replay",
-    response_model=list[PunteggioProblemaRisposta],
+    response_model=PunteggiProblemiRisposta,
 )
 async def elenca_punteggi_problemi_replay(
     gara_id: int,
     richiesta: PuntoReplayRichiesta,
-) -> list[PunteggioProblemaRisposta]:
+) -> PunteggiProblemiRisposta:
     """Restituisce i punteggi dei problemi a un punto finale del replay."""
-    return await _elenca_punteggi_problemi(gara_id, richiesta.punto_replay())
+    punto_replay = richiesta.punto_replay()
+    return PunteggiProblemiRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_replay),
+        dati=await _elenca_punteggi_problemi(gara_id, punto_replay),
+    )
 
 
 async def _elenca_classifica_squadre_gara(
@@ -3777,9 +3826,7 @@ async def _elenca_dati_classifica_unica(
 ) -> ClassificaUnicaRisposta:
     """Restituisce i dati coerenti per unica e scorrimento."""
     if punto_finale is None:
-        punto_finale = mersenne_backend.dominio.tempo.ReplayAIstante(
-            dt.datetime.now(dt.UTC)
-        )
+        punto_finale = mersenne_backend.dominio.tempo.ReplayCorrente()
     classifica_squadre = await _elenca_classifica_squadre_gara(
         gara_id, utente, punto_finale
     )
@@ -3787,6 +3834,7 @@ async def _elenca_dati_classifica_unica(
     contatori_problemi = await _elenca_contatori_problemi(gara_id, punto_finale)
     punteggi_problemi = await _elenca_punteggi_problemi(gara_id, punto_finale)
     return ClassificaUnicaRisposta(
+        punto_corrente=await _punto_corrente_risposta(gara_id, punto_finale),
         classifica_squadre=classifica_squadre,
         stato_problemi=stato_problemi,
         contatori_problemi=contatori_problemi,

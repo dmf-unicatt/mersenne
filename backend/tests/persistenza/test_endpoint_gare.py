@@ -744,8 +744,8 @@ async def test_punteggi_problemi_restituisce_i_contatori_aggregati(
     risposta = await client.get(f"/api/gare/{gara['id']}/punteggi-problemi")
 
     assert risposta.status_code == 200
-    assert risposta.json()[0]["problema_id"] == problema["id"]
-    assert risposta.json()[0] == {
+    assert risposta.json()["dati"][0]["problema_id"] == problema["id"]
+    assert risposta.json()["dati"][0] == {
         "problema_id": problema["id"],
         "num": 1,
         "nome": "Problema",
@@ -815,14 +815,20 @@ async def test_viste_aggregate_problemi_accettano_un_replay_a_sequenza(
     )
 
     assert stato.status_code == 200
-    assert stato.json()[0]["risposte_errate"] == 0
-    assert stato_corrente.json()[0]["risposte_errate"] == 1
+    assert "punto_corrente" in stato.json()
+    assert "punto_corrente" in stato_corrente.json()
+    assert stato.json()["dati"][0]["risposte_errate"] == 0
+    assert stato_corrente.json()["dati"][0]["risposte_errate"] == 1
     assert contatori.status_code == 200
-    assert contatori.json()[0]["risposte_errate"] == 0
-    assert contatori_correnti.json()[0]["risposte_errate"] == 1
+    assert "punto_corrente" in contatori.json()
+    assert "punto_corrente" in contatori_correnti.json()
+    assert contatori.json()["dati"][0]["risposte_errate"] == 0
+    assert contatori_correnti.json()["dati"][0]["risposte_errate"] == 1
     assert punteggi.status_code == 200
-    assert punteggi.json()[0]["valore_problema"] == 20
-    assert punteggi_correnti.json()[0]["valore_problema"] == 20
+    assert "punto_corrente" in punteggi.json()
+    assert "punto_corrente" in punteggi_correnti.json()
+    assert punteggi.json()["dati"][0]["valore_problema"] == 20
+    assert punteggi_correnti.json()["dati"][0]["valore_problema"] == 20
 
 
 @pytest.mark.anyio
@@ -843,8 +849,15 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     )
 
     risposta = await client.get(f"/api/gare/{gara['id']}/classifica-unica")
+    risposta_replay = await client.post(
+        f"/api/gare/{gara['id']}/classifica-unica/replay",
+        json={"tipo": "sequenza", "valore": 0},
+    )
 
     assert risposta.status_code == 200
+    assert risposta_replay.status_code == 200
+    assert "punto_corrente" in risposta.json()
+    assert "punto_corrente" in risposta_replay.json()
     assert len(risposta.json()["classifica_squadre"]) == 1
     assert len(risposta.json()["stato_problemi"]) == 1
     assert len(risposta.json()["contatori_problemi"]) == 1
@@ -967,7 +980,7 @@ async def test_stato_problemi_restituisce_problemi_e_squadre(
     risposta = await client.get(f"/api/gare/{gara_id}/stato-problemi")
 
     assert risposta.status_code == 200
-    assert risposta.json() == [
+    assert risposta.json()["dati"] == [
         {
             "problema_id": problema.json()["id"],
             "squadra_id": squadra.json()["id"],
@@ -1015,9 +1028,9 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
 
     assert stato.status_code == 200
-    assert stato.json()[0]["risolto"] is True
-    assert stato.json()[0]["risposte_errate"] == 1
-    assert stato.json()[0]["risolto"] is True
+    assert stato.json()["dati"][0]["risolto"] is True
+    assert stato.json()["dati"][0]["risposte_errate"] == 1
+    assert stato.json()["dati"][0]["risolto"] is True
 
     revisione = await client.post(
         f"/api/gare/{gara['id']}/consegne/{consegne[1]['id']}/revisioni",
@@ -1028,8 +1041,8 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     stato_revisionato = await client.get(
         f"/api/gare/{gara['id']}/stato-problemi"
     )
-    assert stato_revisionato.json()[0]["risolto"] is False
-    assert stato_revisionato.json()[0]["risposte_errate"] == 2
+    assert stato_revisionato.json()["dati"][0]["risolto"] is False
+    assert stato_revisionato.json()["dati"][0]["risposte_errate"] == 2
 
     revisione_inversa = await client.post(
         f"/api/gare/{gara['id']}/consegne/{consegne[0]['id']}/revisioni",
@@ -1040,8 +1053,8 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     stato_ripristinato = await client.get(
         f"/api/gare/{gara['id']}/stato-problemi"
     )
-    assert stato_ripristinato.json()[0]["risolto"] is True
-    assert stato_ripristinato.json()[0]["risposte_errate"] == 1
+    assert stato_ripristinato.json()["dati"][0]["risolto"] is True
+    assert stato_ripristinato.json()["dati"][0]["risposte_errate"] == 1
 
 
 @pytest.mark.anyio
@@ -1109,7 +1122,8 @@ async def test_stato_problemi_ordina_problemi_e_squadre(
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
 
     assert [
-        (voce["problema_id"], voce["squadra_id"]) for voce in stato.json()
+        (voce["problema_id"], voce["squadra_id"])
+        for voce in stato.json()["dati"]
     ] == [
         (problema_due["id"], squadra_due["id"]),
         (problema_due["id"], squadra_uno["id"]),
@@ -1147,7 +1161,7 @@ async def test_stato_problemi_ricalcola_la_risposta_corretta_revisionata(
     ).status_code == 201
 
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    assert stato.json()[0]["risolto"] is True
+    assert stato.json()["dati"][0]["risolto"] is True
 
     revisione = await client.post(
         f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
@@ -1158,8 +1172,8 @@ async def test_stato_problemi_ricalcola_la_risposta_corretta_revisionata(
     stato_revisionato = await client.get(
         f"/api/gare/{gara['id']}/stato-problemi"
     )
-    assert stato_revisionato.json()[0]["risolto"] is False
-    assert stato_revisionato.json()[0]["risposte_errate"] == 1
+    assert stato_revisionato.json()["dati"][0]["risolto"] is False
+    assert stato_revisionato.json()["dati"][0]["risposte_errate"] == 1
 
 
 @pytest.mark.anyio
@@ -1191,7 +1205,7 @@ async def test_stato_problemi_ricalcola_il_valore_revisionato(
     ).status_code == 201
 
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    assert stato.json()[0]["risolto"] is True
+    assert stato.json()["dati"][0]["risolto"] is True
 
     revisione = await client.post(
         f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
@@ -1202,7 +1216,7 @@ async def test_stato_problemi_ricalcola_il_valore_revisionato(
     stato_revisionato = await client.get(
         f"/api/gare/{gara['id']}/stato-problemi"
     )
-    assert stato_revisionato.json()[0]["risolto"] is True
+    assert stato_revisionato.json()["dati"][0]["risolto"] is True
 
 
 @pytest.mark.anyio
@@ -1235,7 +1249,7 @@ async def test_stato_problemi_pubblico_non_esprime_dati_riservati(
         )
 
     assert risposta.status_code == 200
-    assert risposta.json() == [
+    assert risposta.json()["dati"] == [
         {
             "problema_id": problema["id"],
             "squadra_id": squadra["id"],
@@ -1270,8 +1284,8 @@ async def test_stato_problemi_include_le_squadre_ospiti(
     risposta = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
 
     assert risposta.status_code == 200
-    assert risposta.json()[0]["problema_id"] == problema["id"]
-    assert risposta.json()[0]["squadra_id"] == ospite["id"]
+    assert risposta.json()["dati"][0]["problema_id"] == problema["id"]
+    assert risposta.json()["dati"][0]["squadra_id"] == ospite["id"]
 
 
 @pytest.mark.anyio
@@ -1301,8 +1315,8 @@ async def test_stato_problemi_esclude_la_consegna_eliminata(
     )
     assert consegna.status_code == 201
     assert (await client.get(f"/api/gare/{gara['id']}/stato-problemi")).json()[
-        0
-    ]["risolto"] is True
+        "dati"
+    ][0]["risolto"] is True
 
     revisione = await client.post(
         f"/api/gare/{gara['id']}/consegne/{consegna.json()['id']}/revisioni",
@@ -1311,8 +1325,8 @@ async def test_stato_problemi_esclude_la_consegna_eliminata(
     assert revisione.status_code == 201
 
     stato = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    assert stato.json()[0]["risolto"] is False
-    assert stato.json()[0]["risposte_errate"] == 0
+    assert stato.json()["dati"][0]["risolto"] is False
+    assert stato.json()["dati"][0]["risposte_errate"] == 0
 
 
 @pytest.mark.anyio
@@ -1348,15 +1362,15 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
     ).status_code == 201
 
     prima_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    assert prima_chiusura.json()[0]["ha_jolly"] is True
+    assert prima_chiusura.json()["dati"][0]["ha_jolly"] is True
     prima_chiusura_contatori = await client.post(
         f"/api/gare/{gara['id']}/contatori-problemi/replay",
         json={"tipo": "sequenza", "valore": 3},
     )
     assert (
-        prima_chiusura_contatori.json()[0]["per_squadra"][str(squadra["id"])][
-            "punti_problema"
-        ]
+        prima_chiusura_contatori.json()["dati"][0]["per_squadra"][
+            str(squadra["id"])
+        ]["punti_problema"]
         == 20
     )
     assert (
@@ -1364,14 +1378,14 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
     ).status_code == 204
 
     dopo_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
-    assert dopo_chiusura.json()[0]["ha_jolly"] is True
+    assert dopo_chiusura.json()["dati"][0]["ha_jolly"] is True
     dopo_chiusura_contatori = await client.get(
         f"/api/gare/{gara['id']}/contatori-problemi"
     )
     assert (
-        dopo_chiusura_contatori.json()[0]["per_squadra"][str(squadra["id"])][
-            "punti_problema"
-        ]
+        dopo_chiusura_contatori.json()["dati"][0]["per_squadra"][
+            str(squadra["id"])
+        ]["punti_problema"]
         == 40
     )
 
@@ -1890,12 +1904,14 @@ async def test_contatori_problema_leggibili_dall_api(
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
     assert contatori.status_code == 200
-    assert contatori.json()[0]["risposte_corrette"] == 2
-    assert contatori.json()[0]["risposte_errate"] == 1
-    assert contatori.json()[0]["valore_iniziale"] == 20
-    assert contatori.json()[0]["incremento_punti_per_risposte_errate"] == 0
-    assert contatori.json()[0]["crescita_punti_per_tempo"] == 0
-    assert contatori.json()[0]["per_squadra"][str(squadre[0])] == {
+    assert contatori.json()["dati"][0]["risposte_corrette"] == 2
+    assert contatori.json()["dati"][0]["risposte_errate"] == 1
+    assert contatori.json()["dati"][0]["valore_iniziale"] == 20
+    assert (
+        contatori.json()["dati"][0]["incremento_punti_per_risposte_errate"] == 0
+    )
+    assert contatori.json()["dati"][0]["crescita_punti_per_tempo"] == 0
+    assert contatori.json()["dati"][0]["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
         "punti_problema": 40,
@@ -2342,9 +2358,9 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
 
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
     assert contatori.status_code == 200
-    assert contatori.json()[0]["risposte_corrette"] == 1
+    assert contatori.json()["dati"][0]["risposte_corrette"] == 1
     assert (
-        contatori.json()[0]["per_squadra"][str(ospite.json()["id"])][
+        contatori.json()["dati"][0]["per_squadra"][str(ospite.json()["id"])][
             "risposte_corrette"
         ]
         == 1
@@ -2377,7 +2393,7 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
     contatori_revisionati = await client.get(
         f"/api/gare/{gara_id}/contatori-problemi"
     )
-    assert contatori_revisionati.json()[0]["risposte_corrette"] == 2
+    assert contatori_revisionati.json()["dati"][0]["risposte_corrette"] == 2
 
 
 @pytest.mark.anyio
@@ -2703,11 +2719,15 @@ async def test_revisione_parametro_aggiorna_i_contatori(
     assert revisione.status_code == 201
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
-    assert contatori.json()[0]["risposte_corrette"] == 1
-    assert contatori.json()[0]["risposte_errate"] == 0
-    assert contatori.json()[0]["valore_iniziale"] == 30
-    assert contatori.json()[0]["incremento_punti_per_risposte_errate"] == 0
-    assert contatori.json()[0]["per_squadra"][str(squadra.json()["id"])] == {
+    assert contatori.json()["dati"][0]["risposte_corrette"] == 1
+    assert contatori.json()["dati"][0]["risposte_errate"] == 0
+    assert contatori.json()["dati"][0]["valore_iniziale"] == 30
+    assert (
+        contatori.json()["dati"][0]["incremento_punti_per_risposte_errate"] == 0
+    )
+    assert contatori.json()["dati"][0]["per_squadra"][
+        str(squadra.json()["id"])
+    ] == {
         "risposte_corrette": 1,
         "risposte_errate": 0,
         "punti_problema": 30,
@@ -2762,8 +2782,8 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
     assert revisione.status_code == 201
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
-    assert contatori.json()[0]["risposte_corrette"] == 0
-    assert contatori.json()[0]["risposte_errate"] == 0
+    assert contatori.json()["dati"][0]["risposte_corrette"] == 0
+    assert contatori.json()["dati"][0]["risposte_errate"] == 0
 
 
 @pytest.mark.anyio
@@ -2790,9 +2810,11 @@ async def test_consegna_squadra_ospite_esclusa_dai_contatori_globali(
 
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
-    assert contatori.json()[0]["risposte_corrette"] == 0
-    assert contatori.json()[0]["risposte_errate"] == 0
-    assert contatori.json()[0]["per_squadra"][str(squadra.json()["id"])] == {
+    assert contatori.json()["dati"][0]["risposte_corrette"] == 0
+    assert contatori.json()["dati"][0]["risposte_errate"] == 0
+    assert contatori.json()["dati"][0]["per_squadra"][
+        str(squadra.json()["id"])
+    ] == {
         "risposte_corrette": 1,
         "risposte_errate": 0,
         "punti_problema": 20,
@@ -2833,10 +2855,10 @@ async def test_contatori_contano_le_risposte_errate_successive(
 
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
-    assert contatori.json()[0]["risposte_corrette"] == 1
-    assert contatori.json()[0]["risposte_errate"] == 2
+    assert contatori.json()["dati"][0]["risposte_corrette"] == 1
+    assert contatori.json()["dati"][0]["risposte_errate"] == 2
     assert (
-        contatori.json()[0]["per_squadra"][str(squadra.json()["id"])][
+        contatori.json()["dati"][0]["per_squadra"][str(squadra.json()["id"])][
             "penalita_punti_per_risposte_errate"
         ]
         == -20
@@ -2866,7 +2888,7 @@ async def test_contatori_problema_sono_pubblici(
         await pubblico.aclose()
 
     assert contatori.status_code == 200
-    assert contatori.json()[0]["risposte_corrette"] == 0
+    assert contatori.json()["dati"][0]["risposte_corrette"] == 0
 
 
 @pytest.mark.anyio
@@ -2880,7 +2902,7 @@ async def test_contatori_restituiscono_lista_vuota_se_la_gara_non_ha_problemi(
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
     assert contatori.status_code == 200
-    assert contatori.json() == []
+    assert contatori.json()["dati"] == []
 
 
 @pytest.mark.anyio
@@ -2931,7 +2953,9 @@ async def test_contatori_usano_incremento_persistito_della_gara(
 
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
-    assert contatori.json()[0]["incremento_punti_per_risposte_errate"] == 5
+    assert (
+        contatori.json()["dati"][0]["incremento_punti_per_risposte_errate"] == 5
+    )
 
 
 @pytest.mark.anyio
@@ -2954,8 +2978,10 @@ async def test_contatori_calcolano_la_crescita_temporale(
 
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
-    assert contatori.json()[0]["incremento_punti_per_risposte_errate"] == 0
-    assert contatori.json()[0]["crescita_punti_per_tempo"] == 2
+    assert (
+        contatori.json()["dati"][0]["incremento_punti_per_risposte_errate"] == 0
+    )
+    assert contatori.json()["dati"][0]["crescita_punti_per_tempo"] == 2
 
 
 @pytest.mark.anyio
@@ -3000,7 +3026,7 @@ async def test_contatori_bloccano_la_crescita_con_la_deriva(
 
     contatori = await client.get(f"/api/gare/{gara_id}/contatori-problemi")
 
-    assert contatori.json()[0]["crescita_punti_per_tempo"] == 5
+    assert contatori.json()["dati"][0]["crescita_punti_per_tempo"] == 5
 
 
 @pytest.mark.anyio

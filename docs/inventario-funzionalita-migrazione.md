@@ -78,11 +78,11 @@ La nomenclatura backend di mersenne distingue quindi:
 
 | Concetto | Endpoint mersenne | Stato |
 |---|---|---|
-| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` per lo stato corrente; `POST /api/gare/{id}/classifica-squadre/replay` con il punto finale strutturato per il replay storico | Presente |
-| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi` per lo stato corrente; `POST /api/gare/{id}/punteggi-problemi/replay` con il punto finale strutturato per il replay storico | Presente |
-| Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` per lo stato corrente; `POST /api/gare/{id}/stato-problemi/replay` con il punto finale strutturato per il replay storico | Presente |
-| Contatori dettagliati dei problemi | `GET /api/gare/{id}/contatori-problemi` per lo stato corrente; `POST /api/gare/{id}/contatori-problemi/replay` con il punto finale strutturato per il replay storico | Presente |
-| Vista unificata e vista a scorrimento | Modalità di presentazione distinte in Turing | Backend migrato tramite `GET /api/gare/{id}/classifica-unica` per lo stato corrente e `POST /api/gare/{id}/classifica-unica/replay` con `punto_finale`: le due modalità usano lo stesso payload e aggiungono soltanto ordinamento, intervallo di posizioni e aggiornamento della presentazione; resta da migrare il frontend |
+| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` per lo stato corrente; `POST /api/gare/{id}/classifica-squadre/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi` per lo stato corrente; `POST /api/gare/{id}/punteggi-problemi/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` per lo stato corrente; `POST /api/gare/{id}/stato-problemi/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Contatori dettagliati dei problemi | `GET /api/gare/{id}/contatori-problemi` per lo stato corrente; `POST /api/gare/{id}/contatori-problemi/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Vista unificata e vista a scorrimento | Modalità di presentazione distinte in Turing | Backend migrato tramite `GET /api/gare/{id}/classifica-unica` per lo stato corrente e `POST /api/gare/{id}/classifica-unica/replay` con `punto_finale`: le due modalità usano lo stesso payload, che contiene `punto_corrente` e le quattro viste sotto chiavi separate, e aggiungono soltanto ordinamento, intervallo di posizioni e aggiornamento della presentazione; resta da migrare il frontend |
 
 Il termine “classifica” senza specificazione va usato soltanto per il
 risultato ordinato delle squadre; per gli altri casi usare “punteggi dei
