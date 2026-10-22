@@ -257,13 +257,43 @@ esterne non necessarie.
   originario, autore, istante e sequenza propri. Anche ogni eliminazione,
   riservata all'amministratore, deve essere logica e mai fisica.
 - Solo dopo aver completato la migrazione si lavorerà su import/export in tre
-  formati: JSON nativo di mersenne, che deve includere tutto e le classifiche
-  derivate dopo ogni evento; JSON compatibile con turing; journal compatibile
+  formati: JSON nativo di mersenne, che deve includere tutto e le quattro viste
+  derivate dopo ogni elemento della cronologia; `classifica-unica` non deve
+  essere esportata separatamente perché è una loro composizione; JSON compatibile con turing; journal compatibile
   con l'ultima revisione `r25013` di `mathrace-interaction`. Per il journal si
   userà un'implementazione semplificata, senza la gerarchia delle revisioni
   storiche. Nella stessa fase futura si potrà duplicare ciascun endpoint per
   operare su una gara clone, mantenendo separati gara originale, cronologia ed
   eventi clonati.
+- Il JSON nativo deve descrivere il modello logico e ricostruibile, non gli ID
+  del database: non esportare le chiavi primarie Tortoise, le chiavi esterne,
+  il contatore tecnico della sequenza, password o token. Usare riferimenti
+  logici locali al documento per gara, squadra, problema ed evento, da
+  rimappare durante il futuro reimport.
+- Conservare sempre i timestamp originali (`consegnata_il`, `creata_il`,
+  `avvenuto_il`) e non sostituirli con l'istante del reimport. Il controllo che
+  impedisce a una revisione API di spostare un evento nel futuro non deve
+  impedire la ricostruzione storica durante l'import.
+- La consegna ha `consegnata_il`, non un secondo `creata_il`; le revisioni
+  hanno invece `creata_il` proprio perché sono registrate in un momento
+  diverso dall'evento originario. `corretta` è derivata dalla proiezione del
+  problema, ma va comunque inclusa nell'export per lettura e verifica; non è
+  la fonte da cui ricostruire la gara.
+- Gara, squadre e problemi devono esportare valori iniziali e revisioni con
+  sequenza, autore, timestamp, riferimento alla versione sostituita e soli
+  campi modificati. La configurazione non va duplicata negli eventi: si
+  ricostruisce dalla configurazione iniziale e dalle revisioni.
+- La cronologia nativa è una sola lista ordinata che unisce eventi persistenti,
+  revisioni, stati della gara ed eventi virtuali di avanzamento tempo. Non
+  aggiungere un campo `ordine`: la posizione nella lista è sufficiente e la
+  sequenza resta soltanto negli eventi persistenti, dove ha significato
+  applicativo.
+- Gli eventi virtuali hanno tempo di gara ma non ID, `creata_il` o sequenza
+  globale persistente; vengono rigenerati dalla configurazione effettiva e
+  non sono righe da conservare o cancellare. Ogni elemento della cronologia
+  contiene le quattro viste complete: classifica squadre, stato problemi,
+  contatori problemi e punteggi problemi. Gli snapshot servono per verifica e
+  audit; il reimport deve ricostruire gli stessi risultati dagli eventi.
 - Prima di iniziare cache, export incrementali o altre attività successive alla
   migrazione, verificare e implementare l'oscuramento di tutte le viste
   pubbliche della gara: il pubblico non deve ricevere nuovi dati di gara,

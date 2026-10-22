@@ -345,7 +345,7 @@ non esiste ancora un endpoint FastAPI equivalente.
 | Creazione del superutente da comando | `engine.management.commands.createsu.Command` | Non migrata | Nessuno |
 | Importazione delle squadre da CSV | `engine.management.commands.load_teams.Command` | Non migrata | Nessuno |
 | Importazione completa di una gara JSON | `Gara.create_from_dict` | Non migrata: sono previsti il JSON nativo di mersenne, il JSON compatibile con turing e il journal dell'ultima revisione di `mathrace-interaction` | Nessuno |
-| Esportazione completa di una gara JSON | `Gara.to_dict`, `Gara.dump_to_json` | Non migrata: il JSON nativo di mersenne dovrà includere anche le classifiche derivate dopo ogni evento; saranno inoltre previsti il JSON compatibile con turing e il journal dell'ultima revisione di `mathrace-interaction` | Nessuno |
+| Esportazione completa di una gara JSON | `Gara.to_dict`, `Gara.dump_to_json` | Non migrata: il JSON nativo di mersenne dovrà contenere dati logici ricostruibili, senza ID del database, con date originali, eventi persistenti, revisioni, eventi virtuali di avanzamento tempo e le quattro viste derivate complete dopo ogni elemento della cronologia: classifica squadre, stato problemi, contatori problemi e punteggi problemi. `classifica-unica` non viene duplicata perché è la loro composizione; saranno inoltre previsti il JSON compatibile con turing e il journal dell'ultima revisione di `mathrace-interaction` | Nessuno |
 | Gestione di file dei testi dei problemi | `get_file_path`, `UploadGaraForm`, `CreaGaraForm._read_text_upload` | Non migrata | Nessuno |
 | Database SQLite locale | `Turing.settings.DATABASES` | Supportato solo per i test di mersenne, con database in memoria; non è il database applicativo previsto | Nessuno |
 | Database PostgreSQL configurabile | `Turing.settings.DATABASES`, variabili `RDS_*` | Supportato nel backend mersenne tramite `DATABASE_URL` costruita dalla configurazione `POSTGRES_*` e Compose; restano soltanto il deployment completo e il confronto con la configurazione Turing | Nessuno |
@@ -754,13 +754,449 @@ finale con quello prodotto dal replay completo sugli stessi eventi e allo
 stesso punto `Y`.
 
 Dopo il completamento della migrazione si lavorerà inoltre su tre formati di
-import/export: JSON nativo di mersenne, completo di classifiche derivate dopo
-ogni evento; JSON compatibile con turing; journal compatibile con l'ultima
+import/export: JSON nativo di mersenne, completo delle quattro viste derivate
+dopo ogni elemento della cronologia; `classifica-unica` non viene duplicata
+perché è una loro composizione; JSON compatibile con turing; journal compatibile con l'ultima
 revisione del sottoprogetto `mathrace-interaction`, `r25013`. La gestione del
 journal sarà semplificata e non riprodurrà la gerarchia delle revisioni
 storiche. Nella stessa fase futura si potrà duplicare ogni endpoint per
 operare su una gara clone, mantenendo separati i dati e la cronologia della
 gara originale.
+
+### Specifica del JSON nativo di mersenne
+
+Il JSON nativo deve rappresentare il modello logico della gara, non la
+struttura fisica del database. È un formato pensato anche per un futuro
+reimport in un database diverso: gli identificativi delle righe Tortoise non
+devono quindi essere esportati, perché cambierebbero durante il reimport.
+
+Il documento contiene questi campi principali:
+
+- `formato`, con valore costante `mersenne`;
+- `versione_formato`, che identifica la versione dello schema JSON;
+- `esportato_il`, timestamp dell'esportazione, utile per audit ma ignorato nel
+  reimport;
+- `gara`, con nome, configurazione iniziale e revisioni della configurazione;
+- `squadre`, con valori iniziali e revisioni;
+- `problemi`, con valori iniziali e revisioni;
+- `cronologia`, unica lista ordinata degli eventi e dei risultati derivati.
+
+Il documento non deve contenere password, token o altri dati di autenticazione.
+L'autore di un evento può essere conservato con il nome utente e il ruolo, per
+esempio `admin` e `amministratore`; il criterio con cui il reimport associa
+l'autore a un utente locale sarà definito insieme all'import nativo.
+
+Gli oggetti gara, squadra e problema devono avere un `riferimento` logico
+locale al documento, per esempio `gara-1`, `squadra-1` e `problema-1`. Questi
+riferimenti sostituiscono rispettivamente `gara_id`, `squadra_id` e
+`problema_id`. Al reimport vengono tradotti nei nuovi identificativi del
+database mediante una mappa interna.
+
+La gara contiene:
+
+- `riferimento`;
+- `nome`;
+- `configurazione_iniziale`, con tutti i parametri della gara;
+- `revisioni_configurazione`, ciascuna con sequenza, `creata_il`, autore,
+  sequenza della revisione sostituita e soli campi modificati.
+
+La configurazione non deve essere duplicata dentro ogni evento. Per gli eventi
+persistenti la configurazione effettiva si ricostruisce applicando le revisioni
+della gara fino alla sequenza dell'evento. Anche gli eventi virtuali sono
+rigenerabili dalla configurazione e non devono contenere un riferimento
+obbligatorio a una configurazione duplicata.
+
+Ogni squadra contiene:
+
+- `riferimento`;
+- `num` iniziale;
+- `nome` iniziale;
+- `ospite` iniziale;
+- `revisioni`, con sequenza, `creata_il`, autore, sequenza sostituita e soli
+  campi modificati (`num`, `nome` e `ospite`).
+
+Ogni problema contiene:
+
+- `riferimento`;
+- `num` iniziale;
+- `nome` iniziale;
+- `risposta_corretta` iniziale;
+- `valore_iniziale` iniziale;
+- `revisioni`, con sequenza, `creata_il`, autore, sequenza sostituita e soli
+  campi modificati.
+
+Il campo derivato `corretta` delle consegne non è un dato sorgente da usare per
+ricostruire la gara: deve essere ricalcolato usando la risposta corretta
+effettiva del problema. Va comunque esportato dentro l'evento consegna perché
+è utile nella lettura dell'export e permette di confrontare il risultato
+ricalcolato durante il reimport.
+
+La lista `cronologia` contiene in un’unica sequenza:
+
+- eventi persistenti;
+- revisioni persistenti;
+- eventi di stato della gara, cioè avvio, sospensione, ripresa e termine;
+- eventi virtuali di avanzamento del tempo.
+
+Ogni elemento della lista contiene soltanto:
+
+- `evento`, con i dati dell'evento;
+- `classifica_squadre`, completa dopo l'evento;
+- `stato_problemi`, completo dopo l'evento;
+- `contatori_problemi`, completi dopo l'evento;
+- `punteggi_problemi`, completi dopo l'evento.
+
+Non deve esserci un campo `ordine`: la posizione nella lista è già l'ordine
+della cronologia. La `sequenza` resta dentro gli eventi persistenti perché è un
+dato semantico della gara, usato per replay, revisioni e numero di protocollo.
+Gli eventi virtuali non ricevono una sequenza globale artificiale.
+
+Una consegna contiene:
+
+- `riferimento` logico;
+- `sequenza`;
+- `consegnata_il`, cioè l'istante originale di registrazione;
+- riferimenti logici a squadra e problema;
+- `risposta_consegnata`;
+- `tempo_gara` in millisecondi o nella rappresentazione testuale equivalente.
+
+Non contiene `creata_il`: il modello persistente della consegna ha soltanto
+`consegnata_il`, che è anche il timestamp dell'evento originale. Una revisione
+di consegna contiene invece `creata_il`, perché indica quando la revisione è
+stata registrata, e può modificare retroattivamente risposta e tempo di gara.
+
+Un jolly contiene riferimento, sequenza, `creato_il`, autore, riferimenti a
+squadra e problema e `tempo_gara`. Un bonus manuale contiene riferimento,
+sequenza, `creato_il`, autore, riferimento alla squadra, punti e `tempo_gara`.
+Le rispettive revisioni contengono inoltre il tipo di operazione e il
+riferimento logico all'oggetto revisionato. Le eliminazioni sono eventi di
+revisione logica e non rimuovono l'evento originario dal JSON.
+
+Gli eventi di stato contengono `tipo`, `sequenza` e `avvenuto_il`. Le date
+originali devono essere mantenute: durante il reimport non possono essere
+sostituite con la data e l'ora del reimport, perché ciò modificherebbe tempo di
+gara, ordine e classifiche.
+
+Gli eventi virtuali di avanzamento tempo contengono `tipo`, con valore
+`avanzamento_tempo`, e `tempo_gara`. Sono generati durante l'esportazione a
+ogni periodo di incremento previsto dalla configurazione effettiva. Non hanno
+ID database, `creata_il` o sequenza globale persistente. Se una revisione
+modifica l'intervallo o il valore dell'incremento, gli eventi virtuali vengono
+rigenerati con i nuovi parametri durante il replay e non vengono trattati come
+righe persistenti da conservare o cancellare.
+
+Le quattro viste derivate associate a ciascun elemento della cronologia sono
+complete, non differenziali. La classifica unica non viene esportata perché è
+una composizione di classifica squadre, stato problemi, contatori problemi e
+punteggi problemi e può essere ricostruita senza duplicare dati.
+
+Esempio completo, ridotto a una gara con una squadra e un problema:
+
+```json
+{
+  "formato": "mersenne",
+  "versione_formato": 1,
+  "esportato_il": "2026-10-22T17:30:00.000Z",
+  "gara": {
+    "riferimento": "gara-1",
+    "nome": "Gara di prova",
+    "configurazione_iniziale": {
+      "durata_secondi": 7200,
+      "durata_crescita_secondi": 60,
+      "durata_oscuramento_secondi": 300,
+      "intervallo_incremento_punti_problema_secondi": 60,
+      "incremento_punti_problema_per_intervallo": 1,
+      "deriva": null,
+      "deriva_errate": 0,
+      "incremento_punti_problema_per_risposta_errata": 3,
+      "penalita_punti_squadra_per_risposta_errata": 10,
+      "bonus_punti_per_ordine_risposte_corrette": 5,
+      "bonus_punti_per_soluzione_completa": 20,
+      "criteri_spareggio": ["punteggio_totale", "numero_squadra"],
+      "punti_iniziali_squadra": 0,
+      "moltiplicatore_jolly": 2,
+      "criterio_assegnazione_premi": null
+    },
+    "revisioni_configurazione": [
+      {
+        "sequenza": 5,
+        "creata_il": "2026-10-22T14:05:00.000Z",
+        "autore": {
+          "nome_utente": "admin",
+          "ruolo": "amministratore"
+        },
+        "sostituisce_sequenza": null,
+        "campi_modificati": {
+          "incremento_punti_problema_per_intervallo": 2
+        }
+      }
+    ]
+  },
+  "squadre": [
+    {
+      "riferimento": "squadra-1",
+      "num": 1,
+      "nome": "Squadra A",
+      "ospite": false,
+      "revisioni": [
+        {
+          "sequenza": 6,
+          "creata_il": "2026-10-22T14:06:00.000Z",
+          "autore": {
+            "nome_utente": "admin",
+            "ruolo": "amministratore"
+          },
+          "sostituisce_sequenza": null,
+          "campi_modificati": {
+            "nome": "Squadra Alfa"
+          }
+        }
+      ]
+    }
+  ],
+  "problemi": [
+    {
+      "riferimento": "problema-1",
+      "num": 1,
+      "nome": "Problema 1",
+      "risposta_corretta": 1234,
+      "valore_iniziale": 10,
+      "revisioni": [
+        {
+          "sequenza": 7,
+          "creata_il": "2026-10-22T14:07:00.000Z",
+          "autore": {
+            "nome_utente": "admin",
+            "ruolo": "amministratore"
+          },
+          "sostituisce_sequenza": null,
+          "campi_modificati": {
+            "valore_iniziale": 12
+          }
+        }
+      ]
+    }
+  ],
+  "cronologia": [
+    {
+      "evento": {
+        "tipo": "avvio",
+        "sequenza": 1,
+        "avvenuto_il": "2026-10-22T14:00:00.000Z"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra-1",
+          "punti_iniziali": 0,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 0,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema-1",
+          "squadra": "squadra-1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema-1",
+          "valore_iniziale": 12,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {
+            "squadra-1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 0,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema-1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 12,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "consegna",
+        "riferimento": "consegna-1",
+        "sequenza": 8,
+        "consegnata_il": "2026-10-22T14:17:35.250Z",
+        "autore": {
+          "nome_utente": "inseritore-a",
+          "ruolo": "inseritore"
+        },
+        "squadra": "squadra-1",
+        "problema": "problema-1",
+        "risposta_consegnata": 1234,
+        "corretta": true,
+        "tempo_gara": "00:17:35.250"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra-1",
+          "punti_iniziali": 0,
+          "punti_problemi": 12,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 5,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 17,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema-1",
+          "squadra": "squadra-1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema-1",
+          "valore_iniziale": 12,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {
+            "squadra-1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 12,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 8,
+              "bonus_punti_per_ordine_risposte_corrette": 5,
+              "ha_jolly": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema-1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 12,
+          "bonus_punti_per_ordine_risposte_corrette": 5,
+          "bloccato": true
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "avanzamento_tempo",
+        "tempo_gara": "00:18:00.000",
+        "periodo_incremento": 1
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra-1",
+          "punti_iniziali": 0,
+          "punti_problemi": 12,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 5,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 17,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema-1",
+          "squadra": "squadra-1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema-1",
+          "valore_iniziale": 12,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 1,
+          "per_squadra": {
+            "squadra-1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 12,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 8,
+              "bonus_punti_per_ordine_risposte_corrette": 5,
+              "ha_jolly": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema-1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 12,
+          "bonus_punti_per_ordine_risposte_corrette": 5,
+          "bloccato": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+Il futuro reimport deve:
+
+1. creare gara, squadre e problemi usando i dati iniziali;
+2. costruire la mappa tra riferimenti logici e nuovi ID del database;
+3. ricreare le revisioni e gli eventi persistenti preservando sequenze e
+   timestamp originali;
+4. rigenerare gli eventi virtuali dal replay;
+5. ricalcolare le quattro viste derivate;
+6. confrontare, se richiesto, i risultati ricalcolati con quelli esportati.
+
+Gli snapshot derivati presenti nel JSON servono quindi per verifica, audit e
+letture veloci, ma non sono la fonte primaria del reimport: la fonte primaria
+resta la cronologia degli eventi e delle revisioni.
 
 La prima implementazione del punteggio dovrà essere una funzione pura di
 dominio, con test delle transizioni una alla volta. In seguito potrà essere
