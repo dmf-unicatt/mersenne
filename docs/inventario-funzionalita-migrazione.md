@@ -719,6 +719,140 @@ coprono esplicitamente:
 I test sono quindi da trasferire progressivamente nella suite FastAPI, non da
 considerare soltanto test dell'interfaccia HTML.
 
+### Cache, punti di proiezione e aggiornamenti incrementali
+
+Il termine `replay` descrive un meccanismo interno, non l'operazione che il
+frontend chiede al backend. Nelle API e nella documentazione rivolta al
+client si preferiscono quindi i termini **proiezione a punto**,
+**aggiornamento incrementale** e **proiezione completa**.
+
+Il GET corrente non deve chiedere al client di fidarsi dei propri dati
+precedenti. Deve restituire un involucro contenente sia il risultato completo
+sia il punto autorevole del server, per esempio:
+
+```json
+{
+  "punto_corrente": {
+    "sequenza": 42,
+    "tempo": "00:17:35.250"
+  },
+  "dati": []
+}
+```
+
+La sequenza identifica l'ultimo evento persistito; il tempo è l'istante di
+gara autorevole della proiezione e non deve essere ricavato dal client. I due
+valori possono quindi essere diversi: la sequenza può essere ferma mentre il
+tempo continua a scorrere e produce nuovi incrementi temporali.
+
+Il client può chiedere una proiezione a un punto finale, ma il server deve
+validare e risolvere autonomamente il punto iniziale. Non deve accettare una
+classifica iniziale fornita dal client come fonte autorevole: dati falsi non
+devono consentire di ottenere una classifica arbitraria. `punto_iniziale` e
+`stato_iniziale` potranno essere introdotti in seguito soltanto come
+ottimizzazione per chiedere un sottoinsieme o indicare quali elementi sono
+cambiati; non devono determinare il risultato canonico.
+
+Il risultato di una proiezione a punto deve essere sempre lo stato completo
+del punto finale, non una somma di differenze rispetto allo stato iniziale.
+Eventuali informazioni sui campi modificati possono essere aggiunte
+separatamente per supportare aggiornamenti visivi, lampeggi e riduzione dei
+dati trasferiti.
+
+La cache futura deve usare una chiave basata sul punto normalizzato, non
+sull'istante arbitrario ricevuto dal client. Un istante richiesto deve essere
+convertito immediatamente nel numero di incremento temporale effettivo,
+tenendo conto del termine della gara, delle sospensioni e della configurazione
+valida. Due richieste che ricadono nello stesso intervallo di incremento
+devono quindi poter condividere lo stesso risultato in cache. Gli eventi
+temporali virtuali restano utili come modello logico del dominio e per il
+replay degli eventi rilevanti, ma non devono essere necessariamente persistiti
+né generati da un processo in background.
+
+Durante una gara in corso il flusso previsto è:
+
+- un inserimento persistito produce un nuovo punto di cronologia;
+- il backend calcola e memorizza la proiezione canonica e avvisa i client che
+  esiste un nuovo aggiornamento;
+- ogni client richiede la proiezione aggiornata usando il punto autorevole
+  ricevuto dal server;
+- gli incrementi temporali possono essere richiesti dal client quando il suo
+  orologio sincronizzato raggiunge il successivo punto di incremento, anche
+  se non è stato inserito un nuovo evento manuale.
+
+I client possono avere orologi locali sfalsati: il backend resta l'unica fonte
+autorevole e normalizza ogni istante ricevuto. Le richieste per squadra o per
+problema possono usare un punto iniziale soltanto per ottenere un sottoinsieme
+dei dati cambiati; i comandi avanti e indietro devono invece essere risolti dal
+server, che restituisce il successivo o il precedente evento rilevante. Il
+client può implementare `>>` e `<<` ripetendo queste richieste, ma non può
+calcolare autonomamente quale evento venga dopo.
+
+Per una squadra o un problema, gli incrementi temporali vanno inclusi nella
+sequenza degli eventi rilevanti solo quando modificano effettivamente la vista
+richiesta. Per esempio, possono cambiare la classifica a squadre ma non la
+tabella dello stato problema-squadra.
+
+### Uso futuro di Redis
+
+Redis non richiede una dipendenza Python speciale per essere eseguito, ma il
+pacchetto `redis` installabile con `pip` è soltanto il client: richiede un
+server Redis già in esecuzione. Per lo sviluppo il server potrà essere
+aggiunto al `docker compose`; non è quindi necessario introdurlo subito nel
+codice applicativo. Per i test unitari si potrà usare un falso server o un
+adapter in memoria, mentre i test di integrazione dovranno usare un'istanza
+Redis reale separata. La documentazione ufficiale indica sia
+`pip install redis` per il client sia Docker come avvio rapido del server
+Redis ([guida redis-py](https://redis.io/docs/latest/develop/clients/redis-py/),
+[installazione Redis](https://redis.io/docs/latest/operate/oss_and_stack/install/install-stack/)).
+
+La cache va introdotta dopo il completamento della migrazione. Prima bisogna
+definire il contratto della proiezione completa, il punto normalizzato, le
+regole di invalidazione e il comportamento dopo revisioni retroattive. Redis
+deve accelerare il calcolo, non diventare la fonte primaria della cronologia.
+
+### Sincronizzazione gerarchica tra istanze
+
+Una gara potrà dichiarare una catena di istanze, per esempio `padre` →
+`figlio` → `nipote`, con nome e URL di ogni nodo. Il nodo padre invia gli
+eventi al figlio e il figlio li inoltra al nipote. Il ruolo gerarchico è una
+proprietà della gara e dell'istanza: sui nodi figli e nipoti gli eventi non
+possono essere inseriti o revisionati tramite le normali API, nemmeno
+dall'amministratore. Devono essere accettati soltanto dal canale di
+sincronizzazione.
+
+La sincronizzazione usa credenziali dedicate, con un ruolo distinto da
+amministratore e inseritore. Un amministratore deve poter richiedere le
+credenziali del sincronizzatore del nodo figlio; il sincronizzatore del figlio
+deve poter ottenere quelle del nipote. Le credenziali devono essere revocabili
+e non devono coincidere con quelle degli utenti ordinari.
+
+L'invio non deve bloccare il padre: dopo aver registrato e processato
+localmente un evento, il padre lo mette in una coda persistente di
+sincronizzazione. Un worker indipendente invia gli eventi ai nodi successivi,
+con timeout, ritentativi e stato osservabile. La coda deve essere ordinata per
+gara e sequenza, non per ordine di arrivo: se arrivano prima gli eventi 27 e
+poi 26, il 27 resta in attesa finché il 26 non è stato consegnato. Un evento
+mancante non deve essere saltato in silenzio; deve produrre un errore e
+bloccare esplicitamente la catena successiva fino a recupero o reset.
+
+Il reset manuale della sincronizzazione deve operare soltanto sui nodi figli
+e discendenti, azzerare il loro stato e ripartire dall'inizio della cronologia
+del padre. Il padre non deve essere modificato né bloccato durante il reset.
+
+### Log amministrativo e cronaca pubblica
+
+La cronaca pubblica mostra gli eventi rilevanti quando il backend li rende
+disponibili e gli incrementi temporali quando un client li richiede. Un nuovo
+client pubblico parte dal momento del collegamento e non riceve
+automaticamente tutta la cronologia precedente.
+
+La modalità amministrativa mostra invece tutti gli eventi dall'inizio della
+gara, con i dettagli riservati e lo stato della sincronizzazione. Revisioni,
+eliminazioni logiche e cambi dei parametri devono comparire come eventi
+distinti; i dati sensibili delle consegne restano esclusi dalla cronaca
+pubblica.
+
 ### Controllo obbligatorio della suite
 
 Dopo ogni modifica al backend bisogna eseguire la suite completa usando il venv
