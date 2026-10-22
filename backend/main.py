@@ -103,7 +103,9 @@ class PuntoGaraRichiesta(pydantic.BaseModel):
 
 
 class RichiestaProiezioneIncrementale(pydantic.BaseModel):
-    """Punto finale richiesto per una proiezione incrementale."""
+    """Punti iniziale e finale richiesti per una proiezione incrementale."""
+
+    punto_iniziale: PuntoGaraRichiesta | None = None
 
     punto_finale: PuntoGaraRichiesta = pydantic.Field(
         default_factory=PuntoGaraRichiesta

@@ -37,3 +37,14 @@ def test_richiesta_incrementale_rifiuta_campi_sconosciuti() -> None:
             punto_finale={"sequenza": 1},
             altro_campo=1,
         )
+
+
+def test_richiesta_incrementale_accetta_il_punto_iniziale() -> None:
+    """La richiesta incrementale può indicare il punto iniziale."""
+    richiesta = main.RichiestaProiezioneIncrementale(
+        punto_iniziale={"sequenza": 20, "tempo": "00:10:00.000"},
+        punto_finale={"sequenza": 25, "tempo": "00:12:30.000"},
+    )
+
+    assert richiesta.punto_iniziale is not None
+    assert richiesta.punto_iniziale.sequenza == 20
