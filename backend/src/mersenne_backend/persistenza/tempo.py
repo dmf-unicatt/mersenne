@@ -5,7 +5,6 @@
 # SPDX-License-Identifier: MIT
 """Stati temporali persistenti di una gara."""
 
-import dataclasses
 import datetime as dt
 import enum
 import typing
@@ -13,12 +12,14 @@ import typing
 import tortoise.fields
 import tortoise.models
 
+import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.squadra
 
 
@@ -56,14 +57,6 @@ class StatoGara(tortoise.models.Model):
         """Vincoli della cronologia degli stati della gara."""
 
         unique_together = (("gara", "sequenza"),)
-
-
-@dataclasses.dataclass(frozen=True)
-class ContestoReplay:
-    """Limite storico e istante autorevole di un replay coerente."""
-
-    limite_sequenza: int | None
-    istante: dt.datetime
 
 
 async def cronologia_dominio(
@@ -151,25 +144,54 @@ async def istante_a_sequenza(
     return max(record_timestamp) if record_timestamp else None
 
 
-async def risolvi_contesto_replay(
+async def risolvi_punto_gara(
     gara_id: int,
-    punto_replay: mersenne_backend.dominio.tempo.PuntoReplay,
-) -> ContestoReplay:
-    """Risolve un punto di replay senza accettare limiti indipendenti."""
-    if isinstance(punto_replay, mersenne_backend.dominio.tempo.ReplayCorrente):
-        return ContestoReplay(
-            limite_sequenza=None,
-            istante=dt.datetime.now(dt.UTC),
+    punto_gara: mersenne_backend.dominio.punto_gara.PuntoGara | None,
+) -> mersenne_backend.persistenza.punto_gara.PuntoGara:
+    """Risolve un punto di proiezione senza accettare limiti indipendenti."""
+    if punto_gara is None or (
+        punto_gara.sequenza is None and punto_gara.tempo is None
+    ):
+        istante = dt.datetime.now(dt.UTC)
+        cronologia = await cronologia_dominio(gara_id)
+        return mersenne_backend.persistenza.punto_gara.PuntoGara(
+            sequenza=None,
+            tempo=mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                cronologia, istante
+            ),
         )
-    if isinstance(punto_replay, mersenne_backend.dominio.tempo.ReplayASequenza):
+    if punto_gara.sequenza is not None:
         istante = await istante_a_sequenza(
             gara_id,
-            punto_replay.sequenza,
+            punto_gara.sequenza,
         )
-        return ContestoReplay(
-            limite_sequenza=punto_replay.sequenza,
-            istante=dt.datetime.now(dt.UTC) if istante is None else istante,
+        cronologia = await cronologia_dominio(
+            gara_id,
+            limite_sequenza=punto_gara.sequenza,
         )
+        tempo_calcolato = (
+            None
+            if istante is None
+            else mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                cronologia, istante
+            )
+        )
+        if punto_gara.tempo is not None:
+            if tempo_calcolato != punto_gara.tempo:
+                raise ValueError(
+                    "Sequenza e tempo del punto di gara non sono coerenti"
+                )
+        return mersenne_backend.persistenza.punto_gara.PuntoGara(
+            sequenza=punto_gara.sequenza,
+            tempo=tempo_calcolato,
+        )
+    cronologia = await cronologia_dominio(gara_id)
+    tempo = punto_gara.tempo
+    assert tempo is not None
+    istante = mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
+        cronologia,
+        tempo,
+    )
     sequenze: list[int] = []
     modelli_timestamp = (
         (mersenne_backend.persistenza.bonus_manuale.BonusManuale, "creato_il"),
@@ -193,7 +215,7 @@ async def risolvi_contesto_replay(
         sequenze_modello = await (
             modello.filter(
                 gara_id=gara_id,
-                **{f"{campo_timestamp}__lte": punto_replay.istante},
+                **{f"{campo_timestamp}__lte": istante},
             )
             .order_by("-sequenza")
             .values_list("sequenza", flat=True)
@@ -205,9 +227,9 @@ async def risolvi_contesto_replay(
         )
         if sequenza is not None:
             sequenze.append(sequenza)
-    return ContestoReplay(
-        limite_sequenza=max(sequenze) if sequenze else 0,
-        istante=punto_replay.istante,
+    return mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=max(sequenze) if sequenze else 0,
+        tempo=tempo,
     )
 
 

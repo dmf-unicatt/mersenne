@@ -10,28 +10,6 @@ import datetime as dt
 
 
 @dataclasses.dataclass(frozen=True)
-class ReplayASequenza:
-    """Punto di replay identificato dall'ultima sequenza persistita."""
-
-    sequenza: int
-
-
-@dataclasses.dataclass(frozen=True)
-class ReplayAIstante:
-    """Punto di replay identificato da un istante temporale."""
-
-    istante: dt.datetime
-
-
-@dataclasses.dataclass(frozen=True)
-class ReplayCorrente:
-    """Punto di replay corrispondente allo stato corrente della gara."""
-
-
-PuntoReplay = ReplayASequenza | ReplayAIstante | ReplayCorrente
-
-
-@dataclasses.dataclass(frozen=True)
 class SospensioneGara:
     """Intervallo di sospensione della gara."""
 
@@ -73,7 +51,7 @@ def calcola_numero_incrementi_temporali(
     tempo_finale: dt.timedelta,
     intervallo: dt.timedelta,
 ) -> int:
-    """Conta gli incrementi temporali entro un intervallo di replay.
+    """Conta gli incrementi temporali entro un intervallo di proiezione.
 
     L'estremo iniziale è escluso e quello finale è incluso. Gli incrementi
     non sono eventi persistenti e non vengono materializzati in memoria.
@@ -104,3 +82,22 @@ def calcola_tempo_di_gara(
         if fine > inizio:
             tempo_trascorso -= fine - inizio
     return max(tempo_trascorso, dt.timedelta())
+
+
+def calcola_istante_da_tempo_di_gara(
+    cronologia: CronologiaGara,
+    tempo: dt.timedelta,
+) -> dt.datetime:
+    """Ricava l'istante di calendario corrispondente a un tempo di gara."""
+    if tempo < dt.timedelta():
+        raise ValueError("Il tempo di gara non può essere negativo")
+    if cronologia.inizio is None:
+        raise ValueError("Una gara non iniziata non ha tempo di gara")
+    istante = cronologia.inizio + tempo
+    for sospensione in cronologia.sospensioni:
+        if istante < sospensione.inizio:
+            break
+        if sospensione.fine is None:
+            return sospensione.inizio
+        istante += sospensione.fine - sospensione.inizio
+    return istante

@@ -11,6 +11,7 @@ import pytest
 import tortoise
 import tortoise.transactions
 
+import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
@@ -82,7 +83,7 @@ async def test_cronologia_rifiuta_ripresa_senza_sospensione(
 async def test_cronologia_e_istante_rispettano_il_limite_di_sequenza(
     database: None,
 ) -> None:
-    """Il replay temporale considera soltanto gli stati precedenti al limite."""
+    """La proiezione temporale considera gli stati precedenti al limite."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
@@ -135,10 +136,35 @@ async def test_cronologia_e_istante_rispettano_il_limite_di_sequenza(
 
 
 @pytest.mark.anyio
+async def test_punto_gara_rifiuta_sequenza_e_tempo_incoerenti(
+    database: None,
+) -> None:
+    """Un punto con due coordinate deve descrivere lo stesso stato."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+
+    with pytest.raises(ValueError, match="non sono coerenti"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=1,
+                tempo=dt.timedelta(seconds=1),
+            ),
+        )
+
+
+@pytest.mark.anyio
 async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
     database: None,
 ) -> None:
-    """Il replay considera anche il timestamp di un record persistente."""
+    """La proiezione considera anche il timestamp di un record persistente."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inseritore = await mersenne_backend.persistenza.utente.Utente.create(
@@ -218,25 +244,25 @@ async def test_consegne_effettive_applicano_una_revisione(
         risposta_corretta=42,
         sequenza=3,
     )
-    contesto_corrente = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_gara_corrente = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
         )
     )
-    contesto_storico = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_gara_storico = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
 
     consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
         gara.id,
         await mersenne_backend.persistenza.problema.proietta_problemi(
-            gara.id, contesto_replay=contesto_corrente
+            gara.id, punto_proiezione=punto_gara_corrente
         ),
-        contesto_replay=contesto_corrente,
+        punto_proiezione=punto_gara_corrente,
     )
 
     assert len(consegne) == 1
@@ -249,9 +275,9 @@ async def test_consegne_effettive_applicano_una_revisione(
     )(
         gara.id,
         await mersenne_backend.persistenza.problema.proietta_problemi(
-            gara.id, contesto_replay=contesto_storico
+            gara.id, punto_proiezione=punto_gara_storico
         ),
-        contesto_replay=contesto_storico,
+        punto_proiezione=punto_gara_storico,
     )
     assert consegne_storiche[0].risposta_consegnata == 10
     assert not consegne_storiche[0].corretta
@@ -261,10 +287,10 @@ async def test_consegne_effettive_applicano_una_revisione(
         gara.id,
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
-                problema, contesto_replay=contesto_corrente
+                problema, punto_proiezione=punto_gara_corrente
             )
         ],
-        contesto_replay=contesto_corrente,
+        punto_proiezione=punto_gara_corrente,
     )
 
     contributi_problema = contributi[problema.id]
@@ -273,7 +299,7 @@ async def test_consegne_effettive_applicano_una_revisione(
 
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id, contesto_replay=contesto_corrente
+            gara.id, punto_proiezione=punto_gara_corrente
         )
     )
 

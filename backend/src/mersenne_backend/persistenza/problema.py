@@ -13,7 +13,7 @@ import tortoise.models
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 import mersenne_backend.persistenza
-import mersenne_backend.persistenza.tempo
+import mersenne_backend.persistenza.punto_gara
 
 
 class Problema(tortoise.models.Model):
@@ -76,10 +76,10 @@ class RevisioneProblema(tortoise.models.Model):
 
 async def proietta_problema(
     problema: Problema,
-    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> mersenne_backend.dominio.problema.Problema:
     """Carica e proietta i parametri effettivi del problema."""
-    limite_sequenza = contesto_replay.limite_sequenza
+    limite_sequenza = punto_proiezione.sequenza
     revisioni = await RevisioneProblema.filter(
         problema_id=problema.id
     ).order_by("sequenza")
@@ -118,10 +118,10 @@ async def proietta_problema(
 
 async def proietta_problemi(
     gara_id: int,
-    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> list[mersenne_backend.dominio.problema.Problema]:
     """Proietta tutti i problemi di una gara con le revisioni effettive."""
-    limite_sequenza = contesto_replay.limite_sequenza
+    limite_sequenza = punto_proiezione.sequenza
     problemi = await Problema.filter(gara_id=gara_id)
     revisioni = await RevisioneProblema.filter(gara_id=gara_id).order_by(
         "sequenza"

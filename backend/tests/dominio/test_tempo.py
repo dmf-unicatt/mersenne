@@ -9,19 +9,82 @@ import datetime as dt
 
 import pytest
 
+import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
 
 
-def test_punto_replay_distingue_sequenza_istante_e_stato_corrente() -> None:
-    """Il punto di replay distingue i tre modi di selezionare lo stato."""
-    istante_inizio = dt.datetime(2026, 1, 1, 10, 0)
-    sequenza = mersenne_backend.dominio.tempo.ReplayASequenza(7)
-    istante = mersenne_backend.dominio.tempo.ReplayAIstante(istante_inizio)
-    corrente = mersenne_backend.dominio.tempo.ReplayCorrente()
+def test_punto_gara_rifiuta_valori_negativi() -> None:
+    """Un punto di gara non può contenere valori negativi."""
+    with pytest.raises(ValueError, match="sequenza"):
+        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=-1)
+    with pytest.raises(ValueError, match="tempo"):
+        mersenne_backend.dominio.punto_gara.PuntoGara(
+            tempo=dt.timedelta(seconds=-1)
+        )
 
-    assert isinstance(sequenza, mersenne_backend.dominio.tempo.ReplayASequenza)
-    assert isinstance(istante, mersenne_backend.dominio.tempo.ReplayAIstante)
-    assert isinstance(corrente, mersenne_backend.dominio.tempo.ReplayCorrente)
+
+def test_calcola_istante_da_tempo_di_gara_gestisce_sospensioni() -> None:
+    """La conversione inversa del tempo aggiunge le sospensioni trascorse."""
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    cronologia = mersenne_backend.dominio.tempo.CronologiaGara(
+        inizio,
+        (
+            mersenne_backend.dominio.tempo.SospensioneGara(
+                inizio + dt.timedelta(minutes=10),
+                inizio + dt.timedelta(minutes=20),
+            ),
+        ),
+    )
+
+    assert mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
+        cronologia, dt.timedelta(minutes=5)
+    ) == inizio + dt.timedelta(minutes=5)
+    assert mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
+        cronologia, dt.timedelta(minutes=15)
+    ) == inizio + dt.timedelta(minutes=25)
+
+    cronologia_sospesa = mersenne_backend.dominio.tempo.CronologiaGara(
+        inizio,
+        (
+            mersenne_backend.dominio.tempo.SospensioneGara(
+                inizio + dt.timedelta(minutes=10), None
+            ),
+        ),
+    )
+    assert mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
+        cronologia_sospesa, dt.timedelta(minutes=15)
+    ) == inizio + dt.timedelta(minutes=10)
+
+
+def test_calcola_istante_da_tempo_rifiuta_input_non_valido() -> None:
+    """La conversione inversa richiede una gara iniziata e un tempo valido."""
+    with pytest.raises(ValueError, match="negativo"):
+        mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
+            mersenne_backend.dominio.tempo.CronologiaGara(
+                dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+            ),
+            dt.timedelta(seconds=-1),
+        )
+    with pytest.raises(ValueError, match="non iniziata"):
+        mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
+            mersenne_backend.dominio.tempo.CronologiaGara(), dt.timedelta()
+        )
+
+
+def test_punto_gara_accetta_sequenza_tempo_o_nessun_limite() -> None:
+    """Il punto di gara può contenere sequenza, tempo oppure nessun limite."""
+    sequenza = mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=7)
+    tempo = mersenne_backend.dominio.punto_gara.PuntoGara(
+        tempo=dt.timedelta(minutes=17, seconds=35, milliseconds=250)
+    )
+    corrente = mersenne_backend.dominio.punto_gara.PuntoGara()
+
+    assert sequenza.sequenza == 7
+    assert sequenza.tempo is None
+    assert tempo.sequenza is None
+    assert tempo.tempo == dt.timedelta(minutes=17, seconds=35, milliseconds=250)
+    assert corrente.sequenza is None
+    assert corrente.tempo is None
 
 
 def test_gara_non_iniziata_non_ha_tempo_di_gara() -> None:
@@ -179,7 +242,7 @@ def test_numero_incrementi_temporali_fino_al_tempo_finale() -> None:
 
 
 def test_numero_incrementi_temporali_esclude_il_punto_iniziale() -> None:
-    """Un replay ripreso da uno scatto non conta quello già applicato."""
+    """Una proiezione ripresa da uno scatto non conta quello già applicato."""
     numero_incrementi = (
         mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(
             dt.timedelta(seconds=22),

@@ -12,7 +12,7 @@ import tortoise.models
 
 import mersenne_backend.dominio.squadra
 import mersenne_backend.persistenza
-import mersenne_backend.persistenza.tempo
+import mersenne_backend.persistenza.punto_gara
 
 
 class Squadra(tortoise.models.Model):
@@ -77,10 +77,10 @@ class RevisioneSquadra(tortoise.models.Model):
 
 async def proietta_squadra(
     squadra: Squadra,
-    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> mersenne_backend.dominio.squadra.Squadra:
     """Proietta una squadra persistita con le revisioni effettive."""
-    limite_sequenza = contesto_replay.limite_sequenza
+    limite_sequenza = punto_proiezione.sequenza
     revisioni = await RevisioneSquadra.filter(squadra_id=squadra.id).order_by(
         "sequenza"
     )
@@ -118,10 +118,10 @@ async def proietta_squadra(
 
 async def proietta_squadre(
     gara_id: int,
-    contesto_replay: "mersenne_backend.persistenza.tempo.ContestoReplay",
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> list[mersenne_backend.dominio.squadra.Squadra]:
     """Proietta le squadre persistite applicando le revisioni ordinate."""
-    limite_sequenza = contesto_replay.limite_sequenza
+    limite_sequenza = punto_proiezione.sequenza
     squadre = await Squadra.filter(gara_id=gara_id)
     revisioni = await RevisioneSquadra.filter(gara_id=gara_id)
     if limite_sequenza is not None:

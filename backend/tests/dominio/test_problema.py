@@ -363,7 +363,7 @@ def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
 
 
 def test_contributi_valore_problema_restano_separati() -> None:
-    """Il replay conserva distinti valore iniziale, errori e tempo."""
+    """La proiezione conserva distinti valore iniziale, errori e tempo."""
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(
             mersenne_backend.dominio.gara.Gara(
@@ -611,7 +611,7 @@ def test_penalita_include_errori_dopo_risposta_corretta() -> None:
 
 
 def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
-    """Il replay di una squadra ignora le consegne delle altre squadre."""
+    """La proiezione di una squadra ignora le consegne delle altre squadre."""
     squadre = [
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
@@ -654,7 +654,7 @@ def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
 
 
 def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
-    """Il replay per problema assegna i punti anche alle squadre ospiti."""
+    """La proiezione per problema assegna i punti anche alle squadre ospiti."""
     squadre = [
         mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
         mersenne_backend.dominio.squadra.Squadra(2, 2, "Ospite", True),

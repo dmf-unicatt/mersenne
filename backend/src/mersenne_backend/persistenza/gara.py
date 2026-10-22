@@ -12,7 +12,7 @@ import tortoise.models
 
 import mersenne_backend.dominio.gara
 import mersenne_backend.persistenza
-import mersenne_backend.persistenza.tempo
+import mersenne_backend.persistenza.punto_gara
 
 
 class Gara(tortoise.models.Model):
@@ -121,10 +121,10 @@ class RevisioneGara(tortoise.models.Model):
 
 async def proietta_gara(
     gara: Gara,
-    contesto_replay: mersenne_backend.persistenza.tempo.ContestoReplay,
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> mersenne_backend.dominio.gara.Gara:
     """Applica le revisioni alla configurazione di gara."""
-    limite_sequenza = contesto_replay.limite_sequenza
+    limite_sequenza = punto_proiezione.sequenza
     configurazione = mersenne_backend.dominio.gara.Gara(
         durata_secondi=gara.durata_secondi,
         durata_crescita_secondi=gara.durata_crescita_secondi,

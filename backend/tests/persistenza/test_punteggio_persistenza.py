@@ -11,6 +11,7 @@ import pytest
 
 import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.punteggio
+import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -57,10 +58,10 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         avvenuto_il=inizio + dt.timedelta(seconds=33),
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(2),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
         )
     )
 
@@ -71,10 +72,10 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
                 problema,
-                contesto_replay=contesto_replay,
+                punto_proiezione=punto_proiezione,
             )
         ],
-        contesto_replay=contesto_replay,
+        punto_proiezione=punto_proiezione,
     )
 
     assert dati[problema.id].contatori.risposte_corrette == 0
@@ -144,10 +145,10 @@ async def test_contatori_arrestano_la_crescita_al_limite_della_deriva(
         avvenuto_il=inizio + dt.timedelta(seconds=40),
         sequenza=4,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(4),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=4),
         )
     )
 
@@ -158,10 +159,10 @@ async def test_contatori_arrestano_la_crescita_al_limite_della_deriva(
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
                 problema,
-                contesto_replay=contesto_replay,
+                punto_proiezione=punto_proiezione,
             )
         ],
-        contesto_replay=contesto_replay,
+        punto_proiezione=punto_proiezione,
     )
 
     assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 3
@@ -208,10 +209,10 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
         avvenuto_il=inizio + dt.timedelta(seconds=33),
         sequenza=3,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(3),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3),
         )
     )
 
@@ -222,10 +223,10 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
                 problema,
-                contesto_replay=contesto_replay,
+                punto_proiezione=punto_proiezione,
             )
         ],
-        contesto_replay=contesto_replay,
+        punto_proiezione=punto_proiezione,
     )
 
     assert dati[problema.id].contributi_valore.crescita_punti_per_tempo == 9
@@ -256,16 +257,16 @@ async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
         num=1,
         nome="Squadra",
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
         )
     )
 
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id, contesto_replay=contesto_replay
+            gara.id, punto_proiezione=punto_proiezione
         )
     )
 
@@ -284,10 +285,10 @@ async def test_premio_non_assegnato_se_non_ci_sono_candidati(
             "migliore_risposta_esclusa_prima_classificata"
         ),
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
         )
     )
     await mersenne_backend.persistenza.squadra.Squadra.create(
@@ -305,7 +306,7 @@ async def test_premio_non_assegnato_se_non_ci_sono_candidati(
         bonus_manuali=0,
     )
     premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
-        gara.id, [(1, contributi)], contesto_replay=contesto_replay
+        gara.id, [(1, contributi)], punto_proiezione=punto_proiezione
     )
 
     assert premio == {}
@@ -323,10 +324,10 @@ async def test_premio_ignora_squadra_senza_risposta_corretta(
             "migliore_risposta_esclusa_prima_classificata"
         ),
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
         )
     )
     await mersenne_backend.persistenza.squadra.Squadra.create(
@@ -348,7 +349,7 @@ async def test_premio_ignora_squadra_senza_risposta_corretta(
     )
 
     premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
-        gara.id, [(1, contributi)], contesto_replay=contesto_replay
+        gara.id, [(1, contributi)], punto_proiezione=punto_proiezione
     )
 
     assert premio == {}
@@ -386,14 +387,14 @@ async def test_premio_ignora_contributo_senza_tempo_prima_risposta(
         "contributi_squadre_problemi",
         contributi_senza_risposta,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
         )
     )
     configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, contesto_replay=contesto_replay
+        gara, punto_proiezione=punto_proiezione
     )
     configurazione.criterio_assegnazione_premi = (
         "migliore_risposta_esclusa_prima_classificata"
@@ -424,7 +425,7 @@ async def test_premio_ignora_contributo_senza_tempo_prima_risposta(
                 ),
             ),
         ],
-        contesto_replay=contesto_replay,
+        punto_proiezione=punto_proiezione,
     )
 
     assert premio == {}
@@ -460,10 +461,10 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0),
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
         )
     )
 
@@ -472,10 +473,10 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
             gara.id,
             [
                 await mersenne_backend.persistenza.problema.proietta_problema(
-                    problema, contesto_replay=contesto_replay
+                    problema, punto_proiezione=punto_proiezione
                 )
             ],
-            contesto_replay=contesto_replay,
+            punto_proiezione=punto_proiezione,
         )
     )
 

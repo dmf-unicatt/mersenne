@@ -78,11 +78,11 @@ La nomenclatura backend di mersenne distingue quindi:
 
 | Concetto | Endpoint mersenne | Stato |
 |---|---|---|
-| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` per lo stato corrente; `POST /api/gare/{id}/classifica-squadre/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
-| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi` per lo stato corrente; `POST /api/gare/{id}/punteggi-problemi/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
-| Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` per lo stato corrente; `POST /api/gare/{id}/stato-problemi/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
-| Contatori dettagliati dei problemi | `GET /api/gare/{id}/contatori-problemi` per lo stato corrente; `POST /api/gare/{id}/contatori-problemi/replay` con il punto finale strutturato per il replay storico | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
-| Vista unificata e vista a scorrimento | Modalità di presentazione distinte in Turing | Backend migrato tramite `GET /api/gare/{id}/classifica-unica` per lo stato corrente e `POST /api/gare/{id}/classifica-unica/replay` con `punto_finale`: le due modalità usano lo stesso payload, che contiene `punto_corrente` e le quattro viste sotto chiavi separate, e aggiungono soltanto ordinamento, intervallo di posizioni e aggiornamento della presentazione; resta da migrare il frontend |
+| Classifica ordinata delle squadre | `GET /api/gare/{id}/classifica-squadre` per lo stato corrente; `POST /api/gare/{id}/classifica-squadre/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Punteggi aggregati dei problemi | `GET /api/gare/{id}/punteggi-problemi` per lo stato corrente; `POST /api/gare/{id}/punteggi-problemi/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Stato squadra-problema | `GET /api/gare/{id}/stato-problemi` per lo stato corrente; `POST /api/gare/{id}/stato-problemi/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Contatori dettagliati dei problemi | `GET /api/gare/{id}/contatori-problemi` per lo stato corrente; `POST /api/gare/{id}/contatori-problemi/incrementale` con il punto corrente strutturato | Presente: entrambe le risposte contengono `punto_corrente` e `dati` |
+| Vista unificata e vista a scorrimento | Modalità di presentazione distinte in Turing | Backend migrato tramite `GET /api/gare/{id}/classifica-unica` per lo stato corrente e `POST /api/gare/{id}/classifica-unica/incrementale` con `punto_corrente`: le due modalità usano lo stesso payload, che contiene `punto_corrente` e le quattro viste sotto chiavi separate, e aggiungono soltanto ordinamento, intervallo di posizioni e aggiornamento della presentazione; resta da migrare il frontend |
 
 Il termine “classifica” senza specificazione va usato soltanto per il
 risultato ordinato delle squadre; per gli altri casi usare “punteggi dei
@@ -251,10 +251,12 @@ risposte dell'API.
 Le proiezioni delle consegne, dei jolly e dei bonus manuali usano la stessa
 chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.
-Le proiezioni persistenti dei tre tipi ricevono `ContestoReplay` e devono
-escludere sia gli eventi originari sia le revisioni successive al limite di
-sequenza contenuto nel contesto. Il contesto contiene anche l'istante
-autorevole del replay.
+Le proiezioni persistenti dei tre tipi ricevono `persistenza.punto_gara.PuntoGara` e devono
+escludere sia gli eventi originari sia le revisioni successive alla `sequenza`
+contenuta nel punto. Il punto contiene anche il `tempo` di gara autorevole
+della proiezione. Il tipo persistente e quello di dominio si chiamano entrambi
+`PuntoGara`, ma sono classi distinte: il primo è il risultato della risoluzione
+persistente, il secondo è il punto eventualmente parziale richiesto dall'API.
 Le proiezioni pure del dominio ricevono invece dalla persistenza soltanto gli
 oggetti già selezionati: il filtro temporale non viene duplicato nel dominio.
 Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
@@ -263,8 +265,8 @@ Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
 all'elemento richiesto; quelle collettive caricano gli elementi della gara e
 sono necessarie per elenchi, classifiche e controlli di numerazione. Le
 revisioni persistenti sono definite nello stesso modulo del relativo modello.
-In entrambi i livelli la proiezione singola precede quella collettiva. Il limite
-`ContestoReplay` appartiene alle proiezioni persistenti: il dominio
+In entrambi i livelli la proiezione singola precede quella collettiva. Il punto
+`persistenza.punto_gara.PuntoGara` appartiene alle proiezioni persistenti: il dominio
 riceve gli oggetti già filtrati e applica soltanto le revisioni ricevute.
 Per la gara esiste invece una sola proiezione singola, perché il sistema gestisce
 una gara alla volta: `dominio.gara.proietta_gara` e
@@ -281,17 +283,17 @@ Gli URL Django per questo gruppo sono `inserisci/<pk>`,
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Migrata nel backend per le componenti modellate: mersenne espone punteggio iniziale, contributi dei problemi, penalità, bonus, superbonus, premi e spareggi configurabili. Il `GET` restituisce lo stato corrente; il `POST /replay` riceve il punto finale strutturato come `{"tipo":"sequenza","valore":N}` oppure `{"tipo":"tempo","valore":"ISO"}`. L'oscuramento pubblico usa `durata_oscuramento_secondi`; inseritori e amministratore continuano a vedere la classifica. Restano il confronto storico finale, il frontend e il replay incrementale | `GET /api/gare/{id}/classifica-squadre`, `POST /api/gare/{id}/classifica-squadre/replay` |
+| Classifica ordinata delle squadre | `ClassificaView`, template `classifiche/squadre.html` | Migrata nel backend per le componenti modellate: mersenne espone punteggio iniziale, contributi dei problemi, penalità, bonus, superbonus, premi e spareggi configurabili. Il `GET` restituisce lo stato corrente; il `POST /incrementale` riceve `punto_corrente` con `sequenza` e/o tempo di gara nel formato `ora:minuti:secondi.millisecondi`. L'oscuramento pubblico usa `durata_oscuramento_secondi`; inseritori e amministratore continuano a vedere la classifica. Restano il confronto storico finale, il frontend e l'aggiornamento incrementale | `GET /api/gare/{id}/classifica-squadre`, `POST /api/gare/{id}/classifica-squadre/incrementale` |
 | Punteggio totale di ogni squadra | `ClassificaView` e funzioni di calcolo in `views.py` | Migrata per le componenti già presenti in mersenne: il punteggio totale è ricostruito dal replay, includendo punteggio iniziale, contributi dei problemi, penalità, jolly, bonus, superbonus, premi e spareggi; le visualizzazioni storiche mancanti sono documentate separatamente | `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio del singolo problema | `PuntiProblemiView`, template `classifiche/punti_problemi.html` | Migrata per il backend: i contributi per problema sono calcolati dal dominio e restituiti dai contatori e dai punteggi aggregati, inclusi penalità, bonus ordinati, indicatore di jolly e, soltanto se è configurato un criterio di assegnazione, il punteggio rilevante per il premio. Questo punteggio è quello maturato al momento della prima risposta corretta, include il moltiplicatore del jolly sul valore del problema e sul bonus d'ordine se il jolly era già attivo in quel momento, mentre le penalità degli eventi successivi alla selezione sono moltiplicate separatamente; non usa il valore corrente del problema. Resta da completare soltanto la modalità di presentazione storica dedicata | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/punteggi-problemi` |
 | Spareggio nell'assegnazione del premio | criterio `migliore_risposta_esclusa_prima_classificata` e ordinamento della classifica | Migrata: se più squadre hanno lo stesso punteggio utile per il premio, prevale quella che ha consegnato per prima la risposta che ha prodotto quel punteggio; il caso è verificato da `test_premio_a_parita_va_alla_risposta_consegnata_prima` | `GET /api/gare/{id}/classifica-squadre` |
 | Stato di risoluzione dei problemi | `StatoProblemiView`, template `classifiche/stato_problemi.html` | Migrata nel backend: mersenne espone per ogni coppia problema-squadra lo stato di risoluzione, le risposte errate e la presenza del jolly, anche nel replay storico; resta il frontend | `GET /api/gare/{id}/stato-problemi` |
 | Contatori di risposte corrette ed errate per problema | calcolo nella classifica e stato dei problemi | Migrata nel backend: replay puro in `dominio.punteggio`, contatori globali distinti dai contributi individuali delle squadre ospiti, limite di replay coerente e uso delle proiezioni condivise; resta il confronto storico finale | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre`, `GET /api/gare/{id}/classifica-unica` |
 | Valore del problema in base agli errori | `Problema.punti_base` e aggiornamento per errori | Migrata nel backend per le regole attuali: il dominio separa valore iniziale, incremento per errori e crescita temporale, applicandoli nei contatori e nel replay della classifica | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Vista unificata | `UnicaView`, template `classifiche/unica.html` | Backend migrato: usa `classifica-unica`, che restituisce classifica, stato squadra-problema, contatori e punteggi dei problemi usando una sola sequenza di snapshot; il `GET` restituisce lo stato corrente e il `POST /replay` riceve `punto_finale`; restano da migrare il template e la composizione frontend | `GET /api/gare/{id}/classifica-unica`, `POST /api/gare/{id}/classifica-unica/replay` |
+| Vista unificata | `UnicaView`, template `classifiche/unica.html` | Backend migrato: usa `classifica-unica`, che restituisce classifica, stato squadra-problema, contatori e punteggi dei problemi usando una sola sequenza di snapshot; il `GET` restituisce lo stato corrente e il `POST /incrementale` riceve `punto_corrente`; restano da migrare il template e la composizione frontend | `GET /api/gare/{id}/classifica-unica`, `POST /api/gare/{id}/classifica-unica/incrementale` |
 | Scorrimento della classifica | `ScorrimentoView`, template `classifiche/scorrimento.html` | Backend migrato: usa lo stesso payload di `classifica-unica` e cambia soltanto ordine e modalità di presentazione; restano da migrare il template e la composizione frontend | `GET /api/gare/{id}/classifica-unica` |
 | Cronaca degli eventi | `StatusView`, `Gara.get_eventi_recenti`, template `classifiche/replay_control.html` | Non migrata | Nessuno |
-| Replay di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Migrata nel backend per il replay a sequenza o istante: le viste aggregate ricostruiscono gara, problemi, squadre, consegne, jolly, bonus manuali, classifica, contatori, stato dei problemi e premi fino al punto richiesto. Il punto finale strutturato è passato nel corpo dei `POST /replay`; restano da implementare il replay incrementale e la cronologia/export completi | Endpoint `POST /replay` delle risorse e viste aggregate |
+| Aggiornamento incrementale di una gara | `StatusView`, parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` | Migrata nel backend per il calcolo a sequenza o tempo di gara: le viste aggregate ricostruiscono gara, problemi, squadre, consegne, jolly, bonus manuali, classifica, contatori, stato dei problemi e premi fino al punto richiesto. Il punto corrente strutturato è passato nel corpo dei `POST /incrementale`; resta da implementare la risposta differenziale e la cronologia/export completi | Endpoint `POST /incrementale` delle risorse e viste aggregate |
 | Filtraggio degli eventi per amministratore | `Gara.get_all_eventi`, `QueryForm`, `QueryView` | Non migrata | Nessuno |
 | Aggiornamento incrementale dello stato | `Gara.get_last_update`, `StatusView`, URL `status/<pk>` | Non migrata | Nessuno |
 
@@ -520,9 +522,11 @@ backend calcola direttamente quanti periodi completi sono trascorsi tra i
 limiti effettivi, usando la configurazione valida per la proiezione. Se una
 revisione cambia l'intervallo, il numero dei periodi viene ricalcolato con il
 nuovo valore; non esiste una lista di eventi temporali da eliminare o
-riordinare. Il contesto del replay deve fornire insieme il limite della
-cronologia e l'istante autorevole di calcolo, senza permettere che siano
-scelti indipendentemente da chiamanti diversi.
+riordinare. Il `PuntoGara` persistente deve fornire insieme la `sequenza` e il
+`tempo` autorevoli di calcolo, senza permettere che siano scelti
+indipendentemente da chiamanti diversi. L'istante assoluto usato per risolvere
+una richiesta basata sul tempo resta un dettaglio interno della persistenza e
+non viene esposto nel punto risolto.
 
 La sequenza globale è già persistita per consegne, revisioni delle consegne,
 revisioni dei parametri dei problemi e revisioni dei parametri delle gare,
@@ -597,48 +601,46 @@ invalidazione. Non sarà sufficiente memorizzare soltanto la classifica finale:
 una revisione di un evento o dei parametri deve poter invalidare gli stati
 successivi senza perdere la cronologia immutabile.
 
-### Contratto dello stato per il replay incrementale
+### Contratto dell'aggiornamento incrementale
 
 La decisione API successiva alla prima versione descritta nel commit
-precedente supera la proposta di trattare il replay soltanto come un
+precedente supera la proposta di trattare l'aggiornamento soltanto come un
 parametro di query. L'API pubblica sarà organizzata così:
 
 ```text
 GET  /api/gare/{id}/classifica-unica
-POST /api/gare/{id}/classifica-unica/replay
+POST /api/gare/{id}/classifica-unica/incrementale
 ```
 
 Il `GET` senza stringa di query restituisce esclusivamente lo stato corrente.
-Ogni replay, completo o incrementale, usa il `POST`, perché può ricevere un
-corpo strutturato con lo stato già posseduto dal client.
+Ogni aggiornamento incrementale usa il `POST`, perché riceve un corpo
+strutturato con il punto richiesto.
 
-Il corpo del `POST` usa due nomi simmetrici:
+Il corpo del `POST` contiene il punto corrente richiesto. Il punto può essere
+parziale: `sequenza` e `tempo` possono comparire insieme, oppure uno dei due
+può essere omesso. Un corpo vuoto equivale al punto corrente senza coordinate
+esplicite:
 
 ```json
 {
-  "punto_iniziale": {
-    "tipo": "sequenza",
-    "valore": 20
-  },
-  "punto_finale": {
-    "tipo": "tempo",
-    "valore": "2026-10-21T14:00:00+00:00"
-  },
-  "stato_iniziale": {}
+  "punto_corrente": {
+    "sequenza": 42,
+    "tempo": "00:17:35.250"
+  }
 }
 ```
 
-`punto_iniziale` e `punto_finale` possono essere entrambi una sequenza o un
-tempo. Se `punto_finale` è omesso, la destinazione è lo stato corrente. Se
-`punto_iniziale` è omesso, il replay è completo e `stato_iniziale` deve essere
-assente. Se `punto_iniziale` è presente, `stato_iniziale` è obbligatorio e deve
-contenere tutto lo stato necessario per avanzare o riavvolgere il replay. Le
-combinazioni incoerenti devono essere rifiutate dalla validazione dell'API.
+`punto_corrente` non contiene una data e ora assoluta: `tempo` è il tempo di
+gara, con precisione al millisecondo, e tiene conto delle sospensioni. Quando
+sono presenti entrambe le coordinate, il server verifica che siano coerenti.
+Il server calcola autonomamente lo stato autorevole al punto richiesto; il
+client non invia una classifica o un altro stato derivato da considerare fonte
+autorevole.
 
-Lo stato passato a un replay incrementale non può essere soltanto la lista
-della classifica visualizzata. Deve contenere tutti i dati derivati necessari
-per applicare o annullare eventi senza reinterpretare implicitamente la
-cronologia:
+Uno snapshot interno usato per un replay incrementale non può essere soltanto
+la lista della classifica visualizzata. Deve contenere tutti i dati derivati
+necessari per applicare o annullare eventi senza reinterpretare implicitamente
+la cronologia:
 
 | Componente | Contenuto necessario |
 |---|---|
@@ -653,8 +655,11 @@ cronologia:
 | Invalidazione | Prima sequenza da cui una revisione modifica l'interpretazione dello stato |
 
 Il risultato dell'operazione dovrà essere quindi uno stato completo e
-immutabile, non soltanto una lista di righe già ordinate. La classifica
-visualizzata sarà derivata da questo stato, come avviene nel replay completo.
+immutabile quando non è richiesto l'aggiornamento incrementale. In caso
+incrementale, il server calcola comunque internamente gli stati completi e
+restituisce soltanto le modifiche rispetto al punto iniziale. La classifica
+visualizzata sarà derivata dallo stato completo, come avviene nel calcolo
+incrementale o completo.
 Per `X < Y` il calcolo potrà applicare soltanto gli eventi nell'intervallo
 `X < sequenza <= Y` se nessuna revisione nell'intervallo invalida lo stato a
 `X`. Per `Y < X` gli eventi dovranno essere annullati in ordine inverso,
@@ -740,21 +745,22 @@ sia il punto autorevole del server, per esempio:
 }
 ```
 
-La sequenza identifica l'ultimo evento persistito; il tempo è l'istante di
-gara autorevole della proiezione e non deve essere ricavato dal client. I due
-valori possono quindi essere diversi: la sequenza può essere ferma mentre il
-tempo continua a scorrere e produce nuovi incrementi temporali.
+La sequenza identifica l'ultimo evento persistito; il tempo è il tempo di gara
+autorevole della proiezione e non deve essere ricavato dal client. I due valori
+possono quindi essere diversi: la sequenza può essere ferma mentre il tempo
+continua a scorrere e produce nuovi incrementi temporali. Se la gara non è
+iniziata, il tempo è `null`.
 
-Il client può chiedere una proiezione a un punto finale, ma il server deve
+Il client può chiedere una proiezione a un punto richiesto, ma il server deve
 validare e risolvere autonomamente il punto iniziale. Non deve accettare una
 classifica iniziale fornita dal client come fonte autorevole: dati falsi non
-devono consentire di ottenere una classifica arbitraria. `punto_iniziale` e
-`stato_iniziale` potranno essere introdotti in seguito soltanto come
-ottimizzazione per chiedere un sottoinsieme o indicare quali elementi sono
-cambiati; non devono determinare il risultato canonico.
+devono consentire di ottenere una classifica arbitraria. Un eventuale
+aggiornamento incrementale lato client potrà chiedere in seguito un sottoinsieme
+o indicare quali elementi sono cambiati, ma il risultato canonico deve sempre
+essere calcolato dal server.
 
 Il risultato di una proiezione a punto deve essere sempre lo stato completo
-del punto finale, non una somma di differenze rispetto allo stato iniziale.
+del punto richiesto, non una somma di differenze rispetto allo stato iniziale.
 Eventuali informazioni sui campi modificati possono essere aggiunte
 separatamente per supportare aggiornamenti visivi, lampeggi e riduzione dei
 dati trasferiti.
@@ -890,7 +896,7 @@ implementare. Non deve essere letta come una lista di endpoint tutti futuri.
 | `/api/gare/{id}/consegne` | consegne, validazione, esito, protocollo e storico |
 | `/api/gare/{id}/jolly` | scelta, vincoli temporali, unicità e raddoppio |
 | `/api/gare/{id}/bonus` | bonus manuali e superbonus |
-| `/api/gare/{id}/classifica-squadre` e `/replay` | classifica ordinata delle squadre; il `GET` restituisce lo stato corrente, il `POST /replay` ricostruisce il punteggio fino a `punto_finale` strutturato con `tipo` e `valore` |
+| `/api/gare/{id}/classifica-squadre` e `/incrementale` | classifica ordinata delle squadre; il `GET` restituisce lo stato corrente, il `POST /incrementale` calcola il risultato a `punto_corrente`, con `sequenza` e/o tempo di gara |
 | `/api/gare/{id}/eventi` | cronaca e filtri degli eventi, ancora da esporre come vista aggregata |
 | `/api/utenti` | autenticazione, ruoli e autorizzazioni |
 | `/api/giornali` | compatibilità con import/export e formato `mathrace`, se confermata |

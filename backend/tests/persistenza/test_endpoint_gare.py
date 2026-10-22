@@ -15,6 +15,7 @@ import httpx
 import pytest
 import tortoise.exceptions
 
+import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
@@ -635,12 +636,12 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         oscurata = await client_pubblico.get(
             f"/api/gare/{gara_id}/classifica-squadre"
         )
-        replay_pre_oscuramento = await client_pubblico.post(
-            f"/api/gare/{gara_id}/classifica-squadre/replay",
-            json={"tipo": "sequenza", "valore": 1},
+        proiezione_pre_oscuramento = await client_pubblico.post(
+            f"/api/gare/{gara_id}/classifica-squadre/incrementale",
+            json={"punto_corrente": {"sequenza": 1}},
         )
     assert oscurata.status_code == 409
-    assert replay_pre_oscuramento.status_code == 200
+    assert proiezione_pre_oscuramento.status_code == 200
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
@@ -766,12 +767,12 @@ async def test_punteggi_problemi_rifiuta_gara_inesistente(
 
 
 @pytest.mark.anyio
-async def test_viste_aggregate_problemi_accettano_un_replay_a_sequenza(
+async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
-    """Le viste aggregate dei problemi accettano un replay a sequenza."""
+    """Le viste aggregate dei problemi accettano una proiezione a sequenza."""
     gara = (
-        await client.post("/api/gare", json={"nome": "Replay problemi"})
+        await client.post("/api/gare", json={"nome": "Proiezione problemi"})
     ).json()
     problema = (
         await client.post(
@@ -795,20 +796,20 @@ async def test_viste_aggregate_problemi_accettano_un_replay_a_sequenza(
     assert consegna.status_code == 201
 
     stato = await client.post(
-        f"/api/gare/{gara['id']}/stato-problemi/replay",
-        json={"tipo": "sequenza", "valore": 1},
+        f"/api/gare/{gara['id']}/stato-problemi/incrementale",
+        json={"punto_corrente": {"sequenza": 1}},
     )
     stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     contatori = await client.post(
-        f"/api/gare/{gara['id']}/contatori-problemi/replay",
-        json={"tipo": "sequenza", "valore": 1},
+        f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+        json={"punto_corrente": {"sequenza": 1}},
     )
     contatori_correnti = await client.get(
         f"/api/gare/{gara['id']}/contatori-problemi"
     )
     punteggi = await client.post(
-        f"/api/gare/{gara['id']}/punteggi-problemi/replay",
-        json={"tipo": "sequenza", "valore": 1},
+        f"/api/gare/{gara['id']}/punteggi-problemi/incrementale",
+        json={"punto_corrente": {"sequenza": 1}},
     )
     punteggi_correnti = await client.get(
         f"/api/gare/{gara['id']}/punteggi-problemi"
@@ -849,15 +850,15 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     )
 
     risposta = await client.get(f"/api/gare/{gara['id']}/classifica-unica")
-    risposta_replay = await client.post(
-        f"/api/gare/{gara['id']}/classifica-unica/replay",
-        json={"tipo": "sequenza", "valore": 0},
+    risposta_proiezione = await client.post(
+        f"/api/gare/{gara['id']}/classifica-unica/incrementale",
+        json={"punto_corrente": {"sequenza": 0}},
     )
 
     assert risposta.status_code == 200
-    assert risposta_replay.status_code == 200
+    assert risposta_proiezione.status_code == 200
     assert "punto_corrente" in risposta.json()
-    assert "punto_corrente" in risposta_replay.json()
+    assert "punto_corrente" in risposta_proiezione.json()
     assert len(risposta.json()["classifica_squadre"]) == 1
     assert len(risposta.json()["stato_problemi"]) == 1
     assert len(risposta.json()["contatori_problemi"]) == 1
@@ -865,12 +866,12 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
 
 
 @pytest.mark.anyio
-async def test_classifica_squadre_accetta_un_replay_a_sequenza(
+async def test_classifica_squadre_accetta_una_proiezione_a_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
     """La classifica delle squadre può essere letta a una sequenza storica."""
     gara = (
-        await client.post("/api/gare", json={"nome": "Replay classifica"})
+        await client.post("/api/gare", json={"nome": "Proiezione classifica"})
     ).json()
     problema = (
         await client.post(
@@ -894,26 +895,25 @@ async def test_classifica_squadre_accetta_un_replay_a_sequenza(
     assert consegna.status_code == 201
 
     classifica_storica = await client.post(
-        f"/api/gare/{gara['id']}/classifica-squadre/replay",
-        json={"tipo": "sequenza", "valore": 1},
+        f"/api/gare/{gara['id']}/classifica-squadre/incrementale",
+        json={"punto_corrente": {"sequenza": 1}},
     )
     classifica_corrente = await client.get(
         f"/api/gare/{gara['id']}/classifica-squadre"
     )
-    istante_dopo_consegna = (
-        (dt.datetime.now(dt.UTC) + dt.timedelta(seconds=1))
-        .isoformat()
-        .replace("+00:00", "Z")
-    )
+    tempo_dopo_consegna = classifica_corrente.json()["punto_corrente"]["tempo"]
     classifica_a_istante = await client.post(
-        f"/api/gare/{gara['id']}/classifica-squadre/replay",
-        json={"tipo": "tempo", "valore": istante_dopo_consegna},
+        f"/api/gare/{gara['id']}/classifica-squadre/incrementale",
+        json={"punto_corrente": {"tempo": tempo_dopo_consegna}},
     )
 
     assert classifica_storica.status_code == 200
     assert classifica_corrente.status_code == 200
     assert classifica_a_istante.status_code == 200
     assert classifica_storica.json()["punto_corrente"]["sequenza"] == 1
+    assert classifica_storica.json()["punto_corrente"]["tempo"] == (
+        "00:00:00.000"
+    )
     assert "tempo" in classifica_corrente.json()["punto_corrente"]
     assert classifica_storica.json()["dati"][0]["punti_problemi"] == 0
     assert classifica_corrente.json()["dati"][0]["punti_problemi"] == 20
@@ -921,12 +921,12 @@ async def test_classifica_squadre_accetta_un_replay_a_sequenza(
 
 
 @pytest.mark.anyio
-async def test_le_letture_di_risorse_accettano_un_replay_a_sequenza(
+async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
-    """Le risorse principali espongono tutte il POST di replay."""
+    """Le risorse principali espongono tutte il POST di proiezione."""
     gara = (
-        await client.post("/api/gare", json={"nome": "Replay risorse"})
+        await client.post("/api/gare", json={"nome": "Proiezione risorse"})
     ).json()
     await client.post(
         f"/api/gare/{gara['id']}/problemi",
@@ -936,16 +936,28 @@ async def test_le_letture_di_risorse_accettano_un_replay_a_sequenza(
         f"/api/gare/{gara['id']}/squadre",
         json={"num": 1, "nome": "Squadra"},
     )
-    richiesta = {"tipo": "sequenza", "valore": 0}
+    richiesta = {"punto_corrente": {"sequenza": 0}}
 
     risposte = await asyncio.gather(
-        client.post(f"/api/gare/{gara['id']}/replay", json=richiesta),
-        client.post(f"/api/gare/{gara['id']}/problemi/replay", json=richiesta),
-        client.post(f"/api/gare/{gara['id']}/squadre/replay", json=richiesta),
-        client.post(f"/api/gare/{gara['id']}/consegne/replay", json=richiesta),
-        client.post(f"/api/gare/{gara['id']}/jolly/replay", json=richiesta),
+        client.post(f"/api/gare/{gara['id']}/incrementale", json=richiesta),
         client.post(
-            f"/api/gare/{gara['id']}/bonus-manuali/replay", json=richiesta
+            f"/api/gare/{gara['id']}/problemi/incrementale",
+            json=richiesta,
+        ),
+        client.post(
+            f"/api/gare/{gara['id']}/squadre/incrementale",
+            json=richiesta,
+        ),
+        client.post(
+            f"/api/gare/{gara['id']}/consegne/incrementale",
+            json=richiesta,
+        ),
+        client.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json=richiesta,
+        ),
+        client.post(
+            f"/api/gare/{gara['id']}/bonus-manuali/incrementale", json=richiesta
         ),
     )
 
@@ -1364,8 +1376,8 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
     prima_chiusura = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
     assert prima_chiusura.json()["dati"][0]["ha_jolly"] is True
     prima_chiusura_contatori = await client.post(
-        f"/api/gare/{gara['id']}/contatori-problemi/replay",
-        json={"tipo": "sequenza", "valore": 3},
+        f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+        json={"punto_corrente": {"sequenza": 3}},
     )
     assert (
         prima_chiusura_contatori.json()["dati"][0]["per_squadra"][
@@ -1927,7 +1939,7 @@ async def test_contatori_problema_leggibili_dall_api(
 async def test_classifica_gara_leggibile_dall_api(
     client: httpx.AsyncClient,
 ) -> None:
-    """Espone la classifica calcolata dal replay persistito."""
+    """Espone la classifica calcolata dalla proiezione persistita."""
     gara = await client.post("/api/gare", json={"nome": "Gara classifica"})
     gara_id = gara.json()["id"]
     squadra = await client.post(
@@ -2538,15 +2550,15 @@ async def test_classifica_ordina_i_problemi_con_i_numeri_revisionati(
         )
         assert revisione.status_code == 201
 
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara_id,
-            mersenne_backend.dominio.tempo.ReplayCorrente(),
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
         )
     )
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara_id, contesto_replay=contesto_replay
+            gara_id, punto_proiezione=punto_proiezione
         )
     )
 

@@ -9,6 +9,7 @@ import datetime as dt
 
 import pytest
 
+import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.gara
@@ -43,17 +44,17 @@ async def test_proiezione_problemi_rispetta_il_limite_di_sequenza(
         risposta_corretta=43,
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
 
     problemi_storici = (
         await mersenne_backend.persistenza.problema.proietta_problemi(
             gara.id,
-            contesto_replay=contesto_replay,
+            punto_proiezione=punto_proiezione,
         )
     )
 
@@ -84,17 +85,17 @@ async def test_proiezione_squadre_rispetta_il_limite_di_sequenza(
         nome="Nome revisionato",
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
 
     squadre_storiche = (
         await mersenne_backend.persistenza.squadra.proietta_squadre(
             gara.id,
-            contesto_replay=contesto_replay,
+            punto_proiezione=punto_proiezione,
         )
     )
 
@@ -131,14 +132,14 @@ async def test_proiezione_jolly_rispetta_il_limite_di_sequenza(
         tempo_gara_millisecondi=2_000,
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
     risultato = await mersenne_backend.persistenza.jolly.proietta_jolly(
-        gara.id, contesto_replay=contesto_replay
+        gara.id, punto_proiezione=punto_proiezione
     )
 
     assert risultato[0].problema_id == 1
@@ -179,15 +180,15 @@ async def test_proiezione_bonus_manuali_rispetta_il_limite_di_sequenza(
         tempo_gara_millisecondi=2_000,
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
     risultato = (
         await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
-            gara.id, contesto_replay=contesto_replay
+            gara.id, punto_proiezione=punto_proiezione
         )
     )
 
@@ -215,14 +216,14 @@ async def test_proiezione_problema_rispetta_il_limite_di_sequenza(
         risposta_corretta=43,
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
     risultato = await mersenne_backend.persistenza.problema.proietta_problema(
-        problema, contesto_replay=contesto_replay
+        problema, punto_proiezione=punto_proiezione
     )
 
     assert risultato.risposta_corretta == 42
@@ -250,14 +251,14 @@ async def test_proiezione_squadra_rispetta_il_limite_di_sequenza(
         nome="Nome revisionato",
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
     risultato = await mersenne_backend.persistenza.squadra.proietta_squadra(
-        squadra, contesto_replay=contesto_replay
+        squadra, punto_proiezione=punto_proiezione
     )
 
     assert risultato.nome == "Nome originario"
@@ -282,27 +283,27 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
         campi_modificati=["durata_secondi"],
         sequenza=2,
     )
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayASequenza(1),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
     risultato = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, contesto_replay=contesto_replay
+        gara, punto_proiezione=punto_proiezione
     )
 
     assert risultato.durata_secondi == 7_200
 
 
 @pytest.mark.anyio
-async def test_proiezione_problema_rispetta_un_replay_a_istante(
+async def test_proiezione_problema_rispetta_una_proiezione_a_istante(
     database: None,
 ) -> None:
     """La proiezione a istante include soltanto le revisioni già avvenute."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-replay-istante",
+        nome_utente="inseritore-proiezione-istante",
         hash_password="hash",
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
@@ -314,12 +315,18 @@ async def test_proiezione_problema_rispetta_un_replay_a_istante(
     )
     primo_istante = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     secondo_istante = primo_istante + dt.timedelta(minutes=1)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=primo_istante,
+        sequenza=1,
+    )
     await mersenne_backend.persistenza.problema.RevisioneProblema.create(
         gara=gara,
         problema=problema,
         inseritore=utente,
         risposta_corretta=43,
-        sequenza=1,
+        sequenza=2,
         creata_il=primo_istante,
     )
     await mersenne_backend.persistenza.problema.RevisioneProblema.create(
@@ -327,22 +334,22 @@ async def test_proiezione_problema_rispetta_un_replay_a_istante(
         problema=problema,
         inseritore=utente,
         risposta_corretta=44,
-        sequenza=2,
+        sequenza=3,
         creata_il=secondo_istante,
     )
 
-    contesto_replay = (
-        await mersenne_backend.persistenza.tempo.risolvi_contesto_replay(
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
-            mersenne_backend.dominio.tempo.ReplayAIstante(
-                primo_istante + dt.timedelta(seconds=30)
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                tempo=dt.timedelta(seconds=30)
             ),
         )
     )
     risultato = await mersenne_backend.persistenza.problema.proietta_problema(
         problema,
-        contesto_replay=contesto_replay,
+        punto_proiezione=punto_proiezione,
     )
 
-    assert contesto_replay.limite_sequenza == 1
+    assert punto_proiezione.sequenza == 2
     assert risultato.risposta_corretta == 43

@@ -23,6 +23,11 @@ esterne non necessarie.
 - Usare nomi locali specifici per il tipo proiettato (`gara`, `problema_effettivo`,
   `squadra_effettiva`, `configurazione`) ed evitare il generico `parametri`
   quando nasconde quale oggetto è stato proiettato.
+- Non usare `replay` nei nomi di classi, funzioni o variabili della proiezione:
+  usare `PuntoGara`, `punto_proiezione`, `proiezione` o
+  `aggiornamento_incrementale` secondo il significato concreto. Il termine può
+  restare soltanto nei riferimenti storici o nella descrizione generale
+  dell'algoritmo.
 - Prima di effettuare un commit, mostrare il risultato e attendere
   l'approvazione esplicita dell'utente. Il messaggio di commit deve contenere
   una frase sintetica che descriva il lavoro svolto e concludersi con una
@@ -69,6 +74,10 @@ esterne non necessarie.
   pubblica in `__init__.py`, e niente alias non convenzionali. È vietato anche
   `from typing import TYPE_CHECKING`: usare sempre `import typing` e
   `typing.TYPE_CHECKING`.
+  Nei moduli persistenti importati da `persistenza.tempo`, i tipi di
+  `persistenza.tempo` usati nelle annotazioni vanno lasciati come riferimenti
+  qualificati tra virgolette: usare direttamente la classe durante la
+  definizione delle funzioni introdurrebbe un ciclo d'importazione.
   creare assegnazioni locali del tipo `modulo_punteggio =
   mersenne_backend.xyz` per abbreviare un nome qualificato: usare il modulo
   importato direttamente o scegliere un nome di funzione adeguato. Non usare
@@ -151,11 +160,20 @@ esterne non necessarie.
   `GET /api/gare/{id}/contatori-problemi`, mentre i punteggi
   aggregati di tutti i problemi usano
   `GET /api/gare/{id}/punteggi-problemi`.
-  Le tre viste aggregate dei problemi e la classifica delle squadre accettano
-  il parametro `replay`: `sequenza:N` ricostruisce i risultati a una sequenza,
-  mentre `istante:ISO` li ricostruisce all'istante indicato; senza parametro si
-  usa lo stato corrente. La persistenza risolve questi punti in un unico
-  `ContestoReplay`, che contiene limite di sequenza e istante autorevole.
+  Le tre viste aggregate dei problemi e la classifica delle squadre espongono
+  un `GET` corrente e un `POST /incrementale`. Il corpo del `POST` contiene
+  `punto_corrente`, con `sequenza` e/o `tempo` di gara (`ora:minuti:secondi`)
+  eventualmente presenti; senza coordinate si usa lo stato corrente. La
+  persistenza risolve il punto richiesto in un proprio `PuntoGara`, che contiene
+  `sequenza` e `tempo` autorevoli. `dominio.punto_gara.PuntoGara` rappresenta
+  il punto eventualmente parziale richiesto dall'API, mentre
+  `persistenza.punto_gara.PuntoGara` rappresenta lo stesso punto dopo la risoluzione
+  autorevole della persistenza: i due tipi hanno lo stesso nome per simmetria,
+  ma restano classi distinte e non devono essere importati l'uno nell'altro.
+  Il dominio usa un solo `PuntoGara` per la richiesta: non reintrodurre classi
+  distinte per sequenza, istante e stato corrente. Il campo `tempo` è una durata di gara,
+  non una data e ora assoluta; nelle risposte API viene serializzato come
+  `ora:minuti:secondi.millisecondi` e può essere `null` prima dell'avvio.
   Il replay storico va confrontato con la finestra di oscuramento usando il
   tempo di gara della sequenza richiesta: una sequenza precedente è leggibile
   dal pubblico, mentre una sequenza nella finestra resta oscurata.
@@ -402,7 +420,8 @@ esterne non necessarie.
 - La proiezione storica delle consegne è
   `persistenza.consegna.proietta_consegne`: riceve i problemi effettivi,
   applica le revisioni delle consegne e calcola nello stesso passaggio il
-  campo derivato `corretta`. Il parametro interno `ContestoReplay` deve
+  campo derivato `corretta`. Il parametro interno
+  `persistenza.punto_gara.PuntoGara` deve
   escludere sia le consegne sia le loro revisioni e le revisioni dei parametri
   del problema successive al limite. Le viste aggregate della classifica,
   dei contatori, dello stato dei problemi e dei premi applicano lo stesso
@@ -419,15 +438,15 @@ esterne non necessarie.
   da sola serve soltanto a risolvere le parità del tempo e non deve sostituire
   l'ordine temporale effettivo.
 - Le proiezioni persistenti di consegne, jolly e bonus manuali devono accettare
-  `ContestoReplay` e applicare il limite contenuto nel contesto sia agli eventi originari sia alle
+  `persistenza.punto_gara.PuntoGara` e applicare la `sequenza` contenuta nel punto sia agli eventi originari sia alle
   revisioni, così da poter essere riutilizzate nel replay storico. Le proiezioni
   pure del dominio ricevono invece le liste già selezionate dalla persistenza:
   non devono duplicare il filtraggio né ricevere necessariamente
-  `ContestoReplay`.
+  `persistenza.punto_gara.PuntoGara`.
 - I calcoli persistenti aggregati che usano queste proiezioni devono propagare
-  `ContestoReplay` a tutti i tipi di evento e usare l’istante storico del
-  sequenza per la crescita temporale; senza limite devono usare l’istante
-  corrente del backend. Anche la chiusura degli inserimenti jolly deve essere
+  `persistenza.punto_gara.PuntoGara` a tutti i tipi di evento e usare il `tempo`
+  autorevole del punto per la crescita temporale; senza sequenza devono usare
+  la sequenza corrente del backend. Anche la chiusura degli inserimenti jolly deve essere
   verificata entro la sequenza richiesta: un replay precedente alla chiusura
   non può applicare il jolly soltanto perché la gara corrente è già chiusa.
 - La crescita temporale del punteggio deve essere rappresentata nel replay da
@@ -436,8 +455,8 @@ esterne non necessarie.
   deterministicamente quando calcola il risultato. Una revisione che cambia
   l'intervallo di crescita invalida gli scatti successivi, che devono essere
   ricostruiti con la nuova configurazione. Il contesto di replay deve tenere
-  insieme limite della cronologia e istante autorevole di calcolo; non si
-  devono passare separatamente a consumatori indipendenti.
+  insieme sequenza e tempo autorevoli di calcolo; non si devono passare
+  separatamente a consumatori indipendenti.
 - Anche le squadre devono avere un modello di dominio e una proiezione
   simmetrica (`dominio.squadra.proietta_squadre` e
   `persistenza.squadra.proietta_squadre`). La revisione persistente deve stare
@@ -448,7 +467,7 @@ esterne non necessarie.
   forma collettiva deve essere usata per elenchi, classifiche e controlli della
   numerazione, evitando proiezioni singole ripetute dentro cicli. Nei moduli
   di dominio e persistenza, dichiarare la proiezione singola prima di quella
-  collettiva. Il modulo persistente riceve `ContestoReplay`; il
+  collettiva. Il modulo persistente riceve `persistenza.punto_gara.PuntoGara`; il
   dominio riceve invece gli oggetti già selezionati dalla persistenza.
 - La gara è un'entità singola nel contesto della richiesta: deve avere una
   proiezione singola simmetrica (`dominio.gara.proietta_gara` e
