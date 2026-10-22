@@ -857,6 +857,7 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
 
     assert risposta.status_code == 200
     assert risposta_proiezione.status_code == 200
+    assert set(risposta.json()) == set(risposta_proiezione.json())
     assert "punto_corrente" in risposta.json()
     assert "punto_corrente" in risposta_proiezione.json()
     assert len(risposta.json()["classifica_squadre"]) == 1
