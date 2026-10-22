@@ -799,7 +799,7 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
         f"/api/gare/{gara['id']}/stato-problemi/incrementale",
         json={
             "punto_iniziale": {"sequenza": 0},
-            "punto_finale": {"sequenza": 1},
+            "punto_finale": {"sequenza": 2},
         },
     )
     stato_corrente = await client.get(f"/api/gare/{gara['id']}/stato-problemi")
@@ -807,7 +807,7 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
         f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
         json={
             "punto_iniziale": {"sequenza": 0},
-            "punto_finale": {"sequenza": 1},
+            "punto_finale": {"sequenza": 2},
         },
     )
     contatori_correnti = await client.get(
@@ -915,7 +915,10 @@ async def test_classifica_squadre_accetta_una_proiezione_a_sequenza(
 
     classifica_storica = await client.post(
         f"/api/gare/{gara['id']}/classifica-squadre/incrementale",
-        json={"punto_finale": {"sequenza": 1}},
+        json={
+            "punto_iniziale": {"sequenza": 0},
+            "punto_finale": {"sequenza": 2},
+        },
     )
     classifica_corrente = await client.get(
         f"/api/gare/{gara['id']}/classifica-squadre"
@@ -929,12 +932,25 @@ async def test_classifica_squadre_accetta_una_proiezione_a_sequenza(
     assert classifica_storica.status_code == 200
     assert classifica_corrente.status_code == 200
     assert classifica_a_istante.status_code == 200
-    assert classifica_storica.json()["punto_corrente"]["sequenza"] == 1
-    assert classifica_storica.json()["punto_corrente"]["tempo"] == (
-        "00:00:00.000"
+    assert classifica_storica.json()["punto_corrente"]["sequenza"] == 2
+    assert classifica_storica.json()["punto_corrente"]["tempo"].startswith(
+        "00:00:00."
     )
+    assert classifica_storica.json()["elementi_modificati"] == {
+        "classifica_squadre": [
+            {
+                "identificatore": {"squadra_id": squadra["id"]},
+                "valori_precedenti": {
+                    "bonus_punti_per_ordine_risposte_corrette": 0,
+                    "bonus_punti_per_soluzione_completa": 0,
+                    "punteggio_totale": 10,
+                    "punti_problemi": 0,
+                },
+            }
+        ]
+    }
     assert "tempo" in classifica_corrente.json()["punto_corrente"]
-    assert classifica_storica.json()["dati"][0]["punti_problemi"] == 0
+    assert classifica_storica.json()["dati"][0]["punti_problemi"] == 20
     assert classifica_corrente.json()["dati"][0]["punti_problemi"] == 20
     assert classifica_a_istante.json()["dati"][0]["punti_problemi"] == 20
 

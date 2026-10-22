@@ -3413,6 +3413,19 @@ class ClassificaSquadreRisposta(pydantic.BaseModel):
     dati: list[ClassificaSquadraRisposta]
 
 
+class ElementoModificatoRisposta(pydantic.BaseModel):
+    """Elemento e valori cambiati rispetto al punto iniziale."""
+
+    identificatore: dict[str, int]
+    valori_precedenti: dict[str, object]
+
+
+class ClassificaSquadreIncrementaleRisposta(ClassificaSquadreRisposta):
+    """Classifica completa e squadre modificate nella proiezione."""
+
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]]
+
+
 class ClassificaUnicaRisposta(pydantic.BaseModel):
     """Dati coerenti per le modalità unica e a scorrimento."""
 
@@ -3821,7 +3834,7 @@ async def elenca_classifica_squadre_gara(
 
 @app.post(
     "/api/gare/{gara_id}/classifica-squadre/incrementale",
-    response_model=ClassificaSquadreRisposta,
+    response_model=ClassificaSquadreIncrementaleRisposta,
 )
 async def elenca_classifica_squadre_gara_incrementale(
     gara_id: int,
@@ -3830,16 +3843,49 @@ async def elenca_classifica_squadre_gara_incrementale(
         mersenne_backend.persistenza.utente.Utente | None,
         fastapi.Depends(utente_autenticato_se_presente),
     ],
-) -> ClassificaSquadreRisposta:
+) -> ClassificaSquadreIncrementaleRisposta:
     """Restituisce la classifica delle squadre a un punto richiesto."""
     punto_gara = mersenne_backend.dominio.punto_gara.PuntoGara(
         sequenza=richiesta.punto_finale.sequenza,
         tempo=richiesta.punto_finale.tempo,
     )
     dati = await _elenca_classifica_squadre_gara(gara_id, utente, punto_gara)
-    return ClassificaSquadreRisposta(
+    elementi_modificati: dict[str, list[ElementoModificatoRisposta]] = {}
+    if richiesta.punto_iniziale is not None:
+        punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=richiesta.punto_iniziale.sequenza,
+            tempo=richiesta.punto_iniziale.tempo,
+        )
+        dati_iniziali = await _elenca_classifica_squadre_gara(
+            gara_id, utente, punto_iniziale
+        )
+        dati_per_squadra = {dato.squadra_id: dato.model_dump() for dato in dati}
+        dati_iniziali_per_squadra = {
+            dato.squadra_id: dato.model_dump() for dato in dati_iniziali
+        }
+        elementi_modificati["classifica_squadre"] = [
+            ElementoModificatoRisposta(
+                identificatore={"squadra_id": squadra_id},
+                valori_precedenti={
+                    campo: dati_iniziali_per_squadra.get(squadra_id, {}).get(
+                        campo
+                    )
+                    for campo in set(dati_per_squadra.get(squadra_id, {}))
+                    | set(dati_iniziali_per_squadra.get(squadra_id, {}))
+                    if dati_iniziali_per_squadra.get(squadra_id, {}).get(campo)
+                    != dati_per_squadra.get(squadra_id, {}).get(campo)
+                },
+            )
+            for squadra_id in sorted(
+                set(dati_per_squadra) | set(dati_iniziali_per_squadra)
+            )
+            if dati_per_squadra.get(squadra_id)
+            != dati_iniziali_per_squadra.get(squadra_id)
+        ]
+    return ClassificaSquadreIncrementaleRisposta(
         punto_corrente=await _punto_corrente_risposta(gara_id, punto_gara),
         dati=dati,
+        elementi_modificati=elementi_modificati,
     )
 
 
