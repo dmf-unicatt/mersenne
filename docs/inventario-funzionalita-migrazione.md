@@ -667,9 +667,10 @@ alle eventuali informazioni differenziali in un campo separato. La forma
 proposta per questo campo è una lista `elementi_modificati` presente nello
 stesso involucro che contiene `punto_corrente` e i dati completi. Per una
 risposta dedicata a una sola vista, come `classifica-squadre` o
-`punteggi-problemi`, userà comunque il nome esplicito della sezione. Per
-`classifica-unica`, che contiene più viste aggregate, la stessa struttura
-potrà contenere più sezioni:
+`punteggi-problemi`, userà sempre la sezione `dati`, perché questo è il nome
+del campo che contiene la risposta completa. Per `classifica-unica`, che
+contiene più viste aggregate, la stessa struttura potrà contenere più sezioni
+con i nomi dei rispettivi campi:
 
 ```json
 {

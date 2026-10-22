@@ -186,12 +186,13 @@ esterne non necessarie.
   con eventuali dati differenziali in un campo separato. Il formato proposto
   per questo campo è `elementi_modificati`, posto nello stesso involucro di
   `punto_corrente` e dei dati completi. In una risposta dedicata a una sola
-  vista, come classifica delle squadre o punteggi dei problemi, includerà
-  comunque il nome esplicito della sezione. `elementi_modificati` sarà una
-  mappa tra sezione (`classifica_squadre`, `stato_problemi`,
-  `contatori_problemi` o `punteggi_problemi`) ed elenco delle chiavi stabili
-  modificate; ogni elemento contiene `identificatore` e `valori_precedenti`, limitati ai campi
-  cambiati; la stessa risposta può contenere più sezioni. Il differenziale
+  vista, come classifica delle squadre o punteggi dei problemi, userà sempre
+  la sezione `dati`, perché questo è il nome del campo della risposta
+  completa. In `classifica-unica` la mappa userà invece i nomi dei campi
+  aggregati (`classifica_squadre`, `stato_problemi`, `contatori_problemi` o
+  `punteggi_problemi`) ed elenco delle chiavi stabili modificate; ogni elemento
+  contiene `identificatore` e `valori_precedenti`, limitati ai campi cambiati;
+  la stessa risposta può contenere più sezioni. Il differenziale
   indica quali elementi e campi del dato completo possono essere ridisegnati e
   fornisce i valori precedenti. I nuovi valori sono già presenti nella risposta
   completa e non vanno duplicati. Per una

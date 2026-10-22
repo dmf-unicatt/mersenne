@@ -833,9 +833,7 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
     assert "punto_corrente" in contatori.json()
     assert "punto_corrente" in contatori_correnti.json()
     assert contatori.json()["dati"][0]["risposte_errate"] == 1
-    modifiche_contatori = contatori.json()["elementi_modificati"][
-        "contatori_problemi"
-    ]
+    modifiche_contatori = contatori.json()["elementi_modificati"]["dati"]
     assert len(modifiche_contatori) == 1
     assert modifiche_contatori[0]["identificatore"] == {
         "problema_id": problema["id"]
@@ -846,7 +844,7 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
     assert "punto_corrente" in punteggi.json()
     assert "punto_corrente" in punteggi_correnti.json()
     assert punteggi.json()["dati"][0]["valore_problema"] == 20
-    assert punteggi.json()["elementi_modificati"] == {"punteggi_problemi": []}
+    assert punteggi.json()["elementi_modificati"] == {"dati": []}
     assert punteggi_correnti.json()["dati"][0]["valore_problema"] == 20
 
 
@@ -946,7 +944,7 @@ async def test_classifica_squadre_accetta_una_proiezione_a_sequenza(
         "00:00:00."
     )
     assert classifica_storica.json()["elementi_modificati"] == {
-        "classifica_squadre": [
+        "dati": [
             {
                 "identificatore": {"squadra_id": squadra["id"]},
                 "valori_precedenti": {
@@ -1094,7 +1092,7 @@ async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     assert stato.status_code == 200
     assert stato_incrementale.status_code == 200
     assert stato_incrementale.json()["elementi_modificati"] == {
-        "stato_problemi": [
+        "dati": [
             {
                 "identificatore": {
                     "squadra_id": squadra["id"],

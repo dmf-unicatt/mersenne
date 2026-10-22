@@ -3602,7 +3602,7 @@ async def elenca_contatori_problemi_incrementale(
         dati_iniziali_per_problema = {
             dato.problema_id: dato.model_dump() for dato in dati_iniziali
         }
-        elementi_modificati["contatori_problemi"] = [
+        elementi_modificati["dati"] = [
             ElementoModificatoRisposta(
                 identificatore={"problema_id": problema_id},
                 valori_precedenti={
@@ -3726,7 +3726,7 @@ async def elenca_stato_problemi_incrementale(
             (dato.squadra_id, dato.problema_id): dato.model_dump()
             for dato in dati_iniziali
         }
-        elementi_modificati["stato_problemi"] = [
+        elementi_modificati["dati"] = [
             ElementoModificatoRisposta(
                 identificatore={
                     "squadra_id": squadra_id,
@@ -3836,7 +3836,7 @@ async def elenca_punteggi_problemi_incrementale(
         dati_iniziali_per_problema = {
             dato.problema_id: dato.model_dump() for dato in dati_iniziali
         }
-        elementi_modificati["punteggi_problemi"] = [
+        elementi_modificati["dati"] = [
             ElementoModificatoRisposta(
                 identificatore={"problema_id": problema_id},
                 valori_precedenti={
@@ -3993,7 +3993,7 @@ async def elenca_classifica_squadre_gara_incrementale(
         dati_iniziali_per_squadra = {
             dato.squadra_id: dato.model_dump() for dato in dati_iniziali
         }
-        elementi_modificati["classifica_squadre"] = [
+        elementi_modificati["dati"] = [
             ElementoModificatoRisposta(
                 identificatore={"squadra_id": squadra_id},
                 valori_precedenti={
