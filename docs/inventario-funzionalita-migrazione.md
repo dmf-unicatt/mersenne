@@ -890,7 +890,7 @@ implementare. Non deve essere letta come una lista di endpoint tutti futuri.
 | `/api/gare/{id}/consegne` | consegne, validazione, esito, protocollo e storico |
 | `/api/gare/{id}/jolly` | scelta, vincoli temporali, unicità e raddoppio |
 | `/api/gare/{id}/bonus` | bonus manuali e superbonus |
-| `/api/gare/{id}/classifica-squadre` e `/replay` | classifica ordinata delle squadre; il `GET` restituisce lo stato corrente, il `POST /replay` ricostruisce il punteggio fino a `punto_finale` (`sequenza:N` o `istante:ISO`) |
+| `/api/gare/{id}/classifica-squadre` e `/replay` | classifica ordinata delle squadre; il `GET` restituisce lo stato corrente, il `POST /replay` ricostruisce il punteggio fino a `punto_finale` strutturato con `tipo` e `valore` |
 | `/api/gare/{id}/eventi` | cronaca e filtri degli eventi, ancora da esporre come vista aggregata |
 | `/api/utenti` | autenticazione, ruoli e autorizzazioni |
 | `/api/giornali` | compatibilità con import/export e formato `mathrace`, se confermata |

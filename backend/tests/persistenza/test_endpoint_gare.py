@@ -906,6 +906,45 @@ async def test_classifica_squadre_accetta_un_replay_a_sequenza(
 
 
 @pytest.mark.anyio
+async def test_le_letture_di_risorse_accettano_un_replay_a_sequenza(
+    client: httpx.AsyncClient,
+) -> None:
+    """Le risorse principali espongono tutte il POST di replay."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Replay risorse"})
+    ).json()
+    await client.post(
+        f"/api/gare/{gara['id']}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    await client.post(
+        f"/api/gare/{gara['id']}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    richiesta = {"tipo": "sequenza", "valore": 0}
+
+    risposte = await asyncio.gather(
+        client.post(f"/api/gare/{gara['id']}/replay", json=richiesta),
+        client.post(f"/api/gare/{gara['id']}/problemi/replay", json=richiesta),
+        client.post(f"/api/gare/{gara['id']}/squadre/replay", json=richiesta),
+        client.post(f"/api/gare/{gara['id']}/consegne/replay", json=richiesta),
+        client.post(f"/api/gare/{gara['id']}/jolly/replay", json=richiesta),
+        client.post(
+            f"/api/gare/{gara['id']}/bonus-manuali/replay", json=richiesta
+        ),
+    )
+
+    assert [risposta.status_code for risposta in risposte] == [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+    ]
+
+
+@pytest.mark.anyio
 async def test_stato_problemi_restituisce_problemi_e_squadre(
     client: httpx.AsyncClient,
 ) -> None:
