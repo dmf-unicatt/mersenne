@@ -594,7 +594,12 @@ Ne consegue che non tutti gli aggiornamenti devono avere lo stesso costo:
   applicare eventi. Se l'intervallo
   contiene una revisione che cambia l'interpretazione di eventi precedenti a
   `X`, dovrà richiedere il replay completo invece di restituire uno stato
-  parzialmente aggiornato.
+  parzialmente aggiornato. Il calcolo dovrà accettare uno stato iniziale e una
+  sequenza di transizioni, così da poter essere usato sia nel replay completo
+  sia, in seguito, nell'aggiornamento incrementale. La prima implementazione
+  dovrà essere una funzione pura di dominio, con test delle transizioni una
+  alla volta; l'aggiornamento incrementale dovrà essere verificato
+  confrontandolo con il replay completo.
 
 La cache futura dovrà quindi memorizzare almeno un punto di sequenza, la
 versione dei parametri, lo stato derivato a quel punto e il primo punto di
@@ -884,6 +889,16 @@ ID database, `creata_il` o sequenza globale persistente. Se una revisione
 modifica l'intervallo o il valore dell'incremento, gli eventi virtuali vengono
 rigenerati con i nuovi parametri durante il replay e non vengono trattati come
 righe persistenti da conservare o cancellare.
+
+L'aggiunta di una squadra o di un problema durante una gara è ammessa soltanto
+come operazione eccezionale e non viene trasformata in un evento autonomo di
+creazione. La squadra o il problema vengono quindi aggiunti direttamente ai
+rispettivi dati iniziali persistenti, mentre le modifiche successive restano
+revisioni. Questa scelta evita di complicare il modello per un caso operativo
+straordinario, ma comporta una limitazione dell'export storico: la cronologia
+non contiene il punto esatto in cui la nuova squadra o il nuovo problema sono
+comparsi. L'export deve comunque includerli nei dati della gara; non deve però
+presentare la loro aggiunta come un evento con sequenza inventata.
 
 Le quattro viste derivate associate a ciascun elemento della cronologia sono
 complete, non differenziali. La classifica unica non viene esportata perché è
@@ -1198,10 +1213,118 @@ Gli snapshot derivati presenti nel JSON servono quindi per verifica, audit e
 letture veloci, ma non sono la fonte primaria del reimport: la fonte primaria
 resta la cronologia degli eventi e delle revisioni.
 
-La prima implementazione del punteggio dovrà essere una funzione pura di
-dominio, con test delle transizioni una alla volta. In seguito potrà essere
-usata sia per il replay completo sia per l'aggiornamento incrementale, purché
-quest'ultimo venga verificato contro il replay completo.
+### Export incrementale
+
+Il JSON nativo deve avere anche una modalità incrementale, distinta dagli
+endpoint incrementali già esistenti per le viste applicative. La richiesta
+usa gli stessi punti degli altri endpoint incrementali: `punto_iniziale` e
+`punto_finale`. Ogni punto è parziale: può contenere `sequenza`, `tempo`,
+entrambi oppure nessuno dei due. Per esempio:
+
+```json
+{
+  "punto_iniziale": {
+    "sequenza": 20,
+    "tempo": "00:10:00.000"
+  },
+  "punto_finale": {
+    "sequenza": 25,
+    "tempo": "00:12:30.000"
+  }
+}
+```
+
+L'assenza di `punto_iniziale` richiede l'export dall'inizio della cronologia;
+l'assenza di `punto_finale` richiede l'export fino allo stato corrente. I
+punti non sono classifiche o snapshot forniti dal client: il backend deve
+risolverli autonomamente e usare il punto finale come stato autorevole del
+calcolo. Non esistono quindi campi separati `sequenza_iniziale` e
+`sequenza_finale`.
+
+La risposta contiene gli eventi persistenti e virtuali compresi nell'intervallo
+richiesto. Non restituisce soltanto le differenze delle classifiche: dopo ogni
+evento della risposta deve includere le quattro viste complete:
+
+- classifica squadre;
+- stato problemi;
+- contatori problemi;
+- punteggi problemi.
+
+`punto_iniziale` serve a delimitare il primo evento esportato, non a delegare
+il calcolo al client. Il backend può usare il replay completo della cronologia
+per arrivare al risultato corretto; `punto_finale` delimita l'ultimo evento
+esportato.
+
+Se nella gara esiste un'aggiunta diretta di una squadra o di un problema non
+rappresentata da un evento della cronologia, l'export incrementale deve
+restituire un errore esplicito: non può rappresentare quell'aggiunta come un
+evento e quindi non può garantire un intervallo completo e coerente. In questo
+caso il client deve usare l'export non incrementale, che ricostruisce la gara
+dall'inizio.
+
+Esempio concreto di risposta ridotta, con due eventi nell'intervallo:
+
+```json
+{
+  "punto_iniziale": {
+    "sequenza": 20,
+    "tempo": "00:10:00.000"
+  },
+  "punto_finale": {
+    "sequenza": 25,
+    "tempo": "00:12:30.000"
+  },
+  "eventi": [
+    {
+      "tipo": "consegna",
+      "sequenza": 24,
+      "tempo_gara": "00:11:45.000",
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra_id": "squadra-1",
+          "punteggio_totale": 18
+        }
+      ],
+      "stato_problemi": [],
+      "contatori_problemi": [],
+      "punteggi_problemi": []
+    },
+    {
+      "tipo": "avanzamento_tempo",
+      "tempo_gara": "00:12:30.000",
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra_id": "squadra-1",
+          "punteggio_totale": 21
+        }
+      ],
+      "stato_problemi": [],
+      "contatori_problemi": [],
+      "punteggi_problemi": []
+    }
+  ]
+}
+```
+
+L'endpoint deve restituire le viste complete dopo ogni evento dell'intervallo,
+anche quando l'intervallo contiene una revisione retroattiva. La revisione non
+è quindi una condizione speciale che modifica il formato della risposta: il
+backend può ricalcolare la gara dalla cronologia completa, applicare la
+revisione nel punto corretto e poi selezionare soltanto gli elementi richiesti
+dall'intervallo. Non deve tentare di costruire un differenziale sottraendo
+contributi.
+
+La modalità incrementale dell'export è quindi un filtro sull'output della
+cronologia, non una promessa che il calcolo interno sia incrementale. Questo è
+diverso dagli altri endpoint incrementali di mersenne, che restituiscono lo
+stato finale e gli elementi modificati per ridurre il lavoro del client.
+
+L'export incrementale deve quindi mantenere la stessa semantica dei punti
+degli altri endpoint: l'intervallo è definito da `punto_iniziale` e
+`punto_finale`, anche quando uno dei due è assente o contiene soltanto una
+coordinata.
 
 ## 11. Test che descrivono comportamento da migrare
 

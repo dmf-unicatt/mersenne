@@ -294,6 +294,23 @@ esterne non necessarie.
   contiene le quattro viste complete: classifica squadre, stato problemi,
   contatori problemi e punteggi problemi. Gli snapshot servono per verifica e
   audit; il reimport deve ricostruire gli stessi risultati dagli eventi.
+- L'aggiunta eccezionale di una squadra o di un problema durante una gara non
+  deve introdurre un evento autonomo di creazione: resta un'aggiunta diretta
+  ai dati persistenti e va documentata come limitazione dell'export storico,
+  perché la cronologia non ne conserva il punto esatto di comparsa. Non
+  inventare una sequenza per rappresentarla.
+- L'export nativo deve avere una modalità incrementale con `punto_iniziale`
+  e `punto_finale`, usando lo stesso formato parziale degli altri endpoint
+  incrementali (`sequenza` e/o `tempo`, eventualmente assenti). L'intervallo
+  limita gli elementi restituiti, ma dopo ogni evento reale o virtuale vanno
+  esportate le quattro viste complete. Se la gara contiene un'aggiunta
+  eccezionale di una squadra o di un problema non rappresentata da un evento,
+  l'endpoint deve restituire un errore esplicito e il client deve usare
+  l'export non incrementale. Le revisioni retroattive non cambiano
+  il formato: le quattro viste complete vanno esportate dopo ogni evento e il
+  backend può ricalcolare dalla cronologia completa prima di selezionare
+  l'intervallo richiesto. Questa modalità è diversa dagli endpoint applicativi
+  `/incrementale`, che sono ottimizzati per il client.
 - Prima di iniziare cache, export incrementali o altre attività successive alla
   migrazione, verificare e implementare l'oscuramento di tutte le viste
   pubbliche della gara: il pubblico non deve ricevere nuovi dati di gara,
