@@ -444,6 +444,7 @@ def calcola_bonus_per_soluzione_completa(
     consegne_per_problema: typing.Mapping[
         int, typing.Iterable[mersenne_backend.dominio.consegna.Consegna]
     ],
+    squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     squadra_id: int,
 ) -> int:
     """Calcola il superbonus per una squadra che ha risolto ogni problema."""
@@ -453,17 +454,13 @@ def calcola_bonus_per_soluzione_completa(
     }
     if not consegne_materializzate:
         return 0
-    squadre = {
-        consegna.squadra_id
-        for consegne in consegne_materializzate.values()
-        for consegna in consegne
-    }
+    squadre_per_id = {squadra.id: squadra for squadra in squadre}
     tempi_completamento: dict[int, tuple[dt.timedelta, int]] = {}
-    for id_squadra in squadre:
-        tempi_problemi = []
+    for id_squadra in squadre_per_id:
+        tempi_problemi: list[tuple[dt.timedelta, int]] = []
         for consegne in consegne_materializzate.values():
             risposte_corrette = [
-                consegna.tempo_gara
+                (consegna.tempo_gara, consegna.sequenza)
                 for consegna in consegne
                 if consegna.squadra_id == id_squadra and consegna.corretta
             ]
@@ -471,20 +468,26 @@ def calcola_bonus_per_soluzione_completa(
                 break
             tempi_problemi.append(min(risposte_corrette))
         if len(tempi_problemi) == len(consegne_materializzate):
-            tempi_completamento[id_squadra] = (
-                max(tempi_problemi),
-                id_squadra,
-            )
-    ordine = sorted(
-        tempi_completamento,
-        key=lambda id_squadra: tempi_completamento[id_squadra],
-    )
-    if squadra_id not in ordine:
-        return 0
-    posizione = ordine.index(squadra_id)
-    if posizione >= len(configurazione.bonus_punti_per_soluzione_completa):
-        return 0
-    return configurazione.bonus_punti_per_soluzione_completa[posizione]
+            tempi_completamento[id_squadra] = max(tempi_problemi)
+    bonus_squadre_ufficiali: dict[int, int] = {}
+    bonus_squadre_ospiti: dict[int, int] = {}
+    for id_squadra, _ in sorted(
+        tempi_completamento.items(), key=lambda elemento: elemento[1]
+    ):
+        posizione = len(bonus_squadre_ufficiali)
+        if posizione >= len(configurazione.bonus_punti_per_soluzione_completa):
+            bonus = 0
+        else:
+            bonus = configurazione.bonus_punti_per_soluzione_completa[posizione]
+        if squadre_per_id[id_squadra].ospite:
+            bonus_squadre_ospiti.setdefault(id_squadra, bonus)
+        else:
+            bonus_squadre_ufficiali[id_squadra] = bonus
+    if squadra_id in bonus_squadre_ufficiali:
+        return bonus_squadre_ufficiali[squadra_id]
+    if squadra_id in bonus_squadre_ospiti:
+        return bonus_squadre_ospiti[squadra_id]
+    return 0
 
 
 def calcola_contributi_squadra_problema(

@@ -295,6 +295,7 @@ async def classifica_squadre_gara(
             mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
                 configurazione,
                 consegne_per_problema,
+                squadre,
                 squadra.id,
             )
         )

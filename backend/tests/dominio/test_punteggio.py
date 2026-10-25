@@ -330,15 +330,136 @@ def test_bonus_per_soluzione_completa_richiede_tutti_i_problemi() -> None:
 
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
-            configurazione, consegne_per_problema, 1
+            configurazione,
+            consegne_per_problema,
+            [
+                mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+                mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
+            ],
+            1,
         )
         == 50
     )
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
-            configurazione, {1: consegne_per_problema[1], 2: []}, 1
+            configurazione,
+            {1: consegne_per_problema[1], 2: []},
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+            1,
         )
         == 0
+    )
+
+
+def test_superbonus_ospite_non_consuma_la_posizione_ufficiale() -> None:
+    """Un ospite riceve il bonus corrente senza spostare quello ufficiale."""
+    consegne = {
+        1: [
+            mersenne_backend.dominio.consegna.Consegna(
+                1,
+                1,
+                0,
+                True,
+                1,
+                dt.timedelta(seconds=1),
+                10,
+            ),
+            mersenne_backend.dominio.consegna.Consegna(
+                2,
+                1,
+                0,
+                True,
+                2,
+                dt.timedelta(seconds=2),
+                20,
+            ),
+        ]
+    }
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(10, 1, "Ospite", True),
+        mersenne_backend.dominio.squadra.Squadra(20, 2, "Ufficiale", False),
+    ]
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        bonus_punti_per_soluzione_completa=(50, 40)
+    )
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            configurazione, consegne, squadre, 10
+        )
+        == 50
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            configurazione, consegne, squadre, 20
+        )
+        == 50
+    )
+
+
+def test_superbonus_a_parita_di_tempo_usa_la_sequenza() -> None:
+    """A parità di tempo il superbonus segue la sequenza degli eventi."""
+    consegne = {
+        1: [
+            mersenne_backend.dominio.consegna.Consegna(
+                1,
+                1,
+                0,
+                True,
+                1,
+                dt.timedelta(seconds=10),
+                3,
+            ),
+            mersenne_backend.dominio.consegna.Consegna(
+                2,
+                1,
+                0,
+                True,
+                2,
+                dt.timedelta(seconds=10),
+                4,
+            ),
+        ],
+        2: [
+            mersenne_backend.dominio.consegna.Consegna(
+                3,
+                2,
+                0,
+                True,
+                3,
+                dt.timedelta(seconds=20),
+                4,
+            ),
+            mersenne_backend.dominio.consegna.Consegna(
+                4,
+                2,
+                0,
+                True,
+                4,
+                dt.timedelta(seconds=20),
+                3,
+            ),
+        ],
+    }
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(3, 2, "Prima", False),
+        mersenne_backend.dominio.squadra.Squadra(4, 1, "Seconda", False),
+    ]
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        bonus_punti_per_soluzione_completa=(50, 40)
+    )
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            configurazione, consegne, squadre, 3
+        )
+        == 40
+    )
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            configurazione, consegne, squadre, 4
+        )
+        == 50
     )
 
 
@@ -931,6 +1052,7 @@ def test_bonus_soluzione_completa_non_assegna_posizioni_assenti() -> None:
                 bonus_punti_per_soluzione_completa=()
             ),
             {1: [consegna]},
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
             1,
         )
         == 0
@@ -941,7 +1063,10 @@ def test_superbonus_senza_problemi_restituisce_zero() -> None:
     """Senza problemi non si assegna il superbonus."""
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
-            mersenne_backend.dominio.gara.Gara(), {}, 1
+            mersenne_backend.dominio.gara.Gara(),
+            {},
+            [],
+            1,
         )
         == 0
     )

@@ -706,6 +706,10 @@ Il superbonus usa invece `bonus_punti_per_soluzione_completa`, persistito nella
 gara e nelle revisioni dei parametri: una squadra deve avere una risposta
 corretta per ogni problema e l'ordine è determinato dal tempo di completamento
 dell'ultimo problema; il contributo è poi passato separatamente alla classifica.
+Il completamento di ciascun problema è identificato da `(tempo_gara, sequenza)`.
+Le squadre ospiti ricevono il livello disponibile al loro completamento, ma non
+consumano una posizione ufficiale: il completamento ufficiale successivo può
+ricevere lo stesso livello.
 Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 
