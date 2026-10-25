@@ -40,11 +40,7 @@ async def calcola_dati_contatori_problemi(
         gara_id, punto_proiezione
     )
     squadre = sorted(squadre, key=lambda squadra: squadra.num)
-    tempo_gara = (
-        dt.timedelta()
-        if punto_proiezione.tempo is None
-        else punto_proiezione.tempo
-    )
+    tempo_gara = punto_proiezione.tempo or dt.timedelta()
     query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
@@ -80,16 +76,17 @@ async def calcola_dati_contatori_problemi(
                 configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
             ),
         )
+        tempo_blocco = mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema(  # noqa: E501
+            consegne_problema,
+            squadre,
+            configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
+        )
         contributi_valore = mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(  # noqa: E501
             configurazione,
             contatori,
             problema.valore_iniziale,
-            dt.timedelta() if tempo_gara is None else tempo_gara,
-            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema(
-                consegne_problema,
-                squadre,
-                configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
-            ),
+            tempo_gara,
+            tempo_blocco,
         )
         contributi_squadre = (
             mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
@@ -205,6 +202,7 @@ async def contributi_squadre_problemi(
             if jolly.problema_id not in jolly_per_problema:
                 continue
             jolly_per_problema[jolly.problema_id][jolly.squadra_id] = jolly
+    tempo_gara = punto_proiezione.tempo or dt.timedelta()
     contributi: dict[
         int,
         dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
@@ -215,12 +213,39 @@ async def contributi_squadre_problemi(
             for consegna in consegne
             if consegna.problema_id == problema.id
         ]
+        contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
+            consegne_problema,
+            squadre,
+            blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+                configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            ),
+            max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+                configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+            ),
+        )
+        tempo_blocco = mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema(  # noqa: E501
+            consegne_problema,
+            squadre,
+            configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
+        )
+        contributi_valore = mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(  # noqa: E501
+            configurazione,
+            contatori,
+            problema.valore_iniziale,
+            tempo_gara,
+            tempo_blocco,
+        )
+        valore_problema = (
+            contributi_valore.valore_iniziale
+            + contributi_valore.incremento_punti_per_risposte_errate
+            + contributi_valore.crescita_punti_per_tempo
+        )
         contributi[problema.id] = (
             mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
                 configurazione,
                 consegne_problema,
                 squadre,
-                problema.valore_iniziale,
+                valore_problema,
                 jolly_per_problema[problema.id],
             )
         )

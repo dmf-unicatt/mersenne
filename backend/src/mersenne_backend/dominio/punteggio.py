@@ -559,34 +559,13 @@ def calcola_contributi_squadre(
     consegne = list(consegne)
     contatori_per_squadra = calcola_contatori_per_squadra(consegne, squadre)
     contributi: dict[int, ContributiSquadraProblema] = {}
-    for squadra_id, contatori in contatori_per_squadra.items():
-        valore = valore_problema
-        if contatori.tempo_prima_risposta_corretta is not None:
-            consegna_prima_risposta_corretta = next(
-                consegna
-                for consegna in sorted(
-                    consegne,
-                    key=lambda consegna: (
-                        consegna.tempo_gara,
-                        consegna.sequenza,
-                    ),
-                )
-                if consegna.squadra_id == squadra_id and consegna.corretta
-            )
-            valore = calcola_valore_problema_al_tempo(
-                configurazione,
-                consegne,
-                squadre,
-                valore_problema,
-                contatori.tempo_prima_risposta_corretta,
-                consegna_prima_risposta_corretta.sequenza,
-            )
+    for squadra_id in contatori_per_squadra:
         contributi[squadra_id] = calcola_contributi_squadra_problema(
             configurazione,
             consegne,
             squadre,
             squadra_id,
-            valore,
+            valore_problema,
             None
             if jolly_per_squadra is None
             else jolly_per_squadra.get(squadra_id),
@@ -639,6 +618,9 @@ def calcola_contributi_valore_problema(
     tempo_blocco: dt.timedelta | None = None,
 ) -> ContributiValoreProblema:
     """Calcola separatamente i contributi correnti al valore del problema."""
+    crescita_punti_per_tempo = calcola_incremento_temporale_problema(
+        configurazione, tempo_gara, tempo_blocco
+    )
     return ContributiValoreProblema(
         valore_iniziale=valore_iniziale,
         incremento_punti_per_risposte_errate=(
@@ -646,9 +628,7 @@ def calcola_contributi_valore_problema(
                 configurazione, contatori
             )
         ),
-        crescita_punti_per_tempo=calcola_incremento_temporale_problema(
-            configurazione, tempo_gara, tempo_blocco
-        ),
+        crescita_punti_per_tempo=crescita_punti_per_tempo,
     )
 
 

@@ -989,9 +989,9 @@ def test_contributi_problema_per_squadra_includono_le_ospiti() -> None:
 
     assert set(contributi) == {1, 2}
     assert contributi[1].contatori.risposte_corrette == 1
-    assert contributi[1].punti_problema == 21
+    assert contributi[1].punti_problema == 20
     assert contributi[2].contatori.risposte_corrette == 1
-    assert contributi[2].punti_problema == 22
+    assert contributi[2].punti_problema == 20
 
 
 def test_jolly_moltiplica_solo_le_consegne_successive() -> None:
@@ -1283,7 +1283,7 @@ def test_contributi_problema_includono_le_risposte_ospiti() -> None:
 
     assert contributi[1].contatori.risposte_corrette == 1
     assert contributi[1].contatori.risposte_errate == 1
-    assert contributi[1].punti_problema == 22
+    assert contributi[1].punti_problema == 20
     assert contributi[1].penalita_punti_per_risposte_errate == -10
 
 
