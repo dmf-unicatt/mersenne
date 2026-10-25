@@ -309,9 +309,12 @@ class GaraRisposta(pydantic.BaseModel):
     durata_oscuramento_secondi: int
     intervallo_incremento_punti_problema_secondi: int
     incremento_punti_problema_per_intervallo: int
-    deriva: int | None
-    deriva_errate: int | None
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None
     incremento_punti_problema_per_risposta_errata: int
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: (  # noqa: E501
+        int | None
+    )
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: int | None
     penalita_punti_squadra_per_risposta_errata: int
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...]
     bonus_punti_per_soluzione_completa: tuple[int, ...]
@@ -349,11 +352,18 @@ class GaraCreazione(pydantic.BaseModel):
     incremento_punti_problema_per_intervallo: int = pydantic.Field(
         default=1, ge=0
     )
-    deriva: int | None = pydantic.Field(default=2, ge=1)
-    deriva_errate: int | None = pydantic.Field(default=0, ge=0)
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None = (
+        pydantic.Field(default=2, ge=1)
+    )
     incremento_punti_problema_per_risposta_errata: int = pydantic.Field(
         default=2, ge=0
     )
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: (  # noqa: E501
+        int | None
+    ) = pydantic.Field(default=1, ge=0)
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: (
+        int | None
+    ) = pydantic.Field(default=1, ge=0)
     penalita_punti_squadra_per_risposta_errata: int = pydantic.Field(
         default=10, ge=0
     )
@@ -402,11 +412,18 @@ class RevisioneGaraCreazione(pydantic.BaseModel):
     incremento_punti_problema_per_intervallo: int | None = pydantic.Field(
         default=None, ge=0
     )
-    deriva: int | None = pydantic.Field(default=None, ge=1)
-    deriva_errate: int | None = pydantic.Field(default=None, ge=0)
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None = (
+        pydantic.Field(default=None, ge=1)
+    )
     incremento_punti_problema_per_risposta_errata: int | None = pydantic.Field(
         default=None, ge=0
     )
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: (  # noqa: E501
+        int | None
+    ) = pydantic.Field(default=None, ge=0)
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: (
+        int | None
+    ) = pydantic.Field(default=None, ge=0)
     penalita_punti_squadra_per_risposta_errata: int | None = pydantic.Field(
         default=None, ge=0
     )
@@ -439,9 +456,12 @@ class RevisioneGaraRisposta(pydantic.BaseModel):
     durata_oscuramento_secondi: int | None
     intervallo_incremento_punti_problema_secondi: int | None
     incremento_punti_problema_per_intervallo: int | None
-    deriva: int | None
-    deriva_errate: int | None
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None
     incremento_punti_problema_per_risposta_errata: int | None
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: (  # noqa: E501
+        int | None
+    )
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: int | None
     penalita_punti_squadra_per_risposta_errata: int | None
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None
     bonus_punti_per_soluzione_completa: tuple[int, ...] | None
@@ -498,10 +518,13 @@ async def elenca_gare() -> list[GaraRisposta]:
                     "incremento_punti_problema_per_intervallo": (
                         configurazione.incremento_punti_problema_per_intervallo
                     ),
-                    "deriva": configurazione.deriva,
-                    "deriva_errate": configurazione.deriva_errate,
+                    "blocco_incremento_punti_problema_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,  # noqa: E501
                     "incremento_punti_problema_per_risposta_errata": (
                         configurazione.incremento_punti_problema_per_risposta_errata
+                    ),
+                    "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,  # noqa: E501
+                    "max_risposte_errate_per_squadra_per_incremento_punti_problema": (  # noqa: E501
+                        configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
                     ),
                     "penalita_punti_squadra_per_risposta_errata": (
                         configurazione.penalita_punti_squadra_per_risposta_errata
@@ -572,10 +595,13 @@ async def elenca_gare_assegnate(
                     "incremento_punti_problema_per_intervallo": (
                         configurazione.incremento_punti_problema_per_intervallo
                     ),
-                    "deriva": configurazione.deriva,
-                    "deriva_errate": configurazione.deriva_errate,
+                    "blocco_incremento_punti_problema_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,  # noqa: E501
                     "incremento_punti_problema_per_risposta_errata": (
                         configurazione.incremento_punti_problema_per_risposta_errata
+                    ),
+                    "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,  # noqa: E501
+                    "max_risposte_errate_per_squadra_per_incremento_punti_problema": (  # noqa: E501
+                        configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
                     ),
                     "penalita_punti_squadra_per_risposta_errata": (
                         configurazione.penalita_punti_squadra_per_risposta_errata
@@ -631,10 +657,13 @@ async def _leggi_gara(
             "incremento_punti_problema_per_intervallo": (
                 configurazione.incremento_punti_problema_per_intervallo
             ),
-            "deriva": configurazione.deriva,
-            "deriva_errate": configurazione.deriva_errate,
+            "blocco_incremento_punti_problema_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,  # noqa: E501
             "incremento_punti_problema_per_risposta_errata": (
                 configurazione.incremento_punti_problema_per_risposta_errata
+            ),
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,  # noqa: E501
+            "max_risposte_errate_per_squadra_per_incremento_punti_problema": (
+                configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
             ),
             "penalita_punti_squadra_per_risposta_errata": (
                 configurazione.penalita_punti_squadra_per_risposta_errata
@@ -726,8 +755,15 @@ async def crea_gara(
             dati.intervallo_incremento_punti_problema_secondi
         ),
         incremento_punti_problema_per_intervallo=dati.incremento_punti_problema_per_intervallo,
-        deriva=dati.deriva,
-        deriva_errate=dati.deriva_errate,
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=(
+            dati.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        ),
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+            dati.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        ),
+        max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+            dati.max_risposte_errate_per_squadra_per_incremento_punti_problema
+        ),
         incremento_punti_problema_per_risposta_errata=(
             dati.incremento_punti_problema_per_risposta_errata
         ),

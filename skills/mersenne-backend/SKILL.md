@@ -113,6 +113,18 @@ esterne non necessarie.
   errate (`incremento_punti_problema_per_risposta_errata`) dalla penalità dei
   punti della squadra (`penalita_punti_squadra_per_risposta_errata`). Non usare
   un nome generico per confondere queste due operazioni.
+- Gli incrementi dovuti alle risposte errate devono essere calcolati in ordine
+  cronologico. La soglia
+  `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette`
+  arresta questi incrementi dopo il numero configurato di soluzioni corrette
+  di squadre ufficiali; il limite
+  `max_risposte_errate_per_squadra_per_incremento_punti_problema` limita invece
+  gli errori incrementanti di ciascuna squadra per ciascun problema.
+  `None` significa assenza del limite corrispondente. La soglia che arresta la
+  crescita temporale accetta soltanto `None` oppure un intero almeno pari a 1;
+  la soglia sugli incrementi per errore e il limite individuale accettano
+  anche `0`, che disattiva il relativo incremento. La penalità della squadra
+  resta separata e comprende tutti gli errori.
 - Mantenere aggiornato `docs/inventario-funzionalita-migrazione.md` a ogni
   nuova funzionalità, migrazione, endpoint o decisione che cambi lo stato del
   confronto con Turing.
@@ -244,8 +256,10 @@ esterne non necessarie.
   alle regole temporali, mentre la sequenza risolve le parità e rende
   riproducibile il replay. La classifica deve essere una funzione pura degli
   eventi ordinati e di una configurazione immutabile della gara.
-- La crescita temporale della deriva è un evento automatico virtuale: non si
-  devono persistere eventi periodici né avviare un cronometro per crearli. Il
+- La crescita temporale regolata da
+  `blocco_incremento_punti_problema_dopo_soluzioni_corrette` è un fenomeno
+  automatico che il backend deve calcolare senza persistere eventi periodici
+  né avviare un cronometro per crearli. Il
   backend deve calcolare il punteggio usando il proprio orologio e la
   cronologia temporale persistita. Eventuali aggiornamenti live del frontend
   devono sincronizzarsi con l'orologio del backend tramite timestamp o
@@ -470,7 +484,7 @@ esterne non necessarie.
   gli errori di una squadra si contano fino alla prima risposta corretta. Le
   squadre ospiti compaiono nella classifica e ricevono i propri punti e
   penalità, ma non contribuiscono ai contatori globali né alle regole che da
-  essi dipendono, come deriva, incrementi globali, bonus ordinati e superbonus.
+  essi dipendono, come blocco_incremento_punti_problema_dopo_soluzioni_corrette, incrementi globali, bonus ordinati e superbonus.
 - La sequenza identifica la revisione tecnica dell'evento, non il suo ordine
   logico. Ogni evento deve avere anche un tempo di gara nel formato
   `ora:minuti`; il replay deve ordinare gli eventi per questo tempo. In fase di
@@ -570,36 +584,35 @@ esterne non necessarie.
   duplicare l'identificativo del modello persistente `Gara`.
 - Per ogni squadra si conta una sola risposta corretta, la prima in sequenza,
   ma si contano anche le risposte errate che seguono quella corretta.
-- `deriva_errate` considera soltanto le risposte errate precedenti alla prima
-  risposta corretta di ciascuna squadra; le risposte successive possono ancora
-  comportare una penalità, ma non aumentano il valore del problema.
+- La soglia per gli incrementi dovuti alle risposte errate considera le
+  soluzioni corrette di squadre ufficiali. Gli errori successivi alla prima
+  soluzione corretta della stessa squadra non aumentano il valore del problema,
+  ma continuano a produrre la penalità prevista.
 - Per ogni squadra il risultato deve conservare anche la sequenza della prima
   risposta corretta (`sequenza_prima_risposta_corretta`), necessaria ai
   successivi bonus legati all'ordine.
 - L'endpoint dei contatori deve limitarsi a proiettare consegne effettive e
   passare il calcolo al dominio; non deve reimplementare la logica del replay.
 - Il valore statico di un problema può essere calcolato separatamente dai
-  contatori come `valore_iniziale` più incremento per le risposte errate. La
-  crescita temporale e i blocchi devono restare passaggi successivi distinti.
-  Non confondere però l'incremento con il parametro che ne limita l'applicazione:
-  nel progetto storico il parametro `deriva_errate` stabilisce quali risposte errate fanno
-  aumentare il valore, mentre la penalità continua ad applicarsi a ogni
-  risposta errata, anche dopo una risposta corretta. Il calcolo attuale è
-  quindi provvisorio finché non rappresenta anche questo filtro.
-- `deriva` e `deriva_errate` sono regole separate: la prima governa la
+  contatori come `valore_iniziale` più gli incrementi dovuti alle risposte
+  errate. La crescita temporale e gli incrementi per errore restano contributi
+  distinti. Il contatore degli errori incrementanti deve usare il filtro delle
+  soglie e del limite individuale, mentre la penalità continua ad applicarsi a
+  ogni risposta errata valida.
+- `blocco_incremento_punti_problema_dopo_soluzioni_corrette` e `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette` sono regole separate: la prima governa la
   crescita automatica nel tempo e il numero di squadre che hanno risolto il
   problema, mentre la seconda governa gli incrementi dovuti alle risposte
   errate. Il regolamento prevede inoltre che le prime `n - 1` squadre
   possano continuare a ricevere la crescita automatica dopo la soluzione.
   Queste regole devono essere modellate e testate separatamente, comprese le
   modifiche retroattive dei parametri.
-- La configurazione di dominio usa già `deriva_errate`: il valore `0` indica
-  che le risposte errate non incrementano il valore, mentre `None` indica
-  assenza di limite. Anche `deriva=None` indica assenza di limite per la
-  deriva temporale. La loro presenza non autorizza ancora il
-  calcolo a usarla: prima bisogna definire e testare esattamente quali errori
-  aumentano il valore e quali applicano soltanto la penalità.
-- I parametri `deriva`, `deriva_errate`,
+- La configurazione di dominio usa i due blocchi per distinguere crescita
+  temporale e incremento per errore. La soglia temporale ammette soltanto
+  `None` oppure valori almeno pari a 1. La soglia sugli incrementi per errore e
+  il limite individuale ammettono anche `0`, che disattiva il relativo
+  incremento; `None` indica assenza di limite. Le risposte escluse
+  dall'incremento continuano comunque a produrre la penalità.
+- I parametri `blocco_incremento_punti_problema_dopo_soluzioni_corrette`, `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette`,
   `incremento_punti_problema_per_risposta_errata`,
   `penalita_punti_squadra_per_risposta_errata` e
   `intervallo_incremento_punti_problema_secondi` e
@@ -608,20 +621,21 @@ esterne non necessarie.
   Il dominio espone già il calcolo puro della crescita temporale, ma finché
   il replay completo non sarà terminato questi parametri non devono essere
   interpretati dagli endpoint come se la classifica fosse già migrata.
-- L'API deve accettare `None` per entrambe le derive e rifiutare `deriva` nulla
-  o negativa e `deriva_errate` negativa.
-- La soglia di `deriva_errate` deve essere applicata soltanto agli eventi
+- L'API deve accettare `None` per entrambe le soglie e per il limite
+  individuale; deve rifiutare i valori negativi e deve applicare i vincoli
+  specifici previsti per l'intervallo temporale.
+- La soglia di `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette` deve essere applicata soltanto agli eventi
   rilevanti della gara: le squadre ospiti non fanno aumentare il valore del
   problema. Dopo il raggiungimento della soglia, le risposte errate successive
   conservano la penalità ma non producono altri incrementi.
-- Il dominio espone una funzione pura per calcolare il numero di risposte
-  errate che aumentano il valore del problema; questa funzione non deve essere usata per eliminare o
+- Il dominio espone il calcolo dei contatori delle risposte errate
+  incrementanti; questo conteggio non deve essere usato per eliminare o
   ridurre le penalità delle risposte oltre soglia.
 - Il valore statico deve usare quel numero filtrato, non il totale delle
   risposte errate; il totale resta disponibile per il calcolo delle penalità.
 - Gli endpoint che calcolano il valore devono costruire la configurazione del
-  dominio dai parametri persistiti della gara, inclusi `deriva` e
-  `deriva_errate`; non devono ricadere sui soli default del dominio.
+  dominio dai parametri persistiti della gara, inclusi `blocco_incremento_punti_problema_dopo_soluzioni_corrette` e
+  `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette`; non devono ricadere sui soli default del dominio.
 - Le consegne del dominio devono conservare l'identificativo della squadra; il
   replay riceve separatamente l'elenco delle squadre proiettate, così può
   applicare le regole per gli ospiti senza leggere direttamente il modello

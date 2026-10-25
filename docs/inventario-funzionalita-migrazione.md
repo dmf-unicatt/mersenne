@@ -99,14 +99,14 @@ Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Parametro `deriva` per il blocco della crescita | `Gara.n_blocco`, `Gara.get_ora_blocco`, logica in `views.py` e nei calcoli di classifica | Parziale: in mersenne è `deriva` ed è usato dal dominio per individuare il tempo di blocco, sia nei contatori sia nel replay della classifica; restano da verificare le differenze storiche residue | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Parametro `deriva_errate` per gli errori che aumentano il problema | `Gara.k_blocco`, `Consegna`, calcolo nelle viste/classifiche | Migrata: in mersenne `deriva_errate` limita nel replay l'incremento del valore agli errori prima della prima risposta corretta; `0` disattiva gli incrementi e `None` rimuove il limite. La penalità della squadra resta distinta e viene applicata anche agli errori successivi | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Soglia della crescita temporale dopo soluzioni corrette | `Gara.n_blocco`, `Gara.get_ora_blocco`, logica in `views.py` e nei calcoli di classifica | Migrata: in mersenne `blocco_incremento_punti_problema_dopo_soluzioni_corrette` indica quante squadre ufficiali devono aver risolto il problema prima che si arresti la crescita temporale. Il dominio ignora le soluzioni ripetute della stessa squadra e le squadre ospiti | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Soglie degli incrementi per risposte errate | `Consegna`, calcolo nelle viste/classifiche | Migrata: `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette` indica dopo quante soluzioni corrette di squadre ufficiali cessano gli incrementi per errore, mentre `max_risposte_errate_per_squadra_per_incremento_punti_problema` limita gli errori incrementanti di ciascuna squadra. `None` rimuove la soglia corrispondente e `0` disattiva quel contributo. La penalità della squadra resta distinta e si applica a ogni errore | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Durata della finestra di crescita | `Gara.durata_blocco` e `Gara.get_ora_blocco` | Migrata: mersenne conserva la durata della crescita, calcola la soglia come durata della gara meno la finestra finale e la usa nel contributo temporale del replay, saltando le sospensioni tramite il tempo effettivo di gara | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio iniziale delle squadre | `Gara.punteggio_iniziale_squadre`, default derivato dal numero di problemi | Migrata: mersenne persiste il parametro e, quando è assente, applica il default storico di dieci punti per problema nel calcolo dei contributi della classifica; il comportamento è verificato da `test_punti_iniziali_squadra_usano_il_default_derivato` | `POST /api/gare`, `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio iniziale dei problemi | `Soluzione.punteggio` e default del modello | Migrata: in mersenne è `Problema.valore_iniziale`, con default storico di 20, persistito per ogni problema, revisionabile e usato sia nei contatori sia nella classifica | `POST /api/gare/{id}/problemi`, `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Migrata: `dominio.punteggio.calcola_contributi_valore_problema` espone separatamente valore iniziale, incremento per risposte errate e crescita temporale; `intervallo_incremento_punti_problema_secondi` indica la durata del periodo e `incremento_punti_problema_per_intervallo` quanti punti aggiunge ogni periodo. Il dominio calcola direttamente il numero di periodi, senza materializzare eventi virtuali. Il replay completo e la classifica rispettano il limite temporale e la `deriva` | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Crescita per risposta errata | calcolo in `views.py`, test `test_k_blocco` e varianti | Migrata: il dominio distingue l'incremento del valore del problema dalla penalità della squadra, applica il limite agli errori precedenti alla prima risposta corretta e conserva la penalità per ogni errore; il replay della classifica applica entrambi i contributi | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Blocco della crescita dopo le risposte corrette previste dalla `deriva` | calcolo in `views.py`, test `test_n_blocco` e varianti | Migrata: `dominio.punteggio.calcola_tempo_blocco_deriva` individua il tempo della soluzione della squadra soglia, escludendo ospiti e duplicati; il limite è applicato sia nei contatori sia nel replay della classifica | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Crescita temporale del valore dei problemi | calcolo delle classifiche in `views.py`, test `test_derivata` | Migrata: `dominio.punteggio.calcola_contributi_valore_problema` espone separatamente valore iniziale, incremento per risposte errate e crescita temporale; `intervallo_incremento_punti_problema_secondi` indica la durata del periodo e `incremento_punti_problema_per_intervallo` quanti punti aggiunge ogni periodo. Il dominio calcola direttamente il numero di periodi, senza materializzare eventi virtuali. Il replay completo e la classifica rispettano il limite temporale e la `blocco_incremento_punti_problema_dopo_soluzioni_corrette` | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Crescita per risposta errata | calcolo in `views.py`, test storici e varianti | Migrata: il dominio distingue l'incremento del valore del problema dalla penalità della squadra, applica la soglia sulle soluzioni corrette e il limite individuale agli errori incrementanti, conservando la penalità per ogni errore; il replay della classifica applica entrambi i contributi | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Blocco della crescita dopo le risposte corrette | calcolo in `views.py`, test storici e varianti | Migrata: `dominio.punteggio.calcola_tempo_blocco_crescita_problema` individua il tempo della soluzione della squadra soglia, escludendo ospiti e duplicati; il limite è applicato sia nei contatori sia nel replay della classifica | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Bonus ordinati per soluzione corretta | `Gara.fixed_bonus`, proprietà `fixed_bonus_array`, classifica | Parziale: mersenne persiste e revisiona il parametro, calcola il bonus e lo usa nella classifica; le revisioni delle consegne ricalcolano l'ordine anche quando modificano l'esito o il tempo di gara; una squadra ospite riceve il bonus corrente ma non fa avanzare l'ordine ufficiale (perciò un ospite primo e una squadra ufficiale subito dopo ricevono entrambi il primo bonus). Mancano ancora le altre componenti storiche collegate ai bonus | `GET /api/gare/{id}/classifica-squadre`, `POST /api/gare/{id}/revisioni-parametri`, `POST /api/gare/{id}/consegne/{consegna_id}/revisioni` |
 | Superbonus per soluzione completa | `Gara.super_mega_bonus`, proprietà `super_mega_bonus_array`, classifica | Migrata: mersenne persiste e revisiona il parametro, calcola l'ordine di completamento di tutti i problemi, gestisce separatamente le squadre ospiti e ricalcola il superbonus dopo modifiche o eliminazioni delle consegne e dopo revisioni dei parametri dei problemi | `GET /api/gare/{id}/classifica-squadre`, `POST /api/gare/{id}/revisioni-parametri`, `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `POST /api/gare/{id}/problemi/{problema_id}/revisioni-parametri` |
 | Moltiplicazione del punteggio del jolly | `Jolly.get_valore`, classifica e test `test_jolly_doppio` | Parziale: mersenne rappresenta il jolly come evento e applica il moltiplicatore nella classifica solo dopo il comando amministrativo di fine inserimento, a partire dagli eventi successivi alla scelta; prima della chiusura il jolly resta modificabile e il suo effetto non è visibile; dopo la chiusura gli inseritori sono bloccati, mentre l'amministratore può ancora inserire un jolly per una squadra senza jolly oppure correggere quelli esistenti | `GET /api/gare/{id}/classifica-squadre` |
@@ -498,7 +498,7 @@ la cronologia:
 | Configurazione effettiva | Parametri della gara proiettati a `X`, con la sequenza delle revisioni che li hanno prodotti |
 | Problemi | Problemi proiettati a `X`, inclusi identificativo, numero, risposta corretta e valore iniziale |
 | Squadre | Squadre proiettate a `X`, inclusi numero, stato ospite e identificativo |
-| Stato per problema | Contatori globali, contatori per squadra, prima risposta corretta, soglia della deriva, contributi temporali e contributi per risposte errate |
+| Stato per problema | Contatori globali, contatori per squadra, prima risposta corretta, soglia che arresta la crescita temporale dopo soluzioni corrette, contributi temporali e contributi per risposte errate |
 | Stato per squadra | Punteggio iniziale, contributi dei problemi, penalità, bonus ordinati, superbonus e bonus manuali |
 | Jolly | Jolly effettivi, squadra e problema associati, tempo di attivazione e stato della chiusura degli inserimenti |
 | Spareggi e premi | Dati necessari per ricostruire l'ordinamento e l'eventuale premio, inclusa la prima risposta che lo ha prodotto |
@@ -551,33 +551,32 @@ gara originale.
 
 
 
-### Distinzione tra penalità, incremento per errore e deriva
+### Distinzione tra crescita temporale, incremento per errore e penalità
 
-Il regolamento non tratta tutte le risposte errate nello stesso modo. La
-penalità della squadra deve essere applicata a ogni risposta errata valida,
-anche quando la squadra aveva già fornito una risposta corretta. L'aumento del
-valore del problema è invece regolato da un parametro separato: nel progetto
-storico questo parametro è `Gara.k_blocco`; in mersenne sarà `deriva_errate`.
-I valori nullo e zero hanno una
-semantica propria e non devono essere sostituiti automaticamente da un semplice
-contatore di tutte le risposte errate.
+Il calcolo distingue tre meccanismi. La crescita temporale usa
+`blocco_incremento_punti_problema_dopo_soluzioni_corrette` per stabilire dopo
+quante soluzioni corrette di squadre ufficiali si arrestano gli incrementi
+automatici nel tempo. Una stessa squadra conta una sola volta e le squadre
+ospiti non fanno avanzare questa soglia.
 
-La `deriva` (e il relativo blocco dopo un certo numero di squadre) è ancora una
-regola diversa: riguarda la crescita automatica nel tempo e il modo in cui la
-crescita prosegue dopo le prime soluzioni. Una revisione di questi parametri
-può cambiare retroattivamente il valore di problemi già proiettati, quindi
-dovrà invalidare il calcolo derivato dal primo evento interessato. La funzione
-attuale `calcola_valore_statico_problema` applica già la semantica di
-`deriva_errate`: considera soltanto gli errori precedenti alla prima risposta
-corretta e rispetta i valori `0` e `None`. La crescita temporale e il blocco
-della `deriva` sono contributi separati e vengono applicati dal replay con il
-tempo effettivo della gara.
-I test storici mostrano inoltre che la soglia di `deriva_errate` considera solo
-gli eventi delle squadre ufficiali: le squadre ospiti possono ricevere la
-penalità, ma non fanno avanzare la soglia. Per ogni squadra si considerano
-soltanto gli errori precedenti alla prima risposta corretta. Gli errori
-successivi continuano a essere penalizzati senza aumentare il valore del
-problema.
+Gli errori hanno una soglia indipendente:
+`blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette`
+stabilisce dopo quante soluzioni corrette di squadre ufficiali cessano gli
+incrementi dovuti alle risposte errate. Inoltre
+`max_risposte_errate_per_squadra_per_incremento_punti_problema` limita, per
+ciascuna squadra e problema, il numero di risposte errate che può aumentare il
+valore del problema. Una risposta corretta ripetuta dalla stessa squadra non
+fa avanzare la soglia.
+
+Per ciascuna soglia, `None` significa assenza del limite. La soglia della
+crescita temporale accetta soltanto `None` oppure un intero almeno pari a 1;
+la soglia degli incrementi per errore e il limite individuale accettano anche
+`0`, che disattiva il relativo incremento. La penalità
+`penalita_punti_squadra_per_risposta_errata` è indipendente: si applica a ogni
+risposta errata valida, anche quando quella risposta non aumenta il valore del
+problema perché una soglia è stata raggiunta o perché la squadra aveva già
+risolto il problema. Le revisioni dei parametri modificano retroattivamente il
+replay e quindi possono cambiare i valori derivati.
 | Punteggio totale della squadra | `Squadra.punteggio` | Migrata: `persistenza.punteggio.classifica_squadre_gara` ricostruisce dal replay il punteggio iniziale, i problemi, le penalità, i bonus ordinati, il superbonus, il jolly, i bonus manuali e i premi; l'ordinamento applica inoltre i criteri di spareggio configurati | `GET /api/gare/{id}/classifica-squadre` |
 | Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Migrata: mersenne espone una classifica backend con replay evento per evento, ordinamento deterministico, bonus, superbonus, jolly, penalità, premi e criteri di spareggio; le viste frontend storiche ancora mancanti sono elencate separatamente | `GET /api/gare/{id}/classifica-squadre` |
 | Vista unificata e scorrimento | `classifica/<id>/unica`, `classifica/<id>/scorrimento`, `_mostraUnicaOScorrimento` in `client.js` | Non ancora migrata come presentazione frontend. Il backend espone già i dati da comporre: classifica totale, stato problema-squadra e contatori dettagliati per problema e squadra, inclusi jolly, penalità, bonus d'ordine e punteggio utile all'assegnazione del premio. La composizione della vista e gli aggiornamenti visuali restano da implementare | `GET /api/gare/{id}/classifica-squadre`, `GET /api/gare/{id}/stato-problemi`, `GET /api/gare/{id}/contatori-problemi` |
@@ -816,8 +815,8 @@ di cui una ospite, e cinque problemi.
       "durata_oscuramento_secondi": 300,
       "intervallo_incremento_punti_problema_secondi": 60,
       "incremento_punti_problema_per_intervallo": 1,
-      "deriva": 1,
-      "deriva_errate": 3,
+      "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 1,
+      "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3,
       "incremento_punti_problema_per_risposta_errata": 3,
       "penalita_punti_squadra_per_risposta_errata": 10,
       "bonus_punti_per_ordine_risposte_corrette": [20, 15, 10],
@@ -842,8 +841,8 @@ di cui una ospite, e cinque problemi.
           "durata_oscuramento_secondi": 300,
           "intervallo_incremento_punti_problema_secondi": 60,
           "incremento_punti_problema_per_intervallo": 1,
-          "deriva": 1,
-          "deriva_errate": 3,
+          "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 1,
+          "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3,
           "incremento_punti_problema_per_risposta_errata": 3,
           "penalita_punti_squadra_per_risposta_errata": 10,
           "criteri_spareggio": ["punteggio_totale", "numero_squadra"],
@@ -1562,7 +1561,8 @@ timestamp originali.
 
 I codici di `r25013` già esistenti sono questi, nell'ordine tipico dei file.
 `002` è la definizione corrente, introdotta da `r17548`, più permissiva perché
-rappresenta in una sola riga anche gare con squadre ospiti e parametri `n.k`.
+rappresenta in una sola riga anche gare con squadre ospiti e le soglie
+compatte degli incrementi.
 `003` è la definizione legacy e viene mantenuta soltanto per documentare i
 file storici: mersenne non la deve emettere. Nelle definizioni `002` e `003`,
 le durate e le soglie temporali sono espresse in minuti, non in secondi.
@@ -1570,8 +1570,8 @@ le durate e le soglie temporali sono espresse in minuti, non in secondi.
 | Codice | Significato in mersenne | Dati e sintassi del journal | Campi JSON non mappati nel journal | Dati del journal non mappati nel JSON |
 |---|---|---|---|---|
 | `001` | Inizio file | Riga esatta `--- 001 inizializzazione simulatore`; nessun dato di gara. | — | — |
-| `002` | Configurazione compatta della gara | `numero_squadre[+numero_squadre_ospiti][:punti_iniziali_squadra] numero_problemi[:valore_iniziale_predefinito] deriva[.parametro_non_mappato][;deriva_errate] durata_in_minuti[-riduzione_soglia_in_minuti]`. Il valore dopo il punto è un parametro storico senza corrispondente nel modello mersenne; il valore dopo il punto e virgola è `deriva_errate`. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e il dettaglio delle liste bonus/superbonus. | `parametro_non_mappato`, il formato compatto delle squadre ospiti e `riduzione_soglia_in_minuti`; la cardinalità delle liste è rappresentata da `011` e `012`. |
-| `003` | Configurazione legacy della gara, esclusa dall'export | Dopo i dati di squadre e problemi: `punti_iniziali_squadra`, cardinalità storiche delle liste bonus e superbonus, `deriva`, parametro storico non mappato, `deriva_errate`, tipo di gara storico, `durata_in_minuti` e soglia temporale in minuti. Il codice è in blacklist. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e i valori completi delle liste bonus/superbonus. | Il parametro storico non mappato, il tipo di gara storico, le cardinalità duplicate e i tempi espressi in minuti. |
+| `002` | Configurazione compatta della gara | `numero_squadre[+numero_squadre_ospiti][:punti_iniziali_squadra] numero_problemi[:valore_iniziale_predefinito] blocco_incremento_punti_problema_dopo_soluzioni_corrette[.max_risposte_errate_per_squadra_per_incremento_punti_problema][;blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette] durata_in_minuti[-riduzione_soglia_in_minuti]`. Il valore prima del punto e virgola arresta la crescita temporale dopo la soglia di soluzioni corrette; il valore dopo il punto limita, per squadra, gli errori che possono aumentare il valore; quello dopo il punto e virgola arresta gli incrementi per errore dopo la soglia di soluzioni corrette. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e il dettaglio delle liste bonus/superbonus. | Il formato compatto delle squadre ospiti e `riduzione_soglia_in_minuti`; la cardinalità delle liste è rappresentata da `011` e `012`. |
+| `003` | Configurazione legacy della gara, esclusa dall'export | Dopo i dati di squadre e problemi: `punti_iniziali_squadra`, cardinalità storiche delle liste bonus e superbonus, `blocco_incremento_punti_problema_dopo_soluzioni_corrette`, `max_risposte_errate_per_squadra_per_incremento_punti_problema`, `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette`, tipo di gara storico, `durata_in_minuti` e soglia temporale in minuti. Il codice è in blacklist. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e i valori completi delle liste bonus/superbonus. | Il tipo di gara storico, le cardinalità duplicate e i tempi espressi in minuti. |
 | `011` | Lista dei bonus dopo le risposte corrette | `--- 011 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
 | `012` | Lista del superbonus dopo la soluzione completa | `--- 012 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
 | `004` | Definizione di un problema | `--- 004 numero valore risposta`; la risposta è concreta nell'export mersenne. | Metadati JSON ulteriori del problema non previsti da questa riga. | La forma numerica compatta e il testo `quesito`. |
@@ -1600,9 +1600,11 @@ Il confronto con la configurazione JSON di mersenne non è uno a uno. Il
 campo `moltiplicatore_jolly` non ha un corrispondente nella riga `002` (né
 nella legacy `003`) e deve quindi essere documentato come dato non esportabile
 nel journal storico, oppure codificato in una futura estensione mersenne.
-Al contrario, `n.k; k_alternativo` non è un campo JSON storico: `n` è la
-`deriva`, `k_alternativo` è `deriva_errate`, mentre `k` non ha ancora un nome
-né un parametro corrispondente in mersenne. Anche le durate JSON espresse in
+Al contrario, i tre valori compatti della configurazione corrispondono ai tre
+parametri espliciti di mersenne: il valore principale è la soglia che arresta
+la crescita temporale, quello dopo il punto è il limite individuale degli
+errori incrementanti e quello dopo il punto e virgola è la soglia che arresta
+gli incrementi dovuti agli errori. Anche le durate JSON espresse in
 secondi devono essere convertite in minuti quando vengono scritte nei campi
 temporali di `002` o `003`; se la conversione non è esatta, l'export deve
 segnalare la perdita di precisione invece di arrotondare silenziosamente.
@@ -1735,9 +1737,9 @@ database.
 | Ricostruzione dello stato della gara a partire dal payload | `client.js`, classe `Gara`, costruttore, `add_consegna`, `add_jolly`, `add_bonus` | Non migrata | Il backend dovrà leggere uno stato coerente in una transazione o da eventi ordinati, senza affidare la ricostruzione al client |
 | Avanzamento e riavvolgimento temporale degli eventi | `Gara.time`, `Gara.progress`, `Gara.update_events` | Non migrata | Il calcolo deve usare un istante server e una sequenza deterministica; letture concorrenti non devono osservare metà del ricalcolo |
 | Aggiornamento incrementale della gara | `ClassificaClient.init`, `ClassificaClient.update`; parametri `last_consegna_id`, `last_jolly_id`, `last_bonus_id` e `last_update` | Non migrata | Servono cursori/eventi consistenti e una strategia asincrona per evitare duplicati o buchi durante aggiornamenti concorrenti |
-| Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Migrata: mersenne calcola la crescita dal tempo di gara lato backend, separa il contributo temporale dagli altri contributi e la integra nel replay della classifica, rispettando sospensioni e limite della `deriva` | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro `n_blocco` | Migrata: in mersenne `deriva` e `calcola_tempo_blocco_deriva` individuano il tempo della soluzione della squadra soglia e il replay limita la crescita a quel momento, anche nella classifica | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate` e parametro `k_blocco` | Parziale | In mersenne `deriva_errate` limita l'incremento del problema alle risposte errate prima della prima risposta corretta; la penalità della squadra è un contributo distinto e il replay applica già entrambi alla classifica, mentre resta da completare il confronto con tutte le regole storiche |
+| Crescita del valore di un problema nel tempo | `Problema.punti_base`, `Gara.soglia_blocco`, `Gara.tempo_blocco` | Migrata: mersenne calcola la crescita dal tempo di gara lato backend, separa il contributo temporale dagli altri contributi e la integra nel replay della classifica, rispettando sospensioni e limite della `blocco_incremento_punti_problema_dopo_soluzioni_corrette` | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Blocco della crescita dopo risposte corrette | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, campo `lock_time` e parametro storico della soglia | Migrata: in mersenne `blocco_incremento_punti_problema_dopo_soluzioni_corrette` e `calcola_tempo_blocco_crescita_problema` individuano il tempo della soluzione della squadra soglia e il replay limita la crescita a quel momento, anche nella classifica | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
+| Incremento per risposte errate | `Problema.aggiungi_risposta`, `Problema.rimuovi_risposta`, `_risposte_errate`, calcolo nelle viste/classifiche | Migrata per la semantica configurata | In mersenne il replay applica cronologicamente la soglia sulle soluzioni corrette e il limite individuale degli errori incrementanti; la penalità della squadra è un contributo distinto e resta applicata agli errori esclusi dall'incremento |
 | Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Migrata: mersenne assegna il bonus in base all'ordine degli eventi corretti nel replay, esclude le squadre ospiti dal conteggio delle posizioni ufficiali e ricalcola l'ordine dopo revisioni dell'esito o del tempo | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Migrata: mersenne conserva risposta, esito, istante e problema; ricalcola l'esito con i parametri effettivi del problema e ricostruisce i contributi dal replay dopo revisioni dell'evento o dei parametri | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne`, `GET /api/gare/{id}/classifica-squadre` |
 | Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Migrata: mersenne calcola e espone per squadra la penalità negativa per ogni risposta errata, incluse quelle successive alla prima risposta corretta, e la ricostruisce nel replay | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
@@ -1752,8 +1754,10 @@ I test di `turing-dmf/turing/engine/tests.py` costituiscono una specifica
 operativa importante. Oltre ai test già citati nelle sezioni precedenti,
 coprono esplicitamente:
 
-- punteggio iniziale, deriva e deriva_errate, compresi valori zero e
-  nulli;
+- punteggio iniziale, soglia della crescita temporale, soglia degli incrementi
+  per errore e limite individuale, rispettando le rispettive validazioni:
+  la soglia temporale ammette `None` o valori almeno pari a 1, mentre gli
+  altri due parametri ammettono anche `0`;
 - bonus fissi, superbonus, jolly, squadre ospiti e gare statiche;
 - replay, export/import JSON e modifica dei bonus;
 - modifica e cancellazione di consegne, jolly e bonus;

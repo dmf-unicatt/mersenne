@@ -19,12 +19,19 @@ def test_revisione_configurazione_indica_i_campi_modificati() -> None:
         id=3,
         sequenza=8,
         revisione_precedente_id=2,
-        campi_modificati=("deriva_errate",),
-        deriva_errate=None,
+        campi_modificati=(
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette",
+        ),
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
     )
 
-    assert revisione.campi_modificati == ("deriva_errate",)
-    assert revisione.deriva_errate is None
+    assert revisione.campi_modificati == (
+        "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette",
+    )
+    assert (
+        revisione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        is None
+    )
 
 
 def test_revisione_configurazione_rifiuta_campo_non_supportato() -> None:
@@ -57,15 +64,19 @@ def test_revisioni_gara_accumulano_modifiche_sullo_stesso_parametro() -> None:
             id=2,
             sequenza=20,
             revisione_precedente_id=1,
-            campi_modificati=("deriva",),
-            deriva=None,
+            campi_modificati=(
+                "blocco_incremento_punti_problema_dopo_soluzioni_corrette",
+            ),
+            blocco_incremento_punti_problema_dopo_soluzioni_corrette=None,
         ),
         mersenne_backend.dominio.gara.RevisioneGara(
             id=1,
             sequenza=10,
             revisione_precedente_id=None,
-            campi_modificati=("deriva",),
-            deriva=3,
+            campi_modificati=(
+                "blocco_incremento_punti_problema_dopo_soluzioni_corrette",
+            ),
+            blocco_incremento_punti_problema_dopo_soluzioni_corrette=3,
         ),
     )
 
@@ -73,7 +84,10 @@ def test_revisioni_gara_accumulano_modifiche_sullo_stesso_parametro() -> None:
         configurazione, revisioni
     )
 
-    assert risultato.deriva is None
+    assert (
+        risultato.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        is None
+    )
 
 
 def test_revisioni_gara_accumulano_modifiche_su_parametri_diversi() -> None:
@@ -84,8 +98,10 @@ def test_revisioni_gara_accumulano_modifiche_su_parametri_diversi() -> None:
             id=1,
             sequenza=10,
             revisione_precedente_id=None,
-            campi_modificati=("deriva",),
-            deriva=3,
+            campi_modificati=(
+                "blocco_incremento_punti_problema_dopo_soluzioni_corrette",
+            ),
+            blocco_incremento_punti_problema_dopo_soluzioni_corrette=3,
         ),
         mersenne_backend.dominio.gara.RevisioneGara(
             id=2,
@@ -100,7 +116,9 @@ def test_revisioni_gara_accumulano_modifiche_su_parametri_diversi() -> None:
         configurazione, revisioni
     )
 
-    assert risultato.deriva == 3
+    assert (
+        risultato.blocco_incremento_punti_problema_dopo_soluzioni_corrette == 3
+    )
     assert risultato.moltiplicatore_jolly == 3
 
 
@@ -147,8 +165,18 @@ def test_configurazione_predefinita_della_disfida() -> None:
     assert configurazione.durata_crescita_secondi == 6000
     assert configurazione.intervallo_incremento_punti_problema_secondi == 60
     assert configurazione.incremento_punti_problema_per_intervallo == 1
-    assert configurazione.deriva == 2
-    assert configurazione.deriva_errate == 0
+    assert (
+        configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        == 2
+    )
+    assert (
+        configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        == 1
+    )
+    assert (
+        configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+        == 1
+    )
     assert configurazione.criteri_spareggio == (
         "punteggio_jolly",
         "punteggi_problemi",
@@ -181,20 +209,29 @@ def test_configurazione_puo_cambiare() -> None:
     """I parametri possono essere modificati in casi eccezionali."""
     configurazione = mersenne_backend.dominio.gara.Gara()
 
-    configurazione.deriva = 3
+    configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette = 3
 
-    assert configurazione.deriva == 3
-
-
-def test_configurazione_ammette_deriva_senza_limite() -> None:
-    """Entrambe le derive possono non avere un limite."""
-    configurazione = mersenne_backend.dominio.gara.Gara(
-        deriva=None,
-        deriva_errate=None,
+    assert (
+        configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        == 3
     )
 
-    assert configurazione.deriva is None
-    assert configurazione.deriva_errate is None
+
+def test_configurazione_ammette_blocco_temporale_illimitato() -> None:
+    """Entrambe le derive possono non avere un limite."""
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=None,
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
+    )
+
+    assert (
+        configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        is None
+    )
+    assert (
+        configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        is None
+    )
 
 
 def test_configurazione_ammette_punti_iniziali_squadra() -> None:
@@ -217,7 +254,9 @@ def test_configurazione_rifiuta_valori_non_validi() -> None:
             intervallo_incremento_punti_problema_secondi=0
         )
     with pytest.raises(ValueError):
-        mersenne_backend.dominio.gara.Gara(deriva=0)
+        mersenne_backend.dominio.gara.Gara(
+            blocco_incremento_punti_problema_dopo_soluzioni_corrette=0
+        )
     with pytest.raises(ValueError):
         mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=0)
     with pytest.raises(ValueError):
@@ -236,7 +275,9 @@ def test_configurazione_rifiuta_valori_non_validi() -> None:
         )
 
 
-def test_configurazione_rifiuta_deriva_errate_negativa() -> None:
-    """Una deriva delle risposte errate negativa non è ammissibile."""
-    with pytest.raises(ValueError, match="deriva delle risposte errate"):
-        mersenne_backend.dominio.gara.Gara(deriva_errate=-1)
+def test_configurazione_rifiuta_blocco_incremento_per_errore_negativo() -> None:
+    """Il blocco dell'incremento per errore non può essere negativo."""
+    with pytest.raises(ValueError, match="blocco dell'incremento per errore"):
+        mersenne_backend.dominio.gara.Gara(
+            blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=-1
+        )

@@ -63,8 +63,17 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
     gara = creazione.json()
     assert gara["nome"] == "Finale"
     assert gara["durata_secondi"] == 7200
-    assert gara["deriva"] == 2
-    assert gara["deriva_errate"] == 0
+    assert gara["blocco_incremento_punti_problema_dopo_soluzioni_corrette"] == 2
+    assert (
+        gara[
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette"
+        ]
+        == 1
+    )
+    assert (
+        gara["max_risposte_errate_per_squadra_per_incremento_punti_problema"]
+        == 1
+    )
     assert gara["incremento_punti_problema_per_risposta_errata"] == 2
     assert gara["penalita_punti_squadra_per_risposta_errata"] == 10
     assert (
@@ -909,9 +918,16 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
     assert punteggi.status_code == 200
     assert "punto_corrente" in punteggi.json()
     assert "punto_corrente" in punteggi_correnti.json()
-    assert punteggi.json()["dati"][0]["valore_problema"] == 20
-    assert punteggi.json()["elementi_modificati"] == {"dati": []}
-    assert punteggi_correnti.json()["dati"][0]["valore_problema"] == 20
+    assert punteggi.json()["dati"][0]["valore_problema"] == 22
+    assert punteggi.json()["elementi_modificati"] == {
+        "dati": [
+            {
+                "identificatore": {"problema_id": problema["id"]},
+                "valori_precedenti": {"valore_problema": 20},
+            }
+        ]
+    }
+    assert punteggi_correnti.json()["dati"][0]["valore_problema"] == 22
     assert stato_senza_modifiche.json()["elementi_modificati"] == {"dati": []}
     assert contatori_senza_modifiche.json()["elementi_modificati"] == {
         "dati": []
@@ -2295,18 +2311,18 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["dati"][0]["risposte_errate"] == 1
     assert contatori.json()["dati"][0]["valore_iniziale"] == 20
     assert (
-        contatori.json()["dati"][0]["incremento_punti_per_risposte_errate"] == 0
+        contatori.json()["dati"][0]["incremento_punti_per_risposte_errate"] == 2
     )
     assert contatori.json()["dati"][0]["crescita_punti_per_tempo"] == 0
     assert contatori.json()["dati"][0]["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
-        "punti_problema": 40,
+        "punti_problema": 44,
         "penalita_punti_per_risposte_errate": -20,
         "bonus_punti_per_ordine_risposte_corrette": 40,
         "sequenza_prima_risposta_corretta": 5,
         "ha_jolly": True,
-        "punteggio_per_premio": 80,
+        "punteggio_per_premio": 84,
     }
 
 
@@ -2650,7 +2666,7 @@ async def test_classifica_applica_il_jolly_solo_alle_consegne_successive(
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
-    assert classifica.json()["dati"][0]["punti_problemi"] == 40
+    assert classifica.json()["dati"][0]["punti_problemi"] == 44
     assert (
         classifica.json()["dati"][0]["bonus_punti_per_ordine_risposte_corrette"]
         == 40
@@ -3315,7 +3331,7 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     revisione = await client.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "deriva_errate": 1,
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 1,  # noqa: E501
             "incremento_punti_problema_per_risposta_errata": 5,
         },
     )
@@ -3374,11 +3390,16 @@ async def test_contatori_calcolano_la_crescita_temporale(
 
 
 @pytest.mark.anyio
-async def test_contatori_bloccano_la_crescita_con_la_deriva(
+async def test_contatori_bloccano_la_crescita_al_limite_configurato(
     client: httpx.AsyncClient,
 ) -> None:
     """La crescita si ferma alla soluzione della squadra soglia."""
-    gara = await client.post("/api/gare", json={"nome": "Gara deriva"})
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara blocco_incremento_punti_problema_dopo_soluzioni_corrette"  # noqa: E501
+        },
+    )
     gara_id = gara.json()["id"]
     await mersenne_backend.persistenza.tempo.StatoGara.create(
         gara_id=gara_id,
@@ -3395,7 +3416,10 @@ async def test_contatori_bloccano_la_crescita_con_la_deriva(
         squadre.append(squadra.json()["id"])
     problema = await client.post(
         f"/api/gare/{gara_id}/problemi",
-        json={"nome": "Problema deriva", "risposta_corretta": 42},
+        json={
+            "nome": "Problema blocco_incremento_punti_problema_dopo_soluzioni_corrette",  # noqa: E501
+            "risposta_corretta": 42,
+        },
     )
     for squadra_id in squadre:
         consegna = await client.post(
@@ -3456,11 +3480,18 @@ async def test_amministratore_revisiona_parametri_durante_la_gara(
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
-        json={"deriva_errate": 3},
+        json={
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3  # noqa: E501
+        },
     )
 
     assert revisione.status_code == 201
-    assert revisione.json()["deriva_errate"] == 3
+    assert (
+        revisione.json()[
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette"
+        ]
+        == 3
+    )
 
 
 @pytest.mark.anyio
@@ -3477,7 +3508,9 @@ async def test_revisiona_parametri_in_sospensione_e_dopo_termine(
 
     durante_sospensione = await client.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
-        json={"deriva_errate": 4},
+        json={
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 4  # noqa: E501
+        },
     )
     assert durante_sospensione.status_code == 201
 
@@ -3490,7 +3523,9 @@ async def test_revisiona_parametri_in_sospensione_e_dopo_termine(
 
     dopo_termine = await client.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
-        json={"deriva_errate": 5},
+        json={
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 5  # noqa: E501
+        },
     )
     assert dopo_termine.status_code == 201
 
@@ -3523,7 +3558,9 @@ async def test_inseritore_non_revisiona_parametri_gara(
     ) as client_inseritore:
         risposta = await client_inseritore.post(
             f"/api/gare/{gara_id}/revisioni-parametri",
-            json={"deriva_errate": 3},
+            json={
+                "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3  # noqa: E501
+            },
         )
 
     assert risposta.status_code == 403
@@ -3539,25 +3576,38 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
 
     revisione = await client.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
-        json={"deriva_errate": None, "moltiplicatore_jolly": 3},
+        json={
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": None,  # noqa: E501
+            "moltiplicatore_jolly": 3,
+        },
     )
 
     assert revisione.status_code == 201
-    assert revisione.json()["deriva_errate"] is None
+    assert (
+        revisione.json()[
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette"
+        ]
+        is None
+    )
     assert revisione.json()["moltiplicatore_jolly"] == 3
     assert revisione.json()["campi_modificati"] == [
-        "deriva_errate",
+        "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette",
         "moltiplicatore_jolly",
     ]
     assert revisione.json()["sequenza"] == 1
     gare = await client.get("/api/gare")
-    assert gare.json()[0]["deriva_errate"] is None
+    assert (
+        gare.json()[0][
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette"
+        ]
+        is None
+    )
     assert gare.json()[0]["moltiplicatore_jolly"] == 3
     cronologia = await client.get(f"/api/gare/{gara_id}/revisioni-parametri")
     assert cronologia.status_code == 200
     assert cronologia.json()[0]["sequenza"] == 1
     assert cronologia.json()[0]["campi_modificati"] == [
-        "deriva_errate",
+        "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette",
         "moltiplicatore_jolly",
     ]
     sostituzione = await client.post(
@@ -3569,7 +3619,12 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
     )
     assert sostituzione.status_code == 201
     gara_revisionata = await client.get("/api/gare")
-    assert gara_revisionata.json()[0]["deriva_errate"] == 0
+    assert (
+        gara_revisionata.json()[0][
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette"
+        ]
+        == 1
+    )
     assert gara_revisionata.json()[0]["moltiplicatore_jolly"] == 4
 
 
@@ -3585,8 +3640,8 @@ async def test_revisione_gara_supporta_tutti_i_parametri_configurabili(
         "durata_crescita_secondi": 300,
         "durata_oscuramento_secondi": 60,
         "incremento_punti_problema_per_intervallo": 4,
-        "deriva": 3,
-        "deriva_errate": 2,
+        "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 3,
+        "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 2,  # noqa: E501
         "incremento_punti_problema_per_risposta_errata": 7,
         "penalita_punti_squadra_per_risposta_errata": 11,
         "bonus_punti_per_ordine_risposte_corrette": [30, 20],
@@ -3674,12 +3729,12 @@ async def test_revisione_parametri_gara_modifica_superbonus(
     )
     revisione_altra = await client.post(
         f"/api/gare/{revisione_altra_gara.json()['id']}/revisioni-parametri",
-        json={"deriva": 3},
+        json={"blocco_incremento_punti_problema_dopo_soluzioni_corrette": 3},
     )
     risposta = await client.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "deriva": 3,
+            "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 3,
             "revisione_precedente_id": revisione_altra.json()["id"],
         },
     )
@@ -3711,8 +3766,18 @@ async def test_revisioni_gara_concorrenti_non_condividono_la_sequenza(
     gara_id = gara.json()["id"]
     url = f"/api/gare/{gara_id}/revisioni-parametri"
     risposte = await asyncio.gather(
-        client.post(url, json={"deriva": 3}),
-        client.post(url, json={"deriva": 4}),
+        client.post(
+            url,
+            json={
+                "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 3
+            },
+        ),
+        client.post(
+            url,
+            json={
+                "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 4
+            },
+        ),
     )
 
     assert [risposta.status_code for risposta in risposte] == [201, 201]
@@ -3735,7 +3800,7 @@ async def test_eventi_di_tipi_diversi_condividono_la_sequenza_della_gara(
     )
     revisione_gara = await client.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
-        json={"deriva": 3},
+        json={"blocco_incremento_punti_problema_dopo_soluzioni_corrette": 3},
     )
     revisione_problema = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
@@ -3766,14 +3831,24 @@ async def test_creazione_gara_accetta_derive_senza_limite(
         "/api/gare",
         json={
             "nome": "Gara senza limite",
-            "deriva": None,
-            "deriva_errate": None,
+            "blocco_incremento_punti_problema_dopo_soluzioni_corrette": None,
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": None,  # noqa: E501
         },
     )
 
     assert risposta.status_code == 201
-    assert risposta.json()["deriva"] is None
-    assert risposta.json()["deriva_errate"] is None
+    assert (
+        risposta.json()[
+            "blocco_incremento_punti_problema_dopo_soluzioni_corrette"
+        ]
+        is None
+    )
+    assert (
+        risposta.json()[
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette"
+        ]
+        is None
+    )
 
 
 @pytest.mark.anyio
@@ -3812,7 +3887,14 @@ async def test_creazione_gara_rifiuta_crescita_più_lunga_della_gara(
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "parametro, valore",
-    [("deriva", 0), ("deriva", -1), ("deriva_errate", -1)],
+    [
+        ("blocco_incremento_punti_problema_dopo_soluzioni_corrette", 0),
+        ("blocco_incremento_punti_problema_dopo_soluzioni_corrette", -1),
+        (
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette",
+            -1,
+        ),
+    ],
 )
 async def test_creazione_gara_rifiuta_derive_non_valide(
     client: httpx.AsyncClient,

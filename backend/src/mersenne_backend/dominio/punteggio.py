@@ -24,6 +24,7 @@ class ContatoriProblema:
     risposte_corrette: int = 0
     risposte_errate: int = 0
     risposte_errate_prima_della_prima_risposta_corretta: int = 0
+    risposte_errate_che_aumentano_valore: int | None = None
     sequenza_prima_risposta_corretta: int | None = None
     tempo_prima_risposta_corretta: dt.timedelta | None = None
 
@@ -296,33 +297,18 @@ def calcola_punti_iniziali_squadra(
     )
 
 
-def calcola_numero_risposte_errate_che_aumentano_valore_problema(
-    numero_risposte_errate: int,
-    deriva_errate: int | None,
-) -> int:
-    """Calcola quante risposte errate possono incrementare il valore.
-
-    Il numero restituito non coincide necessariamente con le penalità: queste
-    ultime possono riguardare anche le risposte errate oltre la soglia.
-    """
-    if deriva_errate == 0:
-        return 0
-    if deriva_errate is None:
-        return numero_risposte_errate
-    return min(numero_risposte_errate, deriva_errate)
-
-
 def calcola_valore_statico_problema(
     configurazione: mersenne_backend.dominio.gara.Gara,
     contatori: ContatoriProblema,
     valore_iniziale: int,
 ) -> int:
     """Calcola il valore senza tempo, crescita o blocchi."""
-    risposte_che_aumentano_valore = (
-        calcola_numero_risposte_errate_che_aumentano_valore_problema(
-            contatori.risposte_errate_prima_della_prima_risposta_corretta,
-            configurazione.deriva_errate,
+    if contatori.risposte_errate_che_aumentano_valore is None:
+        raise ValueError(
+            "Mancano i contatori cronologici degli incrementi per errore"
         )
+    risposte_che_aumentano_valore = (
+        contatori.risposte_errate_che_aumentano_valore
     )
     return (
         valore_iniziale
@@ -336,11 +322,12 @@ def calcola_incremento_punti_per_risposte_errate(
     contatori: ContatoriProblema,
 ) -> int:
     """Calcola soltanto l'incremento dovuto alle risposte errate."""
-    risposte_che_aumentano_valore = (
-        calcola_numero_risposte_errate_che_aumentano_valore_problema(
-            contatori.risposte_errate_prima_della_prima_risposta_corretta,
-            configurazione.deriva_errate,
+    if contatori.risposte_errate_che_aumentano_valore is None:
+        raise ValueError(
+            "Mancano i contatori cronologici degli incrementi per errore"
         )
+    risposte_che_aumentano_valore = (
+        contatori.risposte_errate_che_aumentano_valore
     )
     return (
         configurazione.incremento_punti_problema_per_risposta_errata
@@ -616,7 +603,8 @@ def calcola_incremento_temporale_problema(
 
     La crescita è di un punto a ogni intervallo configurato trascorso
     dall'inizio. Si arresta alla soglia temporale della gara o, se presente,
-    al momento in cui la deriva ha raggiunto la soglia di risposte corrette.
+    al momento in cui è stata raggiunta la soglia di soluzioni corrette
+    configurata per arrestare la crescita temporale.
     """
     if tempo_gara < dt.timedelta():
         raise ValueError("Il tempo di gara non può essere negativo")
@@ -678,16 +666,25 @@ def calcola_valore_problema_al_tempo(
         for consegna in consegne
         if (consegna.tempo_gara, consegna.sequenza) <= (tempo_gara, sequenza)
     ]
-    contatori = calcola_contatori_problema(consegne_fino_al_tempo, squadre)
+    contatori = calcola_contatori_problema(
+        consegne_fino_al_tempo,
+        squadre,
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+            configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        ),
+        max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+            configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+        ),
+    )
     contributi = calcola_contributi_valore_problema(
         configurazione,
         contatori,
         valore_iniziale,
         tempo_gara,
-        calcola_tempo_blocco_deriva(
+        calcola_tempo_blocco_crescita_problema(
             consegne_fino_al_tempo,
             squadre,
-            configurazione.deriva,
+            configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
         ),
     )
     return (
@@ -697,13 +694,13 @@ def calcola_valore_problema_al_tempo(
     )
 
 
-def calcola_tempo_blocco_deriva(
+def calcola_tempo_blocco_crescita_problema(
     consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
     squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
-    deriva: int | None,
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None,
 ) -> dt.timedelta | None:
-    """Restituisce il tempo in cui viene raggiunta la soglia di deriva."""
-    if deriva is None:
+    """Restituisce quando viene raggiunta la soglia temporale configurata."""
+    if blocco_incremento_punti_problema_dopo_soluzioni_corrette is None:
         return None
     squadre_per_id = {squadra.id: squadra for squadra in squadre}
     squadre_corrette: set[int] = set()
@@ -713,7 +710,10 @@ def calcola_tempo_blocco_deriva(
         if squadre_per_id[consegna.squadra_id].ospite or not consegna.corretta:
             continue
         squadre_corrette.add(consegna.squadra_id)
-        if len(squadre_corrette) >= deriva:
+        if (
+            len(squadre_corrette)
+            >= blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        ):
             return consegna.tempo_gara
     return None
 
@@ -721,6 +721,9 @@ def calcola_tempo_blocco_deriva(
 def calcola_contatori_problema(
     consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
     squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: int  # noqa: E501
+    | None,
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: int | None,
 ) -> ContatoriProblema:
     """Calcola i contatori riproducendo le consegne nel loro ordine effettivo.
 
@@ -728,11 +731,46 @@ def calcola_contatori_problema(
     prima risposta corretta incrementa il contatore delle corrette. Le
     risposte ospiti non modificano i contatori della gara.
     """
+    consegne_ordinate = sorted(
+        consegne, key=lambda consegna: (consegna.tempo_gara, consegna.sequenza)
+    )
     per_squadra = calcola_contatori_per_squadra(
-        consegne,
+        consegne_ordinate,
         squadre,
         includi_ospiti=False,
     )
+    squadre_per_id = {squadra.id: squadra for squadra in squadre}
+    errori_per_squadra: dict[int, int] = {}
+    squadre_che_hanno_risolto: set[int] = set()
+    risposte_errate_che_aumentano_valore = 0
+    for consegna in consegne_ordinate:
+        squadra = squadre_per_id[consegna.squadra_id]
+        if squadra.ospite:
+            continue
+        if consegna.corretta:
+            squadre_che_hanno_risolto.add(consegna.squadra_id)
+            continue
+        numero_errori_squadra = errori_per_squadra.setdefault(
+            consegna.squadra_id, 0
+        )
+        soglia_soluzioni_rispettata = (
+            blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            is None
+            or len(squadre_che_hanno_risolto)
+            < blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette  # noqa: E501
+        )
+        limite_squadra_rispettato = (
+            consegna.squadra_id not in squadre_che_hanno_risolto
+            and (
+                max_risposte_errate_per_squadra_per_incremento_punti_problema
+                is None
+                or numero_errori_squadra
+                < max_risposte_errate_per_squadra_per_incremento_punti_problema
+            )
+        )
+        if soglia_soluzioni_rispettata and limite_squadra_rispettato:
+            risposte_errate_che_aumentano_valore += 1
+        errori_per_squadra[consegna.squadra_id] = numero_errori_squadra + 1
     return ContatoriProblema(
         risposte_corrette=sum(
             contatori.risposte_corrette for contatori in per_squadra.values()
@@ -743,6 +781,9 @@ def calcola_contatori_problema(
         risposte_errate_prima_della_prima_risposta_corretta=sum(
             contatori.risposte_errate_prima_della_prima_risposta_corretta
             for contatori in per_squadra.values()
+        ),
+        risposte_errate_che_aumentano_valore=(
+            risposte_errate_che_aumentano_valore
         ),
     )
 
@@ -793,4 +834,9 @@ def calcola_contatori_da_consegne(
     consegne_problema = [
         consegna for consegna in consegne if consegna.problema_id == problema_id
     ]
-    return calcola_contatori_problema(consegne_problema, squadre)
+    return calcola_contatori_problema(
+        consegne_problema,
+        squadre,
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
+        max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
+    )

@@ -27,10 +27,17 @@ class Gara(tortoise.models.Model):
     incremento_punti_problema_per_intervallo = tortoise.fields.IntField(
         default=1
     )
-    deriva = tortoise.fields.IntField(default=2, null=True)
-    deriva_errate = tortoise.fields.IntField(default=0, null=True)
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette = (
+        tortoise.fields.IntField(default=2, null=True)
+    )
     incremento_punti_problema_per_risposta_errata = tortoise.fields.IntField(
         default=2
+    )
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette = tortoise.fields.IntField(  # noqa: E501
+        default=1, null=True
+    )
+    max_risposte_errate_per_squadra_per_incremento_punti_problema = (
+        tortoise.fields.IntField(default=1, null=True)
     )
     penalita_punti_squadra_per_risposta_errata = tortoise.fields.IntField(
         default=10
@@ -83,10 +90,17 @@ class RevisioneGara(tortoise.models.Model):
     incremento_punti_problema_per_intervallo = tortoise.fields.IntField(
         null=True
     )
-    deriva = tortoise.fields.IntField(null=True)
-    deriva_errate = tortoise.fields.IntField(null=True)
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette = (
+        tortoise.fields.IntField(null=True)
+    )
     incremento_punti_problema_per_risposta_errata = tortoise.fields.IntField(
         null=True
+    )
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette = tortoise.fields.IntField(  # noqa: E501
+        null=True
+    )
+    max_risposte_errate_per_squadra_per_incremento_punti_problema = (
+        tortoise.fields.IntField(null=True)
     )
     penalita_punti_squadra_per_risposta_errata = tortoise.fields.IntField(
         null=True
@@ -133,10 +147,17 @@ async def proietta_gara(
         incremento_punti_problema_per_intervallo=(
             gara.incremento_punti_problema_per_intervallo
         ),
-        deriva=gara.deriva,
-        deriva_errate=gara.deriva_errate,
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=(
+            gara.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        ),
         incremento_punti_problema_per_risposta_errata=(
             gara.incremento_punti_problema_per_risposta_errata
+        ),
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+            gara.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        ),
+        max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+            gara.max_risposte_errate_per_squadra_per_incremento_punti_problema
         ),
         penalita_punti_squadra_per_risposta_errata=(
             gara.penalita_punti_squadra_per_risposta_errata
@@ -180,10 +201,17 @@ async def proietta_gara(
                 incremento_punti_problema_per_intervallo=(
                     revisione.incremento_punti_problema_per_intervallo
                 ),
-                deriva=revisione.deriva,
-                deriva_errate=revisione.deriva_errate,
+                blocco_incremento_punti_problema_dopo_soluzioni_corrette=(
+                    revisione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+                ),
                 incremento_punti_problema_per_risposta_errata=(
                     revisione.incremento_punti_problema_per_risposta_errata
+                ),
+                blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+                    revisione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+                ),
+                max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+                    revisione.max_risposte_errate_per_squadra_per_incremento_punti_problema
                 ),
                 penalita_punti_squadra_per_risposta_errata=(
                     revisione.penalita_punti_squadra_per_risposta_errata

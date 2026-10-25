@@ -70,20 +70,25 @@ async def calcola_dati_contatori_problemi(
             for consegna in consegne
             if consegna.problema_id == problema.id
         ]
-        contatori = (
-            mersenne_backend.dominio.punteggio.calcola_contatori_problema(
-                consegne_problema, squadre
-            )
+        contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
+            consegne_problema,
+            squadre,
+            blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+                configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            ),
+            max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+                configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+            ),
         )
         contributi_valore = mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(  # noqa: E501
             configurazione,
             contatori,
             problema.valore_iniziale,
             dt.timedelta() if tempo_gara is None else tempo_gara,
-            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema(
                 consegne_problema,
                 squadre,
-                configurazione.deriva,
+                configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
             ),
         )
         contributi_squadre = (
@@ -145,8 +150,10 @@ async def calcola_dati_contatori_problemi(
                 ),
                 bloccato=(
                     (
-                        contatori.risposte_corrette >= configurazione.deriva
-                        if configurazione.deriva is not None
+                        contatori.risposte_corrette
+                        >= configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette  # noqa: E501
+                        if configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette  # noqa: E501
+                        is not None
                         else False
                     )
                     or contributi_valore.crescita_punti_per_tempo

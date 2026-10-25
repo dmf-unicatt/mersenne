@@ -589,8 +589,8 @@ def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
     assert incremento == 20
 
 
-def test_crescita_temporale_si_arresta_al_blocco_per_deriva() -> None:
-    """La crescita si ferma al blocco determinato dalla deriva."""
+def test_crescita_temporale_si_arresta_al_limite_configurato() -> None:
+    """La crescita si ferma alla soglia temporale configurata."""
     configurazione = mersenne_backend.dominio.gara.Gara()
 
     calcola_incremento = (
@@ -606,7 +606,7 @@ def test_crescita_temporale_si_arresta_al_blocco_per_deriva() -> None:
 
 
 def test_crescita_temporale_non_supera_un_blocco_non_allineato() -> None:
-    """La crescita non conta un periodo iniziato dopo il blocco della deriva."""
+    """La crescita non conta periodi iniziati dopo la soglia configurata."""
     configurazione = mersenne_backend.dominio.gara.Gara(
         intervallo_incremento_punti_problema_secondi=11,
         incremento_punti_problema_per_intervallo=3,
@@ -751,7 +751,7 @@ def test_rami_di_validazione_del_calcolo_punteggio() -> None:
             dt.timedelta(minutes=-1),
         )
     assert (
-        mersenne_backend.dominio.punteggio.calcola_tempo_blocco_deriva(
+        mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema(
             [], [], None
         )
         is None

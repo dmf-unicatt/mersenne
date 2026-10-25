@@ -18,9 +18,14 @@ class Gara:
     durata_oscuramento_secondi: int = 0
     intervallo_incremento_punti_problema_secondi: int = 60
     incremento_punti_problema_per_intervallo: int = 1
-    deriva: int | None = 2
-    deriva_errate: int | None = 0
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None = 2
     incremento_punti_problema_per_risposta_errata: int = 2
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: (  # noqa: E501
+        int | None
+    ) = 1
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: (
+        int | None
+    ) = 1
     penalita_punti_squadra_per_risposta_errata: int = 10
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] = (
         20,
@@ -71,11 +76,33 @@ class Gara:
             )
         if self.durata_crescita_secondi > self.durata_secondi:
             raise ValueError("La crescita non può durare più della gara")
-        if self.deriva is not None and self.deriva < 1:
-            raise ValueError("La deriva deve essere almeno uno")
-        if self.deriva_errate is not None and self.deriva_errate < 0:
+        if (
+            self.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+            is not None
+            and self.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+            < 1
+        ):
             raise ValueError(
-                "La deriva delle risposte errate non può essere negativa"
+                "Il blocco dell'incremento temporale deve essere almeno uno"
+            )
+        if (
+            self.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            is not None
+            and self.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette  # noqa: E501
+            < 0
+        ):
+            raise ValueError(
+                "Il blocco dell'incremento per errore non può essere negativo"
+            )
+        if (
+            self.max_risposte_errate_per_squadra_per_incremento_punti_problema
+            is not None
+            and self.max_risposte_errate_per_squadra_per_incremento_punti_problema  # noqa: E501
+            < 0
+        ):
+            raise ValueError(
+                "Il limite delle risposte errate per squadra non può essere "
+                "negativo"
             )
         if self.moltiplicatore_jolly < 1:
             raise ValueError("Il moltiplicatore del jolly deve essere positivo")
@@ -123,9 +150,14 @@ class RevisioneGara:
     durata_oscuramento_secondi: int | None = None
     intervallo_incremento_punti_problema_secondi: int | None = None
     incremento_punti_problema_per_intervallo: int | None = None
-    deriva: int | None = None
-    deriva_errate: int | None = None
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None = None
     incremento_punti_problema_per_risposta_errata: int | None = None
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: (  # noqa: E501
+        int | None
+    ) = None
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: (
+        int | None
+    ) = None
     penalita_punti_squadra_per_risposta_errata: int | None = None
     bonus_punti_per_ordine_risposte_corrette: tuple[int, ...] | None = None
     bonus_punti_per_soluzione_completa: tuple[int, ...] | None = None

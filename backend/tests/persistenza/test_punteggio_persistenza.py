@@ -83,20 +83,20 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
 
 
 @pytest.mark.anyio
-async def test_contatori_arrestano_la_crescita_al_limite_della_deriva(
+async def test_contatori_arrestano_la_crescita_al_limite_configurato(
     database: None,
 ) -> None:
-    """Il calcolo persistente non conta periodi oltre il blocco della deriva."""
+    """Il calcolo persistente non conta periodi oltre la soglia configurata."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="amministratore-deriva-temporale",
+        nome_utente="amministratore-blocco_incremento_punti_problema_dopo_soluzioni_corrette-temporale",
         hash_password="hash",
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara",
         intervallo_incremento_punti_problema_secondi=11,
         incremento_punti_problema_per_intervallo=3,
-        deriva=2,
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=2,
     )
     squadra_uno = await mersenne_backend.persistenza.squadra.Squadra.create(
         gara=gara,
