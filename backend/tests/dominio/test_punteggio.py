@@ -758,6 +758,29 @@ def test_rami_di_validazione_del_calcolo_punteggio() -> None:
     )
 
 
+def test_valore_statico_rifiuta_contatori_privi_di_incrementi() -> None:
+    """Il valore statico richiede contatori cronologici completi."""
+    with pytest.raises(ValueError, match="contatori cronologici"):
+        mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
+            mersenne_backend.dominio.gara.Gara(),
+            mersenne_backend.dominio.punteggio.ContatoriProblema(
+                risposte_errate_che_aumentano_valore=None
+            ),
+            20,
+        )
+
+
+def test_incremento_per_errori_rifiuta_contatori_privi_di_incrementi() -> None:
+    """L'incremento per errore richiede contatori cronologici completi."""
+    with pytest.raises(ValueError, match="contatori cronologici"):
+        mersenne_backend.dominio.punteggio.calcola_incremento_punti_per_risposte_errate(
+            mersenne_backend.dominio.gara.Gara(),
+            mersenne_backend.dominio.punteggio.ContatoriProblema(
+                risposte_errate_che_aumentano_valore=None
+            ),
+        )
+
+
 def test_bonus_soluzione_completa_non_assegna_posizioni_assenti() -> None:
     """Una posizione oltre i bonus configurati non assegna punti."""
     consegna = mersenne_backend.dominio.consegna.Consegna(
@@ -769,7 +792,6 @@ def test_bonus_soluzione_completa_non_assegna_posizioni_assenti() -> None:
         tempo_gara=dt.timedelta(seconds=1),
         sequenza=1,
     )
-
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
             mersenne_backend.dominio.gara.Gara(
@@ -777,6 +799,16 @@ def test_bonus_soluzione_completa_non_assegna_posizioni_assenti() -> None:
             ),
             {1: [consegna]},
             1,
+        )
+        == 0
+    )
+
+
+def test_superbonus_senza_problemi_restituisce_zero() -> None:
+    """Senza problemi non si assegna il superbonus."""
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
+            mersenne_backend.dominio.gara.Gara(), {}, 1
         )
         == 0
     )

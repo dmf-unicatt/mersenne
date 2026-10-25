@@ -10,6 +10,29 @@ import datetime as dt
 import mersenne_backend.dominio.bonus_manuale
 
 
+def test_revisione_bonus_non_collegabile_viene_ignorata() -> None:
+    """Una revisione che non segue la catena attiva viene ignorata."""
+    bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(
+        id=1,
+        squadra_id=2,
+        punti=5,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=1,
+    )
+    revisione = mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+        id=2,
+        bonus_id=1,
+        tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+        punti=8,
+        tempo_gara=None,
+        sequenza=2,
+        revisione_precedente_id=99,
+    )
+    assert mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
+        [bonus], [revisione]
+    ) == [bonus]
+
+
 def test_revisioni_bonus_accumulano_modifiche_su_parametri_diversi() -> None:
     """Le revisioni su parametri diversi conservano tutti i valori."""
     bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(

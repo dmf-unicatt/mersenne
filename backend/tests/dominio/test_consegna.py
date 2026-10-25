@@ -11,6 +11,42 @@ import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 
 
+def test_revisione_consegna_non_collegabile_viene_ignorata() -> None:
+    """Una revisione che non segue la catena attiva viene ignorata."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        id=1,
+        squadra_id=1,
+        problema_id=1,
+        risposta_consegnata=41,
+        corretta=False,
+        sequenza=1,
+        tempo_gara=dt.timedelta(minutes=1),
+    )
+    revisione = mersenne_backend.dominio.consegna.RevisioneConsegna(
+        id=2,
+        consegna_id=1,
+        tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
+        risposta_consegnata=42,
+        sequenza=2,
+        tempo_gara=None,
+        revisione_precedente_id=99,
+    )
+    risultato = mersenne_backend.dominio.consegna.proietta_consegne(
+        [consegna],
+        [revisione],
+        [
+            mersenne_backend.dominio.problema.Problema(
+                id=1,
+                num=1,
+                nome="Problema",
+                risposta_corretta=42,
+                valore_iniziale=20,
+            )
+        ],
+    )
+    assert risultato == [consegna]
+
+
 def test_revisioni_consegna_accumulano_modifiche_sullo_stesso_parametro() -> (
     None
 ):

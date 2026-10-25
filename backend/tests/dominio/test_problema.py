@@ -82,6 +82,27 @@ def test_proiezione_revisiona_numero_del_problema() -> None:
     assert risultato.num == 2
 
 
+def test_proiezione_problemi_ordina_i_problemi_effettivi() -> None:
+    """La proiezione multipla ordina i problemi per numero."""
+    problemi = [
+        mersenne_backend.dominio.problema.Problema(
+            id=2, num=2, nome="Due", risposta_corretta=2, valore_iniziale=20
+        ),
+        mersenne_backend.dominio.problema.Problema(
+            id=1, num=1, nome="Uno", risposta_corretta=1, valore_iniziale=20
+        ),
+    ]
+    assert [
+        problema.id
+        for problema in mersenne_backend.dominio.problema.proietta_problemi(
+            problemi, {}
+        )
+    ] == [
+        1,
+        2,
+    ]
+
+
 def test_revisioni_problema_accumulano_modifiche_sullo_stesso_parametro() -> (
     None
 ):

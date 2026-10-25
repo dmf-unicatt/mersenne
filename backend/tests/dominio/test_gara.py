@@ -122,6 +122,22 @@ def test_revisioni_gara_accumulano_modifiche_su_parametri_diversi() -> None:
     assert risultato.moltiplicatore_jolly == 3
 
 
+def test_revisione_gara_non_collegabile_viene_ignorata() -> None:
+    """Una revisione che non segue la catena attiva viene ignorata."""
+    configurazione = mersenne_backend.dominio.gara.Gara()
+    revisione = mersenne_backend.dominio.gara.RevisioneGara(
+        id=2,
+        sequenza=2,
+        revisione_precedente_id=99,
+        campi_modificati=("moltiplicatore_jolly",),
+        moltiplicatore_jolly=3,
+    )
+    assert (
+        mersenne_backend.dominio.gara.proietta_gara(configurazione, [revisione])
+        == configurazione
+    )
+
+
 def test_proiezione_configurazione_revisiona_intervallo_e_incremento() -> None:
     """La revisione aggiorna periodo e punti di ogni evento temporale."""
     configurazione = mersenne_backend.dominio.gara.Gara()
@@ -261,6 +277,10 @@ def test_configurazione_rifiuta_valori_non_validi() -> None:
         mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=0)
     with pytest.raises(ValueError):
         mersenne_backend.dominio.gara.Gara(punti_iniziali_squadra=-1)
+    with pytest.raises(ValueError):
+        mersenne_backend.dominio.gara.Gara(
+            max_risposte_errate_per_squadra_per_incremento_punti_problema=-1
+        )
     with pytest.raises(ValueError):
         mersenne_backend.dominio.gara.Gara(
             criterio_assegnazione_premi="criterio_inesistente"

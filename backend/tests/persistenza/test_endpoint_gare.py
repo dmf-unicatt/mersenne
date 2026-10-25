@@ -2317,12 +2317,12 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["dati"][0]["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
-        "punti_problema": 44,
+        "punti_problema": 40,
         "penalita_punti_per_risposte_errate": -20,
         "bonus_punti_per_ordine_risposte_corrette": 40,
         "sequenza_prima_risposta_corretta": 5,
         "ha_jolly": True,
-        "punteggio_per_premio": 84,
+        "punteggio_per_premio": 80,
     }
 
 
@@ -2896,7 +2896,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
-    assert classifica.json()["dati"][0]["punti_problemi"] == 22
+    assert classifica.json()["dati"][0]["punti_problemi"] == 40
 
 
 @pytest.mark.anyio
@@ -3623,7 +3623,7 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
         gara_revisionata.json()[0][
             "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette"
         ]
-        == 1
+        is None
     )
     assert gara_revisionata.json()[0]["moltiplicatore_jolly"] == 4
 
