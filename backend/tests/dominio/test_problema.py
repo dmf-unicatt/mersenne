@@ -217,7 +217,15 @@ def test_jolly_valido_prima_della_prima_risposta_corretta() -> None:
                 )
             ],
             squadra_id=7,
-            tempo_prima_risposta_corretta=dt.timedelta(minutes=5),
+            prima_risposta_corretta=mersenne_backend.dominio.consegna.Consegna(
+                id=1,
+                problema_id=0,
+                risposta_consegnata=42,
+                squadra_id=7,
+                corretta=True,
+                tempo_gara=dt.timedelta(minutes=5),
+                sequenza=2,
+            ),
             inserimento_jolly_terminato=True,
         )
     )
@@ -240,7 +248,7 @@ def test_jolly_valido_anche_dopo_dieci_minuti() -> None:
                 )
             ],
             squadra_id=7,
-            tempo_prima_risposta_corretta=None,
+            prima_risposta_corretta=None,
             inserimento_jolly_terminato=True,
         )
     )
@@ -263,7 +271,7 @@ def test_jolly_non_modifica_il_punteggio_prima_della_chiusura() -> None:
                 )
             ],
             squadra_id=7,
-            tempo_prima_risposta_corretta=None,
+            prima_risposta_corretta=None,
             inserimento_jolly_terminato=False,
         )
     )

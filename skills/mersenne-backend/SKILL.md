@@ -735,7 +735,11 @@ dall'inseritore, ma il suo moltiplicatore non deve ancora comparire in
 classifica. Dopo la chiusura gli inseritori non possono più inserire o
 modificare i jolly, mentre l'amministratore può ancora inserire un jolly per
 una squadra senza jolly e correggere quelli esistenti; il moltiplicatore è
-visibile. La cronologia delle revisioni è leggibile pubblicamente, ma non deve
+visibile. Il valore del moltiplicatore proviene sempre da
+`Gara.moltiplicatore_jolly`, anche per bonus e penalità degli eventi successivi
+alla scelta. I confronti tra jolly e consegne usano sempre
+`(tempo_gara, sequenza)`, così eventi con lo stesso tempo sono ordinati dalla
+sequenza. La cronologia delle revisioni è leggibile pubblicamente, ma non deve
 esporre l'identificativo dell'inseritore agli utenti non autenticati.
 Il vincolo che il jolly preceda la prima risposta corretta vale per gli
 inseritori; l'amministratore può registrare o correggere il jolly anche dopo

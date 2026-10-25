@@ -158,6 +158,61 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
     )
 
 
+def test_jolly_usa_il_moltiplicatore_configurato() -> None:
+    """Il moltiplicatore configurato vale anche per penalità e bonus."""
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=1,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=False,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=2,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=3),
+            sequenza=3,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=3,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=False,
+            tempo_gara=dt.timedelta(seconds=4),
+            sequenza=4,
+        ),
+    ]
+    jolly = mersenne_backend.dominio.jolly.Jolly(
+        id=1,
+        problema_id=1,
+        squadra_id=1,
+        tempo_gara=dt.timedelta(seconds=2),
+        sequenza=2,
+    )
+
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
+            mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=3),
+            consegne,
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+            1,
+            20,
+            jolly,
+        )
+    )
+
+    assert contributi.punti_problema == 60
+    assert contributi.bonus_punti_per_ordine_risposte_corrette == 60
+    assert contributi.penalita_punti_per_risposte_errate == -40
+
+
 def test_punteggio_per_premio_rifiuta_criterio_sconosciuto() -> None:
     """Un criterio premio sconosciuto viene rifiutato esplicitamente."""
     contributi = mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
@@ -196,7 +251,57 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
             configurazione,
             [jolly],
             1,
-            dt.timedelta(seconds=1),
+            mersenne_backend.dominio.consegna.Consegna(
+                id=1,
+                problema_id=1,
+                risposta_consegnata=0,
+                squadra_id=1,
+                corretta=True,
+                tempo_gara=dt.timedelta(seconds=1),
+                sequenza=1,
+            ),
+            True,
+        )
+    assert (
+        calcola(
+            configurazione,
+            [jolly],
+            1,
+            mersenne_backend.dominio.consegna.Consegna(
+                id=1,
+                problema_id=1,
+                risposta_consegnata=0,
+                squadra_id=1,
+                corretta=True,
+                tempo_gara=dt.timedelta(seconds=1),
+                sequenza=2,
+            ),
+            True,
+        )
+        == 2
+    )
+    with pytest.raises(ValueError, match="prima della prima"):
+        calcola(
+            configurazione,
+            [
+                mersenne_backend.dominio.jolly.Jolly(
+                    id=2,
+                    squadra_id=1,
+                    problema_id=1,
+                    tempo_gara=dt.timedelta(seconds=1),
+                    sequenza=2,
+                )
+            ],
+            1,
+            mersenne_backend.dominio.consegna.Consegna(
+                id=1,
+                problema_id=1,
+                risposta_consegnata=0,
+                squadra_id=1,
+                corretta=True,
+                tempo_gara=dt.timedelta(seconds=1),
+                sequenza=1,
+            ),
             True,
         )
 

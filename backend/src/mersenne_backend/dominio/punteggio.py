@@ -131,7 +131,7 @@ def calcola_moltiplicatore_jolly_squadra(
     configurazione: mersenne_backend.dominio.gara.Gara,
     jolly_attivati: typing.Iterable[mersenne_backend.dominio.jolly.Jolly],
     squadra_id: int,
-    tempo_prima_risposta_corretta: dt.timedelta | None,
+    prima_risposta_corretta: mersenne_backend.dominio.consegna.Consegna | None,
     inserimento_jolly_terminato: bool,
 ) -> int:
     """Restituisce il moltiplicatore del jolly se la squadra lo ha attivato.
@@ -153,9 +153,12 @@ def calcola_moltiplicatore_jolly_squadra(
         return 1
 
     jolly = jolly_squadra[0]
-    if (
-        tempo_prima_risposta_corretta is not None
-        and jolly.tempo_gara >= tempo_prima_risposta_corretta
+    if prima_risposta_corretta is not None and (
+        jolly.tempo_gara,
+        jolly.sequenza,
+    ) >= (
+        prima_risposta_corretta.tempo_gara,
+        prima_risposta_corretta.sequenza,
     ):
         raise ValueError(
             "Il jolly deve essere attivato prima della prima risposta corretta"
@@ -502,7 +505,7 @@ def calcola_contributi_squadra_problema(
     contatori = calcola_contatori_per_squadra(consegne_squadra, squadre).get(
         squadra_id, ContatoriProblema()
     )
-    moltiplicatore_punti = 1
+    moltiplicatore_soluzione = 1
     prima_risposta_corretta = min(
         (consegna for consegna in consegne_squadra if consegna.corretta),
         key=lambda consegna: (consegna.tempo_gara, consegna.sequenza),
@@ -517,12 +520,12 @@ def calcola_contributi_squadra_problema(
             prima_risposta_corretta.sequenza,
         )
     ):
-        moltiplicatore_punti = 2
+        moltiplicatore_soluzione = configurazione.moltiplicatore_jolly
     penalita = 0
     for consegna in consegne_squadra:
         if not consegna.corretta:
             moltiplicatore_penalita = (
-                2
+                configurazione.moltiplicatore_jolly
                 if jolly is not None
                 and (consegna.tempo_gara, consegna.sequenza)
                 >= (jolly.tempo_gara, jolly.sequenza)
@@ -535,13 +538,13 @@ def calcola_contributi_squadra_problema(
     bonus = calcola_bonus_per_risposta_corretta(
         configurazione, consegne, squadre, squadra_id
     )
-    bonus *= moltiplicatore_punti
+    bonus *= moltiplicatore_soluzione
     return ContributiSquadraProblema(
         contatori=contatori,
         punti_problema=calcola_punti_problema_squadra(
             valore_problema, contatori
         )
-        * moltiplicatore_punti,
+        * moltiplicatore_soluzione,
         bonus_punti_per_ordine_risposte_corrette=bonus,
         penalita_punti_per_risposte_errate=penalita,
     )
