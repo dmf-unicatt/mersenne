@@ -33,11 +33,13 @@ class TipoRevisioneBonusManuale(enum.StrEnum):
 class RevisioneBonusManuale:
     """Revisione immutabile di un bonus manuale."""
 
+    id: int
     bonus_id: int
     tipo: TipoRevisioneBonusManuale
     punti: int | None
     tempo_gara: dt.timedelta | None
     sequenza: int
+    revisione_precedente_id: int | None
 
 
 def proietta_bonus_manuali(
@@ -46,26 +48,44 @@ def proietta_bonus_manuali(
 ) -> list[BonusManuale]:
     """Proietta i bonus manuali attivi applicando le revisioni ordinate."""
     bonus_per_id = {bonus.id: bonus for bonus in bonus_manuali}
-    ultime_revisioni: dict[int, RevisioneBonusManuale] = {}
-    for revisione in sorted(
-        revisioni, key=lambda revisione: revisione.sequenza
-    ):
-        ultime_revisioni[revisione.bonus_id] = revisione
     risultato = []
     for bonus in bonus_per_id.values():
-        revisione = ultime_revisioni.get(bonus.id)
-        if revisione is None:
-            risultato.append(bonus)
-        elif revisione.tipo is TipoRevisioneBonusManuale.MODIFICA:
-            risultato.append(
-                dataclasses.replace(
-                    bonus,
-                    punti=typing.cast("int", revisione.punti),
-                    tempo_gara=typing.cast(
-                        "dt.timedelta", revisione.tempo_gara
-                    ),
-                )
+        stati = {bonus.id: bonus}
+        attivo = bonus.id
+        for revisione in sorted(
+            (r for r in revisioni if r.bonus_id == bonus.id),
+            key=lambda revisione: revisione.sequenza,
+        ):
+            riferimento = (
+                attivo
+                if revisione.revisione_precedente_id is None
+                else revisione.revisione_precedente_id
             )
+            precedente = stati.get(riferimento)
+            if precedente is None or riferimento != attivo:
+                continue
+            if revisione.tipo is TipoRevisioneBonusManuale.ELIMINAZIONE:
+                stati.pop(attivo, None)
+                attivo = revisione.id
+                continue
+            stato = dataclasses.replace(
+                precedente,
+                punti=(
+                    precedente.punti
+                    if revisione.punti is None
+                    else revisione.punti
+                ),
+                tempo_gara=(
+                    precedente.tempo_gara
+                    if revisione.tempo_gara is None
+                    else revisione.tempo_gara
+                ),
+            )
+            stati.pop(attivo, None)
+            stati[revisione.id] = stato
+            attivo = revisione.id
+        if attivo in stati:
+            risultato.append(stati[attivo])
     return sorted(
         risultato,
         key=lambda bonus: (bonus.tempo_gara, bonus.sequenza),

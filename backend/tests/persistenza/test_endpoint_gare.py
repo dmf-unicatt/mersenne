@@ -3001,15 +3001,17 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
         "revisioni-parametri",
         json={
             "nome": "Problema sostituito",
-            "sostituisce_id": revisione.json()["id"],
+            "revisione_precedente_id": revisione.json()["id"],
         },
     )
     assert sostituzione.status_code == 201
-    assert sostituzione.json()["sostituisce_id"] == revisione.json()["id"]
+    assert (
+        sostituzione.json()["revisione_precedente_id"] == revisione.json()["id"]
+    )
     invalida = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
         "revisioni-parametri",
-        json={"sostituisce_id": 999999},
+        json={"revisione_precedente_id": 999999},
     )
     assert invalida.status_code == 422
     problemi = await client.get(f"/api/gare/{gara_id}/problemi")
@@ -3562,7 +3564,7 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
             "moltiplicatore_jolly": 4,
-            "sostituisce_id": revisione.json()["id"],
+            "revisione_precedente_id": revisione.json()["id"],
         },
     )
     assert sostituzione.status_code == 201
@@ -3678,7 +3680,7 @@ async def test_revisione_parametri_gara_modifica_superbonus(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
             "deriva": 3,
-            "sostituisce_id": revisione_altra.json()["id"],
+            "revisione_precedente_id": revisione_altra.json()["id"],
         },
     )
 

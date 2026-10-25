@@ -416,14 +416,14 @@ class RevisioneGaraCreazione(pydantic.BaseModel):
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int | None = pydantic.Field(default=None, ge=1)
     criterio_assegnazione_premi: str | None = None
-    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
+    revisione_precedente_id: int | None = pydantic.Field(default=None, ge=1)
 
     @pydantic.model_validator(mode="after")
     def verifica_campi_modificati(
         self,
     ) -> typing.Self:
         """Richiede almeno un parametro esplicitamente presente."""
-        if not self.model_fields_set - {"sostituisce_id"}:
+        if not self.model_fields_set - {"revisione_precedente_id"}:
             raise ValueError("La revisione deve modificare almeno un parametro")
         return self
 
@@ -451,7 +451,7 @@ class RevisioneGaraRisposta(pydantic.BaseModel):
     criterio_assegnazione_premi: str | None
     campi_modificati: list[str]
     sequenza: int
-    sostituisce_id: int | None
+    revisione_precedente_id: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -765,8 +765,10 @@ async def revisiona_parametri_gara(
     ],
 ) -> RevisioneGaraRisposta:
     """Registra parametri nuovi senza sovrascrivere la storia della gara."""
-    campi_modificati = tuple(sorted(dati.model_fields_set - {"sostituisce_id"}))
-    valori = dati.model_dump(exclude={"sostituisce_id"})
+    campi_modificati = tuple(
+        sorted(dati.model_fields_set - {"revisione_precedente_id"})
+    )
+    valori = dati.model_dump(exclude={"revisione_precedente_id"})
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -800,10 +802,10 @@ async def revisiona_parametri_gara(
                     "la durata della gara"
                 ),
             )
-        if dati.sostituisce_id is not None:
+        if dati.revisione_precedente_id is not None:
             precedente = await (
                 mersenne_backend.persistenza.gara.RevisioneGara.filter(
-                    id=dati.sostituisce_id,
+                    id=dati.revisione_precedente_id,
                     gara_id=gara_id,
                 )
                 .using_db(connessione)
@@ -826,7 +828,7 @@ async def revisiona_parametri_gara(
             gara_id=gara_id,
             inseritore_id=amministratore.id,
             sequenza=sequenza,
-            sostituisce_id=dati.sostituisce_id,
+            revisione_precedente_id=dati.revisione_precedente_id,
             campi_modificati=campi_modificati,
             **valori,
         )
@@ -1310,7 +1312,7 @@ class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
     )
     risposta_corretta: int | None = pydantic.Field(default=None, ge=0, le=9999)
     valore_iniziale: int | None = pydantic.Field(default=None, ge=0)
-    sostituisce_id: int | None = pydantic.Field(default=None, ge=1)
+    revisione_precedente_id: int | None = pydantic.Field(default=None, ge=1)
 
 
 class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
@@ -1325,7 +1327,7 @@ class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
     risposta_corretta: int | None
     valore_iniziale: int | None
     sequenza: int
-    sostituisce_id: int | None
+    revisione_precedente_id: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -1483,9 +1485,9 @@ async def revisiona_parametri_problema(
             status_code=404,
             detail="Problema non trovato",
         )
-    if dati.sostituisce_id is not None:
+    if dati.revisione_precedente_id is not None:
         precedente = await mersenne_backend.persistenza.problema.RevisioneProblema.get_or_none(  # noqa: E501
-            id=dati.sostituisce_id,
+            id=dati.revisione_precedente_id,
             problema_id=problema_id,
             gara_id=gara_id,
         )
@@ -1560,7 +1562,7 @@ async def revisiona_parametri_problema(
             nome=dati.nome,
             risposta_corretta=dati.risposta_corretta,
             valore_iniziale=dati.valore_iniziale,
-            sostituisce_id=dati.sostituisce_id,
+            revisione_precedente_id=dati.revisione_precedente_id,
             sequenza=sequenza,
         )
     return RevisioneParametriProblemaRisposta.model_validate(revisione)
@@ -1673,7 +1675,7 @@ class RevisioneSquadraRisposta(pydantic.BaseModel):
     nome: str | None
     ospite: bool | None
     sequenza: int
-    sostituisce_id: int | None
+    revisione_precedente_id: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -2263,6 +2265,7 @@ async def _elenca_consegne(
         consegna_revisionata = await revisione.consegna
         revisioni_consegne.append(
             mersenne_backend.dominio.consegna.RevisioneConsegna(
+                id=revisione.id,
                 consegna_id=consegna_revisionata.id,
                 tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
                     revisione.tipo.value
@@ -2274,6 +2277,9 @@ async def _elenca_consegne(
                     if revisione.tempo_gara_millisecondi is not None
                     else None
                 ),
+                revisione_precedente_id=revisione.__dict__[
+                    "revisione_precedente_id"
+                ],
             )
         )
 

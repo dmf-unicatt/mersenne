@@ -103,7 +103,7 @@ class RevisioneGara(tortoise.models.Model):
     )
     campi_modificati = tortoise.fields.JSONField(default=list)
     sequenza = tortoise.fields.IntField()
-    sostituisce = tortoise.fields.ForeignKeyField(
+    revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneGara",
         related_name="sostituita_da",
         null=True,
@@ -161,13 +161,15 @@ async def proietta_gara(
         ]
     revisioni_dominio = []
     for revisione in revisioni:
-        await revisione.fetch_related("sostituisce")
-        sostituita = revisione.sostituisce
+        await revisione.fetch_related("revisione_precedente")
+        sostituita = revisione.revisione_precedente
         revisioni_dominio.append(
             mersenne_backend.dominio.gara.RevisioneGara(
                 id=revisione.id,
                 sequenza=revisione.sequenza,
-                sostituisce_id=None if sostituita is None else sostituita.id,
+                revisione_precedente_id=(
+                    None if sostituita is None else sostituita.id
+                ),
                 campi_modificati=tuple(revisione.campi_modificati),
                 durata_secondi=revisione.durata_secondi,
                 durata_crescita_secondi=revisione.durata_crescita_secondi,

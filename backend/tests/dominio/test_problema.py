@@ -15,8 +15,8 @@ import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.squadra
 
 
-def test_revisioni_parametri_parziali_sono_cumulative() -> None:
-    """Le revisioni parziali si applicano senza perdere gli altri campi."""
+def test_revisioni_problema_accumulano_modifiche_su_parametri_diversi() -> None:
+    """Le revisioni su parametri diversi conservano tutti i valori."""
     risultato = mersenne_backend.dominio.problema.proietta_problema(
         mersenne_backend.dominio.problema.Problema(
             id=1,
@@ -33,7 +33,7 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
                 risposta_corretta=42,
                 valore_iniziale=None,
                 sequenza=2,
-                sostituisce_id=None,
+                revisione_precedente_id=None,
             ),
             mersenne_backend.dominio.problema.RevisioneProblema(
                 id=2,
@@ -42,7 +42,7 @@ def test_revisioni_parametri_parziali_sono_cumulative() -> None:
                 risposta_corretta=None,
                 valore_iniziale=25,
                 sequenza=3,
-                sostituisce_id=1,
+                revisione_precedente_id=1,
             ),
         ],
     )
@@ -74,12 +74,51 @@ def test_proiezione_revisiona_numero_del_problema() -> None:
                 risposta_corretta=None,
                 valore_iniziale=None,
                 sequenza=2,
-                sostituisce_id=None,
+                revisione_precedente_id=None,
             )
         ],
     )
 
     assert risultato.num == 2
+
+
+def test_revisioni_problema_accumulano_modifiche_sullo_stesso_parametro() -> (
+    None
+):
+    """La revisione più recente dello stesso campo prevale nella catena."""
+    problema = mersenne_backend.dominio.problema.Problema(
+        id=1,
+        num=1,
+        nome="Problema",
+        risposta_corretta=41,
+        valore_iniziale=20,
+    )
+    revisioni = [
+        mersenne_backend.dominio.problema.RevisioneProblema(
+            id=1,
+            num=None,
+            nome=None,
+            risposta_corretta=42,
+            valore_iniziale=None,
+            sequenza=2,
+            revisione_precedente_id=None,
+        ),
+        mersenne_backend.dominio.problema.RevisioneProblema(
+            id=2,
+            num=None,
+            nome=None,
+            risposta_corretta=43,
+            valore_iniziale=None,
+            sequenza=3,
+            revisione_precedente_id=1,
+        ),
+    ]
+
+    risultato = mersenne_backend.dominio.problema.proietta_problema(
+        problema, revisioni
+    )
+
+    assert risultato.risposta_corretta == 43
 
 
 def test_esito_usa_revisione_parametro_retroattiva() -> None:
@@ -118,7 +157,7 @@ def test_esito_usa_revisione_parametro_retroattiva() -> None:
                         risposta_corretta=42,
                         valore_iniziale=None,
                         sequenza=2,
-                        sostituisce_id=None,
+                        revisione_precedente_id=None,
                     )
                 ],
             ),
@@ -132,7 +171,7 @@ def test_esito_usa_revisione_parametro_retroattiva() -> None:
                         risposta_corretta=42,
                         valore_iniziale=None,
                         sequenza=2,
-                        sostituisce_id=None,
+                        revisione_precedente_id=None,
                     )
                 ],
             ),
@@ -969,7 +1008,7 @@ def test_contatori_usano_lesito_ricalcolato() -> None:
                         risposta_corretta=42,
                         valore_iniziale=None,
                         sequenza=2,
-                        sostituisce_id=None,
+                        revisione_precedente_id=None,
                     )
                 ],
             ),

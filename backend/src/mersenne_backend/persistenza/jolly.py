@@ -80,6 +80,12 @@ class RevisioneJolly(tortoise.models.Model):
     problema_id = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField()
     sequenza = tortoise.fields.IntField()
+    revisione_precedente = tortoise.fields.ForeignKeyField(
+        "modelli.RevisioneJolly",
+        related_name="sostituita_da",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
     class Meta:
@@ -114,6 +120,7 @@ async def proietta_jolly(
     revisioni = await RevisioneJolly.filter(gara_id=gara_id)
     revisioni_dominio = [
         mersenne_backend.dominio.jolly.RevisioneJolly(
+            id=revisione.id,
             jolly_id=typing.cast("int", revisione.__dict__["jolly_id"]),
             tipo=mersenne_backend.dominio.jolly.TipoRevisioneJolly(
                 revisione.tipo.value
@@ -123,6 +130,9 @@ async def proietta_jolly(
                 milliseconds=revisione.tempo_gara_millisecondi
             ),
             sequenza=revisione.sequenza,
+            revisione_precedente_id=typing.cast(
+                "int | None", revisione.__dict__["revisione_precedente_id"]
+            ),
         )
         for revisione in revisioni
         if limite_sequenza is None or revisione.sequenza <= limite_sequenza

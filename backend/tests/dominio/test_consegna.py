@@ -11,8 +11,10 @@ import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 
 
-def test_ultima_revisione_modifica_lo_stato() -> None:
-    """Solo l'ultima modifica determina lo stato effettivo."""
+def test_revisioni_consegna_accumulano_modifiche_sullo_stesso_parametro() -> (
+    None
+):
+    """La revisione più recente dello stesso parametro prevale nella catena."""
     consegna = mersenne_backend.dominio.consegna.Consegna(
         squadra_id=1,
         id=1,
@@ -24,16 +26,22 @@ def test_ultima_revisione_modifica_lo_stato() -> None:
     )
     revisioni = [
         mersenne_backend.dominio.consegna.RevisioneConsegna(
+            id=3,
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta_consegnata=43,
             sequenza=3,
+            tempo_gara=None,
+            revisione_precedente_id=2,
         ),
         mersenne_backend.dominio.consegna.RevisioneConsegna(
+            id=2,
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta_consegnata=42,
             sequenza=2,
+            tempo_gara=None,
+            revisione_precedente_id=None,
         ),
     ]
 
@@ -76,10 +84,13 @@ def test_eliminazione_esclude_la_consegna() -> None:
         tempo_gara=dt.timedelta(minutes=10),
     )
     revisione = mersenne_backend.dominio.consegna.RevisioneConsegna(
+        id=2,
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.ELIMINAZIONE,
         risposta_consegnata=None,
         sequenza=2,
+        tempo_gara=None,
+        revisione_precedente_id=None,
     )
 
     assert (
@@ -112,11 +123,13 @@ def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:
         tempo_gara=dt.timedelta(minutes=10),
     )
     revisione = mersenne_backend.dominio.consegna.RevisioneConsegna(
+        id=2,
         consegna_id=1,
         tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
         risposta_consegnata=42,
         sequenza=2,
         tempo_gara=dt.timedelta(minutes=5),
+        revisione_precedente_id=None,
     )
 
     risultato = mersenne_backend.dominio.consegna.proietta_consegne(
@@ -174,3 +187,53 @@ def test_proiezione_ordina_per_tempo_di_gara() -> None:
     )
 
     assert [consegna.id for consegna in risultato] == [2, 1]
+
+
+def test_revisione_consegna_accumula_modifiche_a_parametri_diversi() -> None:
+    """Le revisioni successive conservano le modifiche precedenti."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        squadra_id=1,
+        id=1,
+        problema_id=1,
+        risposta_consegnata=41,
+        corretta=False,
+        sequenza=1,
+        tempo_gara=dt.timedelta(minutes=10),
+    )
+    revisioni = [
+        mersenne_backend.dominio.consegna.RevisioneConsegna(
+            id=2,
+            consegna_id=1,
+            tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
+            risposta_consegnata=42,
+            sequenza=2,
+            tempo_gara=None,
+            revisione_precedente_id=None,
+        ),
+        mersenne_backend.dominio.consegna.RevisioneConsegna(
+            id=3,
+            consegna_id=1,
+            tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
+            risposta_consegnata=None,
+            sequenza=3,
+            tempo_gara=dt.timedelta(minutes=5),
+            revisione_precedente_id=2,
+        ),
+    ]
+
+    risultato = mersenne_backend.dominio.consegna.proietta_consegne(
+        [consegna],
+        revisioni,
+        [
+            mersenne_backend.dominio.problema.Problema(
+                id=1,
+                num=1,
+                nome="Problema",
+                risposta_corretta=42,
+                valore_iniziale=20,
+            )
+        ],
+    )
+
+    assert risultato[0].risposta_consegnata == 42
+    assert risultato[0].tempo_gara == dt.timedelta(minutes=5)

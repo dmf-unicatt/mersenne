@@ -116,7 +116,7 @@ class RevisioneGara:
 
     id: int
     sequenza: int
-    sostituisce_id: int | None
+    revisione_precedente_id: int | None
     campi_modificati: tuple[str, ...]
     durata_secondi: int | None = None
     durata_crescita_secondi: int | None = None
@@ -154,21 +154,35 @@ def proietta_gara(
     revisioni: typing.Iterable[RevisioneGara],
 ) -> Gara:
     """Applica le revisioni alla configurazione di gara."""
-    attive: dict[int, RevisioneGara] = {}
+    attive: dict[int, tuple[RevisioneGara, Gara]] = {}
     for revisione in sorted(
         revisioni, key=lambda revisione: revisione.sequenza
     ):
-        if revisione.sostituisce_id is not None:
-            attive.pop(revisione.sostituisce_id, None)
-        attive[revisione.id] = revisione
-
-    risultato = configurazione
-    for revisione in sorted(
-        attive.values(), key=lambda revisione: revisione.sequenza
-    ):
+        stato_precedente = (
+            attive.get(revisione.revisione_precedente_id)
+            if revisione.revisione_precedente_id is not None
+            else None
+        )
+        if (
+            revisione.revisione_precedente_id is not None
+            and stato_precedente is None
+        ):
+            continue
+        base = (
+            configurazione if stato_precedente is None else stato_precedente[1]
+        )
         valori = {
             campo: getattr(revisione, campo)
             for campo in revisione.campi_modificati
         }
-        risultato = dataclasses.replace(risultato, **valori)
+        stato = dataclasses.replace(base, **valori)
+        if stato_precedente is not None:
+            attive.pop(stato_precedente[0].id, None)
+        attive[revisione.id] = (revisione, stato)
+
+    risultato = configurazione
+    for _revisione, stato in sorted(
+        attive.values(), key=lambda valore: valore[0].sequenza
+    ):
+        risultato = stato
     return risultato

@@ -60,7 +60,7 @@ class RevisioneProblema(tortoise.models.Model):
     risposta_corretta = tortoise.fields.IntField(null=True)
     valore_iniziale = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
-    sostituisce = tortoise.fields.ForeignKeyField(
+    revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneProblema",
         related_name="sostituita_da",
         null=True,
@@ -91,8 +91,8 @@ async def proietta_problema(
         ]
     revisioni_dominio = []
     for revisione in revisioni:
-        await revisione.fetch_related("sostituisce")
-        sostituita = revisione.sostituisce
+        await revisione.fetch_related("revisione_precedente")
+        sostituita = revisione.revisione_precedente
         revisioni_dominio.append(
             mersenne_backend.dominio.problema.RevisioneProblema(
                 num=revisione.num,
@@ -101,7 +101,9 @@ async def proietta_problema(
                 valore_iniziale=revisione.valore_iniziale,
                 sequenza=revisione.sequenza,
                 id=revisione.id,
-                sostituisce_id=None if sostituita is None else sostituita.id,
+                revisione_precedente_id=(
+                    None if sostituita is None else sostituita.id
+                ),
             )
         )
     return mersenne_backend.dominio.problema.proietta_problema(
@@ -136,7 +138,7 @@ async def proietta_problemi(
         int, list[mersenne_backend.dominio.problema.RevisioneProblema]
     ] = {}
     for revisione in revisioni:
-        await revisione.fetch_related("sostituisce")
+        await revisione.fetch_related("revisione_precedente")
         revisioni_per_problema.setdefault(
             typing.cast("int", revisione.__dict__["problema_id"]), []
         ).append(
@@ -147,10 +149,10 @@ async def proietta_problemi(
                 valore_iniziale=revisione.valore_iniziale,
                 sequenza=revisione.sequenza,
                 id=revisione.id,
-                sostituisce_id=(
+                revisione_precedente_id=(
                     None
-                    if revisione.sostituisce is None
-                    else revisione.sostituisce.id
+                    if revisione.revisione_precedente is None
+                    else revisione.revisione_precedente.id
                 ),
             )
         )

@@ -29,7 +29,7 @@ class RevisioneSquadra:
     nome: str | None
     ospite: bool | None
     sequenza: int
-    sostituisce_id: int | None
+    revisione_precedente_id: int | None
 
 
 def proietta_squadra(
@@ -42,8 +42,24 @@ def proietta_squadra(
     for revisione in sorted(
         revisioni, key=lambda revisione: revisione.sequenza
     ):
-        if revisione.sostituisce_id is not None:
-            attive.pop(revisione.sostituisce_id, None)
+        if revisione.revisione_precedente_id is not None:
+            precedente = attive.pop(revisione.revisione_precedente_id, None)
+            if precedente is None:
+                continue
+            revisione = dataclasses.replace(
+                revisione,
+                num=precedente.num if revisione.num is None else revisione.num,
+                nome=(
+                    precedente.nome
+                    if revisione.nome is None
+                    else revisione.nome
+                ),
+                ospite=(
+                    precedente.ospite
+                    if revisione.ospite is None
+                    else revisione.ospite
+                ),
+            )
         attive[revisione.id] = revisione
     for revisione in sorted(
         attive.values(), key=lambda revisione: revisione.sequenza

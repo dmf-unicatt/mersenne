@@ -37,11 +37,13 @@ class TipoRevisioneConsegna(enum.StrEnum):
 class RevisioneConsegna:
     """Revisione immutabile di una consegna già registrata."""
 
+    id: int
     consegna_id: int
     tipo: TipoRevisioneConsegna
     risposta_consegnata: int | None
     sequenza: int
-    tempo_gara: dt.timedelta | None = None
+    tempo_gara: dt.timedelta | None
+    revisione_precedente_id: int | None
 
 
 def proietta_consegne(
@@ -52,29 +54,49 @@ def proietta_consegne(
     """Proietta le consegne attive e calcola i loro esiti."""
     problemi_elenco = list(problemi)
     consegne_per_id = {consegna.id: consegna for consegna in consegne}
-    ultime_revisioni: dict[int, RevisioneConsegna] = {}
-    for revisione in sorted(
-        revisioni, key=lambda revisione: revisione.sequenza
-    ):
-        ultime_revisioni[revisione.consegna_id] = revisione
     risultato: list[Consegna] = []
     for consegna in consegne_per_id.values():
-        revisione = ultime_revisioni.get(consegna.id)
-        if revisione is None:
-            consegna_effettiva = consegna
-        elif revisione.tipo is TipoRevisioneConsegna.MODIFICA:
+        stati: dict[int, Consegna] = {consegna.id: consegna}
+        attivo = consegna.id
+        for revisione in sorted(
+            (
+                revisione
+                for revisione in revisioni
+                if revisione.consegna_id == consegna.id
+            ),
+            key=lambda revisione: revisione.sequenza,
+        ):
+            if revisione.revisione_precedente_id is not None:
+                precedente = stati.get(revisione.revisione_precedente_id)
+                if (
+                    precedente is None
+                    or revisione.revisione_precedente_id != attivo
+                ):
+                    continue
+            else:
+                precedente = stati[consegna.id]
+            if revisione.tipo is TipoRevisioneConsegna.ELIMINAZIONE:
+                stati.pop(attivo, None)
+                attivo = revisione.id
+                continue
             consegna_effettiva = dataclasses.replace(
-                consegna,
-                risposta_consegnata=typing.cast(
-                    "int", revisione.risposta_consegnata
+                precedente,
+                risposta_consegnata=(
+                    precedente.risposta_consegnata
+                    if revisione.risposta_consegnata is None
+                    else revisione.risposta_consegnata
                 ),
                 tempo_gara=(
-                    revisione.tempo_gara
-                    if revisione.tempo_gara is not None
-                    else consegna.tempo_gara
+                    precedente.tempo_gara
+                    if revisione.tempo_gara is None
+                    else revisione.tempo_gara
                 ),
             )
-        else:
+            stati.pop(attivo, None)
+            stati[revisione.id] = consegna_effettiva
+            attivo = revisione.id
+        consegna_effettiva = stati.get(attivo)
+        if consegna_effettiva is None:
             continue
         problema = next(
             problema

@@ -278,10 +278,9 @@ esterne non necessarie.
   l'ordine tipico delle sezioni del journal. Per ogni evento revisionabile documentare codici distinti per
   modifica ed eliminazione, preferibilmente consecutivi all'originale, senza
   collisioni con codici già esistenti.
-- Per la specifica journal distinguere le revisioni a catena di gara, problema
-  e squadra, che usano `sostituisce_id`, dalle revisioni di consegna, jolly e
-  bonus manuale, che si riferiscono sempre all'evento originale e vengono
-  risolte scegliendo l'ultima per sequenza. Le righe di eliminazione devono
+- Per la specifica journal tutte le revisioni devono formare una catena tramite
+  `revisione_precedente_id`: la prima si applica all'oggetto originario e ogni
+  revisione successiva si applica alla versione effettiva precedente. Le righe di eliminazione devono
   contenere sia il `PROT` originale sia il nuovo `PROT` della revisione.
 - Il JSON nativo deve descrivere il modello logico e ricostruibile, non gli ID
   del database: non esportare le chiavi primarie Tortoise, le chiavi esterne,
@@ -379,7 +378,7 @@ esterne non necessarie.
   escludere il jolly eliminato senza cancellare l'evento originario.
 - Le revisioni dei parametri della gara e dei problemi non si eliminano:
   una nuova revisione può sostituire logicamente una revisione precedente
-  tramite `sostituisce_id`, conservando entrambe nella cronologia.
+  tramite `revisione_precedente_id`, conservando entrambe nella cronologia.
 - I problemi hanno una numerazione esplicita persistita. La creazione assegna
   il numero successivo in coda; modifica e scambio dei numeri sono gestiti
   tramite revisioni, senza sovrascrivere la cronologia. I numeri devono restare

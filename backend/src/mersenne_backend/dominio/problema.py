@@ -30,7 +30,7 @@ class RevisioneProblema:
     risposta_corretta: int | None
     valore_iniziale: int | None
     sequenza: int
-    sostituisce_id: int | None
+    revisione_precedente_id: int | None
 
 
 def proietta_problema(
@@ -43,8 +43,8 @@ def proietta_problema(
     for revisione in sorted(
         revisioni, key=lambda revisione: revisione.sequenza
     ):
-        if revisione.sostituisce_id is not None:
-            precedente = attive.pop(revisione.sostituisce_id, None)
+        if revisione.revisione_precedente_id is not None:
+            precedente = attive.pop(revisione.revisione_precedente_id, None)
             if precedente is not None:
                 revisione = dataclasses.replace(
                     revisione,

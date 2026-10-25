@@ -18,7 +18,7 @@ def test_revisione_configurazione_indica_i_campi_modificati() -> None:
     revisione = mersenne_backend.dominio.gara.RevisioneGara(
         id=3,
         sequenza=8,
-        sostituisce_id=2,
+        revisione_precedente_id=2,
         campi_modificati=("deriva_errate",),
         deriva_errate=None,
     )
@@ -33,7 +33,7 @@ def test_revisione_configurazione_rifiuta_campo_non_supportato() -> None:
         mersenne_backend.dominio.gara.RevisioneGara(
             id=3,
             sequenza=8,
-            sostituisce_id=None,
+            revisione_precedente_id=None,
             campi_modificati=("campo_inesistente",),
         )
 
@@ -44,26 +44,26 @@ def test_revisione_configurazione_rifiuta_assenza_di_campi() -> None:
         mersenne_backend.dominio.gara.RevisioneGara(
             id=3,
             sequenza=8,
-            sostituisce_id=None,
+            revisione_precedente_id=None,
             campi_modificati=(),
         )
 
 
-def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
-    """La proiezione ordina le revisioni e conserva i valori nulli espliciti."""
+def test_revisioni_gara_accumulano_modifiche_sullo_stesso_parametro() -> None:
+    """La revisione più recente dello stesso parametro prevale nella catena."""
     configurazione = mersenne_backend.dominio.gara.Gara()
     revisioni = (
         mersenne_backend.dominio.gara.RevisioneGara(
             id=2,
             sequenza=20,
-            sostituisce_id=1,
+            revisione_precedente_id=1,
             campi_modificati=("deriva",),
             deriva=None,
         ),
         mersenne_backend.dominio.gara.RevisioneGara(
             id=1,
             sequenza=10,
-            sostituisce_id=None,
+            revisione_precedente_id=None,
             campi_modificati=("deriva",),
             deriva=3,
         ),
@@ -76,21 +76,21 @@ def test_proiezione_configurazione_applica_le_revisioni_in_ordine() -> None:
     assert risultato.deriva is None
 
 
-def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
-    """Una sostituzione rimuove il valore della revisione precedente."""
+def test_revisioni_gara_accumulano_modifiche_su_parametri_diversi() -> None:
+    """Una revisione successiva conserva i campi modificati in precedenza."""
     configurazione = mersenne_backend.dominio.gara.Gara()
     revisioni = (
         mersenne_backend.dominio.gara.RevisioneGara(
             id=1,
             sequenza=10,
-            sostituisce_id=None,
+            revisione_precedente_id=None,
             campi_modificati=("deriva",),
             deriva=3,
         ),
         mersenne_backend.dominio.gara.RevisioneGara(
             id=2,
             sequenza=20,
-            sostituisce_id=1,
+            revisione_precedente_id=1,
             campi_modificati=("moltiplicatore_jolly",),
             moltiplicatore_jolly=3,
         ),
@@ -100,7 +100,7 @@ def test_proiezione_configurazione_rimuove_la_revisione_sostituita() -> None:
         configurazione, revisioni
     )
 
-    assert risultato.deriva == 2
+    assert risultato.deriva == 3
     assert risultato.moltiplicatore_jolly == 3
 
 
@@ -110,7 +110,7 @@ def test_proiezione_configurazione_revisiona_intervallo_e_incremento() -> None:
     revisione = mersenne_backend.dominio.gara.RevisioneGara(
         id=1,
         sequenza=10,
-        sostituisce_id=None,
+        revisione_precedente_id=None,
         campi_modificati=(
             "intervallo_incremento_punti_problema_secondi",
             "incremento_punti_problema_per_intervallo",

@@ -77,6 +77,12 @@ class RevisioneBonusManuale(tortoise.models.Model):
     punti = tortoise.fields.SmallIntField(null=True)
     tempo_gara_millisecondi = tortoise.fields.BigIntField(null=True)
     sequenza = tortoise.fields.IntField()
+    revisione_precedente = tortoise.fields.ForeignKeyField(
+        "modelli.RevisioneBonusManuale",
+        related_name="sostituita_da",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
     class Meta:
@@ -118,6 +124,7 @@ async def proietta_bonus_manuali(
     ]
     revisioni_dominio = [
         mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+            id=revisione.id,
             bonus_id=typing.cast("int", revisione.__dict__["bonus_id"]),
             tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale(
                 revisione.tipo.value
@@ -131,6 +138,9 @@ async def proietta_bonus_manuali(
                 )
             ),
             sequenza=revisione.sequenza,
+            revisione_precedente_id=typing.cast(
+                "int | None", revisione.__dict__["revisione_precedente_id"]
+            ),
         )
         for revisione in revisioni
     ]

@@ -88,6 +88,12 @@ class RevisioneConsegna(tortoise.models.Model):
     risposta_consegnata = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
+    revisione_precedente = tortoise.fields.ForeignKeyField(
+        "modelli.RevisioneConsegna",
+        related_name="sostituita_da",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
     class Meta:
@@ -130,6 +136,7 @@ async def proietta_consegne(
     ]
     revisioni_dominio = [
         mersenne_backend.dominio.consegna.RevisioneConsegna(
+            id=revisione.id,
             consegna_id=typing.cast("int", revisione.__dict__["consegna_id"]),
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
                 revisione.tipo.value
@@ -142,6 +149,9 @@ async def proietta_consegne(
                 else dt.timedelta(
                     milliseconds=revisione.tempo_gara_millisecondi
                 )
+            ),
+            revisione_precedente_id=typing.cast(
+                "int | None", revisione.__dict__["revisione_precedente_id"]
             ),
         )
         for revisione in revisioni

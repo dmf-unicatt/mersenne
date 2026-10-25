@@ -61,7 +61,7 @@ class RevisioneSquadra(tortoise.models.Model):
     nome = tortoise.fields.CharField(max_length=200, null=True)
     ospite = tortoise.fields.BooleanField(null=True)
     sequenza = tortoise.fields.IntField()
-    sostituisce = tortoise.fields.ForeignKeyField(
+    revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneSquadra",
         related_name="sostituita_da",
         null=True,
@@ -98,8 +98,8 @@ async def proietta_squadra(
             nome=revisione.nome,
             ospite=revisione.ospite,
             sequenza=revisione.sequenza,
-            sostituisce_id=typing.cast(
-                "int | None", revisione.__dict__["sostituisce_id"]
+            revisione_precedente_id=typing.cast(
+                "int | None", revisione.__dict__["revisione_precedente_id"]
             ),
         )
         for revisione in revisioni
@@ -147,8 +147,8 @@ async def proietta_squadre(
             nome=revisione.nome,
             ospite=revisione.ospite,
             sequenza=revisione.sequenza,
-            sostituisce_id=typing.cast(
-                "int | None", revisione.__dict__["sostituisce_id"]
+            revisione_precedente_id=typing.cast(
+                "int | None", revisione.__dict__["revisione_precedente_id"]
             ),
         )
         for revisione in revisioni

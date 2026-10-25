@@ -250,7 +250,7 @@ la creazione.
 | Tipo dinamico dell'evento | `KnowsChild`, `Evento.subclass`, `as_child`, `fill_subclass` | Migrata con una differenza tecnica intenzionale: mersenne usa modelli e endpoint espliciti per consegne, jolly e bonus manuali; il comportamento applicativo è quindi distribuito sui tipi concreti senza un dispatcher polimorfico unico | Gli endpoint specifici di consegne, jolly e bonus manuali |
 | Serializzazione di consegne, jolly e bonus | `Evento.to_dict`, `Gara.get_consegne`, `Gara.get_jolly`, `Gara.get_bonus` | Migrata per il backend: mersenne espone modelli di risposta per consegne, jolly e bonus manuali, applica l'oscuramento dei dati riservati delle consegne, oscura al pubblico le viste durante la finestra finale e serializza separatamente le revisioni consultabili | `GET /api/gare/{id}/consegne`, `GET /api/gare/{id}/jolly`, `GET /api/gare/{id}/bonus-manuali`, `GET /api/gare/{id}/consegne/{consegna_id}/revisioni`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni` |
 | Modifica di un evento | `ModificaEventoView`, `ModificaConsegnaForm`, `ModificaJollyForm`, `ModificaBonusForm` | Parziale: mersenne persiste revisioni separate di consegne, jolly e bonus manuali, proietta l’ultima revisione attiva nella lettura e nel replay della classifica e applica i vincoli di ruolo; un inseritore può modificare solo una propria consegna o un proprio jolly della squadra a cui è assegnato, mentre l’amministratore può modificare qualsiasi evento. Una revisione può spostare il tempo di gara solo nel passato o fino all’istante corrente; i tempi futuri vengono rifiutati perché non rappresentano eventi già avvenuti. Mancano ancora alcune componenti storiche | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni`, `POST /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni`, `GET /api/gare/{id}/jolly`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni` |
-| Eliminazione di un evento | `EliminaEventoView` | Parziale: mersenne registra l'eliminazione come revisione separata e la applica alla proiezione per consegne, jolly e bonus manuali; l'eliminazione resta sempre riservata all'amministratore e usa gli endpoint di revisione delle consegne e gli endpoint dedicati per jolly e bonus manuali. Le revisioni dei parametri di gara e problema non hanno invece eliminazione: una revisione successiva può sostituirle logicamente tramite `sostituisce_id`; mancano ancora alcune regole storiche comuni | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `DELETE /api/gare/{id}/jolly/{jolly_id}`, `DELETE /api/gare/{id}/bonus-manuali/{bonus_id}` |
+| Eliminazione di un evento | `EliminaEventoView` | Parziale: mersenne registra l'eliminazione come revisione separata e la applica alla proiezione per consegne, jolly e bonus manuali; l'eliminazione resta sempre riservata all'amministratore e usa gli endpoint di revisione delle consegne e gli endpoint dedicati per jolly e bonus manuali. Le revisioni dei parametri di gara e problema non hanno invece eliminazione: una revisione successiva può applicarsi alla versione precedente tramite `revisione_precedente_id`; mancano ancora alcune regole storiche comuni | `POST /api/gare/{id}/consegne/{consegna_id}/revisioni`, `DELETE /api/gare/{id}/jolly/{jolly_id}`, `DELETE /api/gare/{id}/bonus-manuali/{bonus_id}` |
 | Chiusura definitiva della gara | Termine della gara e blocco delle modifiche degli inseritori | Migrata con una differenza intenzionale: mersenne persiste un evento `TERMINE` in `StatoGara` e blocca agli inseritori la creazione e la modifica degli eventi dopo il comando amministrativo; l'amministratore può continuare a creare, revisionare ed eliminare eventi anche dopo la chiusura, per correggere eventuali errori degli inseritori | `POST /api/gare/{id}/termina` |
 | Storico delle modifiche | `HistoricalRecords` su `Gara`, `Soluzione`, `Evento` e sottoclassi; `Gara.get_last_update` | Migrata per le risorse presenti in mersenne: conserva revisioni separate per consegne, jolly, problemi, parametri gara, squadre e bonus manuali, con cronologie consultabili per ciascuna di queste risorse; restano da completare soltanto eventuali differenze storiche residue | `GET /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/problemi/{problema_id}/revisioni-parametri`, `GET /api/gare/{id}/squadre/{squadra_id}/revisioni-parametri`, `GET /api/gare/{id}/consegne/{consegna_id}/revisioni`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni` |
 
@@ -835,7 +835,7 @@ di cui una ospite, e cinque problemi.
           "nome_utente": "admin",
           "ruolo": "amministratore"
         },
-        "sostituisce_sequenza": null,
+        "revisione_precedente_sequenza": null,
         "campi_modificati": {
           "durata_secondi": 7200,
           "durata_crescita_secondi": 60,
@@ -859,7 +859,7 @@ di cui una ospite, e cinque problemi.
           "nome_utente": "admin",
           "ruolo": "amministratore"
         },
-        "sostituisce_sequenza": 12,
+        "revisione_precedente_sequenza": 12,
         "campi_modificati": {
           "bonus_punti_per_ordine_risposte_corrette": [30, 20, 10, 5]
         }
@@ -871,7 +871,7 @@ di cui una ospite, e cinque problemi.
           "nome_utente": "admin",
           "ruolo": "amministratore"
         },
-        "sostituisce_sequenza": 13,
+        "revisione_precedente_sequenza": 13,
         "campi_modificati": {
           "bonus_punti_per_soluzione_completa": [120, 80]
         }
@@ -892,7 +892,7 @@ di cui una ospite, e cinque problemi.
             "nome_utente": "admin",
             "ruolo": "amministratore"
           },
-          "sostituisce_sequenza": null,
+          "revisione_precedente_sequenza": null,
           "campi_modificati": {
             "nome": "Squadra Alfa"
           }
@@ -936,7 +936,7 @@ di cui una ospite, e cinque problemi.
             "nome_utente": "admin",
             "ruolo": "amministratore"
           },
-          "sostituisce_sequenza": null,
+          "revisione_precedente_sequenza": null,
           "campi_modificati": {
             "valore_iniziale": 12
           }
@@ -1186,6 +1186,7 @@ di cui una ospite, e cinque problemi.
         "sequenza": 9,
         "avvenuto_il": "2026-10-22T14:20:00.000Z",
         "riferimento_evento_originale": "consegna-1",
+        "riferimento_revisione_precedente": "consegna-1",
         "campi_modificati": {
           "risposta_consegnata": 1235
         },
@@ -1574,14 +1575,22 @@ le durate e le soglie temporali sono espresse in minuti, non in secondi.
 | `011` | Lista dei bonus dopo le risposte corrette | `--- 011 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
 | `012` | Lista del superbonus dopo la soluzione completa | `--- 012 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
 | `004` | Definizione di un problema | `--- 004 numero valore risposta`; la risposta è concreta nell'export mersenne. | Metadati JSON ulteriori del problema non previsti da questa riga. | La forma numerica compatta e il testo `quesito`. |
+| `006` | Revisione dei parametri di un problema | Timestamp, `PROT` del problema, `PROT` della revisione precedente (oppure il `PROT` del problema per la prima revisione), tutti i parametri effettivi e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `005` | Definizione di una squadra | `--- 005 numero ospite nome`, con `ospite` uguale a `0` o `1`. | Metadati JSON ulteriori della squadra non previsti da questa riga. | La codifica numerica di `ospite`. |
+| `008` | Revisione dei parametri di una squadra | Timestamp, `PROT` della squadra, `PROT` della revisione precedente (oppure il `PROT` della squadra per la prima revisione), tutti i parametri effettivi e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `200` | Avvio gara | Timestamp relativo e testo `inizio gara`, con `PROT` mersenne. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `101` | Avanzamento temporale virtuale | Timestamp relativo e testo dell'aggiornamento. | Dati derivati delle viste. | Testo del timer storico. |
 | `901` | Aggiornamento del secondo timer | Timestamp relativo e dati del secondo timer; viene ignorato dal reader principale. | Non esiste un secondo timer nel JSON nativo. | Il secondo timer storico. |
 | `110` | Consegna | Timestamp, squadra, problema, esito `0`/`1`, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `111` | Modifica di una consegna | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente (uguale al primo per la prima revisione), tutti i campi della consegna e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `112` | Eliminazione di una consegna | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente e `PROT` della revisione di eliminazione; non contiene i campi dell'evento eliminato. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `120` | Selezione del jolly | Timestamp, squadra, problema, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `121` | Scadenza del jolly | Timestamp e testo `timeout jolly`. | Dati derivati delle viste. | Testo storico della scadenza. |
+| `122` | Modifica di un jolly | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente, tutti i campi del jolly e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `123` | Eliminazione di un jolly | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente e `PROT` della revisione di eliminazione. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `130` | Bonus manuale | Timestamp, squadra, punti, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `131` | Modifica di un bonus manuale | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente, tutti i campi del bonus e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `132` | Eliminazione di un bonus manuale | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente e `PROT` della revisione di eliminazione. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `201` | Sospensione gara | Timestamp relativo e testo di sospensione. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `202` | Ripresa gara | Timestamp relativo e testo di ripresa. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `210` | Termine gara | Timestamp relativo e testo `termine gara`. | Dati derivati delle viste. | Testo descrittivo storico. |
@@ -1604,6 +1613,13 @@ assegnata dall'istanza mersenne. Le revisioni devono riferirsi a questo numero
 di protocollo e non a un identificativo locale nuovo. Se un codice storico non
 contiene già un numero di protocollo, l'estensione mersenne deve aggiungerlo
 senza cambiare il significato dei campi storici.
+
+Una riga di modifica contiene tre riferimenti `PROT`: il primo identifica
+l'evento originario, il secondo identifica la revisione precedente e il terzo
+identifica la nuova revisione. Per la prima revisione il secondo riferimento
+coincide con il primo, perché `revisione_precedente_id` è `None`. Una riga di
+eliminazione usa la stessa convenzione, ma non contiene i campi dell'evento
+eliminato.
 
 Per revisioni ed eliminazioni non esiste ancora un codice in `r25013`. La
 specifica mersenne userà, quando possibile, il codice originale seguito dai
@@ -1628,13 +1644,13 @@ introduce un codice generico che perda questa distinzione. La configurazione
 gara è quindi riscritta integralmente da `013`, senza un riferimento separato
 alla configurazione originale.
 
-Per gara, problema e squadra la revisione può indicare esplicitamente la
-revisione precedente tramite `sostituisce_id`; una seconda revisione può quindi
-sostituire la prima. Per consegne, jolly e bonus manuali il riferimento resta
-invece sempre l'evento originale: la proiezione ordina le revisioni per
-sequenza e considera effettiva l'ultima. Ogni modifica deve quindi riportare
-lo stato completo dell'evento, non soltanto la differenza rispetto alla
-revisione precedente.
+Per gara, problema, squadra, consegna, jolly e bonus manuale la revisione può
+indicare esplicitamente la revisione precedente tramite `revisione_precedente_id`; una
+seconda revisione può quindi applicarsi alla prima. La prima revisione si applica
+implicitamente all'oggetto originario. La proiezione segue la catena, applica i
+campi modificati alla versione effettiva precedente e considera attiva soltanto
+l'ultima versione non sostituita. Un'eliminazione chiude la catena e non
+produce un oggetto effettivo.
 
 Questi codici sono una proposta di estensione, non una modifica retroattiva
 dei codici `r25013`. Prima di implementarli bisogna mantenere il controllo
@@ -1670,7 +1686,8 @@ Esempio completo, corrispondente alla gara dell'esempio JSON nativo:
 00:10:30.000 101 aggiorna punteggio esercizi
 00:10:31.000 901 aggiorna il secondo timer
 00:10:40.000 130 1 5 PROT:3 squadra 1 bonus 5
-00:11:00.000 111 PROT:1 1 1 0 PROT:4 revisione consegna 1: risposta errata, nuova sequenza 4
+00:11:00.000 111 PROT:1 PROT:1 1 1 0 PROT:4 revisione consegna 1: risposta errata, nuova sequenza 4
+00:11:00.500 111 PROT:1 PROT:4 1 1 1 PROT:15 seconda revisione consegna 1: risposta corretta, nuova sequenza 15
 00:11:01.000 112 PROT:1 PROT:6
 00:11:02.000 122 PROT:2 1 1 PROT:5 revisione jolly 1: problema 1, nuova sequenza 5
 00:11:03.000 123 PROT:2 PROT:7
@@ -1686,10 +1703,12 @@ Esempio completo, corrispondente alla gara dell'esempio JSON nativo:
 ```
 
 L'esempio è parallelo al JSON nativo: i riferimenti logici vengono risolti
-durante il reimport. La riga `111` contiene il `PROT:1` dell'evento originale,
-tutti i campi della consegna anche se alcuni non sono cambiati e il nuovo
-`PROT:4` della revisione. In questo esempio la risposta passa da corretta a
-errata, quindi le viste derivate cambiano. Le righe `112`, `123` e `132` sono
+durante il reimport. Ogni revisione contiene il `PROT` dell'evento originale,
+il `PROT` della revisione precedente (uguale al primo per la prima revisione),
+tutti i campi dell'evento e il nuovo `PROT` della revisione. Le due righe `111`
+mostrano una catena: la seconda conserva la modifica della prima e aggiunge la
+propria. In questo esempio la risposta passa da corretta a errata e poi di
+nuovo a corretta, quindi le viste derivate cambiano. Le righe `112`, `123` e `132` sono
 eliminazioni: contengono il `PROT` dell'evento originale e il nuovo `PROT`
 della revisione di eliminazione, ma non contengono autore né i campi
 dell'evento eliminato. Gli snapshot delle classifiche non compaiono nel journal;

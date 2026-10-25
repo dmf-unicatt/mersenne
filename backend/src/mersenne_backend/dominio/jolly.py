@@ -33,11 +33,13 @@ class TipoRevisioneJolly(enum.StrEnum):
 class RevisioneJolly:
     """Revisione di un jolly già registrato."""
 
+    id: int
     jolly_id: int
     tipo: TipoRevisioneJolly
     problema_id: int | None
     tempo_gara: dt.timedelta | None
     sequenza: int
+    revisione_precedente_id: int | None
 
 
 def proietta_jolly(
@@ -45,26 +47,44 @@ def proietta_jolly(
     revisioni: typing.Iterable[RevisioneJolly],
 ) -> list[Jolly]:
     """Proietta i jolly attivi applicando le revisioni ordinate."""
-    revisioni_per_jolly: dict[int, RevisioneJolly] = {}
-    for revisione in sorted(
-        revisioni, key=lambda revisione: revisione.sequenza
-    ):
-        revisioni_per_jolly[revisione.jolly_id] = revisione
     risultato = []
     for jolly_originale in jolly:
-        revisione = revisioni_per_jolly.get(jolly_originale.id)
-        if revisione is None:
-            risultato.append(jolly_originale)
-        elif revisione.tipo is TipoRevisioneJolly.MODIFICA:
-            risultato.append(
-                dataclasses.replace(
-                    jolly_originale,
-                    problema_id=typing.cast("int", revisione.problema_id),
-                    tempo_gara=typing.cast(
-                        "dt.timedelta", revisione.tempo_gara
-                    ),
-                )
+        stati = {jolly_originale.id: jolly_originale}
+        attivo = jolly_originale.id
+        for revisione in sorted(
+            (r for r in revisioni if r.jolly_id == jolly_originale.id),
+            key=lambda revisione: revisione.sequenza,
+        ):
+            riferimento = (
+                attivo
+                if revisione.revisione_precedente_id is None
+                else revisione.revisione_precedente_id
             )
+            precedente = stati.get(riferimento)
+            if precedente is None or riferimento != attivo:
+                continue
+            if revisione.tipo is TipoRevisioneJolly.ELIMINAZIONE:
+                stati.pop(attivo, None)
+                attivo = revisione.id
+                continue
+            stato = dataclasses.replace(
+                precedente,
+                problema_id=(
+                    precedente.problema_id
+                    if revisione.problema_id is None
+                    else revisione.problema_id
+                ),
+                tempo_gara=(
+                    precedente.tempo_gara
+                    if revisione.tempo_gara is None
+                    else revisione.tempo_gara
+                ),
+            )
+            stati.pop(attivo, None)
+            stati[revisione.id] = stato
+            attivo = revisione.id
+        if attivo in stati:
+            risultato.append(stati[attivo])
     return sorted(
         risultato,
         key=lambda jolly: (jolly.tempo_gara, jolly.sequenza),

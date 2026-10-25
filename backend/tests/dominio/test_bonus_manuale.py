@@ -10,8 +10,8 @@ import datetime as dt
 import mersenne_backend.dominio.bonus_manuale
 
 
-def test_ultima_revisione_modifica_punti_e_tempo() -> None:
-    """La revisione più recente sostituisce i dati del bonus."""
+def test_revisioni_bonus_accumulano_modifiche_su_parametri_diversi() -> None:
+    """Le revisioni su parametri diversi conservano tutti i valori."""
     bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(
         id=1,
         squadra_id=2,
@@ -20,11 +20,13 @@ def test_ultima_revisione_modifica_punti_e_tempo() -> None:
         sequenza=1,
     )
     revisione = mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+        id=2,
         bonus_id=1,
         tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
         punti=8,
         tempo_gara=dt.timedelta(seconds=2),
         sequenza=2,
+        revisione_precedente_id=None,
     )
 
     risultato = mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
@@ -52,11 +54,13 @@ def test_eliminazione_esclude_il_bonus() -> None:
         sequenza=1,
     )
     revisione = mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+        id=2,
         bonus_id=1,
         tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE,
         punti=None,
         tempo_gara=None,
         sequenza=2,
+        revisione_precedente_id=None,
     )
 
     assert (
@@ -65,3 +69,40 @@ def test_eliminazione_esclude_il_bonus() -> None:
         )
         == []
     )
+
+
+def test_revisioni_bonus_accumulano_modifiche_sullo_stesso_parametro() -> None:
+    """L'ultima revisione dello stesso campo prevale mantenendo la catena."""
+    bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(
+        id=1,
+        squadra_id=2,
+        punti=5,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=1,
+    )
+    revisioni = [
+        mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+            id=2,
+            bonus_id=1,
+            tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+            punti=8,
+            tempo_gara=None,
+            sequenza=2,
+            revisione_precedente_id=None,
+        ),
+        mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+            id=3,
+            bonus_id=1,
+            tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+            punti=11,
+            tempo_gara=None,
+            sequenza=3,
+            revisione_precedente_id=2,
+        ),
+    ]
+
+    risultato = mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
+        [bonus], revisioni
+    )
+
+    assert risultato[0].punti == 11
