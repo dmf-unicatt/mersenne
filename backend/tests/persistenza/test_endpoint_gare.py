@@ -85,6 +85,30 @@ async def test_crea_e_elenca_gara(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.anyio
+async def test_durata_crescita_non_supera_la_durata_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Creazione e revisione rifiutano una crescita più lunga della gara."""
+    creazione = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara durata non valida",
+            "durata_secondi": 60,
+            "durata_crescita_secondi": 61,
+        },
+    )
+    assert creazione.status_code == 422
+
+    gara = await client.post("/api/gare", json={"nome": "Gara durata valida"})
+    revisione = await client.post(
+        f"/api/gare/{gara.json()['id']}/revisioni-parametri",
+        json={"durata_secondi": 60, "durata_crescita_secondi": 61},
+    )
+
+    assert revisione.status_code == 422
+
+
+@pytest.mark.anyio
 async def test_leggi_gara_restituisce_la_configurazione_effettiva(
     client: httpx.AsyncClient,
 ) -> None:
@@ -2908,7 +2932,7 @@ async def test_inseritore_non_legge_la_cronologia_dei_parametri_della_squadra(
 async def test_classifica_applica_la_crescita_temporale_del_problema(
     client: httpx.AsyncClient,
 ) -> None:
-    """La classifica usa il valore maturato al tempo della consegna."""
+    """La classifica usa il valore maturato nella fase di crescita corrente."""
     gara = await client.post("/api/gare", json={"nome": "Gara temporale"})
     gara_id = gara.json()["id"]
     squadra = await client.post(
@@ -2947,7 +2971,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
 
     assert classifica.status_code == 200
-    assert classifica.json()["dati"][0]["punti_problemi"] == 40
+    assert classifica.json()["dati"][0]["punti_problemi"] == 120
 
 
 @pytest.mark.anyio

@@ -241,6 +241,24 @@ def test_numero_incrementi_temporali_fino_al_tempo_finale() -> None:
     assert numero_incrementi == 3
 
 
+@pytest.mark.parametrize(
+    ("secondi", "incrementi_attesi"),
+    ((59, 0), (60, 1), (61, 1)),
+)
+def test_numero_incrementi_temporali_include_l_estremo_finale(
+    secondi: int, incrementi_attesi: int
+) -> None:
+    """L'incremento scatta al tempo esatto dell'intervallo."""
+    assert (
+        mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(
+            dt.timedelta(),
+            dt.timedelta(seconds=secondi),
+            dt.timedelta(seconds=60),
+        )
+        == incrementi_attesi
+    )
+
+
 def test_numero_incrementi_temporali_esclude_il_punto_iniziale() -> None:
     """Una proiezione ripresa da uno scatto non conta quello già applicato."""
     numero_incrementi = (

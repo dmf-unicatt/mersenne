@@ -1051,8 +1051,8 @@ def test_classifica_senza_squadre_e_vuota() -> None:
     assert classifica == []
 
 
-def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
-    """La crescita si ferma alla soglia temporale della gara."""
+def test_crescita_temporale_si_arresta_alla_fine_della_fase() -> None:
+    """La crescita si ferma alla fine della fase configurata."""
     configurazione = mersenne_backend.dominio.gara.Gara(
         durata_secondi=7200,
         durata_crescita_secondi=6000,
@@ -1066,7 +1066,49 @@ def test_crescita_temporale_si_arresta_prima_della_fine() -> None:
         dt.timedelta(minutes=40),
     )
 
-    assert incremento == 20
+    assert incremento == 40
+
+
+@pytest.mark.parametrize(
+    ("secondi", "incremento_atteso"),
+    ((5999, 99), (6000, 100), (6001, 100)),
+)
+def test_crescita_temporale_rispetta_gli_estremi_della_fase(
+    secondi: int, incremento_atteso: int
+) -> None:
+    """La crescita include l'estremo finale della fase e non lo supera."""
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        durata_secondi=7200,
+        durata_crescita_secondi=6000,
+    )
+
+    incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
+        configurazione, dt.timedelta(seconds=secondi)
+    )
+
+    assert incremento == incremento_atteso
+
+
+@pytest.mark.parametrize(
+    ("secondi", "incremento_atteso"),
+    ((59, 0), (60, 1), (61, 1)),
+)
+def test_crescita_temporale_si_blocca_al_tempo_della_soluzione(
+    secondi: int, incremento_atteso: int
+) -> None:
+    """Il blocco include l'incremento maturato.
+
+    L'incremento maturato nello stesso istante della soluzione è incluso.
+    """
+    configurazione = mersenne_backend.dominio.gara.Gara()
+
+    incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
+        configurazione,
+        dt.timedelta(seconds=secondi),
+        dt.timedelta(seconds=60),
+    )
+
+    assert incremento == incremento_atteso
 
 
 def test_crescita_temporale_si_arresta_al_limite_configurato() -> None:

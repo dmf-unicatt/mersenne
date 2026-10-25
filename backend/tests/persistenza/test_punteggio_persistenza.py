@@ -83,6 +83,72 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
 
 
 @pytest.mark.anyio
+async def test_classifica_include_lo_scatto_al_tempo_della_soluzione(
+    database: None,
+) -> None:
+    """La classifica include lo scatto simultaneo e blocca quelli successivi."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="amministratore-scatti-simultanei",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara scatto simultaneo",
+        intervallo_incremento_punti_problema_secondi=60,
+        incremento_punti_problema_per_intervallo=1,
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=1,
+    )
+    squadre = [
+        await mersenne_backend.persistenza.squadra.Squadra.create(
+            gara=gara, num=num, nome=f"Squadra {num}"
+        )
+        for num in (1, 2)
+    ]
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
+    )
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    for sequenza, squadra, secondi in zip(
+        (2, 3), squadre, (60, 61), strict=True
+    ):
+        await mersenne_backend.persistenza.consegna.Consegna.create(
+            gara=gara,
+            squadra=squadra,
+            problema=problema,
+            inseritore=utente,
+            risposta_consegnata=42,
+            sequenza=sequenza,
+            tempo_gara_millisecondi=secondi * 1000,
+        )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        avvenuto_il=inizio + dt.timedelta(seconds=61),
+        sequenza=4,
+    )
+    punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=4)
+    )
+
+    classifica = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id, punto
+        )
+    )
+
+    assert [contributi.punti_problemi for _, contributi in classifica] == [
+        21,
+        21,
+    ]
+
+
+@pytest.mark.anyio
 async def test_contatori_arrestano_la_crescita_al_limite_configurato(
     database: None,
 ) -> None:
