@@ -6,6 +6,7 @@
 """Verifica il calcolo persistente dei punteggi."""
 
 import datetime as dt
+import typing
 
 import pytest
 
@@ -812,3 +813,192 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
     )
 
     assert risultato == {problema.id: {}}
+
+
+@pytest.mark.anyio
+async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
+    database: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una revisione del jolly sposta il moltiplicatore nel replay."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-jolly-revisione",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara jolly revisionato",
+        criteri_spareggio=["punteggio_jolly"],
+        durata_crescita_secondi=0,
+        incremento_punti_problema_per_intervallo=0,
+        incremento_punti_problema_per_risposta_errata=0,
+    )
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra"
+    )
+    problema_a = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=1,
+        nome="Problema A",
+        risposta_corretta=41,
+        valore_iniziale=10,
+    )
+    problema_b = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=2,
+        nome="Problema B",
+        risposta_corretta=42,
+        valore_iniziale=30,
+    )
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
+        gara=gara,
+        squadra=squadra,
+        problema_id=problema_a.id,
+        inseritore=utente,
+        tempo_gara_millisecondi=1_000,
+        sequenza=2,
+    )
+    consegna_a = await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problema_a,
+        inseritore=utente,
+        risposta_consegnata=41,
+        sequenza=3,
+        tempo_gara_millisecondi=2_000,
+    )
+    consegna_b = await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problema_b,
+        inseritore=utente,
+        risposta_consegnata=42,
+        sequenza=4,
+        tempo_gara_millisecondi=3_000,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        amministratore_id=utente.id,
+        avvenuto_il=inizio + dt.timedelta(seconds=4),
+        sequenza=5,
+    )
+    revisione = await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
+        gara=gara,
+        jolly=jolly,
+        inseritore=utente,
+        tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
+        problema_id=problema_b.id,
+        tempo_gara_millisecondi=1_000,
+        sequenza=6,
+    )
+
+    punto_precedente = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5),
+        )
+    )
+    punto_successivo = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=revisione.sequenza
+            ),
+        )
+    )
+    problemi_precedenti = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, punto_precedente
+        )
+    )
+    problemi_successivi = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, punto_successivo
+        )
+    )
+    contributi_precedenti = await mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(  # noqa: E501
+        gara.id, problemi_precedenti, punto_precedente
+    )
+    contributi_successivi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(  # noqa: E501
+        gara.id, problemi_successivi, punto_successivo
+    )
+    punteggi_jolly_per_proiezione: list[dict[int, int]] = []
+    ordina_classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
+    )
+
+    def cattura_punteggio_jolly(
+        gara_id: int,
+        contributi_per_squadra: dict[
+            int, mersenne_backend.dominio.punteggio.ContributiSquadraGara
+        ],
+        dati_spareggio_per_squadra: typing.Mapping[
+            int, mersenne_backend.dominio.punteggio.DatiSpareggioSquadra
+        ],
+        criteri_spareggio: tuple[str, ...],
+    ) -> list[
+        tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
+    ]:
+        punteggi_jolly_per_proiezione.append(
+            {
+                squadra_id: dato.punteggio_jolly
+                for squadra_id, dato in dati_spareggio_per_squadra.items()
+            }
+        )
+        return ordina_classifica(
+            gara_id,
+            contributi_per_squadra,
+            dati_spareggio_per_squadra,
+            criteri_spareggio,
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "ordina_classifica_con_spareggi",
+        cattura_punteggio_jolly,
+    )
+    classifica_precedente = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id, punto_precedente
+        )
+    )
+    classifica_successiva = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id, punto_successivo
+        )
+    )
+
+    contributo_precedente_a = contributi_precedenti[problema_a.id][squadra.id]
+    contributo_precedente_b = contributi_precedenti[problema_b.id][squadra.id]
+    contributo_successivo_a = contributi_successivi[problema_a.id][squadra.id]
+    contributo_successivo_b = contributi_successivi[problema_b.id][squadra.id]
+    assert contributo_precedente_a.punti_problema == 20
+    assert contributo_precedente_b.punti_problema == 30
+    assert contributo_successivo_a.punti_problema == 10
+    assert contributo_successivo_b.punti_problema == 60
+    assert punteggi_jolly_per_proiezione[0][squadra.id] == 60
+    assert punteggi_jolly_per_proiezione[1][squadra.id] == 100
+    assert classifica_precedente[0][1].punteggio_totale == 180
+    assert classifica_successiva[0][1].punteggio_totale == 200
+    assert classifica_precedente[0][0] == squadra.id
+    assert classifica_successiva[0][0] == squadra.id
+    jolly_originario = await mersenne_backend.persistenza.jolly.Jolly.get(
+        id=jolly.id
+    )
+    consegna_a = await mersenne_backend.persistenza.consegna.Consegna.get(
+        id=consegna_a.id
+    )
+    consegna_b = await mersenne_backend.persistenza.consegna.Consegna.get(
+        id=consegna_b.id
+    )
+    assert jolly_originario.problema_id == problema_a.id
+    assert consegna_a.risposta_consegnata == 41
+    assert consegna_b.risposta_consegnata == 42
