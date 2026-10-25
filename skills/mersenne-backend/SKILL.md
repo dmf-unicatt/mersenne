@@ -256,15 +256,33 @@ esterne non necessarie.
   diventare un nuovo evento di revisione, con riferimento all'evento
   originario, autore, istante e sequenza propri. Anche ogni eliminazione,
   riservata all'amministratore, deve essere logica e mai fisica.
-- Solo dopo aver completato la migrazione si lavorerà su import/export in tre
+- Solo dopo aver completato la migrazione si lavorerà su import/export in due
   formati: JSON nativo di mersenne, che deve includere tutto e le quattro viste
   derivate dopo ogni elemento della cronologia; `classifica-unica` non deve
-  essere esportata separatamente perché è una loro composizione; JSON compatibile con turing; journal compatibile
-  con l'ultima revisione `r25013` di `mathrace-interaction`. Per il journal si
-  userà un'implementazione semplificata, senza la gerarchia delle revisioni
-  storiche. Nella stessa fase futura si potrà duplicare ciascun endpoint per
+  essere esportata separatamente perché è una loro composizione; e journal
+  compatibile soltanto con l'ultima revisione `r25013` di
+  `mathrace-interaction`. Per il journal si userà un'implementazione
+  semplificata, senza la gerarchia delle revisioni storiche, con nuovi codici
+  per consegne, jolly, bonus, stato, revisioni ed eliminazioni. Non si
+  manterrà il formato JSON di turing né la compatibilità con le altre revisioni
+  storiche del journal. Nella stessa fase futura si potrà duplicare ciascun endpoint per
   operare su una gara clone, mantenendo separati gara originale, cronologia ed
   eventi clonati.
+- Per la specifica journal non usare i primi codici incontrati nel codice:
+  calcolare sempre i valori effettivi della classe `JournalReaderR25013` e
+  `JournalWriterR25013` seguendo tutta la catena di ereditarietà. Le revisioni
+  mersenne devono riferirsi al numero di protocollo (`PROT:<sequenza>`) degli
+  eventi originari; non usare ID del database né riferimenti indipendenti.
+  Usare `002` come definizione corrente della gara e mettere in blacklist
+  `003`, che è il formato legacy e non deve comparire nell'export. Mantenere
+  l'ordine tipico delle sezioni del journal. Per ogni evento revisionabile documentare codici distinti per
+  modifica ed eliminazione, preferibilmente consecutivi all'originale, senza
+  collisioni con codici già esistenti.
+- Per la specifica journal distinguere le revisioni a catena di gara, problema
+  e squadra, che usano `sostituisce_id`, dalle revisioni di consegna, jolly e
+  bonus manuale, che si riferiscono sempre all'evento originale e vengono
+  risolte scegliendo l'ultima per sequenza. Le righe di eliminazione devono
+  contenere sia il `PROT` originale sia il nuovo `PROT` della revisione.
 - Il JSON nativo deve descrivere il modello logico e ricostruibile, non gli ID
   del database: non esportare le chiavi primarie Tortoise, le chiavi esterne,
   il contatore tecnico della sequenza, password o token. Usare riferimenti

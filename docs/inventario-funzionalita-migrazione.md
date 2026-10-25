@@ -539,13 +539,13 @@ funzione incrementale dovrà essere verificata confrontando il proprio stato
 finale con quello prodotto dal replay completo sugli stessi eventi e allo
 stesso punto `Y`.
 
-Dopo il completamento della migrazione si lavorerà inoltre su tre formati di
+Dopo il completamento della migrazione si lavorerà inoltre su due formati di
 import/export: JSON nativo di mersenne, completo delle quattro viste derivate
 dopo ogni elemento della cronologia; `classifica-unica` non viene duplicata
-perché è una loro composizione; JSON compatibile con turing; journal compatibile con l'ultima
-revisione del sottoprogetto `mathrace-interaction`, `r25013`. La gestione del
-journal sarà semplificata e non riprodurrà la gerarchia delle revisioni
-storiche. Nella stessa fase futura si potrà duplicare ogni endpoint per
+perché è una loro composizione; e journal compatibile soltanto con la revisione
+`r25013` del sottoprogetto `mathrace-interaction`. La gestione del journal sarà
+semplificata e non riprodurrà la gerarchia delle revisioni storiche. Nella
+stessa fase futura si potrà duplicare ogni endpoint per
 operare su una gara clone, mantenendo separati i dati e la cronologia della
 gara originale.
 
@@ -654,8 +654,8 @@ non esiste ancora un endpoint FastAPI equivalente.
 |---|---|---|---|
 | Creazione del superutente da comando | `engine.management.commands.createsu.Command` | Non migrata | Nessuno |
 | Importazione delle squadre da CSV | `engine.management.commands.load_teams.Command` | Non migrata | Nessuno |
-| Importazione completa di una gara JSON | `Gara.create_from_dict` | Non migrata: sono previsti il JSON nativo di mersenne, il JSON compatibile con turing e il journal dell'ultima revisione di `mathrace-interaction` | Nessuno |
-| Esportazione completa di una gara JSON | `Gara.to_dict`, `Gara.dump_to_json` | Non migrata: il JSON nativo di mersenne dovrà contenere dati logici ricostruibili, senza ID del database, con date originali, eventi persistenti, revisioni, eventi virtuali di avanzamento tempo e le quattro viste derivate complete dopo ogni elemento della cronologia: classifica squadre, stato problemi, contatori problemi e punteggi problemi. `classifica-unica` non viene duplicata perché è la loro composizione; saranno inoltre previsti il JSON compatibile con turing e il journal dell'ultima revisione di `mathrace-interaction` | Nessuno |
+| Importazione completa di una gara JSON | — | Non prevista: il JSON nativo sarà esportabile e reimportabile in una fase successiva, ma non si manterrà il formato JSON storico di turing | Nessuno |
+| Esportazione completa di una gara JSON | — | Non migrata: il JSON nativo contiene dati logici ricostruibili, senza ID del database, con date originali, eventi persistenti, revisioni, eventi virtuali di avanzamento tempo e le quattro viste derivate complete dopo ogni elemento della cronologia. `classifica-unica` non viene duplicata perché è la loro composizione | Nessuno |
 | Gestione di file dei testi dei problemi | `get_file_path`, `UploadGaraForm`, `CreaGaraForm._read_text_upload` | Non migrata | Nessuno |
 | Database SQLite locale | `Turing.settings.DATABASES` | Supportato solo per i test di mersenne, con database in memoria; non è il database applicativo previsto | Nessuno |
 | Database PostgreSQL configurabile | `Turing.settings.DATABASES`, variabili `RDS_*` | Supportato nel backend mersenne tramite `DATABASE_URL` costruita dalla configurazione `POSTGRES_*` e Compose; restano soltanto il deployment completo e il confronto con la configurazione Turing | Nessuno |
@@ -799,7 +799,8 @@ complete, non differenziali. La classifica unica non viene esportata perché è
 una composizione di classifica squadre, stato problemi, contatori problemi e
 punteggi problemi e può essere ricostruita senza duplicare dati.
 
-Esempio completo, ridotto a una gara con una squadra e un problema:
+Esempio completo, corrispondente al journal sottostante: quattro squadre,
+di cui una ospite, e cinque problemi.
 
 ```json
 {
@@ -815,12 +816,12 @@ Esempio completo, ridotto a una gara con una squadra e un problema:
       "durata_oscuramento_secondi": 300,
       "intervallo_incremento_punti_problema_secondi": 60,
       "incremento_punti_problema_per_intervallo": 1,
-      "deriva": null,
-      "deriva_errate": 0,
+      "deriva": 1,
+      "deriva_errate": 3,
       "incremento_punti_problema_per_risposta_errata": 3,
       "penalita_punti_squadra_per_risposta_errata": 10,
-      "bonus_punti_per_ordine_risposte_corrette": 5,
-      "bonus_punti_per_soluzione_completa": 20,
+      "bonus_punti_per_ordine_risposte_corrette": [20, 15, 10],
+      "bonus_punti_per_soluzione_completa": [100, 60, 40, 20],
       "criteri_spareggio": ["punteggio_totale", "numero_squadra"],
       "punti_iniziali_squadra": 0,
       "moltiplicatore_jolly": 2,
@@ -828,20 +829,56 @@ Esempio completo, ridotto a una gara con una squadra e un problema:
     },
     "revisioni_configurazione": [
       {
-        "sequenza": 5,
-        "creata_il": "2026-10-22T14:05:00.000Z",
+        "sequenza": 12,
+        "creata_il": "2026-10-22T14:11:08.000Z",
         "autore": {
           "nome_utente": "admin",
           "ruolo": "amministratore"
         },
         "sostituisce_sequenza": null,
         "campi_modificati": {
-          "incremento_punti_problema_per_intervallo": 2
+          "durata_secondi": 7200,
+          "durata_crescita_secondi": 60,
+          "durata_oscuramento_secondi": 300,
+          "intervallo_incremento_punti_problema_secondi": 60,
+          "incremento_punti_problema_per_intervallo": 1,
+          "deriva": 1,
+          "deriva_errate": 3,
+          "incremento_punti_problema_per_risposta_errata": 3,
+          "penalita_punti_squadra_per_risposta_errata": 10,
+          "criteri_spareggio": ["punteggio_totale", "numero_squadra"],
+          "punti_iniziali_squadra": 0,
+          "moltiplicatore_jolly": 2,
+          "criterio_assegnazione_premi": null
+        }
+      },
+      {
+        "sequenza": 13,
+        "creata_il": "2026-10-22T14:11:09.000Z",
+        "autore": {
+          "nome_utente": "admin",
+          "ruolo": "amministratore"
+        },
+        "sostituisce_sequenza": 12,
+        "campi_modificati": {
+          "bonus_punti_per_ordine_risposte_corrette": [30, 20, 10, 5]
+        }
+      },
+      {
+        "sequenza": 14,
+        "creata_il": "2026-10-22T14:11:10.000Z",
+        "autore": {
+          "nome_utente": "admin",
+          "ruolo": "amministratore"
+        },
+        "sostituisce_sequenza": 13,
+        "campi_modificati": {
+          "bonus_punti_per_soluzione_completa": [120, 80]
         }
       }
     ]
   },
-  "squadre": [
+    "squadre": [
     {
       "riferimento": "squadra-1",
       "num": 1,
@@ -861,6 +898,27 @@ Esempio completo, ridotto a una gara con una squadra e un problema:
           }
         }
       ]
+    },
+    {
+      "riferimento": "squadra-2",
+      "num": 2,
+      "nome": "Squadra Beta",
+      "ospite": false,
+      "revisioni": []
+    },
+    {
+      "riferimento": "squadra-3",
+      "num": 3,
+      "nome": "Squadra Gamma",
+      "ospite": false,
+      "revisioni": []
+    },
+    {
+      "riferimento": "squadra-4",
+      "num": 4,
+      "nome": "Squadra Delta",
+      "ospite": true,
+      "revisioni": []
     }
   ],
   "problemi": [
@@ -869,7 +927,7 @@ Esempio completo, ridotto a una gara con una squadra e un problema:
       "num": 1,
       "nome": "Problema 1",
       "risposta_corretta": 1234,
-      "valore_iniziale": 10,
+      "valore_iniziale": 20,
       "revisioni": [
         {
           "sequenza": 7,
@@ -884,6 +942,38 @@ Esempio completo, ridotto a una gara con una squadra e un problema:
           }
         }
       ]
+    },
+    {
+      "riferimento": "problema-2",
+      "num": 2,
+      "nome": "Problema 2",
+      "risposta_corretta": 2345,
+      "valore_iniziale": 20,
+      "revisioni": []
+    },
+    {
+      "riferimento": "problema-3",
+      "num": 3,
+      "nome": "Problema 3",
+      "risposta_corretta": 3456,
+      "valore_iniziale": 20,
+      "revisioni": []
+    },
+    {
+      "riferimento": "problema-4",
+      "num": 4,
+      "nome": "Problema 4",
+      "risposta_corretta": 4567,
+      "valore_iniziale": 20,
+      "revisioni": []
+    },
+    {
+      "riferimento": "problema-5",
+      "num": 5,
+      "nome": "Problema 5",
+      "risposta_corretta": 5678,
+      "valore_iniziale": 20,
+      "revisioni": []
     }
   ],
   "cronologia": [
@@ -1086,6 +1176,79 @@ Esempio completo, ridotto a una gara con una squadra e un problema:
           "valore_problema": 12,
           "bonus_punti_per_ordine_risposte_corrette": 5,
           "bloccato": true
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_consegna",
+        "riferimento": "revisione-consegna-1",
+        "sequenza": 9,
+        "avvenuto_il": "2026-10-22T14:20:00.000Z",
+        "riferimento_evento_originale": "consegna-1",
+        "campi_modificati": {
+          "risposta_consegnata": 1235
+        },
+        "autore": {
+          "nome_utente": "admin",
+          "ruolo": "amministratore"
+        }
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra-1",
+          "punti_iniziali": 0,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 0,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema-1",
+          "squadra": "squadra-1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema-1",
+          "valore_iniziale": 12,
+          "risposte_corrette": 0,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {
+            "squadra-1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema-1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 12,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
         }
       ]
     }
@@ -1366,13 +1529,13 @@ un insieme di lettori, scrittori, filtri e convertitori di giornali di gara.
 
 | Funzionalità | Implementazione | Stato | Endpoint mersenne |
 |---|---|---|---|
-| Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata: mersenne utilizzerà direttamente l'ultima revisione supportata, `r25013`, senza riconoscere tutte le revisioni storiche | Nessuno |
+| Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata: mersenne userà direttamente l'ultima revisione supportata, `r25013`, senza mantenere la logica per riconoscere tutte le revisioni storiche | Nessuno |
 | Elenco delle versioni supportate | `list_journal_versions.list_journal_versions` | Non migrata: non sarà mantenuto un elenco di revisioni storiche; il formato previsto sarà `r25013` | Nessuno |
-| Lettura dei giornali Turing | `journal_reader.journal_reader`, ultima revisione `JournalReaderR25013` | Non migrata: sarà mantenuta soltanto la lettura semplificata dell'ultima revisione | Nessuno |
-| Scrittura dei giornali Turing | `journal_writer.journal_writer`, ultima revisione `JournalWriterR25013` | Non migrata: sarà mantenuta soltanto la scrittura semplificata dell'ultima revisione | Nessuno |
-| Conversione tra versioni del giornale | `journal_version_converter` | Non migrata | Nessuno |
-| Conversione giornale live verso Turing live | `live_journal_to_live_turing.live_journal_to_live_turing` | Non migrata | Nessuno |
-| Conversione Turing live verso giornale live | `live_turing_to_live_journal.live_turing_to_live_journal` | Non migrata | Nessuno |
+| Lettura del journal | `journal_reader.journal_reader`, ultima revisione `JournalReaderR25013` | Non migrata: sarà mantenuta soltanto la lettura semplificata della revisione `r25013`, con estensioni mersenne per le revisioni | Nessuno |
+| Scrittura del journal | `journal_writer.journal_writer`, ultima revisione `JournalWriterR25013` | Non migrata: sarà mantenuta soltanto la scrittura della revisione `r25013`, con i nuovi codici evento definiti sotto | Nessuno |
+| Conversione tra versioni del journal | `journal_version_converter` | Non prevista: non verrà mantenuta una catena di conversione tra revisioni storiche | Nessuno |
+| Conversione journal live verso formato Turing live | `live_journal_to_live_turing.live_journal_to_live_turing` | Non prevista: non interessa mantenere il formato JSON o live storico di turing | Nessuno |
+| Conversione formato Turing live verso journal | `live_turing_to_live_journal.live_turing_to_live_journal` | Non prevista: non interessa mantenere il formato JSON o live storico di turing | Nessuno |
 | Filtri per ID, timestamp, eventi non gestiti e attributi | moduli `filter/journal_event_filterer*`, `strip_*` | Non migrata | Nessuno |
 | Lettura live con limite di chiamate aperte | `filter.live_journal.LiveJournal` | Non migrata | Nessuno |
 | Conversione timestamp | `time.convert_timestamp_to_number_of_seconds.convert_timestamp_to_number_of_seconds` | Non migrata | Nessuno |
@@ -1384,6 +1547,153 @@ versione gestisce differenze concrete nel formato dei giornali, nelle sezioni
 di definizione, negli eventi e nei bonus. La decisione documentata è limitarsi
 alla compatibilità con l'ultima revisione supportata, senza mantenere tutte le
 revisioni storiche.
+
+### Specifica tecnica del journal mersenne
+
+Il journal di mersenne sarà un file di testo composto da righe nel formato
+storico `r25013`, più ulteriori estensioni per le revisioni.
+
+Il journal contiene la fonte necessaria al reimport, non gli snapshot completi
+delle classifiche a ogni evento: rispetto al JSON nativo, le quattro viste
+derivate non vengono duplicate nel file. Contiene quindi definizioni, eventi
+persistenti, revisioni e stati della gara, con riferimenti logici locali e
+timestamp originali.
+
+I codici di `r25013` già esistenti sono questi, nell'ordine tipico dei file.
+`002` è la definizione corrente, introdotta da `r17548`, più permissiva perché
+rappresenta in una sola riga anche gare con squadre ospiti e parametri `n.k`.
+`003` è la definizione legacy e viene mantenuta soltanto per documentare i
+file storici: mersenne non la deve emettere. Nelle definizioni `002` e `003`,
+le durate e le soglie temporali sono espresse in minuti, non in secondi.
+
+| Codice | Significato in mersenne | Dati e sintassi del journal | Campi JSON non mappati nel journal | Dati del journal non mappati nel JSON |
+|---|---|---|---|---|
+| `001` | Inizio file | Riga esatta `--- 001 inizializzazione simulatore`; nessun dato di gara. | — | — |
+| `002` | Configurazione compatta della gara | `numero_squadre[+numero_squadre_ospiti][:punti_iniziali_squadra] numero_problemi[:valore_iniziale_predefinito] deriva[.parametro_non_mappato][;deriva_errate] durata_in_minuti[-riduzione_soglia_in_minuti]`. Il valore dopo il punto è un parametro storico senza corrispondente nel modello mersenne; il valore dopo il punto e virgola è `deriva_errate`. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e il dettaglio delle liste bonus/superbonus. | `parametro_non_mappato`, il formato compatto delle squadre ospiti e `riduzione_soglia_in_minuti`; la cardinalità delle liste è rappresentata da `011` e `012`. |
+| `003` | Configurazione legacy della gara, esclusa dall'export | Dopo i dati di squadre e problemi: `punti_iniziali_squadra`, cardinalità storiche delle liste bonus e superbonus, `deriva`, parametro storico non mappato, `deriva_errate`, tipo di gara storico, `durata_in_minuti` e soglia temporale in minuti. Il codice è in blacklist. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e i valori completi delle liste bonus/superbonus. | Il parametro storico non mappato, il tipo di gara storico, le cardinalità duplicate e i tempi espressi in minuti. |
+| `011` | Lista dei bonus dopo le risposte corrette | `--- 011 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
+| `012` | Lista del superbonus dopo la soluzione completa | `--- 012 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
+| `004` | Definizione di un problema | `--- 004 numero valore risposta`; la risposta è concreta nell'export mersenne. | Metadati JSON ulteriori del problema non previsti da questa riga. | La forma numerica compatta e il testo `quesito`. |
+| `005` | Definizione di una squadra | `--- 005 numero ospite nome`, con `ospite` uguale a `0` o `1`. | Metadati JSON ulteriori della squadra non previsti da questa riga. | La codifica numerica di `ospite`. |
+| `200` | Avvio gara | Timestamp relativo e testo `inizio gara`, con `PROT` mersenne. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `101` | Avanzamento temporale virtuale | Timestamp relativo e testo dell'aggiornamento. | Dati derivati delle viste. | Testo del timer storico. |
+| `901` | Aggiornamento del secondo timer | Timestamp relativo e dati del secondo timer; viene ignorato dal reader principale. | Non esiste un secondo timer nel JSON nativo. | Il secondo timer storico. |
+| `110` | Consegna | Timestamp, squadra, problema, esito `0`/`1`, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `120` | Selezione del jolly | Timestamp, squadra, problema, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `121` | Scadenza del jolly | Timestamp e testo `timeout jolly`. | Dati derivati delle viste. | Testo storico della scadenza. |
+| `130` | Bonus manuale | Timestamp, squadra, punti, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `201` | Sospensione gara | Timestamp relativo e testo di sospensione. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `202` | Ripresa gara | Timestamp relativo e testo di ripresa. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `210` | Termine gara | Timestamp relativo e testo `termine gara`. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `999` | Fine file | Riga esatta `--- 999 fine simulatore`; nessun dato di gara. | Tutti i dati JSON della gara. | Testo fisso di chiusura. |
+
+Il confronto con la configurazione JSON di mersenne non è uno a uno. Il
+campo `moltiplicatore_jolly` non ha un corrispondente nella riga `002` (né
+nella legacy `003`) e deve quindi essere documentato come dato non esportabile
+nel journal storico, oppure codificato in una futura estensione mersenne.
+Al contrario, `n.k; k_alternativo` non è un campo JSON storico: `n` è la
+`deriva`, `k_alternativo` è `deriva_errate`, mentre `k` non ha ancora un nome
+né un parametro corrispondente in mersenne. Anche le durate JSON espresse in
+secondi devono essere convertite in minuti quando vengono scritte nei campi
+temporali di `002` o `003`; se la conversione non è esatta, l'export deve
+segnalare la perdita di precisione invece di arrotondare silenziosamente.
+
+Il numero dopo il codice dell'evento non è un ID database: quando compare
+`PROT:<sequenza>` è il numero di protocollo, cioè la stessa `sequenza` globale
+assegnata dall'istanza mersenne. Le revisioni devono riferirsi a questo numero
+di protocollo e non a un identificativo locale nuovo. Se un codice storico non
+contiene già un numero di protocollo, l'estensione mersenne deve aggiungerlo
+senza cambiare il significato dei campi storici.
+
+Per revisioni ed eliminazioni non esiste ancora un codice in `r25013`. La
+specifica mersenne userà, quando possibile, il codice originale seguito dai
+due codici consecutivi per modifica ed eliminazione. I codici già occupati
+impediscono la consecutività in alcuni casi; i numeri seguenti sono stati
+verificati contro il lettore e i journal disponibili:
+
+| Evento originale | Modifica | Eliminazione | Significato |
+|---|---|---|---|
+| `110` consegna | `111` | `112` | modifica o eliminazione di una consegna |
+| `120` jolly | `122` | `123` | modifica o eliminazione di un jolly; `121` è già la scadenza del jolly |
+| `130` bonus manuale | `131` | `132` | modifica o eliminazione di un bonus manuale |
+| `002` configurazione gara | `013` | — | revisione dei parametri della gara; non esiste eliminazione della configurazione |
+| `011` bonus configurabili | `014` | — | revisione dei livelli di bonus della gara; non esiste eliminazione |
+| `012` superbonus configurabili | `015` | — | revisione dei livelli di superbonus della gara; non esiste eliminazione |
+| `004` problema | `006` | — | revisione dei parametri del problema; l'aggiunta in coda non è un evento e non esiste eliminazione del problema |
+| `005` squadra | `008` | — | revisione dei parametri della squadra; l'aggiunta in coda non è un evento e non esiste eliminazione della squadra |
+
+Per le revisioni di gara, problema e squadra il codice identifica già il tipo
+concreto dell'oggetto e la riga contiene tutti i suoi campi effettivi; non si
+introduce un codice generico che perda questa distinzione. La configurazione
+gara è quindi riscritta integralmente da `013`, senza un riferimento separato
+alla configurazione originale.
+
+Per gara, problema e squadra la revisione può indicare esplicitamente la
+revisione precedente tramite `sostituisce_id`; una seconda revisione può quindi
+sostituire la prima. Per consegne, jolly e bonus manuali il riferimento resta
+invece sempre l'evento originale: la proiezione ordina le revisioni per
+sequenza e considera effettiva l'ultima. Ogni modifica deve quindi riportare
+lo stato completo dell'evento, non soltanto la differenza rispetto alla
+revisione precedente.
+
+Questi codici sono una proposta di estensione, non una modifica retroattiva
+dei codici `r25013`. Prima di implementarli bisogna mantenere il controllo
+automatico che impedisce collisioni con nuovi codici storici.
+Le revisioni non sovrascrivono mai la riga originaria; il lettore conserva
+l'evento iniziale e applica la revisione nel replay. Il tempo di gara usa
+millisecondi nel testo (`HH:MM:SS.mmm`), come previsto dal writer `r25013`;
+i timestamp assoluti restano in formato ISO 8601. Non si esportano gli ID del
+database.
+
+Esempio completo, corrispondente alla gara dell'esempio JSON nativo:
+
+```text
+--- 001 inizializzazione simulatore
+--- 002 3+1:0 5:20 2.1;3 120-5 -- squadre: 4 quesiti: 5
+--- 011 3 20 15 10 definizione dei 3 livelli di bonus
+--- 012 4 100 60 40 20 definizione dei 4 livelli di superbonus
+--- 004 1 20 1234 quesito Problema 1
+--- 004 2 20 2345 quesito Problema 2
+--- 004 3 20 3456 quesito Problema 3
+--- 004 4 20 4567 quesito Problema 4
+--- 004 5 20 5678 quesito Problema 5
+--- 005 1 0 Squadra 1
+--- 005 2 0 Squadra 2
+--- 005 3 0 Squadra 3
+--- 005 4 1 Squadra 4 ospite
+00:00:00.000 200 inizio gara
+00:00:05.000 201 sospensione gara
+00:00:06.000 202 ripresa gara
+00:00:30.000 110 1 1 1 PROT:1 squadra 1, quesito 1: corretta
+00:10:00.000 120 1 1 PROT:2 squadra 1 sceglie 1 come jolly
+00:10:01.000 121 timeout jolly
+00:10:30.000 101 aggiorna punteggio esercizi
+00:10:31.000 901 aggiorna il secondo timer
+00:10:40.000 130 1 5 PROT:3 squadra 1 bonus 5
+00:11:00.000 111 PROT:1 1 1 0 PROT:4 revisione consegna 1: risposta errata, nuova sequenza 4
+00:11:01.000 112 PROT:1 PROT:6
+00:11:02.000 122 PROT:2 1 1 PROT:5 revisione jolly 1: problema 1, nuova sequenza 5
+00:11:03.000 123 PROT:2 PROT:7
+00:11:04.000 131 PROT:3 1 7 PROT:8 revisione bonus 1: 7 punti, nuova sequenza 8
+00:11:05.000 132 PROT:3 PROT:9
+00:11:06.000 006 1 Problema aggiornato 1235 20 PROT:10
+00:11:07.000 008 1 Squadra aggiornata 0 PROT:11
+00:11:08.000 013 3+1:0 5:20 2.1;3 120-5 PROT:12
+00:11:09.000 014 4 30 20 10 5 PROT:13
+00:11:10.000 015 2 120 80 PROT:14
+00:12:00.000 210 fine gara
+--- 999 fine simulatore
+```
+
+L'esempio è parallelo al JSON nativo: i riferimenti logici vengono risolti
+durante il reimport. La riga `111` contiene il `PROT:1` dell'evento originale,
+tutti i campi della consegna anche se alcuni non sono cambiati e il nuovo
+`PROT:4` della revisione. In questo esempio la risposta passa da corretta a
+errata, quindi le viste derivate cambiano. Le righe `112`, `123` e `132` sono
+eliminazioni: contengono il `PROT` dell'evento originale e il nuovo `PROT`
+della revisione di eliminazione, ma non contengono autore né i campi
+dell'evento eliminato. Gli snapshot delle classifiche non compaiono nel journal;
+il reimport li ricalcola dalla cronologia e dalla configurazione effettiva.
 
 ## 10. Logica di dominio attualmente nel frontend Turing
 
