@@ -1002,3 +1002,332 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
     assert jolly_originario.problema_id == problema_a.id
     assert consegna_a.risposta_consegnata == 41
     assert consegna_b.risposta_consegnata == 42
+
+
+@pytest.mark.parametrize(
+    (
+        "problema_jolly_num",
+        "numeri_problemi_con_consegna",
+        "punteggio_jolly_atteso",
+    ),
+    (
+        (2, (2, 3), 80),
+        (3, (3,), 100),
+        (2, (3,), 0),
+    ),
+)
+@pytest.mark.anyio
+async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
+    database: None,
+    monkeypatch: pytest.MonkeyPatch,
+    problema_jolly_num: int,
+    numeri_problemi_con_consegna: tuple[int, ...],
+    punteggio_jolly_atteso: int,
+) -> None:
+    """Il punteggio jolly usa l'identificativo del problema scelto."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-jolly-problema",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara jolly problema",
+        criteri_spareggio=["punteggio_jolly"],
+        durata_crescita_secondi=0,
+        incremento_punti_problema_per_intervallo=0,
+        incremento_punti_problema_per_risposta_errata=0,
+    )
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra"
+    )
+    problemi = [
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara,
+            num=num,
+            nome=f"Problema {num}",
+            risposta_corretta=40 + num,
+            valore_iniziale=10 * num,
+        )
+        for num in (1, 2, 3)
+    ]
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
+        gara=gara,
+        squadra=squadra,
+        problema_id=problemi[problema_jolly_num - 1].id,
+        inseritore=utente,
+        tempo_gara_millisecondi=1_000,
+        sequenza=2,
+    )
+    for sequenza, numero_problema in enumerate(
+        numeri_problemi_con_consegna, start=3
+    ):
+        problema = problemi[numero_problema - 1]
+        await mersenne_backend.persistenza.consegna.Consegna.create(
+            gara=gara,
+            squadra=squadra,
+            problema=problema,
+            inseritore=utente,
+            risposta_consegnata=problema.risposta_corretta,
+            sequenza=sequenza,
+            tempo_gara_millisecondi=sequenza * 1_000,
+        )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        amministratore_id=utente.id,
+        avvenuto_il=inizio + dt.timedelta(seconds=5),
+        sequenza=5,
+    )
+    punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5),
+    )
+    punteggi_jolly: dict[int, int] = {}
+    ordina_classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
+    )
+
+    def cattura_punteggio_jolly(
+        gara_id: int,
+        contributi_per_squadra: dict[
+            int, mersenne_backend.dominio.punteggio.ContributiSquadraGara
+        ],
+        dati_spareggio_per_squadra: typing.Mapping[
+            int, mersenne_backend.dominio.punteggio.DatiSpareggioSquadra
+        ],
+        criteri_spareggio: tuple[str, ...],
+    ) -> list[
+        tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
+    ]:
+        punteggi_jolly.update(
+            {
+                squadra_id: dato.punteggio_jolly
+                for squadra_id, dato in dati_spareggio_per_squadra.items()
+            }
+        )
+        return ordina_classifica(
+            gara_id,
+            contributi_per_squadra,
+            dati_spareggio_per_squadra,
+            criteri_spareggio,
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "ordina_classifica_con_spareggi",
+        cattura_punteggio_jolly,
+    )
+    await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+        gara.id, punto
+    )
+
+    assert jolly.problema_id == problemi[problema_jolly_num - 1].id
+    assert punteggi_jolly[squadra.id] == punteggio_jolly_atteso
+
+
+@pytest.mark.anyio
+async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
+    database: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La tupla dei punteggi contiene zero per ogni problema non tentato."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-punteggi-problemi",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara punteggi problemi",
+        durata_crescita_secondi=0,
+        incremento_punti_problema_per_intervallo=0,
+        incremento_punti_problema_per_risposta_errata=0,
+    )
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+    problemi = [
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara,
+            num=num,
+            nome=f"Problema {num}",
+            risposta_corretta=40 + num,
+            valore_iniziale=0,
+        )
+        for num in (1, 2, 3)
+    ]
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problemi[1],
+        inseritore=utente,
+        risposta_consegnata=problemi[1].risposta_corretta,
+        sequenza=2,
+        tempo_gara_millisecondi=1_000,
+    )
+    punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
+    )
+    punteggi_problemi: dict[int, tuple[int, ...]] = {}
+    ordina_classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
+    )
+
+    def cattura_punteggi_problemi(
+        gara_id: int,
+        contributi_per_squadra: dict[
+            int, mersenne_backend.dominio.punteggio.ContributiSquadraGara
+        ],
+        dati_spareggio_per_squadra: typing.Mapping[
+            int, mersenne_backend.dominio.punteggio.DatiSpareggioSquadra
+        ],
+        criteri_spareggio: tuple[str, ...],
+    ) -> list[
+        tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
+    ]:
+        punteggi_problemi.update(
+            {
+                squadra_id: dato.punteggi_problemi
+                for squadra_id, dato in dati_spareggio_per_squadra.items()
+            }
+        )
+        return ordina_classifica(
+            gara_id,
+            contributi_per_squadra,
+            dati_spareggio_per_squadra,
+            criteri_spareggio,
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "ordina_classifica_con_spareggi",
+        cattura_punteggi_problemi,
+    )
+    await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+        gara.id,
+        punto,
+    )
+
+    punteggi = punteggi_problemi[squadra.id]
+    assert punteggi == (20, 0, 0)
+
+
+@pytest.mark.anyio
+async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
+    database: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """I problemi non tentati valgono zero senza perdere contributi negativi."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-punteggi-negativi",
+        hash_password="hash",
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara punteggi negativi",
+        durata_crescita_secondi=0,
+        incremento_punti_problema_per_intervallo=0,
+        incremento_punti_problema_per_risposta_errata=0,
+        penalita_punti_squadra_per_risposta_errata=5,
+    )
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara,
+        num=1,
+        nome="Squadra",
+    )
+    problemi = [
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara,
+            num=num,
+            nome=f"Problema {num}",
+            risposta_corretta=40 + num,
+            valore_iniziale=0,
+        )
+        for num in (1, 2, 3)
+    ]
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problemi[0],
+        inseritore=utente,
+        risposta_consegnata=problemi[0].risposta_corretta,
+        sequenza=2,
+        tempo_gara_millisecondi=1_000,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problemi[2],
+        inseritore=utente,
+        risposta_consegnata=0,
+        sequenza=3,
+        tempo_gara_millisecondi=2_000,
+    )
+    punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3),
+    )
+    punteggi_problemi: dict[int, tuple[int, ...]] = {}
+    ordina_classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
+    )
+
+    def cattura_punteggi_problemi(
+        gara_id: int,
+        contributi_per_squadra: dict[
+            int, mersenne_backend.dominio.punteggio.ContributiSquadraGara
+        ],
+        dati_spareggio_per_squadra: typing.Mapping[
+            int, mersenne_backend.dominio.punteggio.DatiSpareggioSquadra
+        ],
+        criteri_spareggio: tuple[str, ...],
+    ) -> list[
+        tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
+    ]:
+        punteggi_problemi.update(
+            {
+                squadra_id: dato.punteggi_problemi
+                for squadra_id, dato in dati_spareggio_per_squadra.items()
+            }
+        )
+        return ordina_classifica(
+            gara_id,
+            contributi_per_squadra,
+            dati_spareggio_per_squadra,
+            criteri_spareggio,
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "ordina_classifica_con_spareggi",
+        cattura_punteggi_problemi,
+    )
+    await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+        gara.id,
+        punto,
+    )
+
+    assert punteggi_problemi[squadra.id] == (20, 0, -5)

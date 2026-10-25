@@ -359,16 +359,24 @@ async def classifica_squadre_gara(
     ] = {}
     for squadra in squadre:
         contributi_problemi_squadra = [
-            contributi_problema[squadra.id]
-            for contributi_problema in contributi
-            if squadra.id in contributi_problema
+            contributi_per_problema[problema.id].get(squadra.id)
+            for problema in problemi
+        ]
+        contributi_presenti_squadra = [
+            contributo
+            for contributo in contributi_problemi_squadra
+            if contributo is not None
         ]
         punteggi_problemi = tuple(
             sorted(
                 (
-                    contributo.punti_problema
-                    + contributo.penalita_punti_per_risposte_errate
-                    + contributo.bonus_punti_per_ordine_risposte_corrette
+                    0
+                    if contributo is None
+                    else (
+                        contributo.punti_problema
+                        + contributo.penalita_punti_per_risposte_errate
+                        + contributo.bonus_punti_per_ordine_risposte_corrette
+                    )
                     for contributo in contributi_problemi_squadra
                 ),
                 reverse=True,
@@ -377,17 +385,15 @@ async def classifica_squadre_gara(
         problema_jolly = problema_jolly_per_squadra.get(squadra.id)
         punteggio_jolly = 0
         if problema_jolly is not None:
-            posizione_problema = next(
-                indice
-                for indice, problema in enumerate(problemi)
-                if problema.id == problema_jolly
+            contributo_jolly = contributi_per_problema[problema_jolly].get(
+                squadra.id
             )
-            contributo_jolly = contributi_problemi_squadra[posizione_problema]
-            punteggio_jolly = (
-                contributo_jolly.punti_problema
-                + contributo_jolly.penalita_punti_per_risposte_errate
-                + contributo_jolly.bonus_punti_per_ordine_risposte_corrette
-            )
+            if contributo_jolly is not None:
+                punteggio_jolly = (
+                    contributo_jolly.punti_problema
+                    + contributo_jolly.penalita_punti_per_risposte_errate
+                    + contributo_jolly.bonus_punti_per_ordine_risposte_corrette
+                )
         dati_spareggio[squadra.id] = (
             mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
                 punteggio_jolly=punteggio_jolly,
@@ -401,11 +407,11 @@ async def classifica_squadre_gara(
                 numero_squadra=numeri[squadra.id],
                 numero_problemi_risolti=sum(
                     contributo.contatori.risposte_corrette > 0
-                    for contributo in contributi_problemi_squadra
+                    for contributo in contributi_presenti_squadra
                 ),
                 numero_risposte_errate=sum(
                     contributo.contatori.risposte_errate
-                    for contributo in contributi_problemi_squadra
+                    for contributo in contributi_presenti_squadra
                 ),
             )
         )
