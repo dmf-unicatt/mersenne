@@ -6,6 +6,7 @@
 """Punto di ingresso dell'applicazione FastAPI per il backend di mersenne."""
 
 import contextlib
+import dataclasses
 import datetime as dt
 import importlib.metadata
 import typing
@@ -17,6 +18,7 @@ import tortoise.transactions
 
 import mersenne_backend.config.impostazioni
 import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
@@ -803,7 +805,10 @@ async def revisiona_parametri_gara(
     campi_modificati = tuple(
         sorted(dati.model_fields_set - {"revisione_precedente_id"})
     )
-    valori = dati.model_dump(exclude={"revisione_precedente_id"})
+    valori = dati.model_dump(
+        exclude={"revisione_precedente_id"},
+        exclude_unset=True,
+    )
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -814,43 +819,97 @@ async def revisiona_parametri_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        durata_secondi = (
-            dati.durata_secondi
-            if "durata_secondi" in dati.model_fields_set
-            else gara.durata_secondi
-        )
-        durata_crescita_secondi = (
-            dati.durata_crescita_secondi
-            if "durata_crescita_secondi" in dati.model_fields_set
-            else gara.durata_crescita_secondi
-        )
-        if durata_secondi is None or durata_crescita_secondi is None:
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail="La durata della gara e della crescita è obbligatoria",
+        ultima_revisione = await (
+            mersenne_backend.persistenza.gara.RevisioneGara.filter(
+                gara_id=gara_id
             )
-        if durata_crescita_secondi > durata_secondi:
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail=(
-                    "La durata della crescita non può superare "
-                    "la durata della gara"
+            .using_db(connessione)
+            .order_by("-sequenza")
+            .first()
+        )
+        riferimento_esplicito = (
+            "revisione_precedente_id" in dati.model_fields_set
+        )
+        if ultima_revisione is None:
+            if (
+                riferimento_esplicito
+                and dati.revisione_precedente_id is not None
+            ):
+                precedente = await (
+                    mersenne_backend.persistenza.gara.RevisioneGara.filter(
+                        id=dati.revisione_precedente_id,
+                        gara_id=gara_id,
+                    )
+                    .using_db(connessione)
+                    .get_or_none()
+                )
+                if precedente is None:
+                    raise fastapi.HTTPException(
+                        status_code=404,
+                        detail=(
+                            "La revisione precedente non appartiene alla gara"
+                        ),
+                    )
+                raise fastapi.HTTPException(
+                    status_code=422,
+                    detail=(
+                        "La prima revisione non può avere una revisione "
+                        "precedente"
+                    ),
+                )
+            revisione_precedente_id = None
+        else:
+            if riferimento_esplicito and dati.revisione_precedente_id is None:
+                raise fastapi.HTTPException(
+                    status_code=422,
+                    detail=(
+                        "Una nuova revisione deve seguire l'ultima revisione"
+                    ),
+                )
+            if (
+                riferimento_esplicito
+                and dati.revisione_precedente_id != ultima_revisione.id
+            ):
+                precedente = await (
+                    mersenne_backend.persistenza.gara.RevisioneGara.filter(
+                        id=dati.revisione_precedente_id,
+                        gara_id=gara_id,
+                    )
+                    .using_db(connessione)
+                    .get_or_none()
+                )
+                if precedente is None:
+                    raise fastapi.HTTPException(
+                        status_code=404,
+                        detail=(
+                            "La revisione precedente non appartiene alla gara"
+                        ),
+                    )
+                raise fastapi.HTTPException(
+                    status_code=422,
+                    detail=(
+                        "La revisione precedente non è l'ultima della catena"
+                    ),
+                )
+            revisione_precedente_id = ultima_revisione.id
+        configurazione_effettiva = (
+            await mersenne_backend.persistenza.gara.proietta_gara(
+                gara,
+                mersenne_backend.persistenza.punto_gara.PuntoGara(
+                    sequenza=None,
+                    tempo=None,
                 ),
             )
-        if dati.revisione_precedente_id is not None:
-            precedente = await (
-                mersenne_backend.persistenza.gara.RevisioneGara.filter(
-                    id=dati.revisione_precedente_id,
-                    gara_id=gara_id,
-                )
-                .using_db(connessione)
-                .get_or_none()
-            )
-            if precedente is None:
-                raise fastapi.HTTPException(
-                    status_code=404,
-                    detail="La revisione sostituita non appartiene alla gara",
-                )
+        )
+        valori_configurazione = dataclasses.asdict(configurazione_effettiva)
+        valori_configurazione.update(valori)
+        try:
+            mersenne_backend.dominio.gara.Gara(**valori_configurazione)
+        except (TypeError, ValueError) as errore:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=str(errore),
+            ) from errore
         sequenza = await (
             mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
@@ -863,7 +922,7 @@ async def revisiona_parametri_gara(
             gara_id=gara_id,
             inseritore_id=amministratore.id,
             sequenza=sequenza,
-            revisione_precedente_id=dati.revisione_precedente_id,
+            revisione_precedente_id=revisione_precedente_id,
             campi_modificati=campi_modificati,
             **valori,
         )

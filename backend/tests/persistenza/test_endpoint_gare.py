@@ -3704,6 +3704,76 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
 
 
 @pytest.mark.anyio
+async def test_revisioni_gara_formano_una_catena_unica(
+    client: httpx.AsyncClient,
+) -> None:
+    """Le revisioni successive si collegano sempre all'ultima revisione."""
+    gara = await client.post("/api/gare", json={"nome": "Gara catena"})
+    gara_id = gara.json()["id"]
+    prima = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"moltiplicatore_jolly": 3},
+    )
+    assert prima.status_code == 201
+    assert prima.json()["revisione_precedente_id"] is None
+    seconda = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"criteri_spareggio": ["numero_squadra"]},
+    )
+    assert seconda.status_code == 201
+    assert seconda.json()["revisione_precedente_id"] == prima.json()["id"]
+    biforcazione = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={
+            "moltiplicatore_jolly": 4,
+            "revisione_precedente_id": prima.json()["id"],
+        },
+    )
+    assert biforcazione.status_code == 422
+    revisione_senza_precedente = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={
+            "moltiplicatore_jolly": 4,
+            "revisione_precedente_id": None,
+        },
+    )
+    assert revisione_senza_precedente.status_code == 422
+
+
+@pytest.mark.anyio
+async def test_revisione_gara_valida_la_configurazione_effettiva(
+    client: httpx.AsyncClient,
+) -> None:
+    """La validazione usa i parametri risultanti dalla catena precedente."""
+    gara = await client.post("/api/gare", json={"nome": "Gara effettiva"})
+    gara_id = gara.json()["id"]
+    prima = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"durata_crescita_secondi": 1000},
+    )
+    assert prima.status_code == 201
+    seconda_valida = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"durata_secondi": 2000},
+    )
+    assert seconda_valida.status_code == 201
+    terza_valida = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"durata_secondi": 1500},
+    )
+    assert terza_valida.status_code == 201
+    configurazione = await client.get(f"/api/gare/{gara_id}")
+    assert configurazione.status_code == 200
+    assert configurazione.json()["dati"]["durata_secondi"] == 1500
+    assert configurazione.json()["dati"]["durata_crescita_secondi"] == 1000
+    quarta_invalida = await client.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"durata_secondi": 900},
+    )
+    assert quarta_invalida.status_code == 422
+
+
+@pytest.mark.anyio
 async def test_revisione_gara_supporta_tutti_i_parametri_configurabili(
     client: httpx.AsyncClient,
 ) -> None:
@@ -3856,10 +3926,16 @@ async def test_revisioni_gara_concorrenti_non_condividono_la_sequenza(
     )
 
     assert [risposta.status_code for risposta in risposte] == [201, 201]
-    assert sorted(risposta.json()["sequenza"] for risposta in risposte) == [
-        1,
-        2,
-    ]
+    risposte_ordinate = sorted(
+        (risposta.json() for risposta in risposte),
+        key=lambda risposta: risposta["sequenza"],
+    )
+    assert [risposta["sequenza"] for risposta in risposte_ordinate] == [1, 2]
+    assert risposte_ordinate[0]["revisione_precedente_id"] is None
+    assert (
+        risposte_ordinate[1]["revisione_precedente_id"]
+        == risposte_ordinate[0]["id"]
+    )
 
 
 @pytest.mark.anyio
