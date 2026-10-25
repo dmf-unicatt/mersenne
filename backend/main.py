@@ -4275,7 +4275,7 @@ async def _elenca_classifica_squadre_gara(
                 contributi.bonus_punti_per_soluzione_completa
             ),
             bonus_manuali=contributi.bonus_manuali,
-            punteggio_totale=contributi.punteggio_totale,
+            punteggio_totale=max(0, contributi.punteggio_totale),
             premio_assegnato=squadra_id in premi,
             premio_problema_id=(
                 None if squadra_id not in premi else premi[squadra_id][0]

@@ -369,6 +369,34 @@ def test_classifica_ordina_per_punteggio_e_poi_per_squadra() -> None:
     assert [squadra_id for squadra_id, _ in classifica] == [1, 2, 3]
 
 
+def test_classifica_ordina_per_punteggio_algebrico_se_visualizzato_zero() -> (
+    None
+):
+    """A parità visuale a zero prevale il punteggio algebrico maggiore."""
+    contributi = {
+        squadra_id: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=0,
+            penalita_punti_per_risposte_errate=-penalita,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        )
+        for squadra_id, penalita in ((1, 0), (2, 5), (3, 10))
+    }
+
+    classifica = mersenne_backend.dominio.punteggio.ordina_classifica(
+        contributi
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [1, 2, 3]
+    assert [contributo.punteggio_totale for _, contributo in classifica] == [
+        0,
+        -5,
+        -10,
+    ]
+
+
 def test_bonus_manuali_resta_separato_ma_entra_nel_totale() -> None:
     """Il bonus manuale è separato e contribuisce al punteggio totale."""
     contributi = mersenne_backend.dominio.punteggio.ContributiSquadraGara(

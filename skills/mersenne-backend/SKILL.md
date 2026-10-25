@@ -718,6 +718,14 @@ di squadra sostituisce sempre il sorteggio per ottenere un risultato
 deterministico. I contributi usati dagli spareggi devono rimanere separati dal
 punteggio totale aggregato.
 
+Il dominio e la persistenza conservano il punteggio totale algebrico, comprese
+le penalità che possono renderlo negativo. Nelle risposte API della classifica
+il solo campo `punteggio_totale` è invece il punteggio visualizzato:
+`max(0, punteggio_algebrico)`. I singoli contributi non vengono troncati.
+L'ordinamento applica sempre prima il punteggio algebrico decrescente, anche
+quando più squadre visualizzano zero; soltanto in caso di uguaglianza dei
+punteggi algebrici si applicano gli altri criteri di spareggio configurati.
+
 La chiusura degli inserimenti jolly è uno stato amministrativo della cronologia
 `persistenza.tempo.StatoGara`, con tipo
 `TipoStatoGara.FINE_INSERIMENTO_JOLLY`, distinto dalla fine della gara. Non

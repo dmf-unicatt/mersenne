@@ -2387,6 +2387,57 @@ async def test_classifica_gara_leggibile_dall_api(
 
 
 @pytest.mark.anyio
+async def test_classifica_visualizza_zero_ma_ordina_i_punteggi_algebrici(
+    client: httpx.AsyncClient,
+) -> None:
+    """L'API tronca a zero senza perdere l'ordine algebrico."""
+    gara = await client.post(
+        "/api/gare", json={"nome": "Gara punteggi negativi"}
+    )
+    gara_id = gara.json()["id"]
+    squadre = []
+    for numero in (1, 2, 3):
+        risposta = await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": numero, "nome": f"Squadra {numero}"},
+        )
+        squadre.append(risposta.json()["id"])
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    for squadra_id, punti in zip(squadre, (-10, -5, 0), strict=True):
+        risposta = await client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+            json={"punti": punti},
+        )
+        assert risposta.status_code == 201
+
+    classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
+
+    assert classifica.status_code == 200
+    assert [
+        riga["squadra_id"] for riga in classifica.json()["dati"]
+    ] == squadre[::-1]
+    assert [riga["punteggio_totale"] for riga in classifica.json()["dati"]] == [
+        0,
+        0,
+        0,
+    ]
+
+    classifica_incrementale = await client.post(
+        f"/api/gare/{gara_id}/classifica-squadre/incrementale",
+        json={"punto_finale": {}},
+    )
+
+    assert classifica_incrementale.status_code == 200
+    assert [
+        riga["squadra_id"] for riga in classifica_incrementale.json()["dati"]
+    ] == squadre[::-1]
+    assert [
+        riga["punteggio_totale"]
+        for riga in classifica_incrementale.json()["dati"]
+    ] == [0, 0, 0]
+
+
+@pytest.mark.anyio
 async def test_gara_persiste_e_revisiona_i_criteri_spareggio(
     client: httpx.AsyncClient,
 ) -> None:
