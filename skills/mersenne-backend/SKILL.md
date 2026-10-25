@@ -714,13 +714,31 @@ Le differenze tra regolamenti devono essere modellate come configurazione della
 gara, non nascoste in costanti globali.
 
 Gli spareggi sono configurabili tramite `criteri_spareggio`. I criteri supportati
-sono `punteggio_jolly`, `punteggi_risposte_corrette`, `punteggi_problemi` e
-`numero_squadra`; non devono essere ripetuti. L'ordine predefinito della
-Disfida è jolly, problemi e numero squadra. Per Cesenatico il criterio dopo il
+sono `punteggio_jolly`, `punteggi_risposte_corrette`, `punteggi_problemi`,
+`numero_problemi_risolti`, `numero_risposte_errate` e `numero_squadra`; non
+devono essere ripetuti. Il default della Disfida è jolly e problemi. Per
+Cesenatico il criterio dopo il
 jolly è la sequenza decrescente dei punteggi delle risposte corrette. Il numero
-di squadra sostituisce sempre il sorteggio per ottenere un risultato
-deterministico. I contributi usati dagli spareggi devono rimanere separati dal
-punteggio totale aggregato.
+di squadra è un criterio esplicito alternativo. Al termine dei criteri ordinari
+il software applica automaticamente un sorteggio deterministico, che non viene
+memorizzato. Per ogni gruppo ancora in parità il seed
+è la rappresentazione ASCII `{gara_id}:{id1,id2,...,idN}`, con gli identificativi
+ordinati numericamente; il seed effettivo è il digest SHA-256 di questa stringa
+in esadecimale. Ogni squadra del gruppo viene poi ordinata in base al digest
+SHA-256 ASCII di `{seed_esadecimale}:{squadra_id}`. Il sorteggio viene applicato
+esclusivamente ai gruppi ancora in parità dopo tutti i criteri ordinari
+configurati e determina l'ordinamento finale di ciascun gruppo. I contributi usati dagli spareggi devono rimanere separati dal punteggio
+totale aggregato.
+
+| Criterio | Significato | Direzione | Disponibilità |
+| --- | --- | --- | --- | --- |
+| `punteggio_jolly` | Punteggio del problema scelto come jolly, con bonus e penalità | Maggiore prima | Disponibile |
+| `punteggi_problemi` | Contributi dei problemi della squadra, dal maggiore al minore | Maggiore prima | Disponibile |
+| `punteggi_risposte_corrette` | Punteggi delle singole risposte corrette, dal maggiore al minore | Maggiore prima | Disponibile |
+| `numero_problemi_risolti` | Numero di problemi risolti | Maggiore prima | Disponibile |
+| `numero_risposte_errate` | Numero di risposte errate | Minore prima | Disponibile |
+| `numero_squadra` | Numero corrente della squadra | Minore prima | Disponibile |
+| Sorteggio finale automatico | Ordinamento stabile del gruppo ancora pari | Digest SHA-256 | Sempre disponibile |
 
 Il dominio e la persistenza conservano il punteggio totale algebrico, comprese
 le penalità che possono renderlo negativo. Nelle risposte API della classifica

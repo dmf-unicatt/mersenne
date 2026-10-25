@@ -398,12 +398,24 @@ async def classifica_squadre_gara(
                 ),
                 punteggi_problemi=punteggi_problemi,
                 numero_squadra=numeri[squadra.id],
+                numero_problemi_risolti=sum(
+                    contributo.contatori.risposte_corrette > 0
+                    for contributo in contributi_problemi_squadra
+                ),
+                numero_risposte_errate=sum(
+                    contributo.contatori.risposte_errate
+                    for contributo in contributi_problemi_squadra
+                ),
             )
         )
     criteri_spareggio = configurazione.criteri_spareggio
     if criteri_spareggio is None:
-        criteri_spareggio = ("numero_squadra",)
+        criteri_spareggio = (
+            "punteggio_jolly",
+            "punteggi_problemi",
+        )
     return mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+        gara_id,
         contributi_squadre,
         dati_spareggio,
         criteri_spareggio,

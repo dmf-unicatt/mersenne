@@ -668,6 +668,7 @@ def test_classifica_con_spareggi_usa_il_punteggio_jolly() -> None:
 
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1,
             contributi,
             dati,
             ("punteggio_jolly", "numero_squadra"),
@@ -707,6 +708,7 @@ def test_classifica_con_spareggi_usa_i_punteggi_delle_risposte() -> None:
 
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1,
             contributi,
             dati,
             (
@@ -750,6 +752,7 @@ def test_classifica_con_spareggi_usa_numero_squadra_revisionato() -> None:
 
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1,
             contributi,
             dati,
             ("numero_squadra",),
@@ -757,6 +760,229 @@ def test_classifica_con_spareggi_usa_numero_squadra_revisionato() -> None:
     )
 
     assert [squadra_id for squadra_id, _ in classifica] == [2, 1]
+
+
+def test_classifica_con_spareggio_sorteggio_deterministico_per_gruppo() -> None:
+    """Il sorteggio stabile agisce solo sul gruppo ancora in parità."""
+    contributi = {
+        squadra_id: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=100 if squadra_id < 4 else 90,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        )
+        for squadra_id in (1, 2, 3, 4)
+    }
+    dati = {
+        squadra_id: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=0,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=squadra_id,
+        )
+        for squadra_id in contributi
+    }
+
+    classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1, contributi, dati, ()
+        )
+    )
+    classifica_ripetuta = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1,
+            dict(reversed(tuple(contributi.items()))),
+            dati,
+            (),
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [3, 1, 2, 4]
+    assert [squadra_id for squadra_id, _ in classifica_ripetuta] == [3, 1, 2, 4]
+
+
+def test_classifica_con_sorteggio_dipende_dalla_gara_e_dalle_squadre() -> None:
+    """Il risultato cambia quando cambia il gruppo o la gara di riferimento."""
+    contributi = {
+        squadra_id: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=100,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        )
+        for squadra_id in (1, 2, 3)
+    }
+    dati = {
+        squadra_id: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=0,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=squadra_id,
+        )
+        for squadra_id in contributi
+    }
+
+    classifica_gara_1 = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1, contributi, dati, ()
+        )
+    )
+    classifica_gara_2 = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            2, contributi, dati, ()
+        )
+    )
+    contributi_con_quattro = dict(contributi)
+    contributi_con_quattro[4] = contributi[1]
+    dati_con_quattro = dict(dati)
+    dati_con_quattro[4] = dati[1]
+    classifica_con_quattro = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1, contributi_con_quattro, dati_con_quattro, ()
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica_gara_1] == [3, 1, 2]
+    assert [squadra_id for squadra_id, _ in classifica_gara_2] == [2, 1, 3]
+    assert [squadra_id for squadra_id, _ in classifica_con_quattro] == [
+        3,
+        1,
+        4,
+        2,
+    ]
+
+
+def test_sorteggio_conserva_distinzioni_del_criterio_precedente() -> None:
+    """Il sorteggio non altera le distinzioni già ottenute dal jolly."""
+    contributi = {
+        squadra_id: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=100,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        )
+        for squadra_id in (1, 2, 3)
+    }
+    dati = {
+        1: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=30,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=1,
+        ),
+        2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=20,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=2,
+        ),
+        3: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=10,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=3,
+        ),
+    }
+
+    classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1,
+            contributi,
+            dati,
+            ("punteggio_jolly",),
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [1, 2, 3]
+
+
+def test_classifica_supporta_problemi_risolti_ed_errori() -> None:
+    """I criteri storici usano i contatori della squadra."""
+    contributi = {
+        1: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=100,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        ),
+        2: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=100,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        ),
+    }
+    dati = {
+        1: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=0,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=1,
+            numero_problemi_risolti=3,
+            numero_risposte_errate=2,
+        ),
+        2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=0,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=2,
+            numero_problemi_risolti=3,
+            numero_risposte_errate=4,
+        ),
+    }
+
+    classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1,
+            contributi,
+            dati,
+            ("numero_problemi_risolti", "numero_risposte_errate"),
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [1, 2]
+
+
+def test_sorteggio_riordina_soltanto_il_sottogruppo_pari() -> None:
+    """Il sorteggio finale non sposta la squadra già distinta."""
+    contributi = {
+        squadra_id: mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+            punti_iniziali=0,
+            punti_problemi=100,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+            bonus_punti_per_soluzione_completa=0,
+            bonus_manuali=0,
+        )
+        for squadra_id in (1, 2, 3)
+    }
+    dati = {
+        squadra_id: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=30 if squadra_id == 1 else 20,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=squadra_id,
+        )
+        for squadra_id in contributi
+    }
+
+    classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            1, contributi, dati, ("punteggio_jolly",)
+        )
+    )
+
+    assert [squadra_id for squadra_id, _ in classifica] == [1, 3, 2]
 
 
 def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
@@ -981,7 +1207,7 @@ def test_rami_di_validazione_del_calcolo_punteggio() -> None:
     dati = {}
     with pytest.raises(ValueError, match="coprire tutte"):
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            contributi, dati, ()
+            1, contributi, dati, ()
         )
 
     dati[1] = mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
@@ -992,7 +1218,7 @@ def test_rami_di_validazione_del_calcolo_punteggio() -> None:
     )
     with pytest.raises(ValueError, match="non supportato"):
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            contributi, dati, ("criterio_sconosciuto",)
+            1, contributi, dati, ("criterio_sconosciuto",)
         )
     with pytest.raises(ValueError, match="non può essere negativo"):
         mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(

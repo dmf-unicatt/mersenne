@@ -44,7 +44,6 @@ class Gara:
     criteri_spareggio: tuple[str, ...] | None = (
         "punteggio_jolly",
         "punteggi_problemi",
-        "numero_squadra",
     )
     punti_iniziali_squadra: int | None = None
     moltiplicatore_jolly: int = 2
@@ -53,7 +52,10 @@ class Gara:
     def __post_init__(self) -> None:
         """Controlla i vincoli minimi della configurazione."""
         if self.criteri_spareggio is None:
-            self.criteri_spareggio = ("numero_squadra",)
+            self.criteri_spareggio = (
+                "punteggio_jolly",
+                "punteggi_problemi",
+            )
         campi_non_negativi = (
             self.durata_secondi,
             self.durata_crescita_secondi,
@@ -126,6 +128,8 @@ class Gara:
                 "punteggi_risposte_corrette",
                 "punteggi_problemi",
                 "numero_squadra",
+                "numero_problemi_risolti",
+                "numero_risposte_errate",
             }
         )
         if any(

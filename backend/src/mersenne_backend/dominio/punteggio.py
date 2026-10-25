@@ -7,6 +7,7 @@
 
 import dataclasses
 import datetime as dt
+import hashlib
 import typing
 
 import mersenne_backend.dominio.consegna
@@ -117,6 +118,8 @@ class DatiSpareggioSquadra:
     punteggi_risposte_corrette: tuple[int, ...]
     punteggi_problemi: tuple[int, ...]
     numero_squadra: int
+    numero_problemi_risolti: int = 0
+    numero_risposte_errate: int = 0
 
 
 def calcola_punti_problema_squadra(
@@ -236,6 +239,7 @@ def ordina_classifica(
 
 
 def ordina_classifica_con_spareggi(
+    gara_id: int,
     contributi_per_squadra: dict[int, ContributiSquadraGara],
     dati_spareggio_per_squadra: typing.Mapping[int, DatiSpareggioSquadra],
     criteri_spareggio: tuple[str, ...],
@@ -244,30 +248,89 @@ def ordina_classifica_con_spareggi(
     if set(contributi_per_squadra) != set(dati_spareggio_per_squadra):
         raise ValueError("I dati di spareggio devono coprire tutte le squadre")
 
-    def chiave(
-        squadra: tuple[int, ContributiSquadraGara],
-    ) -> tuple[typing.Any, ...]:
-        squadra_id, contributi = squadra
+    def valore_criterio(
+        squadra_id: int, criterio: str
+    ) -> int | tuple[int, ...]:
         dati = dati_spareggio_per_squadra[squadra_id]
-        valori: list[typing.Any] = [-contributi.punteggio_totale]
-        for criterio in criteri_spareggio:
-            if criterio == "punteggio_jolly":
-                valori.append(-dati.punteggio_jolly)
-            elif criterio == "punteggi_risposte_corrette":
-                valori.append(
-                    tuple(-valore for valore in dati.punteggi_risposte_corrette)
-                )
-            elif criterio == "punteggi_problemi":
-                valori.append(
-                    tuple(-valore for valore in dati.punteggi_problemi)
-                )
-            elif criterio == "numero_squadra":
-                valori.append(dati.numero_squadra)
-            else:
-                raise ValueError("Criterio di spareggio non supportato")
-        return tuple(valori)
+        if criterio == "punteggio_jolly":
+            return -dati.punteggio_jolly
+        if criterio == "punteggi_risposte_corrette":
+            return tuple(-valore for valore in dati.punteggi_risposte_corrette)
+        if criterio == "punteggi_problemi":
+            return tuple(-valore for valore in dati.punteggi_problemi)
+        if criterio == "numero_squadra":
+            return dati.numero_squadra
+        if criterio == "numero_problemi_risolti":
+            return -dati.numero_problemi_risolti
+        if criterio == "numero_risposte_errate":
+            return dati.numero_risposte_errate
+        raise ValueError("Criterio di spareggio non supportato")
 
-    return sorted(contributi_per_squadra.items(), key=chiave)
+    classifica = sorted(
+        contributi_per_squadra.items(),
+        key=lambda elemento: -elemento[1].punteggio_totale,
+    )
+    criteri_applicati: list[tuple[object, ...]] = [
+        (-elemento[1].punteggio_totale,) for elemento in classifica
+    ]
+    for criterio in (*criteri_spareggio, "sorteggio"):
+        gruppi: list[list[int]] = []
+        gruppo_corrente: list[int] = []
+        for indice, (squadra_id, _) in enumerate(classifica):
+            if (
+                indice == 0
+                or criteri_applicati[indice] == criteri_applicati[indice - 1]
+            ):
+                gruppo_corrente.append(squadra_id)
+            else:
+                gruppi.append(gruppo_corrente)
+                gruppo_corrente = [squadra_id]
+        if gruppo_corrente:
+            gruppi.append(gruppo_corrente)
+
+        criteri_per_squadra = {
+            squadra_id: criteri_applicati[indice]
+            for indice, (squadra_id, _) in enumerate(classifica)
+        }
+        nuova_classifica: list[tuple[int, ContributiSquadraGara]] = []
+        nuovi_valori: list[tuple[object, ...]] = []
+        for gruppo in gruppi:
+            if criterio == "sorteggio":
+                identificativi = ",".join(
+                    str(squadra_id) for squadra_id in sorted(gruppo)
+                )
+                seed = hashlib.sha256(
+                    f"{gara_id}:{identificativi}".encode("ascii")
+                ).hexdigest()
+                gruppo = sorted(
+                    gruppo,
+                    key=lambda squadra_id: hashlib.sha256(
+                        f"{seed}:{squadra_id}".encode("ascii")
+                    ).digest(),
+                )
+                valori_per_squadra = dict.fromkeys(gruppo, (seed,))
+            else:
+                gruppo = sorted(
+                    gruppo,
+                    key=lambda squadra_id: valore_criterio(
+                        squadra_id, criterio
+                    ),
+                )
+                valori_per_squadra = {
+                    squadra_id: (valore_criterio(squadra_id, criterio),)
+                    for squadra_id in gruppo
+                }
+            for squadra_id in gruppo:
+                nuova_classifica.append(
+                    (squadra_id, contributi_per_squadra[squadra_id])
+                )
+                nuovi_valori.append(
+                    criteri_per_squadra[squadra_id]
+                    + valori_per_squadra[squadra_id]
+                )
+        classifica = nuova_classifica
+        criteri_applicati = nuovi_valori
+    return classifica
 
 
 def calcola_classifica_squadre_gara(

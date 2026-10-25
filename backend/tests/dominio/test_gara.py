@@ -196,21 +196,31 @@ def test_configurazione_predefinita_della_disfida() -> None:
     assert configurazione.criteri_spareggio == (
         "punteggio_jolly",
         "punteggi_problemi",
-        "numero_squadra",
     )
 
 
 def test_configurazione_rifiuta_criterio_di_spareggio_non_supportato() -> None:
     """Un criterio sconosciuto non può entrare nella configurazione."""
     with pytest.raises(ValueError, match="Criterio di spareggio"):
-        mersenne_backend.dominio.gara.Gara(criteri_spareggio=("sorteggio",))
+        mersenne_backend.dominio.gara.Gara(
+            criteri_spareggio=("criterio_sconosciuto",)
+        )
 
 
-def test_criteri_spareggio_usano_numero_squadra_se_assenti() -> None:
-    """Un'assenza esplicita dei criteri usa un ordine deterministico."""
+def test_criteri_spareggio_usano_il_default_se_assenti() -> None:
+    """Un'assenza esplicita dei criteri usa il default della gara."""
     configurazione = mersenne_backend.dominio.gara.Gara(criteri_spareggio=None)
 
-    assert configurazione.criteri_spareggio == ("numero_squadra",)
+    assert configurazione.criteri_spareggio == (
+        "punteggio_jolly",
+        "punteggi_problemi",
+    )
+
+
+def test_configurazione_rifiuta_il_sorteggio_esplicito() -> None:
+    """Il sorteggio finale non è un parametro configurabile."""
+    with pytest.raises(ValueError, match="Criterio di spareggio"):
+        mersenne_backend.dominio.gara.Gara(criteri_spareggio=("sorteggio",))
 
 
 def test_configurazione_rifiuta_criteri_di_spareggio_ripetuti() -> None:

@@ -384,7 +384,6 @@ class GaraCreazione(pydantic.BaseModel):
     criteri_spareggio: tuple[str, ...] = (
         "punteggio_jolly",
         "punteggi_problemi",
-        "numero_squadra",
     )
     punti_iniziali_squadra: int | None = pydantic.Field(default=None, ge=0)
     moltiplicatore_jolly: int = pydantic.Field(default=2, ge=1)
