@@ -18,6 +18,18 @@ import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 
 
+def verifica_esiti_consegne(
+    consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+) -> list[mersenne_backend.dominio.consegna.Consegna]:
+    """Verifica che tutte le consegne abbiano già un esito determinato."""
+    consegne_materializzate = list(consegne)
+    if any(consegna.corretta is None for consegna in consegne_materializzate):
+        raise ValueError(
+            "Il calcolo del punteggio richiede consegne con esito determinato"
+        )
+    return consegne_materializzate
+
+
 @dataclasses.dataclass(frozen=True)
 class ContatoriProblema:
     """Contatori derivati dalle risposte non ospiti di un problema."""
@@ -424,6 +436,7 @@ def calcola_bonus_per_risposta_corretta(
     ospite. Le risposte delle squadre ospiti assegnano loro il bonus della
     posizione corrente, ma non fanno avanzare l'ordine delle squadre ufficiali.
     """
+    consegne = verifica_esiti_consegne(consegne)
     squadre_per_id = {squadra.id: squadra for squadra in squadre}
     squadre_ufficiali: list[int] = []
     bonus_squadre_ospiti: dict[int, int] = {}
@@ -462,7 +475,7 @@ def calcola_punteggi_risposte_corrette(
     ],
 ) -> dict[int, tuple[int, ...]]:
     """Calcola i punteggi delle prime risposte corrette delle squadre."""
-    consegne = list(consegne)
+    consegne = verifica_esiti_consegne(consegne)
     risultati: dict[int, list[int]] = {}
     risposte_corrette: set[int] = set()
     for consegna in sorted(
@@ -512,7 +525,7 @@ def calcola_bonus_per_soluzione_completa(
 ) -> int:
     """Calcola il superbonus per una squadra che ha risolto ogni problema."""
     consegne_materializzate = {
-        problema_id: list(consegne)
+        problema_id: verifica_esiti_consegne(consegne)
         for problema_id, consegne in consegne_per_problema.items()
     }
     if not consegne_materializzate:
@@ -564,7 +577,7 @@ def calcola_contributi_squadra_problema(
     """Valuta i contributi tenendo conto del momento di scelta del jolly."""
     # La cronologia è un Iterable, quindi la materializziamo per poterla
     # attraversare più volte senza perdere le consegne di un generatore.
-    consegne = list(consegne)
+    consegne = verifica_esiti_consegne(consegne)
     consegne_squadra = [
         consegna for consegna in consegne if consegna.squadra_id == squadra_id
     ]
@@ -625,7 +638,7 @@ def calcola_contributi_squadre(
     | None = None,
 ) -> dict[int, ContributiSquadraProblema]:
     """Valuta un problema per tutte le squadre presenti."""
-    consegne = list(consegne)
+    consegne = verifica_esiti_consegne(consegne)
     contatori_per_squadra = calcola_contatori_per_squadra(consegne, squadre)
     contributi: dict[int, ContributiSquadraProblema] = {}
     for squadra_id in contatori_per_squadra:
@@ -744,6 +757,7 @@ def calcola_tempo_blocco_crescita_problema(
     blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None,
 ) -> dt.timedelta | None:
     """Restituisce quando viene raggiunta la soglia temporale configurata."""
+    consegne = verifica_esiti_consegne(consegne)
     if blocco_incremento_punti_problema_dopo_soluzioni_corrette is None:
         return None
     squadre_per_id = {squadra.id: squadra for squadra in squadre}
@@ -838,6 +852,7 @@ def calcola_contatori_per_squadra(
     includi_ospiti: bool = True,
 ) -> dict[int, ContatoriProblema]:
     """Calcola i contatori indipendenti delle squadre richieste."""
+    consegne = verifica_esiti_consegne(consegne)
     squadre_per_id = {squadra.id: squadra for squadra in squadre}
     risultati: dict[int, ContatoriProblema] = {}
     for consegna in sorted(

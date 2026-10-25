@@ -2242,7 +2242,8 @@ async def crea_consegna(
         )
         if consegna_proiettata.id == consegna.id
     )
-    assert consegna_effettiva.corretta is not None
+    if consegna_effettiva.corretta is None:
+        raise RuntimeError("La proiezione ha prodotto una consegna senza esito")
     return ConsegnaRisposta(
         id=consegna.id,
         gara_id=gara_id,
@@ -2344,7 +2345,10 @@ async def _elenca_consegne(
         consegna_effettiva = consegne_effettive.get(consegna.id)
         if consegna_effettiva is None:
             continue
-        assert consegna_effettiva.corretta is not None
+        if consegna_effettiva.corretta is None:
+            raise RuntimeError(
+                "La proiezione ha prodotto una consegna senza esito"
+            )
         risultato.append(
             ConsegnaRisposta(
                 id=consegna.id,

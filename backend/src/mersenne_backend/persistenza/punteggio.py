@@ -178,7 +178,10 @@ async def contributi_squadre_problemi(
         gara_id, punto_proiezione
     )
     for consegna in consegne:
-        assert consegna.corretta is not None
+        if consegna.corretta is None:  # pragma: no cover
+            raise RuntimeError(
+                "La proiezione ha prodotto una consegna senza esito"
+            )
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}
@@ -283,7 +286,10 @@ async def classifica_squadre_gara(
         int, list[mersenne_backend.dominio.consegna.Consegna]
     ] = {problema.id: [] for problema in problemi}
     for consegna in consegne:
-        assert consegna.corretta is not None
+        if consegna.corretta is None:  # pragma: no cover
+            raise RuntimeError(
+                "La proiezione ha prodotto una consegna senza esito"
+            )
         consegne_per_problema[consegna.problema_id].append(consegna)
     superbonus = {
         squadra.id: (
@@ -452,7 +458,11 @@ async def premi_migliore_risposta_esclusa_prima_classificata(
                     contributo,
                 )
             )
-            assert punteggio is not None
+            if punteggio is None:  # pragma: no cover
+                raise RuntimeError(
+                    "Il criterio di assegnazione premi non ha prodotto "
+                    "un punteggio"
+                )
             candidato = (
                 problema.id,
                 punteggio,

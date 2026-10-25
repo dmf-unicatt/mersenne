@@ -65,6 +65,14 @@ hooks = [
         files = "^backend/.*\\.py$"
     },
     {
+        id = "assert-codice-applicativo",
+        name = "Rifiuta assert nel codice applicativo",
+        entry = "python skills/mersenne-backend/verifica-assert-applicativi.py",
+        language = "system",
+        types = ["python"],
+        files = "^(backend/src/.*\\.py|backend/main\\.py)$"
+    },
+    {
         id = "default-fallback-punteggio",
         name = "Rifiuta default e fallback impliciti nel punteggio",
         entry = "python skills/mersenne-backend/verifica-default-fallback-punteggio.py",

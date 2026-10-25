@@ -32,6 +32,7 @@ esterne non necessarie.
 - Non introdurre helper o conversioni soltanto per nascondere una mappatura importante. Scrivere esplicitamente le corrispondenze brevi e significative nel punto d'uso.
 - Non sovrascrivere né salvare in-place, dopo la creazione, dati capaci di modificare la classifica. Ogni modifica è un evento o una revisione separata; le revisioni si concatenano con `revisione_precedente_id` e le eliminazioni sono logiche.
 - Quando si introduce una revisione, controllare tutti i lettori: API, autorizzazioni, contatori e classifica devono usare lo stato effettivo proiettato.
+- Le funzioni di dominio che calcolano punteggi o contatori devono ricevere consegne con `corretta` già determinato dalla proiezione; devono rifiutare esplicitamente `None`, senza interpretarlo come risposta errata.
 - Il calcolo autorevole resta un replay deterministico. Ogni aggiornamento incrementale o futura cache deve essere confrontato con il replay completo; una modifica retroattiva deve invalidare lo stato dal punto corretto oppure richiedere un replay completo.
 
 Per la semantica funzionale della gara, dei parametri, degli eventi, dei ruoli e delle autorizzazioni consultare le sezioni `1. Gestione della gara`, `2. Modello della gara`, `3. Squadre, problemi e consegne` e `4. Consegne, jolly, bonus ed eventi` dell'inventario. Per classifiche, spareggi, oscuramento e viste consultare `5. Classifiche, stato e visualizzazioni`.
@@ -53,6 +54,7 @@ Per la semantica funzionale della gara, dei parametri, degli eventi, dei ruoli e
 - `accessi-parametri-originari` segnala la lettura dei campi revisionabili originari di `Gara`, `Problema`, `Squadra`, `Consegna`, `Jolly` e `BonusManuale` fuori dalle proiezioni. Un test che verifica l'originale deve riportare `accesso-parametro-originario-consentito` sulla riga precedente.
 - Usare import assoluti, niente import relativi, niente `from ... import ...` salvo l'API pubblica in `__init__.py`, niente `from typing import TYPE_CHECKING`, import differiti o `from __future__ import annotations` come workaround. Usare `import typing` e `typing.TYPE_CHECKING`.
 - Non creare assegnazioni `modulo_punteggio = mersenne_backend.xyz` e non usare `getattr` per abbreviare riferimenti. Usare riferimenti qualificati; `# noqa: E501` è ammesso soltanto quando il nome qualificato da solo supera la lunghezza prevista.
+- Non utilizzare istruzioni `assert` nel codice applicativo (`backend/src/` e `backend/main.py`). Gli invarianti e le validazioni devono essere verificati con eccezioni esplicite, indipendenti dalle opzioni di ottimizzazione dell'interprete. Gli `assert` sono ammessi nei test.
 
 ### Proiezioni e revisioni
 

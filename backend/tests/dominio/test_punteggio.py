@@ -17,6 +17,47 @@ import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.squadra
 
 
+def test_punteggio_rifiuta_consegna_priva_di_esito() -> None:
+    """Il calcolo rifiuta una consegna il cui esito non è ancora noto."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        id=1,
+        problema_id=1,
+        risposta_consegnata=41,
+        corretta=None,
+        sequenza=1,
+        tempo_gara=dt.timedelta(seconds=1),
+        squadra_id=1,
+    )
+
+    with pytest.raises(ValueError, match="esito determinato"):
+        mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(
+            [consegna],
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+        )
+
+
+def test_punteggio_considera_una_consegna_errata() -> None:
+    """Un esito falso continua a rappresentare una risposta errata."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        id=1,
+        problema_id=1,
+        risposta_consegnata=40,
+        corretta=False,
+        sequenza=1,
+        tempo_gara=dt.timedelta(seconds=1),
+        squadra_id=1,
+    )
+
+    contatori = (
+        mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra
+    )(
+        [consegna],
+        [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+    )
+
+    assert contatori[1].risposte_errate == 1
+
+
 def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
     """Gli ospiti ricevono il bonus senza consumare una posizione ufficiale."""
     consegne = [
