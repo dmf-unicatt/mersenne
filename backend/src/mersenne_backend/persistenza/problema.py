@@ -7,12 +7,11 @@
 
 import typing
 
+import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
 
-import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
-import mersenne_backend.persistenza
 import mersenne_backend.persistenza.punto_gara
 
 
@@ -36,23 +35,23 @@ class Problema(tortoise.models.Model):
         unique_together = (("gara", "num"),)
 
 
-class RevisioneProblema(tortoise.models.Model):
-    """Modifica storica e parziale dei parametri di un problema."""
+class RevisioneUnariaProblema(tortoise.models.Model):
+    """Modifica storica e parziale di un problema."""
 
     id = tortoise.fields.IntField(primary_key=True)
     gara = tortoise.fields.ForeignKeyField(
         "modelli.Gara",
-        related_name="revisioni_risposte_problemi",
+        related_name="revisioni_unarie_problemi",
         on_delete=tortoise.fields.OnDelete.CASCADE,
     )
     problema = tortoise.fields.ForeignKeyField(
         "modelli.Problema",
-        related_name="revisioni_risposta",
+        related_name="revisioni_unarie",
         on_delete=tortoise.fields.OnDelete.CASCADE,
     )
     inseritore = tortoise.fields.ForeignKeyField(
         "modelli.Utente",
-        related_name="revisioni_risposte_problemi_effettuate",
+        related_name="revisioni_unarie_problemi_effettuate",
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     num = tortoise.fields.SmallIntField(null=True)
@@ -60,12 +59,10 @@ class RevisioneProblema(tortoise.models.Model):
     risposta_corretta = tortoise.fields.IntField(null=True)
     valore_iniziale = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
-    revisione_precedente = tortoise.fields.ForeignKeyField(
-        "modelli.RevisioneProblema",
-        related_name="sostituita_da",
-        null=True,
-        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    revisione_precedente_tipo = tortoise.fields.CharField(
+        max_length=20, null=True
     )
+    revisione_precedente_id = tortoise.fields.IntField(null=True)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
     class Meta:
@@ -74,88 +71,67 @@ class RevisioneProblema(tortoise.models.Model):
         unique_together = (("gara", "sequenza"),)
 
 
-async def proietta_problema(
-    problema: Problema,
-    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
-) -> mersenne_backend.dominio.problema.Problema:
-    """Carica e proietta i parametri effettivi del problema."""
-    limite_sequenza = punto_proiezione.sequenza
-    revisioni = await RevisioneProblema.filter(
-        problema_id=problema.id
-    ).order_by("sequenza")
-    if limite_sequenza is not None:
-        revisioni = [
-            revisione
-            for revisione in revisioni
-            if revisione.sequenza <= limite_sequenza
-        ]
-    revisioni_dominio = []
-    for revisione in revisioni:
-        await revisione.fetch_related("revisione_precedente")
-        sostituita = revisione.revisione_precedente
-        revisioni_dominio.append(
-            mersenne_backend.dominio.problema.RevisioneProblema(
-                num=revisione.num,
-                nome=revisione.nome,
-                risposta_corretta=revisione.risposta_corretta,
-                valore_iniziale=revisione.valore_iniziale,
-                sequenza=revisione.sequenza,
-                id=revisione.id,
-                revisione_precedente_id=(
-                    None if sostituita is None else sostituita.id
-                ),
-            )
-        )
-    return mersenne_backend.dominio.problema.proietta_problema(
-        mersenne_backend.dominio.problema.Problema(
-            id=problema.id,
-            num=problema.num,
-            nome=problema.nome,
-            risposta_corretta=problema.risposta_corretta,
-            valore_iniziale=problema.valore_iniziale,
-        ),
-        revisioni_dominio,
+class RevisioneMultiariaProblema(tortoise.models.Model):
+    """Modifica storica e atomica di più problemi."""
+
+    id = tortoise.fields.IntField(primary_key=True)
+    gara = tortoise.fields.ForeignKeyField(
+        "modelli.Gara",
+        related_name="revisioni_multiarie_problemi",
+        on_delete=tortoise.fields.OnDelete.CASCADE,
     )
+    inseritore = tortoise.fields.ForeignKeyField(
+        "modelli.Utente",
+        related_name="revisioni_multiarie_problemi_effettuate",
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
+    problemi_id = tortoise.fields.JSONField()
+    num = tortoise.fields.JSONField()
+    nomi = tortoise.fields.JSONField()
+    risposte_corrette = tortoise.fields.JSONField()
+    valori_iniziali = tortoise.fields.JSONField()
+    sequenza = tortoise.fields.IntField()
+    revisioni_precedenti_tipo = tortoise.fields.JSONField()
+    revisioni_precedenti_id = tortoise.fields.JSONField()
+    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+
+    class Meta:
+        """Vincoli della cronologia persistita."""
+
+        unique_together = (("gara", "sequenza"),)
 
 
-async def proietta_problemi(
+async def _proietta_problemi(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> list[mersenne_backend.dominio.problema.Problema]:
-    """Proietta tutti i problemi di una gara con le revisioni effettive."""
-    limite_sequenza = punto_proiezione.sequenza
-    problemi = await Problema.filter(gara_id=gara_id)
-    revisioni = await RevisioneProblema.filter(gara_id=gara_id).order_by(
+    """Carica tutti i dati e applica la cronologia dei problemi."""
+    query_problemi = Problema.filter(gara_id=gara_id)
+    query_unarie = RevisioneUnariaProblema.filter(gara_id=gara_id).order_by(
         "sequenza"
     )
-    if limite_sequenza is not None:
-        revisioni = [
+    query_multiarie = RevisioneMultiariaProblema.filter(
+        gara_id=gara_id
+    ).order_by("sequenza")
+    if connessione is not None:
+        query_problemi = query_problemi.using_db(connessione)
+        query_unarie = query_unarie.using_db(connessione)
+        query_multiarie = query_multiarie.using_db(connessione)
+    problemi = await query_problemi
+    revisioni_unarie = await query_unarie
+    revisioni_multiarie = await query_multiarie
+    if punto_proiezione.sequenza is not None:
+        revisioni_unarie = [
             revisione
-            for revisione in revisioni
-            if revisione.sequenza <= limite_sequenza
+            for revisione in revisioni_unarie
+            if revisione.sequenza <= punto_proiezione.sequenza
         ]
-    revisioni_per_problema: dict[
-        int, list[mersenne_backend.dominio.problema.RevisioneProblema]
-    ] = {}
-    for revisione in revisioni:
-        await revisione.fetch_related("revisione_precedente")
-        revisioni_per_problema.setdefault(
-            typing.cast("int", revisione.__dict__["problema_id"]), []
-        ).append(
-            mersenne_backend.dominio.problema.RevisioneProblema(
-                num=revisione.num,
-                nome=revisione.nome,
-                risposta_corretta=revisione.risposta_corretta,
-                valore_iniziale=revisione.valore_iniziale,
-                sequenza=revisione.sequenza,
-                id=revisione.id,
-                revisione_precedente_id=(
-                    None
-                    if revisione.revisione_precedente is None
-                    else revisione.revisione_precedente.id
-                ),
-            )
-        )
+        revisioni_multiarie = [
+            revisione
+            for revisione in revisioni_multiarie
+            if revisione.sequenza <= punto_proiezione.sequenza
+        ]
     problemi_dominio = [
         mersenne_backend.dominio.problema.Problema(
             id=problema.id,
@@ -168,5 +144,70 @@ async def proietta_problemi(
     ]
     return mersenne_backend.dominio.problema.proietta_problemi(
         problemi_dominio,
-        revisioni_per_problema,
+        [
+            mersenne_backend.dominio.problema.RevisioneUnariaProblema(
+                id=revisione.id,
+                problema_id=typing.cast(
+                    "int", revisione.__dict__["problema_id"]
+                ),
+                num=revisione.num,
+                nome=revisione.nome,
+                risposta_corretta=revisione.risposta_corretta,
+                valore_iniziale=revisione.valore_iniziale,
+                sequenza=revisione.sequenza,
+                revisione_precedente_tipo=(
+                    None
+                    if revisione.revisione_precedente_tipo is None
+                    else mersenne_backend.dominio.problema.TipoRevisioneProblema(  # noqa: E501
+                        revisione.revisione_precedente_tipo
+                    )
+                ),
+                revisione_precedente_id=revisione.revisione_precedente_id,
+            )
+            for revisione in revisioni_unarie
+        ],
+        [
+            mersenne_backend.dominio.problema.RevisioneMultiariaProblema(
+                id=revisione.id,
+                problemi_id=tuple(revisione.problemi_id),
+                num=tuple(revisione.num),
+                nomi=tuple(revisione.nomi),
+                risposte_corrette=tuple(revisione.risposte_corrette),
+                valori_iniziali=tuple(revisione.valori_iniziali),
+                sequenza=revisione.sequenza,
+                revisioni_precedenti_tipo=tuple(
+                    None
+                    if tipo is None
+                    else mersenne_backend.dominio.problema.TipoRevisioneProblema(  # noqa: E501
+                        tipo
+                    )
+                    for tipo in revisione.revisioni_precedenti_tipo
+                ),
+                revisioni_precedenti_id=tuple(
+                    revisione.revisioni_precedenti_id
+                ),
+            )
+            for revisione in revisioni_multiarie
+        ],
     )
+
+
+async def proietta_problemi(
+    gara_id: int,
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+) -> list[mersenne_backend.dominio.problema.Problema]:
+    """Proietta tutti i problemi di una gara."""
+    return await _proietta_problemi(gara_id, punto_proiezione, connessione)
+
+
+async def proietta_problema(
+    problema: Problema,
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+) -> mersenne_backend.dominio.problema.Problema:
+    """Proietta un problema usando la cronologia collettiva."""
+    problemi = await _proietta_problemi(
+        typing.cast("int", problema.__dict__["gara_id"]),
+        punto_proiezione,
+    )
+    return next(elemento for elemento in problemi if elemento.id == problema.id)

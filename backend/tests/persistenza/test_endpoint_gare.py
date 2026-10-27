@@ -13,8 +13,10 @@ import typing
 
 import httpx
 import pytest
+import tortoise.backends.base.client
 import tortoise.exceptions
 
+import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
@@ -22,6 +24,7 @@ import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
+import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
@@ -3090,21 +3093,25 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
     sostituzione = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
         "revisioni-parametri",
-        json={
-            "nome": "Problema sostituito",
-            "revisione_precedente_id": revisione.json()["id"],
-        },
+        json={"nome": "Problema sostituito"},
     )
     assert sostituzione.status_code == 201
     assert (
         sostituzione.json()["revisione_precedente_id"] == revisione.json()["id"]
     )
+    assert sostituzione.json()["revisione_precedente_tipo"] == "unaria"
     invalida = await client.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
         "revisioni-parametri",
         json={"revisione_precedente_id": 999999},
     )
     assert invalida.status_code == 422
+    solo_tipo = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"revisione_precedente_tipo": "unaria"},
+    )
+    assert solo_tipo.status_code == 422
     problemi = await client.get(f"/api/gare/{gara_id}/problemi")
     assert problemi.json()["dati"][0]["nome"] == "Problema sostituito"
     assert problemi.json()["dati"][0]["valore_iniziale"] == 25
@@ -3138,6 +3145,116 @@ async def test_amministratore_legge_la_cronologia_dei_parametri_del_problema(
 
 
 @pytest.mark.anyio
+async def test_scambio_problemi_usa_una_revisione_multiaria(
+    client: httpx.AsyncClient,
+) -> None:
+    """Uno scambio conserva i predecessori e consuma una sola sequenza."""
+    gara = await client.post("/api/gare", json={"nome": "Gara multiaria"})
+    gara_id = gara.json()["id"]
+    problemi = []
+    for numero in (1, 2):
+        risposta = await client.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={"nome": f"Problema {numero}", "risposta_corretta": numero},
+        )
+        problemi.append(risposta.json())
+    prima_revisione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problemi[0]['id']}/revisioni-parametri",
+        json={"nome": "Problema uno modificato"},
+    )
+    assert prima_revisione.status_code == 201
+    scambio = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problemi[0]['id']}/revisioni-parametri",
+        json={"num": 2, "risposta_corretta": 101, "valore_iniziale": 31},
+    )
+
+    assert scambio.status_code == 201
+    dati_scambio = scambio.json()
+    assert dati_scambio["problemi_id"] == [problemi[0]["id"], problemi[1]["id"]]
+    assert dati_scambio["num"] == [2, 1]
+    assert dati_scambio["nomi"] == [None, None]
+    assert dati_scambio["risposte_corrette"] == [101, None]
+    assert dati_scambio["valori_iniziali"] == [31, None]
+    assert dati_scambio["sequenza"] == 2
+    assert dati_scambio["revisioni_precedenti_tipo"] == ["unaria", None]
+    assert dati_scambio["revisioni_precedenti_id"] == [
+        prima_revisione.json()["id"],
+        None,
+    ]
+    prima = await mersenne_backend.persistenza.problema.proietta_problemi(
+        gara_id,
+        mersenne_backend.persistenza.punto_gara.PuntoGara(
+            sequenza=1,
+            tempo=None,
+        ),
+    )
+    assert {problema.id: problema.num for problema in prima} == {
+        problemi[0]["id"]: 1,
+        problemi[1]["id"]: 2,
+    }
+    assert (
+        next(
+            problema for problema in prima if problema.id == problemi[0]["id"]
+        ).nome
+        == "Problema uno modificato"
+    )
+    dopo = await mersenne_backend.persistenza.problema.proietta_problemi(
+        gara_id,
+        mersenne_backend.persistenza.punto_gara.PuntoGara(
+            sequenza=2,
+            tempo=None,
+        ),
+    )
+    assert {problema.id: problema.num for problema in dopo} == {
+        problemi[0]["id"]: 2,
+        problemi[1]["id"]: 1,
+    }
+    problema_dopo = next(
+        problema for problema in dopo if problema.id == problemi[0]["id"]
+    )
+    assert problema_dopo.risposta_corretta == 101
+    assert problema_dopo.valore_iniziale == 31
+    cronologia_primo = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problemi[0]['id']}/revisioni-parametri"
+    )
+    cronologia_secondo = await client.get(
+        f"/api/gare/{gara_id}/problemi/{problemi[1]['id']}/revisioni-parametri"
+    )
+    assert cronologia_primo.json()[-1]["id"] == dati_scambio["id"]
+    assert cronologia_secondo.json()[-1]["id"] == dati_scambio["id"]
+    revisione_successiva = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problemi[0]['id']}/revisioni-parametri",
+        json={"nome": "Problema uno finale"},
+    )
+    assert revisione_successiva.status_code == 201
+    assert (
+        revisione_successiva.json()["revisione_precedente_tipo"] == "multiaria"
+    )
+    assert (
+        revisione_successiva.json()["revisione_precedente_id"]
+        == dati_scambio["id"]
+    )
+    stato_finale = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=revisione_successiva.json()["sequenza"],
+                tempo=None,
+            ),
+        )
+    )
+    problema_finale = next(
+        problema
+        for problema in stato_finale
+        if problema.id == problemi[0]["id"]
+    )
+    assert problema_finale.nome == "Problema uno finale"
+    assert problema_finale.num == 2
+    assert problema_finale.risposta_corretta == 101
+    assert problema_finale.valore_iniziale == 31
+
+
+@pytest.mark.anyio
 async def test_revisioni_parametri_problema_non_condividono_la_sequenza(
     client: httpx.AsyncClient,
 ) -> None:
@@ -3154,19 +3271,186 @@ async def test_revisioni_parametri_problema_non_condividono_la_sequenza(
         json={"risposta_corretta": 42},
     )
     modello = await (
-        mersenne_backend.persistenza.problema.RevisioneProblema
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema
     ).get(id=revisione.json()["id"])
     problema_modello = await modello.problema
     inseritore = await modello.inseritore
 
     with pytest.raises(tortoise.exceptions.IntegrityError):
-        await (mersenne_backend.persistenza.problema.RevisioneProblema).create(
+        await (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+        ).create(
             gara_id=gara_id,
             problema_id=problema_modello.id,
             inseritore_id=inseritore.id,
             risposta_corretta=43,
             sequenza=modello.sequenza,
         )
+
+
+@pytest.mark.anyio
+async def test_revisione_problema_invalida_annulla_revisione_e_sequenza(
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una revisione invalida annulla anche la sequenza assegnata."""
+    gara = await client.post("/api/gare", json={"nome": "Gara rollback"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+
+    proietta_problemi = mersenne_backend.persistenza.problema.proietta_problemi
+    numero_chiamate = 0
+
+    async def proiezione_invalida(
+        gara_id: int,
+        punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+        connessione: tortoise.backends.base.client.BaseDBAsyncClient
+        | None = None,
+    ) -> list[mersenne_backend.dominio.problema.Problema]:
+        nonlocal numero_chiamate
+        numero_chiamate += 1
+        if numero_chiamate == 1:
+            return await proietta_problemi(
+                gara_id,
+                punto_proiezione,
+                connessione=connessione,
+            )
+        raise ValueError("Configurazione del problema non valida")
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.problema,
+        "proietta_problemi",
+        proiezione_invalida,
+    )
+    revisione_invalida = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"nome": "Problema revisionato"},
+    )
+
+    assert revisione_invalida.status_code == 422
+    revisioni = mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+    assert await revisioni.filter(gara_id=gara_id).count() == 0
+
+    monkeypatch.undo()
+    revisione_valida = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"nome": "Problema revisionato"},
+    )
+    assert revisione_valida.status_code == 201
+    assert revisione_valida.json()["sequenza"] == 1
+
+
+@pytest.mark.anyio
+async def test_revisione_problema_rifiuta_nome_di_solispazi(
+    client: httpx.AsyncClient,
+) -> None:
+    """Un nome privo di caratteri non modifica il problema né la sequenza."""
+    gara = await client.post("/api/gare", json={"nome": "Gara nome"})
+    gara_id = gara.json()["id"]
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema originale", "risposta_corretta": 42},
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"nome": "   "},
+    )
+
+    assert revisione.status_code == 422
+    revisione_unaria = (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+    )
+    assert (await revisione_unaria.filter(gara_id=gara_id).count()) == 0
+    problemi_effettivi = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id,
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                None,
+            ),
+        )
+    )
+    assert problemi_effettivi[0].nome == "Problema originale"
+
+    revisione_valida = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
+        "revisioni-parametri",
+        json={"nome": "Problema modificato"},
+    )
+    assert revisione_valida.status_code == 201
+    assert revisione_valida.json()["sequenza"] == 1
+
+
+@pytest.mark.anyio
+async def test_revisione_multiaria_invalida_annulla_revisione_e_sequenza(
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un errore nel replay annulla anche una revisione multiaria."""
+    gara = await client.post("/api/gare", json={"nome": "Gara multiaria"})
+    gara_id = gara.json()["id"]
+    problemi = [
+        await client.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={"nome": f"Problema {numero}", "risposta_corretta": numero},
+        )
+        for numero in (1, 2)
+    ]
+    proietta_problemi = mersenne_backend.persistenza.problema.proietta_problemi
+    numero_chiamate = 0
+
+    async def proiezione_invalida(
+        gara_id: int,
+        punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+        connessione: tortoise.backends.base.client.BaseDBAsyncClient
+        | None = None,
+    ) -> list[mersenne_backend.dominio.problema.Problema]:
+        nonlocal numero_chiamate
+        numero_chiamate += 1
+        if numero_chiamate == 1:
+            return await proietta_problemi(
+                gara_id,
+                punto_proiezione,
+                connessione=connessione,
+            )
+        raise ValueError("Configurazione dei problemi non valida")
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.problema,
+        "proietta_problemi",
+        proiezione_invalida,
+    )
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problemi[0].json()['id']}/"
+        "revisioni-parametri",
+        json={"num": 2},
+    )
+
+    assert revisione.status_code == 422
+    revisione_unaria = (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+    )
+    revisione_multiaria = (
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema
+    )
+    assert (await revisione_unaria.filter(gara_id=gara_id).count()) == 0
+    assert (await revisione_multiaria.filter(gara_id=gara_id).count()) == 0
+
+    monkeypatch.undo()
+    revisione_valida = await client.post(
+        f"/api/gare/{gara_id}/problemi/{problemi[0].json()['id']}/"
+        "revisioni-parametri",
+        json={"num": 2},
+    )
+    assert revisione_valida.status_code == 201
+    assert revisione_valida.json()["sequenza"] == 1
 
 
 @pytest.mark.anyio

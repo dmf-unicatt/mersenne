@@ -9,6 +9,7 @@ import datetime as dt
 import enum
 import typing
 
+import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
 
@@ -62,9 +63,13 @@ class StatoGara(tortoise.models.Model):
 async def cronologia_dominio(
     gara_id: int,
     limite_sequenza: int | None = None,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> mersenne_backend.dominio.tempo.CronologiaGara:
     """Ricostruisce la cronologia temporale immutabile della gara."""
-    stati = await StatoGara.filter(gara_id=gara_id).order_by("sequenza")
+    query_stati = StatoGara.filter(gara_id=gara_id).order_by("sequenza")
+    if connessione is not None:
+        query_stati = query_stati.using_db(connessione)
+    stati = await query_stati
     if limite_sequenza is not None:
         stati = [stato for stato in stati if stato.sequenza <= limite_sequenza]
     inizio = None
@@ -100,6 +105,7 @@ async def cronologia_dominio(
 async def istante_a_sequenza(
     gara_id: int,
     limite_sequenza: int,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> dt.datetime | None:
     """Restituisce l'istante dell'ultimo evento entro una sequenza."""
     record_timestamp: list[dt.datetime] = []
@@ -117,28 +123,33 @@ async def istante_a_sequenza(
         (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
         (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
         (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
-        (mersenne_backend.persistenza.problema.RevisioneProblema, "creata_il"),
+        (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+            "creata_il",
+        ),
+        (
+            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+            "creata_il",
+        ),
         (mersenne_backend.persistenza.squadra.RevisioneSquadra, "creata_il"),
     )
     for modello, campo_timestamp in modelli_timestamp:
-        record = await (
-            modello.filter(
-                gara_id=gara_id,
-                sequenza__lte=limite_sequenza,
-            )
-            .order_by(f"-{campo_timestamp}")
-            .first()
-        )
-        if record is not None:
-            record_timestamp.append(record.__dict__[campo_timestamp])
-    stato = await (
-        StatoGara.filter(
+        query = modello.filter(
             gara_id=gara_id,
             sequenza__lte=limite_sequenza,
-        )
-        .order_by("-avvenuto_il")
-        .first()
-    )
+        ).order_by(f"-{campo_timestamp}")
+        if connessione is not None:
+            query = query.using_db(connessione)
+        record = await query.first()
+        if record is not None:
+            record_timestamp.append(record.__dict__[campo_timestamp])
+    query_stato = StatoGara.filter(
+        gara_id=gara_id,
+        sequenza__lte=limite_sequenza,
+    ).order_by("-avvenuto_il")
+    if connessione is not None:
+        query_stato = query_stato.using_db(connessione)
+    stato = await query_stato.first()
     if stato is not None:
         record_timestamp.append(stato.avvenuto_il)
     return max(record_timestamp) if record_timestamp else None
@@ -147,13 +158,14 @@ async def istante_a_sequenza(
 async def risolvi_punto_gara(
     gara_id: int,
     punto_gara: mersenne_backend.dominio.punto_gara.PuntoGara | None,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> mersenne_backend.persistenza.punto_gara.PuntoGara:
     """Risolve un punto di proiezione senza accettare limiti indipendenti."""
     if punto_gara is None or (
         punto_gara.sequenza is None and punto_gara.tempo is None
     ):
         istante = dt.datetime.now(dt.UTC)
-        cronologia = await cronologia_dominio(gara_id)
+        cronologia = await cronologia_dominio(gara_id, connessione=connessione)
         return mersenne_backend.persistenza.punto_gara.PuntoGara(
             sequenza=None,
             tempo=mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
@@ -164,10 +176,12 @@ async def risolvi_punto_gara(
         istante = await istante_a_sequenza(
             gara_id,
             punto_gara.sequenza,
+            connessione=connessione,
         )
         cronologia = await cronologia_dominio(
             gara_id,
             limite_sequenza=punto_gara.sequenza,
+            connessione=connessione,
         )
         tempo_calcolato = (
             None
@@ -185,7 +199,7 @@ async def risolvi_punto_gara(
             sequenza=punto_gara.sequenza,
             tempo=tempo_calcolato,
         )
-    cronologia = await cronologia_dominio(gara_id)
+    cronologia = await cronologia_dominio(gara_id, connessione=connessione)
     tempo = punto_gara.tempo
     if tempo is None:  # pragma: no cover
         raise RuntimeError(
@@ -210,7 +224,14 @@ async def risolvi_punto_gara(
         (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
         (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
         (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
-        (mersenne_backend.persistenza.problema.RevisioneProblema, "creata_il"),
+        (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+            "creata_il",
+        ),
+        (
+            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+            "creata_il",
+        ),
         (mersenne_backend.persistenza.squadra.RevisioneSquadra, "creata_il"),
         (StatoGara, "avvenuto_il"),
     )

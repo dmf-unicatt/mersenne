@@ -1339,7 +1339,8 @@ async def reset_gara(
         ultime_revisioni = []
         for modello_revisione in (
             mersenne_backend.persistenza.gara.RevisioneGara,
-            mersenne_backend.persistenza.problema.RevisioneProblema,
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
             mersenne_backend.persistenza.squadra.RevisioneSquadra,
         ):
             revisione = await (
@@ -1406,11 +1407,14 @@ class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
     )
     risposta_corretta: int | None = pydantic.Field(default=None, ge=0, le=9999)
     valore_iniziale: int | None = pydantic.Field(default=None, ge=0)
+    revisione_precedente_tipo: (
+        mersenne_backend.dominio.problema.TipoRevisioneProblema | None
+    ) = None
     revisione_precedente_id: int | None = pydantic.Field(default=None, ge=1)
 
 
-class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
-    """Rappresentazione di una revisione dei parametri del problema."""
+class RevisioneUnariaProblemaRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione unaria del problema."""
 
     id: int
     gara_id: int
@@ -1421,10 +1425,35 @@ class RevisioneParametriProblemaRisposta(pydantic.BaseModel):
     risposta_corretta: int | None
     valore_iniziale: int | None
     sequenza: int
+    revisione_precedente_tipo: str | None
     revisione_precedente_id: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneMultiariaProblemaRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione multiaria dei problemi."""
+
+    id: int
+    gara_id: int
+    inseritore_id: int
+    problemi_id: list[int]
+    num: list[int | None]
+    nomi: list[str | None]
+    risposte_corrette: list[int | None]
+    valori_iniziali: list[int | None]
+    sequenza: int
+    revisioni_precedenti_tipo: list[str | None]
+    revisioni_precedenti_id: list[int | None]
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+RevisioneProblemaRisposta = (
+    RevisioneUnariaProblemaRisposta | RevisioneMultiariaProblemaRisposta
+)
 
 
 async def _elenca_problemi(
@@ -1557,7 +1586,7 @@ async def crea_problema(
 
 @app.post(
     "/api/gare/{gara_id}/problemi/{problema_id}/revisioni-parametri",
-    response_model=RevisioneParametriProblemaRisposta,
+    response_model=RevisioneProblemaRisposta,
     status_code=201,
 )
 async def revisiona_parametri_problema(
@@ -1568,103 +1597,188 @@ async def revisiona_parametri_problema(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(amministratore_autenticato),
     ],
-) -> RevisioneParametriProblemaRisposta:
+) -> RevisioneProblemaRisposta:
     """Registra parametri nuovi senza sovrascrivere la storia."""
-    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
-        id=problema_id,
-        gara_id=gara_id,
-    )
-    if problema is None:
-        raise fastapi.HTTPException(
-            status_code=404,
-            detail="Problema non trovato",
-        )
-    if dati.revisione_precedente_id is not None:
-        precedente = await mersenne_backend.persistenza.problema.RevisioneProblema.get_or_none(  # noqa: E501
-            id=dati.revisione_precedente_id,
-            problema_id=problema_id,
-            gara_id=gara_id,
-        )
-        if precedente is None:
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail="La revisione sostituita non appartiene al problema",
-            )
     async with tortoise.transactions.in_transaction() as connessione:
-        problema_corrente = await mersenne_backend.persistenza.problema.proietta_problema(  # noqa: E501
-            problema,
-            punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                gara_id,
-                mersenne_backend.dominio.punto_gara.PuntoGara(),
-            ),
-        )
-        altro_problema = None
-        if dati.num is not None and dati.num != problema_corrente.num:
-            problemi = (
-                await mersenne_backend.persistenza.problema.Problema.filter(
-                    gara_id=gara_id
-                ).using_db(connessione)
+        problemi = await (
+            mersenne_backend.persistenza.problema.Problema.filter(
+                gara_id=gara_id
             )
-            for elemento in problemi:
-                if elemento.id == problema_id:
-                    continue
-                problema_elemento = await mersenne_backend.persistenza.problema.proietta_problema(  # noqa: E501
-                    elemento,
-                    punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                        gara_id,
-                        mersenne_backend.dominio.punto_gara.PuntoGara(),
-                    ),
-                )
-                if problema_elemento.num == dati.num:
-                    altro_problema = elemento
-                    break
-            if altro_problema is None and dati.num > len(problemi):
+            .using_db(connessione)
+            .select_for_update()
+        )
+        problema = next(
+            (elemento for elemento in problemi if elemento.id == problema_id),
+            None,
+        )
+        if problema is None:
+            raise fastapi.HTTPException(404, "Problema non trovato")
+        punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara_id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
+            connessione=connessione,
+        )
+        problemi_effettivi = await (
+            mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id, punto, connessione=connessione
+            )
+        )
+        problema_corrente = next(
+            elemento
+            for elemento in problemi_effettivi
+            if elemento.id == problema_id
+        )
+        altro_problema = next(
+            (
+                elemento
+                for elemento in problemi_effettivi
+                if elemento.id != problema_id and elemento.num == dati.num
+            ),
+            None,
+        )
+        if dati.num is not None and dati.num != problema_corrente.num:
+            if altro_problema is None and dati.num > len(problemi_effettivi):
                 raise fastapi.HTTPException(
-                    status_code=422,
-                    detail=(
-                        "Il numero deve appartenere alla numerazione corrente"
-                    ),
+                    422,
+                    "Il numero deve appartenere alla numerazione corrente",
                 )
+        ultime_revisioni: dict[int, tuple[str | None, int | None]] = {}
+        revisioni_multiarie_gara = await (
+            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter(
+                gara_id=gara_id,
+            )
+            .using_db(connessione)
+            .order_by("-sequenza")
+        )
+        for problema_effettivo in (
+            [problema_corrente]
+            if altro_problema is None
+            else [problema_corrente, altro_problema]
+        ):
+            revisioni_unarie = await (
+                mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(
+                    gara_id=gara_id,
+                    problema_id=problema_effettivo.id,
+                )
+                .using_db(connessione)
+                .order_by("-sequenza")
+            )
+            revisioni_multiarie = [
+                revisione
+                for revisione in revisioni_multiarie_gara
+                if problema_effettivo.id in revisione.problemi_id
+            ]
+            candidati = [*revisioni_unarie, *revisioni_multiarie]
+            ultima = max(
+                candidati,
+                key=lambda revisione: revisione.sequenza,
+                default=None,
+            )
+            if ultima is None:
+                ultime_revisioni[problema_effettivo.id] = (None, None)
+            elif isinstance(
+                ultima,
+                mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+            ):
+                ultime_revisioni[problema_effettivo.id] = (
+                    "unaria",
+                    ultima.id,
+                )
+            else:
+                ultime_revisioni[problema_effettivo.id] = (
+                    "multiaria",
+                    ultima.id,
+                )
+        predecessore_richiesto = ultime_revisioni[problema_id]
+        tipo_specificato = "revisione_precedente_tipo" in dati.model_fields_set
+        id_specificato = "revisione_precedente_id" in dati.model_fields_set
+        if tipo_specificato != id_specificato:
+            raise fastapi.HTTPException(
+                422,
+                (
+                    "Tipo e identificativo della revisione precedente devono "
+                    "essere forniti insieme"
+                ),
+            )
+        predecessore_fornito = (
+            None
+            if not tipo_specificato
+            else (
+                None
+                if dati.revisione_precedente_tipo is None
+                else dati.revisione_precedente_tipo.value,
+                dati.revisione_precedente_id,
+            )
+        )
+        if tipo_specificato and predecessore_fornito != predecessore_richiesto:
+            raise fastapi.HTTPException(
+                422,
+                "La revisione precedente non è l'ultima del problema",
+            )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
             )
         )
         if altro_problema is not None:
-            await (
-                mersenne_backend.persistenza.problema.RevisioneProblema.create(
-                    using_db=connessione,
-                    gara_id=gara_id,
-                    problema_id=altro_problema.id,
-                    inseritore_id=amministratore.id,
-                    num=problema_corrente.num,
-                    sequenza=sequenza,
+            revisione = await mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.create(  # noqa: E501
+                using_db=connessione,
+                gara_id=gara_id,
+                inseritore_id=amministratore.id,
+                problemi_id=[problema_id, altro_problema.id],
+                num=[dati.num, problema_corrente.num],
+                nomi=[dati.nome, None],
+                risposte_corrette=[dati.risposta_corretta, None],
+                valori_iniziali=[dati.valore_iniziale, None],
+                sequenza=sequenza,
+                revisioni_precedenti_tipo=[
+                    ultime_revisioni[problema_id][0],
+                    ultime_revisioni[altro_problema.id][0],
+                ],
+                revisioni_precedenti_id=[
+                    ultime_revisioni[problema_id][1],
+                    ultime_revisioni[altro_problema.id][1],
+                ],
+            )
+        else:
+            revisione = await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(  # noqa: E501
+                using_db=connessione,
+                gara_id=gara_id,
+                problema_id=problema_id,
+                inseritore_id=amministratore.id,
+                num=dati.num,
+                nome=dati.nome,
+                risposta_corretta=dati.risposta_corretta,
+                valore_iniziale=dati.valore_iniziale,
+                revisione_precedente_tipo=predecessore_richiesto[0],
+                revisione_precedente_id=predecessore_richiesto[1],
+                sequenza=sequenza,
+            )
+        try:
+            punto_candidato = (
+                await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                    gara_id,
+                    mersenne_backend.dominio.punto_gara.PuntoGara(
+                        sequenza=sequenza,
+                    ),
+                    connessione=connessione,
                 )
             )
-        if altro_problema is not None:
-            sequenza = await (
-                mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                    gara_id, connessione
-                )
+            await mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id,
+                punto_candidato,
+                connessione=connessione,
             )
-        revisione = await mersenne_backend.persistenza.problema.RevisioneProblema.create(  # noqa: E501
-            using_db=connessione,
-            gara_id=gara_id,
-            problema_id=problema_id,
-            inseritore_id=amministratore.id,
-            num=dati.num,
-            nome=dati.nome,
-            risposta_corretta=dati.risposta_corretta,
-            valore_iniziale=dati.valore_iniziale,
-            revisione_precedente_id=dati.revisione_precedente_id,
-            sequenza=sequenza,
-        )
-    return RevisioneParametriProblemaRisposta.model_validate(revisione)
+        except ValueError as errore:
+            raise fastapi.HTTPException(422, str(errore)) from errore
+    if altro_problema is not None:
+        return RevisioneMultiariaProblemaRisposta.model_validate(revisione)
+    return RevisioneUnariaProblemaRisposta.model_validate(revisione)
 
 
 @app.get(
     "/api/gare/{gara_id}/problemi/{problema_id}/revisioni-parametri",
-    response_model=list[RevisioneParametriProblemaRisposta],
+    response_model=list[RevisioneProblemaRisposta],
 )
 async def elenca_revisioni_parametri_problema(
     gara_id: int,
@@ -1673,7 +1787,7 @@ async def elenca_revisioni_parametri_problema(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(amministratore_autenticato),
     ],
-) -> list[RevisioneParametriProblemaRisposta]:
+) -> list[RevisioneProblemaRisposta]:
     """Elenca la cronologia dei parametri del problema per amministratori."""
     del amministratore
     if not await mersenne_backend.persistenza.problema.Problema.exists(
@@ -1684,16 +1798,36 @@ async def elenca_revisioni_parametri_problema(
             status_code=404,
             detail="Problema non trovato",
         )
-    revisioni = (
-        await (mersenne_backend.persistenza.problema.RevisioneProblema)
-        .filter(
+    revisioni_unarie = await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(
             gara_id=gara_id,
             problema_id=problema_id,
-        )
-        .order_by("sequenza")
+        ).order_by("sequenza")
     )
+    revisioni_multiarie = await (
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter(
+            gara_id=gara_id,
+        ).order_by("sequenza")
+    )
+    revisioni: list[
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema
+        | mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+    ] = [
+        revisione
+        for revisione in revisioni_multiarie
+        if problema_id in revisione.problemi_id
+    ]
+    revisioni.extend(revisioni_unarie)
+    revisioni.sort(key=lambda revisione: revisione.sequenza)
     return [
-        RevisioneParametriProblemaRisposta.model_validate(revisione)
+        (
+            RevisioneUnariaProblemaRisposta.model_validate(revisione)
+            if isinstance(
+                revisione,
+                mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+            )
+            else RevisioneMultiariaProblemaRisposta.model_validate(revisione)
+        )
         for revisione in revisioni
     ]
 

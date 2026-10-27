@@ -37,12 +37,14 @@ async def test_proiezione_problemi_rispetta_il_limite_di_sequenza(
         nome="Problema",
         risposta_corretta=42,
     )
-    await mersenne_backend.persistenza.problema.RevisioneProblema.create(
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
         gara=gara,
         problema=problema,
         inseritore=utente,
         risposta_corretta=43,
         sequenza=2,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
@@ -209,12 +211,14 @@ async def test_proiezione_problema_rispetta_il_limite_di_sequenza(
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
-    await mersenne_backend.persistenza.problema.RevisioneProblema.create(
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
         gara=gara,
         problema=problema,
         inseritore=utente,
         risposta_corretta=43,
         sequenza=2,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
@@ -321,20 +325,24 @@ async def test_proiezione_problema_rispetta_una_proiezione_a_istante(
         avvenuto_il=primo_istante,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.problema.RevisioneProblema.create(
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
         gara=gara,
         problema=problema,
         inseritore=utente,
         risposta_corretta=43,
         sequenza=2,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
         creata_il=primo_istante,
     )
-    await mersenne_backend.persistenza.problema.RevisioneProblema.create(
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
         gara=gara,
         problema=problema,
         inseritore=utente,
         risposta_corretta=44,
         sequenza=3,
+        revisione_precedente_tipo="unaria",
+        revisione_precedente_id=1,
         creata_il=secondo_istante,
     )
 

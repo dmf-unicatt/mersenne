@@ -237,12 +237,14 @@ async def test_consegne_effettive_applicano_una_revisione(
         sequenza=2,
         tempo_gara_millisecondi=2_000,
     )
-    await mersenne_backend.persistenza.problema.RevisioneProblema.create(
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
         gara=gara,
         problema=problema,
         inseritore=utente,
         risposta_corretta=42,
         sequenza=3,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
     )
     punto_gara_corrente = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
