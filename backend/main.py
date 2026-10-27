@@ -22,6 +22,7 @@ import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
+import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
@@ -1341,7 +1342,8 @@ async def reset_gara(
             mersenne_backend.persistenza.gara.RevisioneGara,
             mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
             mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
-            mersenne_backend.persistenza.squadra.RevisioneSquadra,
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
         ):
             revisione = await (
                 modello_revisione.filter(gara_id=gara_id)
@@ -1875,6 +1877,10 @@ class RevisioneSquadraCreazione(pydantic.BaseModel):
         default=None, min_length=1, max_length=200
     )
     ospite: bool | None = None
+    revisione_precedente_tipo: (
+        mersenne_backend.dominio.squadra.TipoRevisioneSquadra | None
+    ) = None
+    revisione_precedente_id: int | None = pydantic.Field(default=None, ge=1)
 
     @pydantic.model_validator(mode="after")
     def verifica_campo_modificato(
@@ -1892,8 +1898,8 @@ class RevisioneSquadraCreazione(pydantic.BaseModel):
         return self
 
 
-class RevisioneSquadraRisposta(pydantic.BaseModel):
-    """Rappresentazione di una revisione dei parametri della squadra."""
+class RevisioneUnariaSquadraRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione unaria della squadra."""
 
     id: int
     gara_id: int
@@ -1903,10 +1909,34 @@ class RevisioneSquadraRisposta(pydantic.BaseModel):
     nome: str | None
     ospite: bool | None
     sequenza: int
+    revisione_precedente_tipo: str | None
     revisione_precedente_id: int | None
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+class RevisioneMultiariaSquadraRisposta(pydantic.BaseModel):
+    """Rappresentazione di una revisione multiaria delle squadre."""
+
+    id: int
+    gara_id: int
+    amministratore_id: int
+    squadre_id: list[int]
+    num: list[int | None]
+    nomi: list[str | None]
+    ospiti: list[bool | None]
+    sequenza: int
+    revisioni_precedenti_tipo: list[str | None]
+    revisioni_precedenti_id: list[int | None]
+    creata_il: typing.Any
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
+RevisioneSquadraRisposta = (
+    RevisioneUnariaSquadraRisposta | RevisioneMultiariaSquadraRisposta
+)
 
 
 async def _elenca_squadre(
@@ -2026,7 +2056,7 @@ async def crea_squadra(
 
 @app.post(
     "/api/gare/{gara_id}/squadre/{squadra_id}/revisioni-parametri",
-    response_model=SquadraRisposta,
+    response_model=RevisioneSquadraRisposta,
     status_code=201,
 )
 async def revisiona_parametri_squadra(
@@ -2037,103 +2067,185 @@ async def revisiona_parametri_squadra(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(amministratore_autenticato),
     ],
-) -> SquadraRisposta:
+) -> RevisioneSquadraRisposta:
     """Registra una modifica amministrativa di una squadra."""
-    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
-        id=squadra_id, gara_id=gara_id
-    )
-    if squadra is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Squadra non trovata"
+    async with tortoise.transactions.in_transaction() as connessione:
+        squadre = await (
+            mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara_id)
+            .using_db(connessione)
+            .select_for_update()
         )
-    squadre_effettive = await mersenne_backend.persistenza.squadra.proietta_squadre(  # noqa: E501
-        gara_id,
-        punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
+        squadra = next(
+            (elemento for elemento in squadre if elemento.id == squadra_id),
+            None,
+        )
+        if squadra is None:
+            raise fastapi.HTTPException(404, "Squadra non trovata")
+        punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara_id,
             mersenne_backend.dominio.punto_gara.PuntoGara(),
-        ),
-    )
-    squadra_effettiva = next(
-        elemento for elemento in squadre_effettive if elemento.id == squadra_id
-    )
-    num_corrente = squadra_effettiva.num
-    nome_corrente = squadra_effettiva.nome
-    ospite_corrente = squadra_effettiva.ospite
-    numeri_effettivi = {
-        elemento.id: elemento.num for elemento in squadre_effettive
-    }
-    async with tortoise.transactions.in_transaction() as connessione:
-        altra_squadra = None
-        if dati.num is not None and dati.num != num_corrente:
-            altra_id = next(
+            connessione=connessione,
+        )
+        squadre_effettive = (
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto, connessione=connessione
+            )
+        )
+        squadra_effettiva = next(
+            elemento
+            for elemento in squadre_effettive
+            if elemento.id == squadra_id
+        )
+        altra_squadra = next(
+            (
+                elemento
+                for elemento in squadre_effettive
+                if elemento.id != squadra_id and elemento.num == dati.num
+            ),
+            None,
+        )
+        if dati.num is not None and altra_squadra is None:
+            if dati.num > len(squadre_effettive):
+                raise fastapi.HTTPException(
+                    422, "Il numero deve appartenere alla numerazione corrente"
+                )
+        ultime: dict[int, tuple[str | None, int | None]] = {}
+        revisioni_unarie = await (
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .order_by("-sequenza")
+        )
+        revisioni_multiarie = await (
+            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .order_by("-sequenza")
+        )
+        coinvolte = [squadra_id] + (
+            [] if altra_squadra is None else [altra_squadra.id]
+        )
+        for elemento_id in coinvolte:
+            ultima_multiaria = next(
                 (
-                    elemento_id
-                    for elemento_id, numero in numeri_effettivi.items()
-                    if numero == dati.num and elemento_id != squadra_id
+                    revisione
+                    for revisione in revisioni_multiarie
+                    if elemento_id in revisione.squadre_id
                 ),
                 None,
             )
-            if altra_id is not None:
-                altra_squadra = await (
-                    mersenne_backend.persistenza.squadra.Squadra.select_for_update()
-                    .using_db(connessione)
-                    .get(id=altra_id)
+            ultima_unaria = next(
+                (
+                    revisione
+                    for revisione in revisioni_unarie
+                    if typing.cast("int", revisione.__dict__["squadra_id"])
+                    == elemento_id
+                ),
+                None,
+            )
+            if ultima_multiaria is None and ultima_unaria is None:
+                ultime[elemento_id] = (None, None)
+            elif ultima_multiaria is None:
+                ultime[elemento_id] = (
+                    "unaria",
+                    typing.cast("int", ultima_unaria.__dict__["id"]),
                 )
-            if (
-                altra_squadra is None
-                and dati.num
-                > await mersenne_backend.persistenza.squadra.Squadra.filter(
-                    gara_id=gara_id
-                )
-                .using_db(connessione)
-                .count()
-            ):
-                raise fastapi.HTTPException(
-                    status_code=422,
-                    detail=(
-                        "Il numero deve appartenere alla numerazione corrente"
-                    ),
-                )
+            elif ultima_unaria is None:
+                ultime[elemento_id] = ("multiaria", ultima_multiaria.id)
+            elif ultima_multiaria.sequenza > ultima_unaria.sequenza:
+                ultime[elemento_id] = ("multiaria", ultima_multiaria.id)
+            else:
+                ultime[elemento_id] = ("unaria", ultima_unaria.id)
+        tipo_specificato = "revisione_precedente_tipo" in dati.model_fields_set
+        id_specificato = "revisione_precedente_id" in dati.model_fields_set
+        if tipo_specificato != id_specificato:
+            raise fastapi.HTTPException(
+                422,
+                (
+                    "Tipo e identificativo della revisione precedente devono "
+                    "essere forniti insieme"
+                ),
+            )
+        richiesto = ultime[squadra_id]
+        fornito = (
+            None
+            if not tipo_specificato
+            else (
+                None
+                if dati.revisione_precedente_tipo is None
+                else dati.revisione_precedente_tipo.value,
+                dati.revisione_precedente_id,
+            )
+        )
+        if tipo_specificato and fornito != richiesto:
+            raise fastapi.HTTPException(
+                422, "La revisione precedente non è l'ultima"
+            )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
             )
         )
-        sequenza_altra = sequenza
         if altra_squadra is not None:
-            numero_originale = num_corrente
-            await (
-                mersenne_backend.persistenza.squadra.RevisioneSquadra.create
-            )(
+            revisione = await (
+                mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra
+            ).create(
                 using_db=connessione,
                 gara_id=gara_id,
-                squadra_id=altra_squadra.id,
                 amministratore_id=amministratore.id,
-                num=numero_originale,
-                sequenza=sequenza_altra,
+                squadre_id=[squadra_id, altra_squadra.id],
+                num=[dati.num, squadra_effettiva.num],
+                nomi=[dati.nome, None],
+                ospiti=[dati.ospite, None],
+                sequenza=sequenza,
+                revisioni_precedenti_tipo=[
+                    ultime[squadra_id][0],
+                    ultime[altra_squadra.id][0],
+                ],
+                revisioni_precedenti_id=[
+                    ultime[squadra_id][1],
+                    ultime[altra_squadra.id][1],
+                ],
             )
-        if altra_squadra is not None:
-            sequenza = await (
-                mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                    gara_id, connessione
+        else:
+            revisione = await (
+                mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
+            ).create(
+                using_db=connessione,
+                gara_id=gara_id,
+                squadra_id=squadra_id,
+                amministratore_id=amministratore.id,
+                num=dati.num if "num" in dati.model_fields_set else None,
+                nome=dati.nome if "nome" in dati.model_fields_set else None,
+                ospite=dati.ospite
+                if "ospite" in dati.model_fields_set
+                else None,
+                sequenza=sequenza,
+                revisione_precedente_tipo=richiesto[0],
+                revisione_precedente_id=richiesto[1],
+            )
+        try:
+            punto_candidato = (
+                await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                    gara_id,
+                    mersenne_backend.dominio.punto_gara.PuntoGara(
+                        sequenza=sequenza,
+                    ),
+                    connessione=connessione,
                 )
             )
-        await (mersenne_backend.persistenza.squadra.RevisioneSquadra.create)(
-            using_db=connessione,
-            gara_id=gara_id,
-            squadra_id=squadra.id,
-            amministratore_id=amministratore.id,
-            num=dati.num if "num" in dati.model_fields_set else None,
-            nome=dati.nome if "nome" in dati.model_fields_set else None,
-            ospite=dati.ospite if "ospite" in dati.model_fields_set else None,
-            sequenza=sequenza,
-        )
-    return SquadraRisposta(
-        id=squadra.id,
-        num=dati.num if dati.num is not None else num_corrente,
-        nome=dati.nome if dati.nome is not None else nome_corrente,
-        ospite=dati.ospite if dati.ospite is not None else ospite_corrente,
-    )
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id,
+                punto_candidato,
+                connessione=connessione,
+            )
+        except ValueError as errore:
+            raise fastapi.HTTPException(422, str(errore)) from errore
+    if altra_squadra is not None:
+        return RevisioneMultiariaSquadraRisposta.model_validate(revisione)
+    return RevisioneUnariaSquadraRisposta.model_validate(revisione)
 
 
 @app.get(
@@ -2158,17 +2270,35 @@ async def elenca_revisioni_parametri_squadra(
             status_code=404,
             detail="Squadra non trovata",
         )
-    revisioni = (
-        await (mersenne_backend.persistenza.squadra.RevisioneSquadra)
-        .filter(
+    revisioni_unarie = await (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
             gara_id=gara_id,
             squadra_id=squadra_id,
-        )
-        .order_by("sequenza")
+        ).order_by("sequenza")
     )
+    revisioni_multiarie = await (
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter(
+            gara_id=gara_id,
+        ).order_by("sequenza")
+    )
+    eventi = [
+        *revisioni_unarie,
+        *[
+            revisione
+            for revisione in revisioni_multiarie
+            if squadra_id in revisione.squadre_id
+        ],
+    ]
     return [
-        RevisioneSquadraRisposta.model_validate(revisione)
-        for revisione in revisioni
+        (
+            RevisioneUnariaSquadraRisposta.model_validate(revisione)
+            if isinstance(
+                revisione,
+                mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+            )
+            else RevisioneMultiariaSquadraRisposta.model_validate(revisione)
+        )
+        for revisione in sorted(eventi, key=lambda elemento: elemento.sequenza)
     ]
 
 

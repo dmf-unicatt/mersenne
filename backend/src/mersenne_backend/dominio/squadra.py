@@ -6,6 +6,7 @@
 """Modello di dominio e proiezione delle squadre."""
 
 import dataclasses
+import enum
 import typing
 
 
@@ -19,9 +20,16 @@ class Squadra:
     ospite: bool
 
 
+class TipoRevisioneSquadra(enum.StrEnum):
+    """Categoria della revisione precedente di una squadra."""
+
+    UNARIA = "unaria"
+    MULTIARIA = "multiaria"
+
+
 @dataclasses.dataclass(frozen=True)
-class RevisioneSquadra:
-    """Modifica parziale e ordinata dei parametri di una squadra."""
+class RevisioneUnariaSquadra:
+    """Revisione unaria e parziale dei parametri di una squadra."""
 
     id: int
     squadra_id: int
@@ -29,77 +37,166 @@ class RevisioneSquadra:
     nome: str | None
     ospite: bool | None
     sequenza: int
+    revisione_precedente_tipo: TipoRevisioneSquadra | None
     revisione_precedente_id: int | None
 
 
-def proietta_squadra(
+@dataclasses.dataclass(frozen=True)
+class RevisioneMultiariaSquadra:
+    """Revisione atomica e parziale di più squadre."""
+
+    id: int
+    squadre_id: tuple[int, ...]
+    num: tuple[int | None, ...]
+    nomi: tuple[str | None, ...]
+    ospiti: tuple[bool | None, ...]
+    sequenza: int
+    revisioni_precedenti_tipo: tuple[TipoRevisioneSquadra | None, ...]
+    revisioni_precedenti_id: tuple[int | None, ...]
+
+
+def _applica_valori(
     squadra: Squadra,
-    revisioni: typing.Iterable[RevisioneSquadra],
+    num: int | None,
+    nome: str | None,
+    ospite: bool | None,
 ) -> Squadra:
-    """Applica le revisioni e restituisce la squadra effettiva."""
-    squadra_effettiva = squadra
-    attive: dict[int, RevisioneSquadra] = {}
-    for revisione in sorted(
-        revisioni, key=lambda revisione: revisione.sequenza
-    ):
-        if revisione.revisione_precedente_id is not None:
-            precedente = attive.pop(revisione.revisione_precedente_id, None)
-            if precedente is None:
-                continue
-            revisione = dataclasses.replace(
-                revisione,
-                num=precedente.num if revisione.num is None else revisione.num,
-                nome=(
-                    precedente.nome
-                    if revisione.nome is None
-                    else revisione.nome
-                ),
-                ospite=(
-                    precedente.ospite
-                    if revisione.ospite is None
-                    else revisione.ospite
-                ),
-            )
-        attive[revisione.id] = revisione
-    for revisione in sorted(
-        attive.values(), key=lambda revisione: revisione.sequenza
-    ):
-        squadra_effettiva = dataclasses.replace(
-            squadra_effettiva,
-            num=(
-                squadra_effettiva.num
-                if revisione.num is None
-                else revisione.num
-            ),
-            nome=(
-                squadra_effettiva.nome
-                if revisione.nome is None
-                else revisione.nome
-            ),
-            ospite=(
-                squadra_effettiva.ospite
-                if revisione.ospite is None
-                else revisione.ospite
-            ),
-        )
-    return squadra_effettiva
+    """Applica i valori non nulli e verifica i vincoli della squadra."""
+    risultato = dataclasses.replace(
+        squadra,
+        num=squadra.num if num is None else num,
+        nome=squadra.nome if nome is None else nome,
+        ospite=squadra.ospite if ospite is None else ospite,
+    )
+    if risultato.num < 1:
+        raise ValueError("Il numero della squadra deve essere positivo")
+    if not risultato.nome.strip():
+        raise ValueError("Il nome della squadra non può essere vuoto")
+    return risultato
+
+
+def _verifica_numeri_univoci(squadre: typing.Mapping[int, Squadra]) -> None:
+    """Verifica che le squadre proiettate abbiano numeri distinti."""
+    numeri = [squadra.num for squadra in squadre.values()]
+    if len(numeri) != len(set(numeri)):
+        raise ValueError("Due squadre hanno lo stesso numero")
 
 
 def proietta_squadre(
     squadre: typing.Iterable[Squadra],
-    revisioni: typing.Iterable[RevisioneSquadra],
+    revisioni_unarie: typing.Iterable[RevisioneUnariaSquadra],
+    revisioni_multiarie: typing.Iterable[RevisioneMultiariaSquadra],
 ) -> list[Squadra]:
-    """Applica le revisioni e restituisce le squadre effettive ordinate."""
-    revisioni_per_squadra: dict[int, list[RevisioneSquadra]] = {}
-    for revisione in revisioni:
-        revisioni_per_squadra.setdefault(revisione.squadra_id, []).append(
-            revisione
-        )
-    risultato = [
-        proietta_squadra(
-            squadra,
-            revisioni_per_squadra.get(squadra.id, []),
-        )
-        for squadra in squadre
+    """Applica in ordine globale le revisioni unarie e multiarie."""
+    risultato = {squadra.id: squadra for squadra in squadre}
+    _verifica_numeri_univoci(risultato)
+    ultima_revisione: dict[
+        int, tuple[TipoRevisioneSquadra | None, int | None]
+    ] = dict.fromkeys(risultato, (None, None))
+    eventi: list[RevisioneUnariaSquadra | RevisioneMultiariaSquadra] = [
+        *revisioni_unarie,
+        *revisioni_multiarie,
     ]
-    return sorted(risultato, key=lambda squadra: squadra.num)
+    sequenze = [revisione.sequenza for revisione in eventi]
+    if len(sequenze) != len(set(sequenze)):
+        raise ValueError("Le revisioni hanno sequenze globali duplicate")
+    for revisione in sorted(eventi, key=lambda elemento: elemento.sequenza):
+        if isinstance(revisione, RevisioneUnariaSquadra):
+            if revisione.squadra_id not in risultato:
+                raise ValueError(
+                    "La revisione riguarda una squadra inesistente"
+                )
+            predecessore = (
+                revisione.revisione_precedente_tipo,
+                revisione.revisione_precedente_id,
+            )
+            if predecessore != ultima_revisione[revisione.squadra_id]:
+                raise ValueError(
+                    "La revisione unaria non segue la catena della squadra"
+                )
+            nuova_squadra = _applica_valori(
+                risultato[revisione.squadra_id],
+                revisione.num,
+                revisione.nome,
+                revisione.ospite,
+            )
+            risultato_candidato = dict(risultato)
+            risultato_candidato[revisione.squadra_id] = nuova_squadra
+            _verifica_numeri_univoci(risultato_candidato)
+            risultato[revisione.squadra_id] = nuova_squadra
+            ultima_revisione[revisione.squadra_id] = (
+                TipoRevisioneSquadra.UNARIA,
+                revisione.id,
+            )
+            continue
+        lunghezza = len(revisione.squadre_id)
+        if lunghezza < 2 or len(set(revisione.squadre_id)) != lunghezza:
+            raise ValueError(
+                "Una revisione multiaria richiede squadre distinte"
+            )
+        liste = (
+            revisione.num,
+            revisione.nomi,
+            revisione.ospiti,
+            revisione.revisioni_precedenti_tipo,
+            revisione.revisioni_precedenti_id,
+        )
+        if any(len(valori) != lunghezza for valori in liste):
+            raise ValueError(
+                "Le tuple della revisione multiaria non sono allineate"
+            )
+        for indice, squadra_id in enumerate(revisione.squadre_id):
+            if squadra_id not in risultato:
+                raise ValueError(
+                    "La revisione riguarda una squadra inesistente"
+                )
+            predecessore = (
+                revisione.revisioni_precedenti_tipo[indice],
+                revisione.revisioni_precedenti_id[indice],
+            )
+            if predecessore != ultima_revisione[squadra_id]:
+                raise ValueError(
+                    "La revisione multiaria non segue la catena della squadra"
+                )
+        nuovi_valori = [
+            _applica_valori(
+                risultato[squadra_id],
+                revisione.num[indice],
+                revisione.nomi[indice],
+                revisione.ospiti[indice],
+            )
+            for indice, squadra_id in enumerate(revisione.squadre_id)
+        ]
+        risultato_candidato = dict(risultato)
+        for indice, squadra_id in enumerate(revisione.squadre_id):
+            risultato_candidato[squadra_id] = nuovi_valori[indice]
+        _verifica_numeri_univoci(risultato_candidato)
+        for squadra_id in revisione.squadre_id:
+            risultato[squadra_id] = risultato_candidato[squadra_id]
+            ultima_revisione[squadra_id] = (
+                TipoRevisioneSquadra.MULTIARIA,
+                revisione.id,
+            )
+    return sorted(risultato.values(), key=lambda squadra: squadra.num)
+
+
+def proietta_squadra(
+    squadre: typing.Iterable[Squadra],
+    revisioni_unarie: typing.Iterable[RevisioneUnariaSquadra],
+    revisioni_multiarie: typing.Iterable[RevisioneMultiariaSquadra],
+    squadra_id: int,
+) -> Squadra:
+    """Proietta una squadra usando il contesto completo della gara."""
+    squadre_proiettate = proietta_squadre(
+        squadre,
+        revisioni_unarie,
+        revisioni_multiarie,
+    )
+    try:
+        return next(
+            squadra
+            for squadra in squadre_proiettate
+            if squadra.id == squadra_id
+        )
+    except StopIteration as errore:
+        raise ValueError("La squadra richiesta non esiste") from errore

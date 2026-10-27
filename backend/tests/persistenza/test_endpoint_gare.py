@@ -18,6 +18,7 @@ import tortoise.exceptions
 
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punto_gara
+import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
@@ -1848,8 +1849,8 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
         json={"num": 2, "nome": "Squadra 1 aggiornata"},
     )
     assert scambio.status_code == 201
-    assert scambio.json()["num"] == 2
-    assert scambio.json()["nome"] == "Squadra 1 aggiornata"
+    assert scambio.json()["num"] == [2, 1]
+    assert scambio.json()["nomi"] == ["Squadra 1 aggiornata", None]
     elenco = await client.get(f"/api/gare/{gara_id}/squadre")
     assert [squadra["num"] for squadra in elenco.json()["dati"]] == [1, 2]
     assert {squadra["nome"] for squadra in elenco.json()["dati"]} == {
@@ -3383,6 +3384,110 @@ async def test_revisione_problema_rifiuta_nome_di_solispazi(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"
         "revisioni-parametri",
         json={"nome": "Problema modificato"},
+    )
+    assert revisione_valida.status_code == 201
+    assert revisione_valida.json()["sequenza"] == 1
+
+
+@pytest.mark.anyio
+async def test_revisione_squadra_rifiuta_nome_di_solispazi(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una revisione invalida non consuma la sequenza della gara."""
+    gara = await client.post("/api/gare", json={"nome": "Gara squadra"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra originale"},
+    )
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}"
+        "/revisioni-parametri",
+        json={"nome": "   "},
+    )
+
+    assert revisione.status_code == 422
+    revisioni_unarie = (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
+    )
+    assert await revisioni_unarie.filter(gara_id=gara_id).count() == 0
+    squadre_effettive = await client.get(f"/api/gare/{gara_id}/squadre")
+    assert squadre_effettive.json()["dati"][0]["nome"] == "Squadra originale"
+    revisione_valida = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}"
+        "/revisioni-parametri",
+        json={"nome": "Squadra modificata"},
+    )
+    assert revisione_valida.status_code == 201
+    assert revisione_valida.json()["sequenza"] == 1
+
+
+@pytest.mark.anyio
+async def test_revisione_multiaria_squadre_invalida_annulla_tutto(
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un errore nel replay annulla una revisione multiaria di squadre."""
+    gara = await client.post("/api/gare", json={"nome": "Gara squadre"})
+    gara_id = gara.json()["id"]
+    squadre = [
+        await client.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": numero, "nome": f"Squadra {numero}"},
+        )
+        for numero in (1, 2)
+    ]
+    proietta_squadre = mersenne_backend.persistenza.squadra.proietta_squadre
+    numero_chiamate = 0
+
+    async def proiezione_invalida(
+        gara_id: int,
+        punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+        connessione: tortoise.backends.base.client.BaseDBAsyncClient
+        | None = None,
+    ) -> list[mersenne_backend.dominio.squadra.Squadra]:
+        nonlocal numero_chiamate
+        numero_chiamate += 1
+        if numero_chiamate == 1:
+            return await proietta_squadre(
+                gara_id,
+                punto_proiezione,
+                connessione=connessione,
+            )
+        raise ValueError("Configurazione della squadra non valida")
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.squadra,
+        "proietta_squadre",
+        proiezione_invalida,
+    )
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[0].json()['id']}"
+        "/revisioni-parametri",
+        json={"num": 2},
+    )
+
+    assert revisione.status_code == 422
+    revisioni_unarie = (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
+    )
+    revisioni_multiarie = (
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra
+    )
+    assert await revisioni_unarie.filter(gara_id=gara_id).count() == 0
+    assert await revisioni_multiarie.filter(gara_id=gara_id).count() == 0
+    monkeypatch.undo()
+    squadre_effettive = await client.get(f"/api/gare/{gara_id}/squadre")
+    assert [
+        (squadra["num"], squadra["nome"])
+        for squadra in squadre_effettive.json()["dati"]
+    ] == [(1, "Squadra 1"), (2, "Squadra 2")]
+
+    revisione_valida = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[0].json()['id']}"
+        "/revisioni-parametri",
+        json={"num": 2},
     )
     assert revisione_valida.status_code == 201
     assert revisione_valida.json()["sequenza"] == 1

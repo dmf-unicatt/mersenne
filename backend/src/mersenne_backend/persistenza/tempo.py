@@ -131,7 +131,14 @@ async def istante_a_sequenza(
             mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
             "creata_il",
         ),
-        (mersenne_backend.persistenza.squadra.RevisioneSquadra, "creata_il"),
+        (
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+            "creata_il",
+        ),
+        (
+            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+            "creata_il",
+        ),
     )
     for modello, campo_timestamp in modelli_timestamp:
         query = modello.filter(
@@ -232,7 +239,14 @@ async def risolvi_punto_gara(
             mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
             "creata_il",
         ),
-        (mersenne_backend.persistenza.squadra.RevisioneSquadra, "creata_il"),
+        (
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+            "creata_il",
+        ),
+        (
+            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+            "creata_il",
+        ),
         (StatoGara, "avvenuto_il"),
     )
     for modello, campo_timestamp in modelli_timestamp:

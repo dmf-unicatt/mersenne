@@ -80,12 +80,14 @@ async def test_proiezione_squadre_rispetta_il_limite_di_sequenza(
         num=1,
         nome="Nome originario",
     )
-    await mersenne_backend.persistenza.squadra.RevisioneSquadra.create(
+    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
         gara=gara,
         squadra=squadra,
         amministratore=amministratore,
         nome="Nome revisionato",
         sequenza=2,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
@@ -248,12 +250,14 @@ async def test_proiezione_squadra_rispetta_il_limite_di_sequenza(
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
         gara=gara, num=1, nome="Nome originario"
     )
-    await mersenne_backend.persistenza.squadra.RevisioneSquadra.create(
+    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
         gara=gara,
         squadra=squadra,
         amministratore=amministratore,
         nome="Nome revisionato",
         sequenza=2,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
