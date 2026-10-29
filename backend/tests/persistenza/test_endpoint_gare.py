@@ -23,6 +23,7 @@ import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.punto_gara
@@ -4932,6 +4933,54 @@ async def test_amministratore_revisiona_jolly_e_bonus_dopo_il_termine(
 
     assert revisione_jolly.status_code == 201
     assert revisione_bonus.status_code == 201
+
+
+@pytest.mark.anyio
+async def test_revisione_jolly_futura_annulla_la_sequenza(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una revisione jolly futura non altera cronologia né proiezione."""
+    gara = await client.post("/api/gare", json={"nome": "Gara jolly futura"})
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (await client.post(f"/api/gare/{gara_id}/inizia")).status_code == 204
+    jolly = await client.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/jolly",
+        json={"problema_id": problema.json()["id"]},
+    )
+    prima = await client.get(f"/api/gare/{gara_id}/jolly")
+
+    revisione = await client.post(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
+        json={
+            "problema_id": problema.json()["id"],
+            "tempo_gara_millisecondi": 86_400_000,
+        },
+    )
+
+    assert revisione.status_code == 422
+    assert (
+        await mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+            gara_id=gara_id,
+            jolly_id=jolly.json()["id"],
+        ).count()
+        == 0
+    )
+    contatore = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    )
+    assert contatore.ultima == 2
+    dopo = await client.get(f"/api/gare/{gara_id}/jolly")
+    assert dopo.json()["dati"] == prima.json()["dati"]
 
 
 @pytest.mark.anyio

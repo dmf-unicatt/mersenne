@@ -9,6 +9,7 @@ import datetime as dt
 import enum
 import typing
 
+import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
 
@@ -106,11 +107,17 @@ async def proietta_consegne(
     gara_id: int,
     problemi: list[mersenne_backend.dominio.problema.Problema],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> list[mersenne_backend.dominio.consegna.Consegna]:
     """Proietta le consegne attive del database applicando le revisioni."""
     limite_sequenza = punto_proiezione.sequenza
-    consegne = await Consegna.filter(gara_id=gara_id)
-    revisioni = await RevisioneConsegna.filter(gara_id=gara_id)
+    query_consegne = Consegna.filter(gara_id=gara_id)
+    query_revisioni = RevisioneConsegna.filter(gara_id=gara_id)
+    if connessione is not None:
+        query_consegne = query_consegne.using_db(connessione)
+        query_revisioni = query_revisioni.using_db(connessione)
+    consegne = await query_consegne
+    revisioni = await query_revisioni
     if limite_sequenza is not None:
         consegne = [
             consegna

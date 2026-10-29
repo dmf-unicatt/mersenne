@@ -3038,37 +3038,52 @@ async def crea_jolly(
     ],
 ) -> JollyRisposta:
     """Registra un jolly prima della chiusura degli inserimenti."""
-    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
-        id=squadra_id, gara_id=gara_id
-    )
-    if squadra is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Squadra non trovata"
-        )
-    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
-        id=dati.problema_id, gara_id=gara_id
-    )
-    if problema is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Problema non trovato"
-        )
-    if (
-        utente.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and not await squadra.inseritori.filter(id=utente.id).exists()
-    ):
-        raise fastapi.HTTPException(
-            status_code=403,
-            detail="Inseritore non autorizzato a inserire un jolly",
-        )
     async with tortoise.transactions.in_transaction() as connessione:
         await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
             .using_db(connessione)
             .get(id=gara_id)
         )
+        squadra = await (
+            mersenne_backend.persistenza.squadra.Squadra.filter(
+                id=squadra_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if squadra is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Squadra non trovata"
+            )
+        problema = await (
+            mersenne_backend.persistenza.problema.Problema.filter(
+                id=dati.problema_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if problema is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Problema non trovato"
+            )
+        autorizzato = (
+            await squadra.inseritori.filter(id=utente.id)
+            .using_db(connessione)
+            .exists()
+        )
         if (
-            await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
+            utente.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+            and not autorizzato
+        ):
+            raise fastapi.HTTPException(
+                status_code=403,
+                detail="Inseritore non autorizzato a inserire un jolly",
+            )
+        if (
+            await mersenne_backend.persistenza.tempo.gara_terminata(
+                gara_id, connessione=connessione
+            )
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -3077,7 +3092,9 @@ async def crea_jolly(
                 detail="La gara è terminata per gli inseritori",
             )
         if (
-            await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)
+            await mersenne_backend.persistenza.tempo.gara_sospesa(
+                gara_id, connessione=connessione
+            )
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -3090,32 +3107,46 @@ async def crea_jolly(
             and await mersenne_backend.persistenza.tempo.StatoGara.filter(
                 gara_id=gara_id,
                 tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-            ).exists()
+            )
+            .using_db(connessione)
+            .exists()
         ):
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="Gli inserimenti dei jolly sono terminati",
             )
-        if await mersenne_backend.persistenza.jolly.Jolly.filter(
-            gara_id=gara_id, squadra_id=squadra_id
-        ).exists():
+        if await (
+            mersenne_backend.persistenza.jolly.Jolly.filter(
+                gara_id=gara_id, squadra_id=squadra_id
+            )
+            .using_db(connessione)
+            .exists()
+        ):
             raise fastapi.HTTPException(
                 status_code=409,
                 detail="La squadra ha già un jolly",
             )
-        consegne_effettive = await mersenne_backend.persistenza.consegna.proietta_consegne(  # noqa: E501
-            gara_id,
-            await mersenne_backend.persistenza.problema.proietta_problemi(
-                gara_id,
-                punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                    gara_id,
-                    mersenne_backend.dominio.punto_gara.PuntoGara(),
-                ),
-            ),
-            punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                 gara_id,
                 mersenne_backend.dominio.punto_gara.PuntoGara(),
-            ),
+                connessione=connessione,
+            )
+        )
+        problemi_effettivi = (
+            await mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id,
+                punto_proiezione=punto_proiezione,
+                connessione=connessione,
+            )
+        )
+        consegne_effettive = (
+            await mersenne_backend.persistenza.consegna.proietta_consegne(
+                gara_id,
+                problemi_effettivi,
+                punto_proiezione=punto_proiezione,
+                connessione=connessione,
+            )
         )
         if any(
             consegna.squadra_id == squadra_id
@@ -3141,7 +3172,7 @@ async def crea_jolly(
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
             await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                gara_id
+                gara_id, connessione=connessione
             ),
             creato_il,
         )
@@ -3294,92 +3325,123 @@ async def revisiona_jolly(
     ],
 ) -> RevisioneJollyRisposta:
     """Registra una modifica del jolly senza cancellare il dato originale."""
-    jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
-        id=jolly_id, gara_id=gara_id
-    )
-    if jolly is None:
-        raise fastapi.HTTPException(status_code=404, detail="Jolly non trovato")
-    problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
-        id=dati.problema_id, gara_id=gara_id
-    )
-    if problema is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Problema non trovato"
-        )
-    consegne_effettive = await (
-        mersenne_backend.persistenza.consegna.proietta_consegne
-    )(
-        gara_id,
-        await mersenne_backend.persistenza.problema.proietta_problemi(
-            gara_id,
-            punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                gara_id,
-                mersenne_backend.dominio.punto_gara.PuntoGara(),
-            ),
-        ),
-        punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-            gara_id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(),
-        ),
-    )
-    if any(
-        consegna.squadra_id == typing.cast("int", jolly.__dict__["squadra_id"])
-        and consegna.problema_id == dati.problema_id
-        and consegna.corretta
-        for consegna in consegne_effettive
-    ) and (
-        utente.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    ):
-        raise fastapi.HTTPException(
-            status_code=409,
-            detail=(
-                "Il jolly deve essere scelto prima della prima "
-                "risposta corretta"
-            ),
-        )
-    amministratore = (
-        utente.ruolo
-        == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    )
-    if not amministratore:
-        await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-        if await mersenne_backend.persistenza.tempo.gara_terminata(gara_id):
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail="La gara è terminata per gli inseritori",
-            )
-        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara è attualmente sospesa"
-            )
-        if typing.cast("int", jolly.__dict__["inseritore_id"]) != utente.id:
-            raise fastapi.HTTPException(
-                status_code=403,
-                detail="Inseritore non autorizzato a modificare questo jolly",
-            )
-        if not await mersenne_backend.persistenza.squadra.Squadra.filter(
-            id=typing.cast("int", jolly.__dict__["squadra_id"]),
-            inseritori=utente,
-        ).exists():
-            raise fastapi.HTTPException(
-                status_code=403,
-                detail="Inseritore non assegnato alla squadra del jolly",
-            )
-        if await mersenne_backend.persistenza.tempo.StatoGara.filter(
-            gara_id=gara_id,
-            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-        ).exists():
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail="Gli inserimenti dei jolly sono terminati",
-            )
     async with tortoise.transactions.in_transaction() as connessione:
         await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
             .using_db(connessione)
             .get(id=gara_id)
         )
+        jolly = await (
+            mersenne_backend.persistenza.jolly.Jolly.filter(
+                id=jolly_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .select_for_update()
+            .get_or_none()
+        )
+        if jolly is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Jolly non trovato"
+            )
+        problema = await (
+            mersenne_backend.persistenza.problema.Problema.filter(
+                id=dati.problema_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if problema is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Problema non trovato"
+            )
+        squadra_jolly_id = typing.cast("int", jolly.__dict__["squadra_id"])
+        amministratore = (
+            utente.ruolo
+            == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        )
+        if not amministratore:
+            if await mersenne_backend.persistenza.tempo.gara_terminata(
+                gara_id, connessione=connessione
+            ):
+                raise fastapi.HTTPException(
+                    status_code=409,
+                    detail="La gara è terminata per gli inseritori",
+                )
+            if await mersenne_backend.persistenza.tempo.gara_sospesa(
+                gara_id, connessione=connessione
+            ):
+                raise fastapi.HTTPException(
+                    status_code=409, detail="La gara è attualmente sospesa"
+                )
+            if typing.cast("int", jolly.__dict__["inseritore_id"]) != utente.id:
+                raise fastapi.HTTPException(
+                    status_code=403,
+                    detail=(
+                        "Inseritore non autorizzato a modificare questo jolly"
+                    ),
+                )
+            if not await (
+                mersenne_backend.persistenza.squadra.Squadra.filter(
+                    id=typing.cast("int", jolly.__dict__["squadra_id"]),
+                    inseritori=utente,
+                )
+                .using_db(connessione)
+                .exists()
+            ):
+                raise fastapi.HTTPException(
+                    status_code=403,
+                    detail="Inseritore non assegnato alla squadra del jolly",
+                )
+            if await (
+                mersenne_backend.persistenza.tempo.StatoGara.filter(
+                    gara_id=gara_id,
+                    tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+                )
+                .using_db(connessione)
+                .exists()
+            ):
+                raise fastapi.HTTPException(
+                    status_code=409,
+                    detail="Gli inserimenti dei jolly sono terminati",
+                )
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        problemi_effettivi = (
+            await mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id,
+                punto_proiezione=punto_proiezione,
+                connessione=connessione,
+            )
+        )
+        consegne_effettive = (
+            await mersenne_backend.persistenza.consegna.proietta_consegne(
+                gara_id,
+                problemi_effettivi,
+                punto_proiezione=punto_proiezione,
+                connessione=connessione,
+            )
+        )
+        if (
+            any(
+                consegna.squadra_id == squadra_jolly_id
+                and consegna.problema_id == dati.problema_id
+                and consegna.corretta
+                for consegna in consegne_effettive
+            )
+            and not amministratore
+        ):
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail=(
+                    "Il jolly deve essere scelto prima della prima "
+                    "risposta corretta"
+                ),
+            )
         tempo_gara_millisecondi = (
             jolly.tempo_gara_millisecondi
             if dati.tempo_gara_millisecondi is None
@@ -3388,7 +3450,7 @@ async def revisiona_jolly(
         tempo_gara_attuale = (
             mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
                 await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                    gara_id
+                    gara_id, connessione=connessione
                 ),
                 dt.datetime.now(dt.UTC),
             )
@@ -3507,8 +3569,13 @@ async def elimina_jolly(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        jolly = await mersenne_backend.persistenza.jolly.Jolly.get_or_none(
-            id=jolly_id, gara_id=gara_id
+        jolly = await (
+            mersenne_backend.persistenza.jolly.Jolly.filter(
+                id=jolly_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .select_for_update()
+            .get_or_none()
         )
         if jolly is None:
             raise fastapi.HTTPException(
@@ -3516,8 +3583,10 @@ async def elimina_jolly(
             )
         precedente = await (
             mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-                jolly_id=jolly_id
+                gara_id=gara_id,
+                jolly_id=jolly_id,
             )
+            .using_db(connessione)
             .order_by("-sequenza")
             .first()
         )
