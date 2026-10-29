@@ -145,6 +145,48 @@ def test_tempo_di_gara_esclude_sospensione_attuale() -> None:
     ) == dt.timedelta(minutes=10)
 
 
+def test_tempo_di_gara_rispetta_i_confini_della_sospensione_aperta() -> None:
+    """Il tempo resta fermo dall'inizio di una sospensione aperta."""
+    istante_inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    inizio_sospensione = istante_inizio + dt.timedelta(minutes=10)
+    cronologia = mersenne_backend.dominio.tempo.CronologiaGara(
+        istante_inizio,
+        (
+            mersenne_backend.dominio.tempo.SospensioneGara(
+                inizio_sospensione, None
+            ),
+        ),
+    )
+
+    assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, inizio_sospensione
+    ) == dt.timedelta(minutes=10)
+    assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, inizio_sospensione + dt.timedelta(minutes=5)
+    ) == dt.timedelta(minutes=10)
+
+
+def test_conversione_inversa_al_confine_sceglie_la_ripresa() -> None:
+    """Al confine di una pausa conclusa viene scelta la ripresa."""
+    istante_inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    ripresa = istante_inizio + dt.timedelta(minutes=20)
+    cronologia = mersenne_backend.dominio.tempo.CronologiaGara(
+        istante_inizio,
+        (
+            mersenne_backend.dominio.tempo.SospensioneGara(
+                istante_inizio + dt.timedelta(minutes=10), ripresa
+            ),
+        ),
+    )
+
+    assert (
+        mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
+            cronologia, dt.timedelta(minutes=10)
+        )
+        == ripresa
+    )
+
+
 def test_cronologia_rifiuta_sospensioni_non_ordinate() -> None:
     """Le sospensioni devono essere ordinate per istante di inizio."""
     istante_inizio = dt.datetime(2026, 1, 1, 10, 0)

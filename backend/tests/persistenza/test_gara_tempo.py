@@ -187,6 +187,62 @@ async def test_punto_gara_per_tempo_usa_la_connessione_transazionale(
 
 
 @pytest.mark.anyio
+async def test_punto_gara_per_tempo_durante_sospensione_aperta(
+    database: None,
+) -> None:
+    """Una richiesta durante la sospensione si ferma al suo inizio."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+        avvenuto_il=inizio + dt.timedelta(minutes=10),
+        sequenza=2,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=(
+            mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY
+        ),
+        avvenuto_il=inizio + dt.timedelta(minutes=15),
+        sequenza=3,
+    )
+
+    punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(
+            tempo=dt.timedelta(minutes=10)
+        ),
+    )
+
+    assert punto.sequenza == 2
+    assert punto.tempo == dt.timedelta(minutes=10)
+
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
+        avvenuto_il=inizio + dt.timedelta(minutes=20),
+        sequenza=4,
+    )
+    punto_ripresa = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(
+            tempo=dt.timedelta(minutes=10)
+        ),
+    )
+
+    assert punto_ripresa.sequenza == 4
+    assert punto_ripresa.tempo == dt.timedelta(minutes=10)
+
+
+@pytest.mark.anyio
 async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
     database: None,
 ) -> None:

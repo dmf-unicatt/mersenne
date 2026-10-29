@@ -299,6 +299,13 @@ contenuta nel punto. Il punto contiene anche il `tempo` di gara autorevole
 della proiezione. Il tipo persistente e quello di dominio si chiamano entrambi
 `PuntoGara`, ma sono classi distinte: il primo è il risultato della risoluzione
 persistente, il secondo è il punto eventualmente parziale richiesto dall'API.
+Quando una richiesta per tempo deve essere convertita in una sequenza durante
+una sospensione aperta, il backend usa l'inizio della sospensione: il tempo
+effettivo è fermo e gli eventuali eventi amministrativi successivi durante la
+pausa non vengono inclusi nella proiezione per quel tempo. Al confine di una
+sospensione conclusa, la conversione inversa usa invece l'istante della
+ripresa, così la proiezione comprende gli eventi fino all'ultimo istante
+compatibile scelto dal backend.
 Le proiezioni pure del dominio ricevono invece dalla persistenza soltanto gli
 oggetti già selezionati: il filtro temporale non viene duplicato nel dominio.
 Per problemi e squadre sono disponibili sia proiezioni singole sia collettive:
