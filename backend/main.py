@@ -2503,7 +2503,9 @@ async def crea_consegna(
             .get(id=gara_id)
         )
         if (
-            await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
+            await mersenne_backend.persistenza.tempo.gara_terminata(
+                gara_id, connessione=connessione
+            )
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -2512,7 +2514,9 @@ async def crea_consegna(
                 detail="La gara è terminata per gli inseritori",
             )
         if (
-            await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)
+            await mersenne_backend.persistenza.tempo.gara_sospesa(
+                gara_id, connessione=connessione
+            )
             and utente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
@@ -2527,7 +2531,7 @@ async def crea_consegna(
         consegnata_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
             await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                gara_id
+                gara_id, connessione=connessione
             ),
             consegnata_il,
         )
@@ -2767,49 +2771,6 @@ async def revisiona_consegna(
     ],
 ) -> RevisioneConsegnaRisposta:
     """Registra una revisione senza modificare il dato originario."""
-    consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
-        id=consegna_id,
-        gara_id=gara_id,
-    )
-    if consegna is None:
-        raise fastapi.HTTPException(
-            status_code=404,
-            detail="Consegna non trovata",
-        )
-    squadra_consegna = await consegna.squadra
-    inseritore_consegna = await consegna.inseritore
-    if (
-        inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and (
-            inseritore_consegna.id != inseritore.id
-            or not await mersenne_backend.persistenza.squadra.Squadra.filter(
-                id=squadra_consegna.id,
-                inseritori=inseritore,
-            ).exists()
-        )
-    ):
-        raise fastapi.HTTPException(
-            status_code=403,
-            detail="Inseritore non autorizzato a modificare questa consegna",
-        )
-    if (
-        inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and await mersenne_backend.persistenza.tempo.gara_terminata(gara_id)
-    ):
-        raise fastapi.HTTPException(
-            status_code=409,
-            detail="La gara è terminata per gli inseritori",
-        )
-    if (
-        inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    ):
-        if await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id):
-            raise fastapi.HTTPException(
-                status_code=409, detail="La gara è attualmente sospesa"
-            )
     if (
         dati.tipo
         is (
@@ -2839,39 +2800,96 @@ async def revisiona_consegna(
                 status_code=422,
                 detail="Un'eliminazione non può contenere dati della consegna",
             )
-    if dati.tipo is (
-        mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
-    ):
-        tempo_gara_millisecondi = (
-            consegna.tempo_gara_millisecondi
-            if dati.tempo_gara_millisecondi is None
-            else dati.tempo_gara_millisecondi
-        )
-        tempo_gara_attuale = (
-            mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-                await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                    gara_id
-                ),
-                dt.datetime.now(dt.UTC),
-            )
-        )
-        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
-            tempo_gara_attuale.total_seconds() * 1000
-        ):
-            raise fastapi.HTTPException(
-                status_code=422,
-                detail=(
-                    "Il tempo di gara della revisione non può essere futuro"
-                ),
-            )
-    else:
-        tempo_gara_millisecondi = None
     async with tortoise.transactions.in_transaction() as connessione:
         await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
             .using_db(connessione)
             .get(id=gara_id)
         )
+        consegna = await (
+            mersenne_backend.persistenza.consegna.Consegna.filter(
+                id=consegna_id,
+                gara_id=gara_id,
+            )
+            .using_db(connessione)
+            .select_for_update()
+            .get_or_none()
+        )
+        if consegna is None:
+            raise fastapi.HTTPException(
+                status_code=404,
+                detail="Consegna non trovata",
+            )
+        squadra_consegna = (
+            mersenne_backend.persistenza.squadra.Squadra.filter(
+                id=consegna.__dict__["squadra_id"],
+                inseritori=inseritore,
+            )
+            .using_db(connessione)
+            .exists()
+        )
+        if (
+            inseritore.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+            and (
+                consegna.__dict__["inseritore_id"] != inseritore.id
+                or not await squadra_consegna
+            )
+        ):
+            raise fastapi.HTTPException(
+                status_code=403,
+                detail=(
+                    "Inseritore non autorizzato a modificare questa consegna"
+                ),
+            )
+        if (
+            inseritore.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+            and await mersenne_backend.persistenza.tempo.gara_terminata(
+                gara_id, connessione=connessione
+            )
+        ):
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail="La gara è terminata per gli inseritori",
+            )
+        if (
+            inseritore.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+            and await mersenne_backend.persistenza.tempo.gara_sospesa(
+                gara_id, connessione=connessione
+            )
+        ):
+            raise fastapi.HTTPException(
+                status_code=409, detail="La gara è attualmente sospesa"
+            )
+        if dati.tipo is (
+            mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
+        ):
+            tempo_gara_millisecondi = (
+                consegna.tempo_gara_millisecondi
+                if dati.tempo_gara_millisecondi is None
+                else dati.tempo_gara_millisecondi
+            )
+            tempo_gara_attuale = (
+                mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                    await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                        gara_id, connessione=connessione
+                    ),
+                    dt.datetime.now(dt.UTC),
+                )
+            )
+            if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
+                tempo_gara_attuale.total_seconds() * 1000
+            ):
+                raise fastapi.HTTPException(
+                    status_code=422,
+                    detail=(
+                        "Il tempo di gara della revisione non può essere futuro"
+                    ),
+                )
+        else:
+            tempo_gara_millisecondi = None
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione

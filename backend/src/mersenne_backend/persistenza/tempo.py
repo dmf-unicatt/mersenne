@@ -250,14 +250,13 @@ async def risolvi_punto_gara(
         (StatoGara, "avvenuto_il"),
     )
     for modello, campo_timestamp in modelli_timestamp:
-        sequenze_modello = await (
-            modello.filter(
-                gara_id=gara_id,
-                **{f"{campo_timestamp}__lte": istante},
-            )
-            .order_by("-sequenza")
-            .values_list("sequenza", flat=True)
-        )
+        query = modello.filter(
+            gara_id=gara_id,
+            **{f"{campo_timestamp}__lte": istante},
+        ).order_by("-sequenza")
+        if connessione is not None:
+            query = query.using_db(connessione)
+        sequenze_modello = await query.values_list("sequenza", flat=True)
         sequenza = (
             typing.cast("int", sequenze_modello[0])
             if sequenze_modello
@@ -274,18 +273,20 @@ async def risolvi_punto_gara(
 async def gara_iniziata(
     gara_id: int,
     limite_sequenza: int | None = None,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> bool:
     """Indica se la gara è iniziata nella cronologia considerata."""
-    cronologia = await cronologia_dominio(gara_id, limite_sequenza)
+    cronologia = await cronologia_dominio(gara_id, limite_sequenza, connessione)
     return cronologia.inizio is not None
 
 
 async def gara_sospesa(
     gara_id: int,
     limite_sequenza: int | None = None,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> bool:
     """Indica se la gara è sospesa nella cronologia considerata."""
-    cronologia = await cronologia_dominio(gara_id, limite_sequenza)
+    cronologia = await cronologia_dominio(gara_id, limite_sequenza, connessione)
     return (
         bool(cronologia.sospensioni) and cronologia.sospensioni[-1].fine is None
     )
@@ -294,7 +295,8 @@ async def gara_sospesa(
 async def gara_terminata(
     gara_id: int,
     limite_sequenza: int | None = None,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> bool:
     """Indica se la gara è terminata nella cronologia considerata."""
-    cronologia = await cronologia_dominio(gara_id, limite_sequenza)
+    cronologia = await cronologia_dominio(gara_id, limite_sequenza, connessione)
     return cronologia.terminata

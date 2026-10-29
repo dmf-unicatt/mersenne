@@ -5241,6 +5241,23 @@ async def test_revisione_consegna_rifiuta_tempo_di_gara_futuro(
     )
 
     assert revisione.status_code == 422
+    assert (
+        await mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara["id"],
+            consegna_id=consegna.json()["id"],
+        ).count()
+        == 0
+    )
+    contatore = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    )
+    assert contatore.ultima == 2
+    proiezione = await client.get(f"/api/gare/{gara['id']}/consegne")
+    assert proiezione.status_code == 200
+    assert proiezione.json()["dati"][0]["risposta_consegnata"] == 42
+    assert proiezione.json()["dati"][0]["corretta"] is True
 
 
 @pytest.mark.anyio

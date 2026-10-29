@@ -161,6 +161,32 @@ async def test_punto_gara_rifiuta_sequenza_e_tempo_incoerenti(
 
 
 @pytest.mark.anyio
+async def test_punto_gara_per_tempo_usa_la_connessione_transazionale(
+    database: None,
+) -> None:
+    """Il punto per tempo legge tutti i timestamp sulla transazione corrente."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    async with tortoise.transactions.in_transaction() as connessione:
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
+            using_db=connessione,
+            gara=gara,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+            avvenuto_il=inizio,
+            sequenza=1,
+        )
+        punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(tempo=dt.timedelta()),
+            connessione=connessione,
+        )
+
+    assert punto.sequenza == 1
+    assert punto.tempo == dt.timedelta()
+
+
+@pytest.mark.anyio
 async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
     database: None,
 ) -> None:
