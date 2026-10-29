@@ -2220,6 +2220,14 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     assert revisione.status_code == 201
     assert revisione.json()["punti"] == -50
     assert revisione.json()["tempo_gara"] == bonus.json()["tempo_gara"]
+    prima_revisione = await client.post(
+        f"/api/gare/{gara_id}/bonus-manuali/incrementale",
+        json={"punto_finale": {"sequenza": bonus.json()["sequenza"]}},
+    )
+    assert prima_revisione.status_code == 200
+    assert [
+        elemento["punti"] for elemento in prima_revisione.json()["dati"]
+    ] == [-75]
     elenco_revisionato = await client.get(f"/api/gare/{gara_id}/bonus-manuali")
     assert {
         elemento["punti"] for elemento in elenco_revisionato.json()["dati"]
@@ -2227,6 +2235,14 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
         -50,
         -25,
     }
+    dopo_revisione = await client.post(
+        f"/api/gare/{gara_id}/bonus-manuali/incrementale",
+        json={"punto_finale": {"sequenza": revisione.json()["sequenza"]}},
+    )
+    assert dopo_revisione.status_code == 200
+    assert sorted(
+        elemento["punti"] for elemento in dopo_revisione.json()["dati"]
+    ) == [-50, -25]
     eliminazione = await client.delete(
         f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}"
     )
@@ -2246,6 +2262,27 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
         "modifica",
         "eliminazione",
     ]
+    revisione_modello = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.get(
+            id=revisione.json()["id"]
+        )
+    )
+    eliminazione_modello = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
+            bonus_id=bonus.json()["id"],
+            tipo="eliminazione",
+        )
+        .order_by("-sequenza")
+        .first()
+    )
+    assert eliminazione_modello is not None
+    assert (
+        typing.cast(
+            "int | None",
+            eliminazione_modello.__dict__["revisione_precedente_id"],
+        )
+        == revisione_modello.id
+    )
     classifica = await client.get(f"/api/gare/{gara_id}/classifica-squadre")
     assert classifica.json()["dati"][0]["bonus_manuali"] == 0
 

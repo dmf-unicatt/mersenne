@@ -3694,12 +3694,6 @@ async def crea_bonus_manuale(
     ],
 ) -> BonusManualeRisposta:
     """Assegna un bonus manuale alla squadra come amministratore."""
-    if not await mersenne_backend.persistenza.squadra.Squadra.exists(
-        id=squadra_id, gara_id=gara_id
-    ):
-        raise fastapi.HTTPException(
-            status_code=404, detail="Squadra non trovata"
-        )
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -3710,10 +3704,20 @@ async def crea_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        if not await (
+            mersenne_backend.persistenza.squadra.Squadra.filter(
+                id=squadra_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .exists()
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Squadra non trovata"
+            )
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
             await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                gara_id
+                gara_id, connessione=connessione
             ),
             creato_il,
         )
@@ -3886,9 +3890,12 @@ async def revisiona_bonus_manuale(
                 status_code=404, detail="Gara non trovata"
             )
         bonus = await (
-            mersenne_backend.persistenza.bonus_manuale.BonusManuale.get_or_none(
+            mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
                 id=bonus_id, gara_id=gara_id
             )
+            .using_db(connessione)
+            .select_for_update()
+            .get_or_none()
         )
         if bonus is None:
             raise fastapi.HTTPException(
@@ -3896,8 +3903,9 @@ async def revisiona_bonus_manuale(
             )
         precedente = await (
             mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
-                bonus_id=bonus_id
+                gara_id=gara_id, bonus_id=bonus_id
             )
+            .using_db(connessione)
             .order_by("-sequenza")
             .first()
         )
@@ -3913,7 +3921,7 @@ async def revisiona_bonus_manuale(
         tempo_gara_attuale = (
             mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
                 await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                    gara_id
+                    gara_id, connessione=connessione
                 ),
                 dt.datetime.now(dt.UTC),
             )
@@ -4034,15 +4042,27 @@ async def elimina_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
-        bonus_esistente = await (
+        bonus = await (
             mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
                 id=bonus_id, gara_id=gara_id
-            ).exists()
+            )
+            .using_db(connessione)
+            .select_for_update()
+            .get_or_none()
         )
-        if not bonus_esistente:
+        if bonus is None:
             raise fastapi.HTTPException(
                 status_code=404, detail="Bonus manuale non trovato"
             )
+        precedente = await (
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
+                gara_id=gara_id,
+                bonus_id=bonus_id,
+            )
+            .using_db(connessione)
+            .order_by("-sequenza")
+            .first()
+        )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
@@ -4051,12 +4071,13 @@ async def elimina_bonus_manuale(
         await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
             using_db=connessione,
             gara_id=gara_id,
-            bonus_id=bonus_id,
+            bonus_id=bonus.id,
             inseritore_id=amministratore.id,
             tipo=mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE,
             punti=None,
             tempo_gara_millisecondi=None,
             sequenza=sequenza,
+            revisione_precedente=precedente,
         )
 
 
