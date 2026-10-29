@@ -627,6 +627,34 @@ async def test_premio_non_assegnato_se_non_ci_sono_candidati(
 
 
 @pytest.mark.anyio
+async def test_premio_non_assegnato_con_classifica_vuota(
+    database: None,
+) -> None:
+    """Senza squadre non viene assegnato alcun premio."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara senza squadre",
+        criterio_assegnazione_premi=(
+            "migliore_risposta_esclusa_prima_classificata"
+        ),
+    )
+    punto_proiezione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
+        )
+    )
+
+    premio = await mersenne_backend.persistenza.punteggio.premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
+        gara.id,
+        [],
+        punto_proiezione=punto_proiezione,
+    )
+
+    assert premio == {}
+
+
+@pytest.mark.anyio
 async def test_premio_ignora_squadra_senza_risposta_corretta(
     database: None,
 ) -> None:

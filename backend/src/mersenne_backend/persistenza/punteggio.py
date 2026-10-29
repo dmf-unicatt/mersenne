@@ -437,6 +437,8 @@ async def premi_migliore_risposta_esclusa_prima_classificata(
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> dict[int, tuple[int, int]]:
     """Restituisce problema e punteggio del premio eventualmente assegnato."""
+    if not classifica:
+        return {}
     gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
     configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
         gara, punto_proiezione

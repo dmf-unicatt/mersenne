@@ -2393,6 +2393,30 @@ async def test_contatori_problema_leggibili_dall_api(
 
 
 @pytest.mark.anyio
+async def test_classifica_vuota_non_assegna_premi(
+    client: httpx.AsyncClient,
+) -> None:
+    """Una gara senza squadre espone una classifica vuota senza premi."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Gara senza squadre",
+            "criterio_assegnazione_premi": (
+                "migliore_risposta_esclusa_prima_classificata"
+            ),
+        },
+    )
+    assert gara.status_code == 201
+
+    classifica = await client.get(
+        f"/api/gare/{gara.json()['id']}/classifica-squadre"
+    )
+
+    assert classifica.status_code == 200
+    assert classifica.json()["dati"] == []
+
+
+@pytest.mark.anyio
 async def test_classifica_gara_leggibile_dall_api(
     client: httpx.AsyncClient,
 ) -> None:
