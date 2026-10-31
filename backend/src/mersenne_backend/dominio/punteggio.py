@@ -122,6 +122,53 @@ class ContributiSquadraGara:
         )
 
 
+def calcola_premi_migliore_risposta_esclusa_prima_classificata(
+    classifica: list[tuple[int, ContributiSquadraGara]],
+    contributi_per_problema: dict[int, dict[int, ContributiSquadraProblema]],
+    criterio_assegnazione_premi: str | None,
+) -> dict[int, tuple[int, int]]:
+    """Seleziona il premio senza accedere alla persistenza."""
+    if not classifica or criterio_assegnazione_premi is None:
+        return {}
+    candidati: dict[int, tuple[int, int, dt.timedelta, int]] = {}
+    for problema_id, contributi in contributi_per_problema.items():
+        for squadra_id, contributo in contributi.items():
+            tempo = contributo.contatori.tempo_prima_risposta_corretta
+            sequenza = contributo.contatori.sequenza_prima_risposta_corretta
+            if tempo is None or sequenza is None:
+                continue
+            punteggio = calcola_punteggio_per_premio(
+                criterio_assegnazione_premi, contributo
+            )
+            if punteggio is None:  # pragma: no cover
+                raise RuntimeError(
+                    "Il criterio di assegnazione premi non ha prodotto "
+                    "un punteggio"
+                )
+            candidato = (problema_id, punteggio, tempo, sequenza)
+            precedente = candidati.get(squadra_id)
+            if precedente is None or (
+                punteggio > precedente[1]
+                or (
+                    punteggio == precedente[1]
+                    and (tempo, sequenza) < (precedente[2], precedente[3])
+                )
+            ):
+                candidati[squadra_id] = candidato
+    candidati.pop(classifica[0][0], None)
+    if not candidati:
+        return {}
+    vincitore = min(
+        candidati,
+        key=lambda squadra_id: (
+            -candidati[squadra_id][1],
+            candidati[squadra_id][2],
+            candidati[squadra_id][3],
+        ),
+    )
+    return {vincitore: (candidati[vincitore][0], candidati[vincitore][1])}
+
+
 @dataclasses.dataclass(frozen=True)
 class DatiSpareggioSquadra:
     """Contributi distinti usati per risolvere una parità."""

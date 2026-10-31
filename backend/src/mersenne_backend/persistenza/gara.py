@@ -173,23 +173,18 @@ async def proietta_gara(
         moltiplicatore_jolly=gara.moltiplicatore_jolly,
         criterio_assegnazione_premi=gara.criterio_assegnazione_premi,
     )
-    revisioni = await RevisioneGara.filter(gara_id=gara.id).order_by("sequenza")
+    query_revisioni = RevisioneGara.filter(gara_id=gara.id)
     if limite_sequenza is not None:
-        revisioni = [
-            revisione
-            for revisione in revisioni
-            if revisione.sequenza <= limite_sequenza
-        ]
+        query_revisioni = query_revisioni.filter(sequenza__lte=limite_sequenza)
+    revisioni = await query_revisioni.order_by("sequenza")
     revisioni_dominio = []
     for revisione in revisioni:
-        await revisione.fetch_related("revisione_precedente")
-        sostituita = revisione.revisione_precedente
         revisioni_dominio.append(
             mersenne_backend.dominio.gara.RevisioneGara(
                 id=revisione.id,
                 sequenza=revisione.sequenza,
                 revisione_precedente_id=(
-                    None if sostituita is None else sostituita.id
+                    revisione.__dict__["revisione_precedente_id"]
                 ),
                 campi_modificati=tuple(revisione.campi_modificati),
                 durata_secondi=revisione.durata_secondi,

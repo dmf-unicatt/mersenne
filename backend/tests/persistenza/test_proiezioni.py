@@ -284,24 +284,57 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara", durata_secondi=7_200
     )
+    prima_revisione = (
+        await mersenne_backend.persistenza.gara.RevisioneGara.create(
+            gara=gara,
+            inseritore=utente,
+            durata_crescita_secondi=3_600,
+            campi_modificati=["durata_crescita_secondi"],
+            sequenza=2,
+        )
+    )
     await mersenne_backend.persistenza.gara.RevisioneGara.create(
         gara=gara,
         inseritore=utente,
         durata_secondi=3_600,
         campi_modificati=["durata_secondi"],
-        sequenza=2,
+        sequenza=3,
+        revisione_precedente=prima_revisione,
     )
-    punto_proiezione = (
+    punto_iniziale = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
         )
     )
-    risultato = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, punto_proiezione=punto_proiezione
+    risultato_iniziale = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, punto_proiezione=punto_iniziale
+    )
+    punto_intermedio = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
+        )
+    )
+    risultato_intermedio = (
+        await mersenne_backend.persistenza.gara.proietta_gara(
+            gara, punto_proiezione=punto_intermedio
+        )
+    )
+    punto_finale = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3),
+    )
+    risultato_finale = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, punto_proiezione=punto_finale
     )
 
-    assert risultato.durata_secondi == 7_200
+    assert risultato_iniziale.durata_secondi == 7_200
+    assert risultato_iniziale.durata_crescita_secondi == 6_000
+    assert risultato_intermedio.durata_secondi == 7_200
+    assert risultato_intermedio.durata_crescita_secondi == 3_600
+    assert risultato_finale.durata_secondi == 3_600
+    assert risultato_finale.durata_crescita_secondi == 3_600
 
 
 @pytest.mark.anyio

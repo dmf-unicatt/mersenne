@@ -5,12 +5,15 @@
 # SPDX-License-Identifier: MIT
 """Calcolo persistente dei contributi di un problema."""
 
+import dataclasses
 import datetime as dt
 
 import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.jolly
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
+import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
@@ -20,6 +23,83 @@ import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
+
+
+@dataclasses.dataclass(frozen=True)
+class DatiContributiProiettati:
+    """Dati già proiettati necessari ai contributi efficaci del punteggio.
+
+    ``jolly`` contiene soltanto le scelte divenute efficaci dopo la chiusura
+    storica degli inserimenti, non tutte le scelte registrate.
+    """
+
+    configurazione: mersenne_backend.dominio.gara.Gara
+    problemi: tuple[mersenne_backend.dominio.problema.Problema, ...]
+    squadre: tuple[mersenne_backend.dominio.squadra.Squadra, ...]
+    consegne: tuple[mersenne_backend.dominio.consegna.Consegna, ...]
+    jolly: tuple[mersenne_backend.dominio.jolly.Jolly, ...]
+    tempo_gara: dt.timedelta
+
+
+@dataclasses.dataclass(frozen=True)
+class RisultatoClassificaSquadre:
+    """Classifica e dati dettagliati prodotti allo stesso punto storico."""
+
+    classifica: list[
+        tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
+    ]
+    contributi_per_problema: dict[
+        int,
+        dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
+    ]
+    criterio_assegnazione_premi: str | None
+
+
+async def proietta_dati_contributi(
+    gara_id: int,
+    problemi: list[mersenne_backend.dominio.problema.Problema],
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+) -> DatiContributiProiettati:
+    """Carica una volta i dati proiettati necessari ai contributi."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, punto_proiezione
+    )
+    squadre = tuple(
+        await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara_id, punto_proiezione
+        )
+    )
+    consegne = tuple(
+        await mersenne_backend.persistenza.consegna.proietta_consegne(
+            gara_id, problemi, punto_proiezione
+        )
+    )
+    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+    )
+    if punto_proiezione.sequenza is not None:
+        query_stato = query_stato.filter(
+            sequenza__lte=punto_proiezione.sequenza
+        )
+    jolly = (
+        tuple(
+            await mersenne_backend.persistenza.jolly.proietta_jolly(
+                gara_id, punto_proiezione
+            )
+        )
+        if await query_stato.exists()
+        else ()
+    )
+    return DatiContributiProiettati(
+        configurazione=configurazione,
+        problemi=tuple(problemi),
+        squadre=squadre,
+        consegne=consegne,
+        jolly=jolly,
+        tempo_gara=punto_proiezione.tempo or dt.timedelta(),
+    )
 
 
 async def calcola_dati_contatori_problemi(
@@ -57,15 +137,25 @@ async def calcola_dati_contatori_problemi(
     for scelta in jolly:
         if scelta.problema_id in jolly_per_problema:
             jolly_per_problema[scelta.problema_id][scelta.squadra_id] = scelta
+    squadre_con_jolly_per_problema: dict[int, set[int]] = {
+        problema.id: set() for problema in problemi
+    }
+    for scelta in jolly_selezionati:
+        if scelta.problema_id in squadre_con_jolly_per_problema:
+            squadre_con_jolly_per_problema[scelta.problema_id].add(
+                scelta.squadra_id
+            )
+    consegne_per_problema: dict[
+        int, list[mersenne_backend.dominio.consegna.Consegna]
+    ] = {problema.id: [] for problema in problemi}
+    for consegna in consegne:
+        if consegna.problema_id in consegne_per_problema:
+            consegne_per_problema[consegna.problema_id].append(consegna)
     risultato: dict[
         int, mersenne_backend.dominio.punteggio.DatiContatoriProblema
     ] = {}
     for problema in problemi:
-        consegne_problema = [
-            consegna
-            for consegna in consegne
-            if consegna.problema_id == problema.id
-        ]
+        consegne_problema = consegne_per_problema[problema.id]
         contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
             consegne_problema,
             squadre,
@@ -131,11 +221,7 @@ async def calcola_dati_contatori_problemi(
                 contatori=contatori,
                 contributi_valore=contributi_valore,
                 contributi_squadre=contributi_squadre,
-                squadre_con_jolly={
-                    scelta.squadra_id
-                    for scelta in jolly_selezionati
-                    if scelta.problema_id == problema.id
-                },
+                squadre_con_jolly=squadre_con_jolly_per_problema[problema.id],
                 valore_problema=valore_problema,
                 bonus_punti_per_ordine_risposte_corrette=(
                     bonus_punti_per_ordine_risposte_corrette
@@ -167,16 +253,22 @@ async def contributi_squadre_problemi(
     dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
 ]:
     """Calcola in un'unica proiezione i contributi di tutti i problemi."""
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, punto_proiezione
-    )
-    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
-        gara_id, problemi, punto_proiezione
-    )
-    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
-        gara_id, punto_proiezione
-    )
+    dati = await proietta_dati_contributi(gara_id, problemi, punto_proiezione)
+    return calcola_contributi_squadre_problemi(dati)
+
+
+def calcola_contributi_squadre_problemi(
+    dati: DatiContributiProiettati,
+) -> dict[
+    int,
+    dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
+]:
+    """Calcola i contributi usando dati già proiettati allo stesso punto."""
+    configurazione = dati.configurazione
+    problemi = dati.problemi
+    consegne = dati.consegne
+    squadre = dati.squadre
+    tempo_gara = dati.tempo_gara
     for consegna in consegne:
         if consegna.corretta is None:  # pragma: no cover
             raise RuntimeError(
@@ -185,32 +277,21 @@ async def contributi_squadre_problemi(
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}
-    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
-        gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-    )
-    if punto_proiezione.sequenza is not None:
-        query_stato = query_stato.filter(
-            sequenza__lte=punto_proiezione.sequenza
-        )
-    if await query_stato.exists():
-        for jolly in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
-            gara_id, punto_proiezione
-        ):
-            if jolly.problema_id not in jolly_per_problema:
-                continue
+    for jolly in dati.jolly:
+        if jolly.problema_id in jolly_per_problema:
             jolly_per_problema[jolly.problema_id][jolly.squadra_id] = jolly
-    tempo_gara = punto_proiezione.tempo or dt.timedelta()
+    consegne_per_problema: dict[
+        int, list[mersenne_backend.dominio.consegna.Consegna]
+    ] = {problema.id: [] for problema in problemi}
+    for consegna in consegne:
+        if consegna.problema_id in consegne_per_problema:
+            consegne_per_problema[consegna.problema_id].append(consegna)
     contributi: dict[
         int,
         dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
     ] = {}
     for problema in problemi:
-        consegne_problema = [
-            consegna
-            for consegna in consegne
-            if consegna.problema_id == problema.id
-        ]
+        consegne_problema = consegne_per_problema[problema.id]
         contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
             consegne_problema,
             squadre,
@@ -250,37 +331,29 @@ async def contributi_squadre_problemi(
     return contributi
 
 
-async def classifica_squadre_gara(
+async def calcola_dati_classifica_squadre_gara(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
-) -> list[tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]]:
+) -> RisultatoClassificaSquadre:
     """Calcola la classifica persistita usando la proiezione del dominio."""
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, punto_proiezione
-    )
     problemi = sorted(
         await mersenne_backend.persistenza.problema.proietta_problemi(
             gara_id, punto_proiezione
         ),
         key=lambda problema: problema.num,
     )
-    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
-        gara_id, punto_proiezione
-    )
+    dati = await proietta_dati_contributi(gara_id, problemi, punto_proiezione)
+    configurazione = dati.configurazione
+    squadre = list(dati.squadre)
     punti_iniziali = {
         squadra.id: mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(  # noqa: E501
             len(problemi), configurazione.punti_iniziali_squadra
         )
         for squadra in squadre
     }
-    contributi_per_problema = await contributi_squadre_problemi(
-        gara_id, problemi, punto_proiezione
-    )
+    contributi_per_problema = calcola_contributi_squadre_problemi(dati)
     contributi = [contributi_per_problema[problema.id] for problema in problemi]
-    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
-        gara_id, problemi, punto_proiezione
-    )
+    consegne = list(dati.consegne)
     numeri = {squadra.id: squadra.num for squadra in squadre}
     consegne_per_problema: dict[
         int, list[mersenne_backend.dominio.consegna.Consegna]
@@ -318,21 +391,13 @@ async def classifica_squadre_gara(
         )
     )
     problema_jolly_per_squadra: dict[int, int] = {}
-    jolly_per_squadra: dict[int, mersenne_backend.dominio.jolly.Jolly] = {}
-    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
-        gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-    )
-    if punto_proiezione.sequenza is not None:
-        query_stato = query_stato.filter(
-            sequenza__lte=punto_proiezione.sequenza
-        )
-    if await query_stato.exists():
-        for jolly in await (mersenne_backend.persistenza.jolly.proietta_jolly)(
-            gara_id, punto_proiezione
-        ):
-            problema_jolly_per_squadra[jolly.squadra_id] = jolly.problema_id
-            jolly_per_squadra[jolly.squadra_id] = jolly
+    jolly_per_problema: dict[
+        int, dict[int, mersenne_backend.dominio.jolly.Jolly]
+    ] = {problema.id: {} for problema in problemi}
+    for jolly in dati.jolly:
+        problema_jolly_per_squadra[jolly.squadra_id] = jolly.problema_id
+        if jolly.problema_id in jolly_per_problema:
+            jolly_per_problema[jolly.problema_id][jolly.squadra_id] = jolly
     valori_iniziali_problemi = {
         problema.id: problema.valore_iniziale for problema in problemi
     }
@@ -340,11 +405,7 @@ async def classifica_squadre_gara(
         squadra.id: [] for squadra in squadre
     }
     for problema in problemi:
-        jolly_problema_per_squadra = {
-            squadra_id: jolly
-            for squadra_id, jolly in jolly_per_squadra.items()
-            if problema_jolly_per_squadra.get(squadra_id) == problema.id
-        }
+        jolly_problema_per_squadra = jolly_per_problema[problema.id]
         punteggi_problema = mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(  # noqa: E501
             configurazione,
             consegne_per_problema[problema.id],
@@ -421,81 +482,27 @@ async def classifica_squadre_gara(
             "punteggio_jolly",
             "punteggi_problemi",
         )
-    return mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-        gara_id,
-        contributi_squadre,
-        dati_spareggio,
-        criteri_spareggio,
+    classifica = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            gara_id,
+            contributi_squadre,
+            dati_spareggio,
+            criteri_spareggio,
+        )
+    )
+    return RisultatoClassificaSquadre(
+        classifica=classifica,
+        contributi_per_problema=contributi_per_problema,
+        criterio_assegnazione_premi=configurazione.criterio_assegnazione_premi,
     )
 
 
-async def premi_migliore_risposta_esclusa_prima_classificata(
+async def classifica_squadre_gara(
     gara_id: int,
-    classifica: list[
-        tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
-    ],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
-) -> dict[int, tuple[int, int]]:
-    """Restituisce problema e punteggio del premio eventualmente assegnato."""
-    if not classifica:
-        return {}
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, punto_proiezione
-    )
-    criterio_assegnazione_premi = configurazione.criterio_assegnazione_premi
-    if criterio_assegnazione_premi is None:
-        return {}
-    problemi = await mersenne_backend.persistenza.problema.proietta_problemi(
+) -> list[tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]]:
+    """Calcola la sola classifica, mantenendo il contratto pubblico storico."""
+    risultato = await calcola_dati_classifica_squadre_gara(
         gara_id, punto_proiezione
     )
-    candidati: dict[int, tuple[int, int, dt.timedelta, int]] = {}
-    contributi_per_problema = await contributi_squadre_problemi(
-        gara_id, problemi, punto_proiezione
-    )
-    for problema in problemi:
-        contributi = contributi_per_problema[problema.id]
-        for squadra_id, contributo in contributi.items():
-            tempo = contributo.contatori.tempo_prima_risposta_corretta
-            sequenza = contributo.contatori.sequenza_prima_risposta_corretta
-            if tempo is None or sequenza is None:
-                continue
-            punteggio = (
-                mersenne_backend.dominio.punteggio.calcola_punteggio_per_premio(
-                    criterio_assegnazione_premi,
-                    contributo,
-                )
-            )
-            if punteggio is None:  # pragma: no cover
-                raise RuntimeError(
-                    "Il criterio di assegnazione premi non ha prodotto "
-                    "un punteggio"
-                )
-            candidato = (
-                problema.id,
-                punteggio,
-                tempo,
-                sequenza,
-            )
-            precedente = candidati.get(squadra_id)
-            if precedente is None or (
-                punteggio > precedente[1]
-                or (
-                    punteggio == precedente[1]
-                    and (candidato[2], candidato[3])
-                    < (precedente[2], precedente[3])
-                )
-            ):
-                candidati[squadra_id] = candidato
-    candidati.pop(classifica[0][0], None)
-    if not candidati:
-        return {}
-    vincitore = min(
-        candidati,
-        key=lambda squadra_id: (
-            -candidati[squadra_id][1],
-            candidati[squadra_id][2],
-            candidati[squadra_id][3],
-        ),
-    )
-    return {vincitore: (candidati[vincitore][0], candidati[vincitore][1])}
+    return risultato.classifica

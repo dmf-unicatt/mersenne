@@ -58,6 +58,108 @@ def test_punteggio_considera_una_consegna_errata() -> None:
     assert contatori[1].risposte_errate == 1
 
 
+def test_premio_non_assegnato_senza_candidati() -> None:
+    """Nessun contributo candidato non assegna il premio."""
+    classifica = [
+        (
+            1,
+            mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+                punti_iniziali=0,
+                punti_problemi=0,
+                penalita_punti_per_risposte_errate=0,
+                bonus_punti_per_ordine_risposte_corrette=0,
+                bonus_punti_per_soluzione_completa=0,
+                bonus_manuali=0,
+            ),
+        )
+    ]
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(
+            classifica,
+            {},
+            "migliore_risposta_esclusa_prima_classificata",
+        )
+        == {}
+    )
+
+
+def test_premio_non_assegnato_con_classifica_vuota() -> None:
+    """Una classifica vuota non assegna il premio."""
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(
+            [], {}, "migliore_risposta_esclusa_prima_classificata"
+        )
+        == {}
+    )
+
+
+def test_premio_ignora_contributo_senza_risposta_corretta() -> None:
+    """Un contributo senza risposta corretta non è candidato."""
+    contributo = mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+        contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
+        punti_problema=0,
+        penalita_punti_per_risposte_errate=0,
+        bonus_punti_per_ordine_risposte_corrette=0,
+    )
+    classifica = [
+        (
+            1,
+            mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+                punti_iniziali=0,
+                punti_problemi=0,
+                penalita_punti_per_risposte_errate=0,
+                bonus_punti_per_ordine_risposte_corrette=0,
+                bonus_punti_per_soluzione_completa=0,
+                bonus_manuali=0,
+            ),
+        )
+    ]
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(
+            classifica,
+            {1: {1: contributo}},
+            "migliore_risposta_esclusa_prima_classificata",
+        )
+        == {}
+    )
+
+
+def test_premio_ignora_contributo_senza_tempo() -> None:
+    """Un contributo senza tempo di risposta non è candidato."""
+    contributo = mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+        contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
+            risposte_corrette=1,
+        ),
+        punti_problema=10,
+        penalita_punti_per_risposte_errate=0,
+        bonus_punti_per_ordine_risposte_corrette=0,
+    )
+    classifica = [
+        (
+            1,
+            mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+                punti_iniziali=0,
+                punti_problemi=10,
+                penalita_punti_per_risposte_errate=0,
+                bonus_punti_per_ordine_risposte_corrette=0,
+                bonus_punti_per_soluzione_completa=0,
+                bonus_manuali=0,
+            ),
+        )
+    ]
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(
+            classifica,
+            {1: {1: contributo}},
+            "migliore_risposta_esclusa_prima_classificata",
+        )
+        == {}
+    )
+
+
 def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
     """Gli ospiti ricevono il bonus senza consumare una posizione ufficiale."""
     consegne = [

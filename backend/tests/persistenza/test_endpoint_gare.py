@@ -17,6 +17,7 @@ import tortoise.backends.base.client
 import tortoise.exceptions
 
 import mersenne_backend.dominio.problema
+import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
@@ -969,6 +970,7 @@ async def test_viste_aggregate_problemi_accettano_una_proiezione_a_sequenza(
 @pytest.mark.anyio
 async def test_classifica_unica_restituisce_tutte_le_viste(
     client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """La classifica unica restituisce un payload composto coerente."""
     gara = (
@@ -995,11 +997,44 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
         )
     ).status_code == 201
 
+    chiamate = 0
+    funzione_originale = (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )
+
+    async def conta_chiamate(
+        gara_id: int,
+        problemi: list[mersenne_backend.dominio.problema.Problema],
+        punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    ) -> dict[int, mersenne_backend.dominio.punteggio.DatiContatoriProblema]:
+        nonlocal chiamate
+        chiamate += 1
+        return await funzione_originale(gara_id, problemi, punto_proiezione)
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.punteggio,
+        "calcola_dati_contatori_problemi",
+        conta_chiamate,
+    )
+    assert (
+        await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+    ).status_code == 200
+    assert (
+        await client.get(f"/api/gare/{gara['id']}/contatori-problemi")
+    ).status_code == 200
+    assert (
+        await client.get(f"/api/gare/{gara['id']}/punteggi-problemi")
+    ).status_code == 200
+    assert chiamate == 3
+    chiamate = 0
+
     risposta = await client.get(f"/api/gare/{gara['id']}/classifica-unica")
+    assert chiamate == 1
     risposta_proiezione = await client.post(
         f"/api/gare/{gara['id']}/classifica-unica/incrementale",
         json={"punto_finale": {"sequenza": 2}},
     )
+    assert chiamate == 2
     risposta_con_punto_iniziale = await client.post(
         f"/api/gare/{gara['id']}/classifica-unica/incrementale",
         json={
@@ -1011,6 +1046,7 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     assert risposta.status_code == 200
     assert risposta_proiezione.status_code == 200
     assert risposta_con_punto_iniziale.status_code == 200
+    assert chiamate == 4
     assert set(risposta.json()) | {"elementi_modificati"} == set(
         risposta_proiezione.json()
     )
@@ -1091,13 +1127,10 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
 
     async def inserisci_consegna_dopo_la_classifica(
         gara_id: int,
-        utente: mersenne_backend.persistenza.utente.Utente | None,
         punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     ) -> list[main.ClassificaSquadraRisposta]:
         nonlocal inserita
-        risultato = await classifica_originale(
-            gara_id, utente, punto_proiezione
-        )
+        risultato = await classifica_originale(gara_id, punto_proiezione)
         if not inserita:
             inserita = True
             amministratore = (
