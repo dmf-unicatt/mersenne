@@ -428,6 +428,26 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
 
     assert classifica[0][1].punti_problemi == 26
 
+    problemi_effettivi = [
+        await mersenne_backend.persistenza.problema.proietta_problema(
+            problema,
+            punto_proiezione=punto_proiezione,
+        )
+    ]
+    dati_contatori = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(
+        gara.id,
+        problemi_effettivi,
+        punto_proiezione,
+    )
+    assert (
+        dati_contatori[problema.id]
+        .contributi_squadre[squadra.id]
+        .punti_problema
+        == 26
+    )
+
     punto_proiezione_per_tempo = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
@@ -527,6 +547,26 @@ async def test_classifica_include_incrementi_per_errori_di_altre_squadre(
 
     contributi_per_squadra = dict(classifica)
     assert contributi_per_squadra[squadra_uno.id].punti_problemi == 29
+
+    problema_effettivo = (
+        await mersenne_backend.persistenza.problema.proietta_problema(
+            problema,
+            punto_proiezione=punto_proiezione,
+        )
+    )
+    dati_contatori = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(
+        gara.id,
+        [problema_effettivo],
+        punto_proiezione,
+    )
+    assert (
+        dati_contatori[problema.id]
+        .contributi_squadre[squadra_uno.id]
+        .punti_problema
+        == 29
+    )
 
 
 @pytest.mark.anyio

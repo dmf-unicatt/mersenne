@@ -322,7 +322,7 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
             f"/api/gare/{gara_id}/jolly"
         )
     assert elenco_jolly_pubblico.status_code == 200
-    assert elenco_jolly_pubblico.json()["dati"][0]["inseritore_id"] is None
+    assert elenco_jolly_pubblico.json()["dati"] == []
 
     chiusura = await client.post(f"/api/gare/{gara_id}/fine-inserimenti-jolly")
     assert chiusura.status_code == 204
@@ -664,7 +664,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
     )
     await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
         gara_id=gara_id
-    ).update(ultima=1)
+    ).update(ultima=2)
 
     trasporto = httpx.ASGITransport(app=main.app)
     async with httpx.AsyncClient(
@@ -723,7 +723,7 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
                         "punto_finale": {"tempo": punto_oscuramento["tempo"]}
                     },
                 )
-            ).status_code == 409
+            ).status_code == 409, vista
 
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
@@ -1053,6 +1053,93 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
         "contatori_problemi": [],
         "punteggi_problemi": [],
     }
+
+
+@pytest.mark.anyio
+async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un evento fra le sezioni non cambia il punto della risposta."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Punto coerente"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    assert (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 42},
+        )
+    ).status_code == 201
+
+    classifica_originale = main._elenca_classifica_squadre_gara
+    inserita = False
+
+    async def inserisci_consegna_dopo_la_classifica(
+        gara_id: int,
+        utente: mersenne_backend.persistenza.utente.Utente | None,
+        punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    ) -> list[main.ClassificaSquadraRisposta]:
+        nonlocal inserita
+        risultato = await classifica_originale(
+            gara_id, utente, punto_proiezione
+        )
+        if not inserita:
+            inserita = True
+            amministratore = (
+                await mersenne_backend.persistenza.utente.Utente.get(
+                    nome_utente="admin"
+                )
+            )
+            await main.crea_consegna(
+                gara_id,
+                squadra["id"],
+                main.ConsegnaCreazione(
+                    problema_id=problema["id"], risposta_consegnata=0
+                ),
+                amministratore,
+            )
+        return risultato
+
+    monkeypatch.setattr(
+        main,
+        "_elenca_classifica_squadre_gara",
+        inserisci_consegna_dopo_la_classifica,
+    )
+
+    risposta = await client.get(f"/api/gare/{gara['id']}/classifica-unica")
+
+    assert risposta.status_code == 200
+    corpo = risposta.json()
+    assert corpo["punto_corrente"]["sequenza"] == 2
+    assert corpo["contatori_problemi"][0]["risposte_errate"] == 0
+    assert corpo["stato_problemi"][0]["risposte_errate"] == 0
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    ).ultima == 3
+    lettura_successiva = await client.get(
+        f"/api/gare/{gara['id']}/classifica-unica"
+    )
+    assert (
+        lettura_successiva.json()["contatori_problemi"][0]["risposte_errate"]
+        == 1
+    )
 
 
 @pytest.mark.anyio
@@ -1400,6 +1487,307 @@ async def test_stato_problemi_restituisce_problemi_e_squadre(
 
 
 @pytest.mark.anyio
+async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
+    client: httpx.AsyncClient,
+) -> None:
+    """Le scelte dei jolly sono filtrate prima della chiusura."""
+    gara = (
+        await client.post("/api/gare", json={"nome": "Jolly riservati"})
+    ).json()
+    problema = (
+        await client.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra_assegnata = (
+        await client.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Assegnata"},
+        )
+    ).json()
+    await client.post(
+        f"/api/gare/{gara['id']}/squadre",
+        json={"num": 2, "nome": "Non assegnata"},
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-jolly-visibile", password="password"
+        ),
+        amministratore,
+    )
+    await main.crea_utente(
+        main.UtenteCreazione(
+            nome_utente="inseritore-jolly-nascosto", password="password"
+        ),
+        amministratore,
+    )
+    await client.put(
+        f"/api/gare/{gara['id']}/squadre/{squadra_assegnata['id']}/inseritori/"
+        "inseritore-jolly-visibile"
+    )
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    consegna = await client.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra_assegnata['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 41},
+    )
+    assert consegna.status_code == 201
+    sequenza_consegna = consegna.json()["sequenza"]
+    jolly = await client.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra_assegnata['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly.status_code == 201
+    sequenza_jolly = jolly.json()["sequenza"]
+    token_assegnato = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-jolly-visibile", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    token_non_assegnato = mersenne_backend.persistenza.utente.crea_token(
+        "inseritore-jolly-nascosto", main.impostazioni.ADMIN_PASSWORD, 3600
+    )
+    trasporto = httpx.ASGITransport(app=main.app)
+    async with (
+        httpx.AsyncClient(
+            transport=trasporto,
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {token_assegnato}"},
+        ) as client_assegnato,
+        httpx.AsyncClient(
+            transport=trasporto,
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {token_non_assegnato}"},
+        ) as client_non_assegnato,
+        httpx.AsyncClient(
+            transport=trasporto,
+            base_url="http://test",
+        ) as client_pubblico,
+    ):
+        assert (
+            await client_assegnato.get(f"/api/gare/{gara['id']}/jolly")
+        ).json()["dati"]
+        assert (
+            await client_non_assegnato.get(f"/api/gare/{gara['id']}/jolly")
+        ).json()["dati"] == []
+        assert (
+            await client_pubblico.get(f"/api/gare/{gara['id']}/jolly")
+        ).json()["dati"] == []
+        assert (
+            await client_assegnato.get(
+                f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni"
+            )
+        ).status_code == 200
+        assert (
+            await client_non_assegnato.get(
+                f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni"
+            )
+        ).status_code == 404
+        assert (
+            await client_pubblico.get(
+                f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni"
+            )
+        ).status_code == 404
+        stato_pubblico = await client_pubblico.get(
+            f"/api/gare/{gara['id']}/stato-problemi"
+        )
+        assert stato_pubblico.json()["dati"][0]["ha_jolly"] is None
+        classifica_pubblica = await client_pubblico.get(
+            f"/api/gare/{gara['id']}/classifica-unica"
+        )
+        assert (
+            classifica_pubblica.json()["stato_problemi"][0]["ha_jolly"] is None
+        )
+        classifica_pre_chiusura = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/classifica-unica/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_jolly},
+            },
+        )
+        assert (
+            classifica_pre_chiusura.json()["stato_problemi"][0]["ha_jolly"]
+            is None
+        )
+        assert all(
+            not elementi
+            for elementi in classifica_pre_chiusura.json()[
+                "elementi_modificati"
+            ].values()
+        )
+        assert (
+            await client.get(f"/api/gare/{gara['id']}/stato-problemi")
+        ).json()["dati"][0]["ha_jolly"] is True
+        contatori_admin = await client.get(
+            f"/api/gare/{gara['id']}/contatori-problemi"
+        )
+        assert (
+            contatori_admin.json()["dati"][0]["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["ha_jolly"]
+            is True
+        )
+        assert (
+            await client_assegnato.get(f"/api/gare/{gara['id']}/stato-problemi")
+        ).json()["dati"][0]["ha_jolly"] is True
+        assert (
+            await client_assegnato.get(
+                f"/api/gare/{gara['id']}/contatori-problemi"
+            )
+        ).json()["dati"][0]["per_squadra"][str(squadra_assegnata["id"])][
+            "ha_jolly"
+        ] is True
+        assert (
+            await client_non_assegnato.get(
+                f"/api/gare/{gara['id']}/stato-problemi"
+            )
+        ).json()["dati"][0]["ha_jolly"] is None
+        assert (
+            await client_non_assegnato.get(
+                f"/api/gare/{gara['id']}/contatori-problemi"
+            )
+        ).json()["dati"][0]["per_squadra"][str(squadra_assegnata["id"])][
+            "ha_jolly"
+        ] is None
+        incremento_pubblico = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_jolly},
+            },
+        )
+        assert incremento_pubblico.json()["dati"] == []
+        assert incremento_pubblico.json()["elementi_modificati"]["dati"] == []
+        storico_pubblico = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/stato-problemi/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_jolly},
+            },
+        )
+        assert storico_pubblico.json()["dati"][0]["ha_jolly"] is None
+        assert storico_pubblico.json()["elementi_modificati"]["dati"] == []
+        contatori_storici = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_jolly},
+            },
+        )
+        assert (
+            contatori_storici.json()["dati"][0]["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["ha_jolly"]
+            is None
+        )
+        assert contatori_storici.json()["elementi_modificati"]["dati"] == []
+        incremento_assegnato = await client_assegnato.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_jolly},
+            },
+        )
+        assert len(incremento_assegnato.json()["dati"]) == 1
+        assert incremento_assegnato.json()["elementi_modificati"]["dati"]
+        stato_assegnato = await client_assegnato.post(
+            f"/api/gare/{gara['id']}/stato-problemi/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_jolly},
+            },
+        )
+        assert stato_assegnato.json()["dati"][0]["ha_jolly"] is True
+        assert stato_assegnato.json()["elementi_modificati"]["dati"]
+
+    assert (
+        await client.post(f"/api/gare/{gara['id']}/fine-inserimenti-jolly")
+    ).status_code == 204
+    sequenza_chiusura = await (
+        (mersenne_backend.persistenza.tempo.StatoGara)
+        .filter(
+            gara_id=gara["id"],
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        )
+        .get()
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app),
+        base_url="http://test",
+    ) as client_pubblico:
+        jolly_dopo = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={"punto_finale": {"sequenza": sequenza_chiusura.sequenza}},
+        )
+        assert len(jolly_dopo.json()["dati"]) == 1
+        assert jolly_dopo.json()["elementi_modificati"] == {}
+        assert (
+            await client_pubblico.get(f"/api/gare/{gara['id']}/stato-problemi")
+        ).json()["dati"][0]["ha_jolly"] is True
+        assert (
+            await client_pubblico.get(
+                f"/api/gare/{gara['id']}/contatori-problemi"
+            )
+        ).json()["dati"][0]["per_squadra"][str(squadra_assegnata["id"])][
+            "ha_jolly"
+        ] is True
+        storico_dopo_chiusura = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/stato-problemi/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_chiusura.sequenza},
+            },
+        )
+        assert storico_dopo_chiusura.json()["dati"][0]["ha_jolly"] is True
+        assert storico_dopo_chiusura.json()["elementi_modificati"]["dati"]
+        assert (
+            storico_dopo_chiusura.json()["elementi_modificati"]["dati"][0][
+                "valori_precedenti"
+            ]["ha_jolly"]
+            is None
+        )
+        contatori_dopo_chiusura = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_chiusura.sequenza},
+            },
+        )
+        assert contatori_dopo_chiusura.json()["elementi_modificati"]["dati"]
+        assert (
+            contatori_dopo_chiusura.json()["dati"][0]["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["ha_jolly"]
+            is True
+        )
+        assert (
+            contatori_dopo_chiusura.json()["elementi_modificati"]["dati"][0][
+                "valori_precedenti"
+            ]["per_squadra"][str(squadra_assegnata["id"])]["ha_jolly"]
+            is None
+        )
+        classifica_dopo_chiusura = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/classifica-unica/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_consegna},
+                "punto_finale": {"sequenza": sequenza_chiusura.sequenza},
+            },
+        )
+        elementi_classifica = classifica_dopo_chiusura.json()[
+            "elementi_modificati"
+        ]
+        assert elementi_classifica["stato_problemi"]
+        assert elementi_classifica["contatori_problemi"]
+        assert (
+            classifica_dopo_chiusura.json()["stato_problemi"][0]["ha_jolly"]
+            is True
+        )
+
+
+@pytest.mark.anyio
 async def test_stato_problemi_aggiorna_errori_risoluzione_e_punti(
     client: httpx.AsyncClient,
 ) -> None:
@@ -1683,7 +2071,7 @@ async def test_stato_problemi_pubblico_non_esprime_dati_riservati(
             "squadra_id": squadra["id"],
             "risolto": False,
             "risposte_errate": 0,
-            "ha_jolly": False,
+            "ha_jolly": None,
         }
     ]
 
@@ -2383,12 +2771,12 @@ async def test_contatori_problema_leggibili_dall_api(
     assert contatori.json()["dati"][0]["per_squadra"][str(squadre[0])] == {
         "risposte_corrette": 1,
         "risposte_errate": 1,
-        "punti_problema": 40,
+        "punti_problema": 44,
         "penalita_punti_per_risposte_errate": -20,
         "bonus_punti_per_ordine_risposte_corrette": 40,
         "sequenza_prima_risposta_corretta": 5,
         "ha_jolly": True,
-        "punteggio_per_premio": 80,
+        "punteggio_per_premio": 84,
     }
 
 
@@ -3013,7 +3401,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(hours=3),
-        sequenza=1,
+        sequenza=2,
     )
     consegna = await client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
@@ -3902,6 +4290,9 @@ async def test_contatori_calcolano_la_crescita_temporale(
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
         sequenza=1,
     )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+        gara_id=gara_id
+    ).update(ultima=1)
     await client.post(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema temporale", "risposta_corretta": 42},
@@ -3913,6 +4304,125 @@ async def test_contatori_calcolano_la_crescita_temporale(
         contatori.json()["dati"][0]["incremento_punti_per_risposte_errate"] == 0
     )
     assert contatori.json()["dati"][0]["crescita_punti_per_tempo"] == 2
+    assert contatori.json()["punto_corrente"]["sequenza"] == 1
+    assert contatori.json()["punto_corrente"]["tempo"] != "00:00:00"
+
+
+@pytest.mark.anyio
+async def test_viste_correnti_calcolano_la_crescita_a_sequenza_invariata(
+    client: httpx.AsyncClient,
+) -> None:
+    """La crescita temporale non richiede un nuovo evento nella cronologia."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Crescita senza eventi",
+            "intervallo_incremento_punti_problema_secondi": 10,
+            "incremento_punti_problema_per_intervallo": 2,
+        },
+    )
+    gara_id = gara.json()["id"]
+    squadra = await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    problema = await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=30),
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+        gara_id=gara_id
+    ).update(ultima=2)
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara_id=gara_id,
+        squadra_id=squadra.json()["id"],
+        problema_id=problema.json()["id"],
+        inseritore_id=(
+            await mersenne_backend.persistenza.utente.Utente.get(
+                nome_utente="admin"
+            )
+        ).id,
+        risposta_consegnata=42,
+        sequenza=2,
+        tempo_gara_millisecondi=0,
+    )
+
+    punteggi = await client.get(f"/api/gare/{gara_id}/punteggi-problemi")
+    classifica_unica = await client.get(f"/api/gare/{gara_id}/classifica-unica")
+
+    assert punteggi.status_code == 200
+    assert classifica_unica.status_code == 200
+    assert punteggi.json()["punto_corrente"]["sequenza"] == 2
+    assert classifica_unica.json()["punto_corrente"]["sequenza"] == 2
+    assert punteggi.json()["dati"][0]["valore_problema"] == 26
+    assert (
+        classifica_unica.json()["punteggi_problemi"][0]["valore_problema"] == 26
+    )
+    assert (
+        classifica_unica.json()["classifica_squadre"][0]["punti_problemi"] == 26
+    )
+
+
+@pytest.mark.anyio
+async def test_viste_non_crescono_dopo_il_termine_della_gara(
+    client: httpx.AsyncClient,
+) -> None:
+    """Il termine non fa avanzare la crescita oltre la durata configurata."""
+    gara = await client.post(
+        "/api/gare",
+        json={
+            "nome": "Crescita dopo termine",
+            "durata_secondi": 60,
+            "durata_crescita_secondi": 30,
+            "intervallo_incremento_punti_problema_secondi": 10,
+            "incremento_punti_problema_per_intervallo": 2,
+        },
+    )
+    gara_id = gara.json()["id"]
+    await client.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    await client.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    ora = dt.datetime.now(dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=ora - dt.timedelta(seconds=100),
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        avvenuto_il=ora - dt.timedelta(seconds=50),
+        sequenza=2,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+        gara_id=gara_id
+    ).update(ultima=2)
+
+    punteggi = await client.get(f"/api/gare/{gara_id}/punteggi-problemi")
+    classifica_unica = await client.get(f"/api/gare/{gara_id}/classifica-unica")
+
+    assert punteggi.status_code == 200
+    assert classifica_unica.status_code == 200
+    assert punteggi.json()["punto_corrente"]["tempo"] > "00:00:30"
+    assert punteggi.json()["dati"][0]["valore_problema"] == 26
+    assert (
+        classifica_unica.json()["punteggi_problemi"][0]["valore_problema"] == 26
+    )
+    assert (
+        classifica_unica.json()["classifica_squadre"][0]["punti_problemi"] == 0
+    )
 
 
 @pytest.mark.anyio

@@ -21,6 +21,7 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
+import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 
 
@@ -267,6 +268,22 @@ async def risolvi_punto_gara(
     return mersenne_backend.persistenza.punto_gara.PuntoGara(
         sequenza=max(sequenze) if sequenze else 0,
         tempo=tempo,
+    )
+
+
+async def risolvi_punto_corrente(
+    gara_id: int,
+) -> mersenne_backend.persistenza.punto_gara.PuntoGara:
+    """Restituisce insieme sequenza e tempo effettivi correnti."""
+    punto_tempo = await risolvi_punto_gara(gara_id, None)
+    sequenza = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get_or_none(
+            gara_id=gara_id
+        )
+    )
+    return mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=0 if sequenza is None else sequenza.ultima,
+        tempo=punto_tempo.tempo,
     )
 
 

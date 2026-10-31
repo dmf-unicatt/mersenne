@@ -161,6 +161,107 @@ async def test_punto_gara_rifiuta_sequenza_e_tempo_incoerenti(
 
 
 @pytest.mark.anyio
+async def test_punto_corrente_conserva_sequenza_e_tempo(
+    database: None,
+) -> None:
+    """Il punto corrente conserva l'ultimo evento e il tempo maturato."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=10),
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
+        gara=gara,
+        ultima=1,
+    )
+
+    punto = await mersenne_backend.persistenza.tempo.risolvi_punto_corrente(
+        gara.id
+    )
+
+    assert punto.sequenza == 1
+    assert punto.tempo is not None
+    assert punto.tempo >= dt.timedelta(seconds=9)
+
+
+@pytest.mark.anyio
+async def test_punto_corrente_conserva_sequenza_dopo_evento_amministrativo(
+    database: None,
+) -> None:
+    """Il punto corrente combina il tempo effettivo e l'ultimo evento."""
+    del database
+    ora = dt.datetime.now(dt.UTC)
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
+        gara=gara,
+        ultima=0,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=ora - dt.timedelta(seconds=90),
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+        avvenuto_il=ora - dt.timedelta(seconds=30),
+        sequenza=2,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+        gara_id=gara.id
+    ).update(ultima=2)
+
+    durante_sospensione = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_corrente(gara.id)
+    )
+
+    assert durante_sospensione.sequenza == 2
+    assert durante_sospensione.tempo == dt.timedelta(seconds=60)
+
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
+        avvenuto_il=ora - dt.timedelta(seconds=20),
+        sequenza=3,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
+        avvenuto_il=ora - dt.timedelta(seconds=10),
+        sequenza=4,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=(
+            mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY
+        ),
+        avvenuto_il=ora - dt.timedelta(seconds=5),
+        sequenza=5,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+        gara_id=gara.id
+    ).update(ultima=5)
+
+    dopo_termine = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_corrente(gara.id)
+    )
+
+    assert dopo_termine.sequenza == 5
+    assert dopo_termine.tempo is not None
+    assert dopo_termine.tempo > dt.timedelta(seconds=70)
+    cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
+        gara.id
+    )
+    assert mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, ora - dt.timedelta(seconds=10)
+    ) == dt.timedelta(seconds=70)
+
+
+@pytest.mark.anyio
 async def test_punto_gara_per_tempo_usa_la_connessione_transazionale(
     database: None,
 ) -> None:

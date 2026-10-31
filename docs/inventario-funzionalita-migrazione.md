@@ -290,6 +290,18 @@ quando il calcolo lo richiede.
 Gli eventi di dominio usano tutti `tempo_gara: datetime.timedelta`; i campi
 `tempo_gara_millisecondi` restano confinati ai modelli persistenti e alle
 risposte dell'API.
+
+Le scelte dei jolly sono riservate fino all'evento amministrativo
+`FINE_INSERIMENTO_JOLLY`, valutato nella cronologia del punto richiesto.
+Prima della chiusura l'amministratore vede tutte le scelte, un inseritore vede
+soltanto quelle delle squadre a lui assegnate secondo le assegnazioni correnti,
+anche quando il punto richiesto è storico, e il pubblico non vede alcuna scelta.
+Dopo la chiusura le scelte sono visibili a tutte le viste autorizzate
+secondo le restanti regole di oscuramento. Nelle viste aggregate il campo
+`ha_jolly` vale `True` o `False` quando l'informazione è visibile e `None` quando
+è oscurata; gli elenchi diretti dei jolly filtrano invece completamente gli
+elementi non visibili. Le cronologie dei jolly non accessibili restituiscono
+`404`, senza distinguere fra identificativo inesistente e risorsa riservata.
 Le proiezioni delle consegne, dei jolly e dei bonus manuali usano la stessa
 chiave d'ordinamento autorevole `(tempo_gara, sequenza)`: il tempo effettivo
 determina l'ordine e la sequenza globale risolve soltanto le parità.

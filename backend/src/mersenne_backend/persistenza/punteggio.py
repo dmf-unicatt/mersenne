@@ -88,19 +88,19 @@ async def calcola_dati_contatori_problemi(
             tempo_gara,
             tempo_blocco,
         )
+        valore_problema = (
+            contributi_valore.valore_iniziale
+            + contributi_valore.incremento_punti_per_risposte_errate
+            + contributi_valore.crescita_punti_per_tempo
+        )
         contributi_squadre = (
             mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
                 configurazione,
                 consegne_problema,
                 squadre,
-                problema.valore_iniziale,
+                valore_problema,
                 jolly_per_problema[problema.id],
             )
-        )
-        valore_problema = (
-            contributi_valore.valore_iniziale
-            + contributi_valore.incremento_punti_per_risposte_errate
-            + contributi_valore.crescita_punti_per_tempo
         )
         bonus_punti_per_ordine_risposte_corrette = (
             configurazione.bonus_punti_per_ordine_risposte_corrette[
