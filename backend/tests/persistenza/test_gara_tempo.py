@@ -408,8 +408,7 @@ async def test_consegne_effettive_applicano_una_revisione(
         sequenza=1,
         tempo_gara_millisecondi=1_000,
     )
-    revisione = mersenne_backend.persistenza.consegna.RevisioneConsegna
-    await revisione.create(
+    await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(
         gara=gara,
         consegna=consegna,
         inseritore=utente,

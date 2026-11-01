@@ -10,7 +10,10 @@ import importlib.util
 import pathlib
 
 import fastapi.testclient
+import pydantic
 import pytest
+
+import mersenne_backend.api.punto_gara
 
 percorso_main = pathlib.Path(__file__).parents[1] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
@@ -32,16 +35,15 @@ def test_health() -> None:
 
 def test_richiesta_incrementale_rifiuta_campi_sconosciuti() -> None:
     """La richiesta incrementale accetta soltanto il punto finale."""
-    with pytest.raises(main.pydantic.ValidationError):
-        main.RichiestaProiezioneIncrementale(
-            punto_finale={"sequenza": 1},
-            altro_campo=1,
+    with pytest.raises(pydantic.ValidationError):
+        mersenne_backend.api.punto_gara.RichiestaProiezioneIncrementale.model_validate(
+            {"punto_finale": {"sequenza": 1}, "altro_campo": 1}
         )
 
 
 def test_richiesta_incrementale_accetta_il_punto_iniziale() -> None:
     """La richiesta incrementale può indicare il punto iniziale."""
-    richiesta = main.RichiestaProiezioneIncrementale(
+    richiesta = mersenne_backend.api.punto_gara.RichiestaProiezioneIncrementale(
         punto_iniziale={"sequenza": 20, "tempo": "00:10:00.000"},
         punto_finale={"sequenza": 25, "tempo": "00:12:30.000"},
     )

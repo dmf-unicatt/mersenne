@@ -52,9 +52,9 @@ Per la semantica funzionale della gara, dei parametri, degli eventi, dei ruoli e
 - `vocabolario-esiti-risposte` deve rifiutare nei file testuali le parole che iniziano con `giust` o `sbagliat`; usare soltanto le famiglie `corrett` ed `errat`.
 - `default-fallback-punteggio` deve impedire nel modulo del punteggio default numerici o nulli per contributi e fallback `.get(..., 0)` o `.get(..., None)`, per ogni tipo di contributo.
 - `ordine-modelli-database` verifica l'ordine alfabetico di `models` in `persistenza/database.py`; aggiornare elenco e controllo nello stesso cambiamento.
-- `riferimenti-qualificati` rifiuta assegnazioni a nomi `modulo_*` o `modello_*` quando il valore è un riferimento a modulo o classe, ma ammette i risultati di chiamate che creano o recuperano oggetti. Non aggirarlo con alias equivalenti.
+- `riferimenti-qualificati` rifiuta ogni assegnazione locale di un riferimento qualificato importato, indipendentemente dal nome locale e dal fatto che sia modulo, classe o funzione. Usare direttamente il riferimento nel punto d'uso. L'unica eccezione ammessa è il commento `alias-riferimento-qualificato-consentito` sulla riga precedente, esclusivamente quando un test conserva intenzionalmente il riferimento originale per un monkeypatch.
 - `accessi-parametri-originari` segnala la lettura dei campi revisionabili originari di `Gara`, `Problema`, `Squadra`, `Consegna`, `Jolly` e `BonusManuale` fuori dalle proiezioni. Un test che verifica l'originale deve riportare `accesso-parametro-originario-consentito` sulla riga precedente.
-- Usare import assoluti, niente import relativi, niente `from ... import ...` salvo l'API pubblica in `__init__.py`, niente `from typing import TYPE_CHECKING`, import differiti o `from __future__ import annotations` come workaround. Usare `import typing` e `typing.TYPE_CHECKING`.
+- Usare import assoluti tramite nodi `import`, niente import relativi o `from ... import ...`, niente `from typing import TYPE_CHECKING`, import differiti o `from __future__ import annotations` come workaround. Usare `import typing` e `typing.TYPE_CHECKING`.
 - Non creare assegnazioni `modulo_punteggio = mersenne_backend.xyz` e non usare `getattr` per abbreviare riferimenti. Usare riferimenti qualificati; `# noqa: E501` è ammesso soltanto quando il nome qualificato da solo supera la lunghezza prevista.
 - Non utilizzare istruzioni `assert` nel codice applicativo (`backend/src/` e `backend/main.py`). Gli invarianti e le validazioni devono essere verificati con eccezioni esplicite, indipendenti dalle opzioni di ottimizzazione dell'interprete. Gli `assert` sono ammessi nei test.
 
@@ -105,7 +105,7 @@ Per import/export, journal, export incrementale, cache, sincronizzazione e crona
   ```
 
 - Non sostituire la suite con una sottocartella o una soglia inferiore e attendere il riepilogo finale anche se dura più di trenta secondi.
-- Tutti i test di persistenza devono usare `backend/tests/persistenza/conftest.py`; i singoli test non devono inizializzare Tortoise, generare schemi o fissare `sqlite://:memory:`.
+- Tutti i test di persistenza devono usare la fixture `database` definita in `backend/tests/conftest.py`; i singoli test non devono inizializzare Tortoise, generare schemi o fissare `sqlite://:memory:`.
 - `--database=auto` deve preferire PostgreSQL e usare SQLite in memoria come fallback. `--database=postgres` e `--database=sqlite` devono fallire se configurazione o disponibilità non coincidono, non fare skip.
 - Nell'ambiente Codex, se il repository non è scrivibile il controllo dei test asincroni deve rifiutare l'avvio: non usare variabili di consenso né modificare il codice per aggirare il problema, ma eseguire pytest fuori dal sandbox.
 

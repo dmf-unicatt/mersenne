@@ -382,15 +382,24 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
         sequenza=1,
     )
 
-    calcola = (
-        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
+            configurazione, [], 1, None, True
+        )
+        == 1
     )
-    assert calcola(configurazione, [], 1, None, True) == 1
-    assert calcola(configurazione, [jolly], 1, None, False) == 1
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
+            configurazione, [jolly], 1, None, False
+        )
+        == 1
+    )
     with pytest.raises(ValueError, match="più di un jolly"):
-        calcola(configurazione, [jolly, jolly], 1, None, True)
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
+            configurazione, [jolly, jolly], 1, None, True
+        )
     with pytest.raises(ValueError, match="prima della prima"):
-        calcola(
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
             configurazione,
             [jolly],
             1,
@@ -406,7 +415,7 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
             True,
         )
     assert (
-        calcola(
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
             configurazione,
             [jolly],
             1,
@@ -424,7 +433,7 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
         == 2
     )
     with pytest.raises(ValueError, match="prima della prima"):
-        calcola(
+        mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
             configurazione,
             [
                 mersenne_backend.dominio.jolly.Jolly(
@@ -632,10 +641,7 @@ def test_contributi_gara_mantengono_separati_i_componenti() -> None:
 
 def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
     """L'aggregazione raccoglie tutti i problemi senza perdere i componenti."""
-    calcola_contributi = (
-        mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara
-    )
-    contributi = calcola_contributi(
+    contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(  # noqa: E501
         {1: 20, 2: 20},
         [
             {
@@ -1131,14 +1137,11 @@ def test_sorteggio_riordina_soltanto_il_sottogruppo_pari() -> None:
 def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
     """I contributi non possono introdurre squadre non inizializzate."""
     with pytest.raises(ValueError, match="non ha punti iniziali"):
-        contributo = (
-            mersenne_backend.dominio.punteggio.ContributiSquadraProblema
-        )
         mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
             {1: 20},
             [
                 {
-                    2: contributo(
+                    2: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(  # noqa: E501
                         contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                         punti_problema=0,
                         penalita_punti_per_risposte_errate=0,
@@ -1153,21 +1156,17 @@ def test_contributi_gara_rifiutano_squadra_non_inizializzata() -> None:
 
 def test_classifica_aggrega_e_ordina_i_contributi() -> None:
     """La classifica completa combina aggregazione e ordinamento."""
-    contributo = mersenne_backend.dominio.punteggio.ContributiSquadraProblema
-    calcola_classifica = (
-        mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara
-    )
-    classifica = calcola_classifica(
+    classifica = mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara(  # noqa: E501
         {1: 20, 2: 20},
         [
             {
-                1: contributo(
+                1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
                     contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                     punti_problema=10,
                     penalita_punti_per_risposte_errate=0,
                     bonus_punti_per_ordine_risposte_corrette=0,
                 ),
-                2: contributo(
+                2: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
                     contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(),
                     punti_problema=30,
                     penalita_punti_per_risposte_errate=-5,
@@ -1186,10 +1185,11 @@ def test_classifica_aggrega_e_ordina_i_contributi() -> None:
 
 def test_classifica_senza_squadre_e_vuota() -> None:
     """Una gara senza squadre produce una classifica vuota."""
-    calcola_classifica = (
-        mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara
+    classifica = (
+        mersenne_backend.dominio.punteggio.calcola_classifica_squadre_gara(
+            {}, [], {}, {}
+        )
     )
-    classifica = calcola_classifica({}, [], {}, {})
 
     assert classifica == []
 
@@ -1201,10 +1201,7 @@ def test_crescita_temporale_si_arresta_alla_fine_della_fase() -> None:
         durata_crescita_secondi=6000,
     )
 
-    calcola_incremento = (
-        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
-    )
-    incremento = calcola_incremento(
+    incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
         configurazione,
         dt.timedelta(minutes=40),
     )
@@ -1258,10 +1255,7 @@ def test_crescita_temporale_si_arresta_al_limite_configurato() -> None:
     """La crescita si ferma alla soglia temporale configurata."""
     configurazione = mersenne_backend.dominio.gara.Gara()
 
-    calcola_incremento = (
-        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
-    )
-    incremento = calcola_incremento(
+    incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
         configurazione,
         dt.timedelta(minutes=40),
         dt.timedelta(minutes=15),
@@ -1293,10 +1287,7 @@ def test_crescita_temporale_usa_l_intervallo_configurato() -> None:
         incremento_punti_problema_per_intervallo=3,
     )
 
-    calcola_incremento = (
-        mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
-    )
-    incremento = calcola_incremento(
+    incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
         configurazione,
         dt.timedelta(minutes=4),
     )

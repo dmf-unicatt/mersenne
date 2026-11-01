@@ -248,16 +248,17 @@ class ControlloAccessi(ast.NodeVisitor):
                 and nodo.attr in CAMPI_REVISIONABILI[modello]
             ):
                 file_proiezione = self.percorso.name == FILE_REVISIONI[modello]
+                funzione_proiezione = FUNZIONI_PROIEZIONE_PARAMETRI.get(modello)
                 accesso_consentito = (
                     file_proiezione
-                    and FUNZIONI_PROIEZIONE_PARAMETRI[modello]
-                    in self.funzioni
+                    and funzione_proiezione is not None
+                    and funzione_proiezione in self.funzioni
                 ) or modello in self.proiezioni[-1]
                 accesso_consentito = accesso_consentito or (
                     nodo.value.id in self.creati
                 )
                 accesso_consentito = accesso_consentito or (
-                    self.percorso.name == "test_endpoint_gare.py"
+                    self.percorso.parent.name == "api"
                     and nodo.lineno > 1
                     and "accesso-parametro-originario-consentito"
                     in self.righe[nodo.lineno - 2]

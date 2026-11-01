@@ -793,6 +793,7 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
         gara.id, problemi_successivi, punto_successivo
     )
     punteggi_jolly_per_proiezione: list[dict[int, int]] = []
+    # alias-riferimento-qualificato-consentito
     ordina_classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
     )
@@ -952,6 +953,7 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
         mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5),
     )
     punteggi_jolly: dict[int, int] = {}
+    # alias-riferimento-qualificato-consentito
     ordina_classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
     )
@@ -1047,6 +1049,7 @@ async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
         mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
     )
     punteggi_problemi: dict[int, tuple[int, ...]] = {}
+    # alias-riferimento-qualificato-consentito
     ordina_classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
     )
@@ -1153,6 +1156,7 @@ async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
         mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3),
     )
     punteggi_problemi: dict[int, tuple[int, ...]] = {}
+    # alias-riferimento-qualificato-consentito
     ordina_classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
     )

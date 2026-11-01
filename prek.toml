@@ -50,6 +50,13 @@ hooks = [
         types = ["python"]
     },
     {
+        id = "import-from-vietato",
+        name = "Rifiuta import nella forma from import",
+        entry = "python skills/mersenne-backend/verifica-import-from.py",
+        language = "system",
+        types = ["python"]
+    },
+    {
         id = "annotazioni-senza-virgolette",
         name = "Rifiuta virgolette e future import nelle annotazioni",
         entry = "python skills/mersenne-backend/verifica-annotazioni.py",
@@ -116,7 +123,7 @@ hooks = [
     {
         id = "spdx",
         name = "Verifica presenza header SPDX",
-        entry = '''bash -lc 'set -euo pipefail; git ls-files | grep -vE "\.dockerignore$|\.env$|\.gitignore$|\.lock$|\.toml$|\.typed$|\.yml$|^AUTHORS$|^LICENSE$" | while read -r f; do head -n 7 "$f" | grep -q "SPDX-License-Identifier:" || echo "SPDX mancante: $f"; done | grep "SPDX mancante:" && exit 1 || exit 0' ''',
+        entry = '''bash -lc 'set -euo pipefail; git ls-files | grep -vE "\.dockerignore$|\.env$|\.gitignore$|\.lock$|\.toml$|\.typed$|\.yml$|^AUTHORS$|^LICENSE$" | while read -r f; do if [ -f "$f" ]; then head -n 7 "$f" | grep -q "SPDX-License-Identifier:" || echo "SPDX mancante: $f"; fi; done | grep "SPDX mancante:" && exit 1 || exit 0' ''',
         pass_filenames = false,
         language = "system",
         types = ["text"]

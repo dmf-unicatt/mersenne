@@ -953,8 +953,7 @@ def test_stesso_tempo_usa_la_sequenza_per_le_soglie() -> None:
 
 def test_penalita_include_errori_dopo_risposta_corretta() -> None:
     """La penalità comprende ogni risposta errata della squadra."""
-    calcola_penalita = mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate  # noqa: E501
-    penalita = calcola_penalita(
+    penalita = mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate(  # noqa: E501
         mersenne_backend.dominio.gara.Gara(
             penalita_punti_squadra_per_risposta_errata=10,
         ),

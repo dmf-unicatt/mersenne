@@ -82,3 +82,6 @@ class Impostazioni(pydantic_settings.BaseSettings):
                 f"@postgres:5432/{self.POSTGRES_DB}"
             )
         raise ValueError("Configurazione del database mancante")
+
+
+impostazioni = Impostazioni()

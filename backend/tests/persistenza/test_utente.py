@@ -14,13 +14,18 @@ import mersenne_backend.persistenza.utente
 async def test_crea_amministratore_se_mancante(database: None) -> None:
     """Crea admin e non sostituisce la password a ogni avvio."""
     del database
-    crea_amministratore = (
-        mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
+    amministratore = await (
+        mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
+            "prima-password"
+        )
     )
-    amministratore = await crea_amministratore("prima-password")
     hash_iniziale = amministratore.hash_password
 
-    stesso_amministratore = await crea_amministratore("seconda-password")
+    stesso_amministratore = await (
+        mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
+            "seconda-password"
+        )
+    )
 
     assert stesso_amministratore.id == amministratore.id
     assert stesso_amministratore.hash_password == hash_iniziale

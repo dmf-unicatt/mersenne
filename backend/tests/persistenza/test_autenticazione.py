@@ -5,20 +5,9 @@
 # SPDX-License-Identifier: MIT
 """Verifica l'autenticazione e i token di accesso."""
 
-import importlib.util
-import pathlib
-
-import fastapi
 import pytest
 
 import mersenne_backend.persistenza.utente
-
-percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
-spec = importlib.util.spec_from_file_location("main", percorso_main)
-if spec is None or spec.loader is None:
-    raise ImportError("Impossibile caricare il modulo principale")
-main = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(main)
 
 
 @pytest.mark.anyio
@@ -51,49 +40,3 @@ async def test_verifica_password_e_token(database: None) -> None:
         )
         is None
     )
-
-
-@pytest.mark.anyio
-async def test_login_rifiuta_credenziali_errate(database: None) -> None:
-    """Il login rifiuta una password non valida."""
-    del database
-    await mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
-        "password-segreta"
-    )
-
-    with pytest.raises(fastapi.HTTPException) as errore:
-        await main.login(
-            main.LoginDati(
-                nome_utente="admin",
-                password="password-errata",
-            )
-        )
-
-    assert errore.value.status_code == 401
-
-
-@pytest.mark.anyio
-async def test_creazione_utente_hasha_la_password(database: None) -> None:
-    """Un utente creato conserva il ruolo e non la password in chiaro."""
-    del database
-    crea_amministratore = (
-        mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
-    )
-    amministratore = await crea_amministratore("password-amministratore")
-    utente = await main.crea_utente(
-        main.UtenteCreazione(
-            nome_utente="inseritore",
-            password="password-inseritore",
-        ),
-        amministratore,
-    )
-
-    assert utente.nome_utente == "inseritore"
-    assert (
-        utente.ruolo
-        == mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE
-    )
-    salvato = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="inseritore"
-    )
-    assert salvato.hash_password != "password-inseritore"
