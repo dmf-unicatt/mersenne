@@ -23,8 +23,7 @@ class SequenzaGara(tortoise.models.Model):
 
 
 async def assegna_prossima(
-    gara_id: int,
-    connessione: tortoise.backends.base.client.BaseDBAsyncClient,
+    gara_id: int, connessione: tortoise.backends.base.client.BaseDBAsyncClient
 ) -> int:
     """Assegna la prossima sequenza tecnica nella transazione corrente."""
     sequenza = await (
@@ -34,8 +33,7 @@ async def assegna_prossima(
     )
     if sequenza is None:
         sequenza = await SequenzaGara.create(
-            using_db=connessione,
-            gara_id=gara_id,
+            using_db=connessione, gara_id=gara_id
         )
     sequenza.ultima += 1
     await sequenza.save(using_db=connessione, update_fields=["ultima"])

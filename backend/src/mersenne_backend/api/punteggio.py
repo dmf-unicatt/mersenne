@@ -263,14 +263,10 @@ async def elenca_contatori_problemi(
             gara_id, utente, punto_proiezione
         )
     )
-    dati = _elenca_contatori_problemi(
-        dati_contatori,
-        squadre_jolly_visibili,
-    )
+    dati = _elenca_contatori_problemi(dati_contatori, squadre_jolly_visibili)
     return ContatoriProblemiRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=dati,
     )
@@ -346,8 +342,7 @@ async def elenca_contatori_problemi_incrementale(
         )
     return ContatoriProblemiIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -401,8 +396,7 @@ def _elenca_stato_problemi(
 
 
 @router.get(
-    "/api/gare/{gara_id}/stato-problemi",
-    response_model=StatoProblemiRisposta,
+    "/api/gare/{gara_id}/stato-problemi", response_model=StatoProblemiRisposta
 )
 async def elenca_stato_problemi(
     gara_id: int,
@@ -431,8 +425,7 @@ async def elenca_stato_problemi(
     )
     return StatoProblemiRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=dati,
     )
@@ -461,9 +454,7 @@ async def elenca_stato_problemi_incrementale(
         ),
     )
     await mersenne_backend.api.gara._verifica_oscuramento_pubblico(
-        gara_id,
-        utente,
-        punto_finale,
+        gara_id, utente, punto_finale
     )
     squadre_jolly_visibili_finali = (
         await mersenne_backend.api.jolly._squadre_jolly_visibili(
@@ -513,8 +504,7 @@ async def elenca_stato_problemi_incrementale(
         )
     return StatoProblemiIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -573,8 +563,7 @@ async def elenca_punteggi_problemi(
     dati = _elenca_punteggi_problemi(dati_contatori)
     return PunteggiProblemiRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=dati,
     )
@@ -603,9 +592,7 @@ async def elenca_punteggi_problemi_incrementale(
         ),
     )
     await mersenne_backend.api.gara._verifica_oscuramento_pubblico(
-        gara_id,
-        utente,
-        punto_finale,
+        gara_id, utente, punto_finale
     )
     dati_contatori_finali = await _prepara_dati_contatori_problemi(
         gara_id, punto_finale
@@ -637,8 +624,7 @@ async def elenca_punteggi_problemi_incrementale(
         )
     return PunteggiProblemiIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -713,14 +699,10 @@ async def elenca_classifica_squadre_gara(
     await mersenne_backend.api.gara._verifica_oscuramento_pubblico(
         gara_id, utente, punto_proiezione
     )
-    dati = await _elenca_classifica_squadre_gara(
-        gara_id,
-        punto_proiezione,
-    )
+    dati = await _elenca_classifica_squadre_gara(gara_id, punto_proiezione)
     return ClassificaSquadreRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=dati,
     )
@@ -780,8 +762,7 @@ async def elenca_classifica_squadre_gara_incrementale(
         )
     return ClassificaSquadreIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -819,8 +800,7 @@ async def _elenca_dati_classifica_unica(
     punteggi_problemi = _elenca_punteggi_problemi(dati_contatori)
     return ClassificaUnicaRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         classifica_squadre=classifica_squadre,
         stato_problemi=stato_problemi,
@@ -882,9 +862,7 @@ async def elenca_dati_classifica_unica_incrementale(
         gara_id, utente, punto_finale_persistente
     )
     dati = await _elenca_dati_classifica_unica(
-        gara_id,
-        utente,
-        punto_finale_persistente,
+        gara_id, utente, punto_finale_persistente
     )
     elementi_modificati: dict[
         str, list[mersenne_backend.api.punto_gara.ElementoModificatoRisposta]
@@ -903,9 +881,7 @@ async def elenca_dati_classifica_unica_incrementale(
             gara_id, utente, punto_iniziale_persistente
         )
         dati_iniziali = await _elenca_dati_classifica_unica(
-            gara_id,
-            utente,
-            punto_iniziale_persistente,
+            gara_id, utente, punto_iniziale_persistente
         )
         sezioni = (
             (
@@ -939,9 +915,7 @@ async def elenca_dati_classifica_unica_incrementale(
         for nome_sezione, elementi, elementi_iniziali, identifica in sezioni:
             elementi_modificati[nome_sezione] = (
                 mersenne_backend.api.punto_gara.costruisci_elementi_modificati(
-                    elementi,
-                    elementi_iniziali,
-                    identifica,
+                    elementi, elementi_iniziali, identifica
                 )
             )
     return ClassificaUnicaIncrementaleRisposta(

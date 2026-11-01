@@ -62,8 +62,7 @@ class Gara(tortoise.models.Model):
     )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
     inseritori = tortoise.fields.ManyToManyField(
-        "modelli.Utente",
-        related_name="gare_inserite",
+        "modelli.Utente", related_name="gare_inserite"
     )
 
 

@@ -82,8 +82,7 @@ async def cronologia_dominio(
         elif stato.tipo is TipoStatoGara.SOSPENSIONE:
             sospensioni.append(
                 mersenne_backend.dominio.tempo.SospensioneGara(
-                    inizio=stato.avvenuto_il,
-                    fine=None,
+                    inizio=stato.avvenuto_il, fine=None
                 )
             )
         elif stato.tipo is TipoStatoGara.RIPRESA:
@@ -91,15 +90,12 @@ async def cronologia_dominio(
                 raise ValueError("La ripresa non corrisponde a una sospensione")
             sospensione = sospensioni[-1]
             sospensioni[-1] = mersenne_backend.dominio.tempo.SospensioneGara(
-                inizio=sospensione.inizio,
-                fine=stato.avvenuto_il,
+                inizio=sospensione.inizio, fine=stato.avvenuto_il
             )
         elif stato.tipo is TipoStatoGara.TERMINE:
             terminata = True
     return mersenne_backend.dominio.tempo.CronologiaGara(
-        inizio=inizio,
-        sospensioni=tuple(sospensioni),
-        terminata=terminata,
+        inizio=inizio, sospensioni=tuple(sospensioni), terminata=terminata
     )
 
 
@@ -117,10 +113,7 @@ async def istante_a_sequenza(
             "creata_il",
         ),
         (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
-        (
-            mersenne_backend.persistenza.consegna.RevisioneConsegna,
-            "creata_il",
-        ),
+        (mersenne_backend.persistenza.consegna.RevisioneConsegna, "creata_il"),
         (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
         (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
         (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
@@ -143,8 +136,7 @@ async def istante_a_sequenza(
     )
     for modello, campo_timestamp in modelli_timestamp:
         query = modello.filter(
-            gara_id=gara_id,
-            sequenza__lte=limite_sequenza,
+            gara_id=gara_id, sequenza__lte=limite_sequenza
         ).order_by(f"-{campo_timestamp}")
         if connessione is not None:
             query = query.using_db(connessione)
@@ -152,8 +144,7 @@ async def istante_a_sequenza(
         if record is not None:
             record_timestamp.append(record.__dict__[campo_timestamp])
     query_stato = StatoGara.filter(
-        gara_id=gara_id,
-        sequenza__lte=limite_sequenza,
+        gara_id=gara_id, sequenza__lte=limite_sequenza
     ).order_by("-avvenuto_il")
     if connessione is not None:
         query_stato = query_stato.using_db(connessione)
@@ -182,9 +173,7 @@ async def risolvi_punto_gara(
         )
     if punto_gara.sequenza is not None:
         istante = await istante_a_sequenza(
-            gara_id,
-            punto_gara.sequenza,
-            connessione=connessione,
+            gara_id, punto_gara.sequenza, connessione=connessione
         )
         cronologia = await cronologia_dominio(
             gara_id,
@@ -204,8 +193,7 @@ async def risolvi_punto_gara(
                     "Sequenza e tempo del punto di gara non sono coerenti"
                 )
         return mersenne_backend.persistenza.punto_gara.PuntoGara(
-            sequenza=punto_gara.sequenza,
-            tempo=tempo_calcolato,
+            sequenza=punto_gara.sequenza, tempo=tempo_calcolato
         )
     cronologia = await cronologia_dominio(gara_id, connessione=connessione)
     tempo = punto_gara.tempo
@@ -214,8 +202,7 @@ async def risolvi_punto_gara(
             "Il punto di gara senza sequenza deve avere un tempo"
         )
     istante = mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
-        cronologia,
-        tempo,
+        cronologia, tempo
     )
     sequenze: list[int] = []
     modelli_timestamp = (
@@ -225,10 +212,7 @@ async def risolvi_punto_gara(
             "creata_il",
         ),
         (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
-        (
-            mersenne_backend.persistenza.consegna.RevisioneConsegna,
-            "creata_il",
-        ),
+        (mersenne_backend.persistenza.consegna.RevisioneConsegna, "creata_il"),
         (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
         (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
         (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
@@ -252,8 +236,7 @@ async def risolvi_punto_gara(
     )
     for modello, campo_timestamp in modelli_timestamp:
         query = modello.filter(
-            gara_id=gara_id,
-            **{f"{campo_timestamp}__lte": istante},
+            gara_id=gara_id, **{f"{campo_timestamp}__lte": istante}
         ).order_by("-sequenza")
         if connessione is not None:
             query = query.using_db(connessione)
@@ -266,8 +249,7 @@ async def risolvi_punto_gara(
         if sequenza is not None:
             sequenze.append(sequenza)
     return mersenne_backend.persistenza.punto_gara.PuntoGara(
-        sequenza=max(sequenze) if sequenze else 0,
-        tempo=tempo,
+        sequenza=max(sequenze) if sequenze else 0, tempo=tempo
     )
 
 

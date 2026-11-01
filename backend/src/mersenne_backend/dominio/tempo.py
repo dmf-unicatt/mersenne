@@ -66,8 +66,7 @@ def calcola_numero_incrementi_temporali(
 
 
 def calcola_tempo_di_gara(
-    cronologia: CronologiaGara,
-    istante: dt.datetime,
+    cronologia: CronologiaGara, istante: dt.datetime
 ) -> dt.timedelta | None:
     """Calcola il tempo trascorso fino a un istante, saltando le sospensioni."""
     if cronologia.inizio is None or istante < cronologia.inizio:
@@ -85,8 +84,7 @@ def calcola_tempo_di_gara(
 
 
 def calcola_istante_da_tempo_di_gara(
-    cronologia: CronologiaGara,
-    tempo: dt.timedelta,
+    cronologia: CronologiaGara, tempo: dt.timedelta
 ) -> dt.datetime:
     """Ricava l'istante di calendario corrispondente a un tempo di gara."""
     if tempo < dt.timedelta():

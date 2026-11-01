@@ -28,9 +28,7 @@ metadata = importlib.metadata.metadata("mersenne-backend")
 
 
 @contextlib.asynccontextmanager
-async def ciclo_di_vita(
-    app: fastapi.FastAPI,
-) -> typing.AsyncIterator[None]:
+async def ciclo_di_vita(app: fastapi.FastAPI) -> typing.AsyncIterator[None]:
     """Gestisce l'apertura e la chiusura del database."""
     del app
     await mersenne_backend.persistenza.database.inizializza_database(

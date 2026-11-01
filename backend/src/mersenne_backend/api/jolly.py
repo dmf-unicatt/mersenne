@@ -160,8 +160,7 @@ async def crea_jolly(
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
             raise fastapi.HTTPException(
-                status_code=409,
-                detail="La gara è terminata per gli inseritori",
+                status_code=409, detail="La gara è terminata per gli inseritori"
             )
         if (
             await mersenne_backend.persistenza.tempo.gara_sospesa(
@@ -195,8 +194,7 @@ async def crea_jolly(
             .exists()
         ):
             raise fastapi.HTTPException(
-                status_code=409,
-                detail="La squadra ha già un jolly",
+                status_code=409, detail="La squadra ha già un jolly"
             )
         punto_proiezione = (
             await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
@@ -392,10 +390,7 @@ async def _squadre_jolly_visibili(
     return set(typing.cast("list[int]", squadre))
 
 
-@router.get(
-    "/api/gare/{gara_id}/jolly",
-    response_model=JollyRispostaConPunto,
-)
+@router.get("/api/gare/{gara_id}/jolly", response_model=JollyRispostaConPunto)
 async def elenca_jolly(
     gara_id: int,
     utente: typing.Annotated[
@@ -411,8 +406,7 @@ async def elenca_jolly(
     )
     return JollyRispostaConPunto(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=await _elenca_jolly(gara_id, utente, punto_proiezione),
     )
@@ -457,15 +451,12 @@ async def elenca_jolly_incrementale(
         dati_iniziali = await _elenca_jolly(gara_id, utente, punto_iniziale)
         elementi_modificati["dati"] = (
             mersenne_backend.api.punto_gara.costruisci_elementi_modificati(
-                dati,
-                dati_iniziali,
-                lambda elemento: {"jolly_id": elemento.id},
+                dati, dati_iniziali, lambda elemento: {"jolly_id": elemento.id}
             )
         )
     return JollyIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -692,9 +683,7 @@ async def elenca_revisioni_jolly(
                 status_code=404, detail="Jolly non trovato"
             )
     await mersenne_backend.api.gara._verifica_oscuramento_pubblico(
-        gara_id,
-        utente,
-        punto_proiezione,
+        gara_id, utente, punto_proiezione
     )
     revisioni = await (
         mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
@@ -726,10 +715,7 @@ async def elenca_revisioni_jolly(
     ]
 
 
-@router.delete(
-    "/api/gare/{gara_id}/jolly/{jolly_id}",
-    status_code=204,
-)
+@router.delete("/api/gare/{gara_id}/jolly/{jolly_id}", status_code=204)
 async def elimina_jolly(
     gara_id: int,
     jolly_id: int,
@@ -763,8 +749,7 @@ async def elimina_jolly(
             )
         precedente = await (
             mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-                gara_id=gara_id,
-                jolly_id=jolly_id,
+                gara_id=gara_id, jolly_id=jolly_id
             )
             .using_db(connessione)
             .order_by("-sequenza")

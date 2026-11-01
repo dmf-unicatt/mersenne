@@ -61,9 +61,7 @@ def test_verifica_token_rifiuta_token_non_validi(
 ) -> None:
     """La verifica rifiuta firma, scadenza e formato non validi."""
     monkeypatch.setattr(
-        mersenne_backend.persistenza.utente.time,
-        "time",
-        lambda: 1_000,
+        mersenne_backend.persistenza.utente.time, "time", lambda: 1_000
     )
     token = mersenne_backend.persistenza.utente.crea_token(
         "admin", "chiave", 60

@@ -107,12 +107,10 @@ async def test_cronologia_e_istante_rispettano_il_limite_di_sequenza(
     )
 
     cronologia = await mersenne_backend.persistenza.tempo.cronologia_dominio(
-        gara.id,
-        limite_sequenza=1,
+        gara.id, limite_sequenza=1
     )
     istante = await mersenne_backend.persistenza.tempo.istante_a_sequenza(
-        gara.id,
-        limite_sequenza=1,
+        gara.id, limite_sequenza=1
     )
 
     assert cronologia.inizio == inizio
@@ -121,15 +119,13 @@ async def test_cronologia_e_istante_rispettano_il_limite_di_sequenza(
     assert istante == inizio
     assert (
         await mersenne_backend.persistenza.tempo.gara_terminata(
-            gara.id,
-            limite_sequenza=2,
+            gara.id, limite_sequenza=2
         )
         is False
     )
     assert (
         await mersenne_backend.persistenza.tempo.gara_terminata(
-            gara.id,
-            limite_sequenza=3,
+            gara.id, limite_sequenza=3
         )
         is True
     )
@@ -154,16 +150,13 @@ async def test_punto_gara_rifiuta_sequenza_e_tempo_incoerenti(
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=1,
-                tempo=dt.timedelta(seconds=1),
+                sequenza=1, tempo=dt.timedelta(seconds=1)
             ),
         )
 
 
 @pytest.mark.anyio
-async def test_punto_corrente_conserva_sequenza_e_tempo(
-    database: None,
-) -> None:
+async def test_punto_corrente_conserva_sequenza_e_tempo(database: None) -> None:
     """Il punto corrente conserva l'ultimo evento e il tempo maturato."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
@@ -174,8 +167,7 @@ async def test_punto_corrente_conserva_sequenza_e_tempo(
         sequenza=1,
     )
     await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara=gara,
-        ultima=1,
+        gara=gara, ultima=1
     )
 
     punto = await mersenne_backend.persistenza.tempo.risolvi_punto_corrente(
@@ -196,8 +188,7 @@ async def test_punto_corrente_conserva_sequenza_dopo_evento_amministrativo(
     ora = dt.datetime.now(dt.UTC)
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara=gara,
-        ultima=0,
+        gara=gara, ultima=0
     )
     await mersenne_backend.persistenza.tempo.StatoGara.create(
         gara=gara,
@@ -351,18 +342,14 @@ async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inseritore = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-timestamp",
-        hash_password="hash",
+        nome_utente="inseritore-timestamp", hash_password="hash"
     )
     await mersenne_backend.persistenza.gara.RevisioneGara.create(
-        gara=gara,
-        inseritore=inseritore,
-        sequenza=1,
+        gara=gara, inseritore=inseritore, sequenza=1
     )
 
     istante = await mersenne_backend.persistenza.tempo.istante_a_sequenza(
-        gara.id,
-        limite_sequenza=1,
+        gara.id, limite_sequenza=1
     )
 
     assert istante is not None
@@ -371,7 +358,7 @@ async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
 def test_tempo_gara_della_consegna_conserva_i_millisecondi() -> None:
     """Il tempo persistito mantiene la precisione dei millisecondi."""
     consegna = mersenne_backend.persistenza.consegna.Consegna(
-        tempo_gara_millisecondi=1234,
+        tempo_gara_millisecondi=1234
     )
 
     assert consegna.tempo_gara == dt.timedelta(milliseconds=1234)
@@ -384,20 +371,14 @@ async def test_consegne_effettive_applicano_una_revisione(
     """Il caricamento applica la revisione e conserva il tempo modificato."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore",
-        hash_password="hash",
+        nome_utente="inseritore", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=41,
+        gara=gara, num=1, nome="Problema", risposta_corretta=41
     )
     consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
         gara=gara,
@@ -430,14 +411,12 @@ async def test_consegne_effettive_applicano_una_revisione(
     )
     punto_gara_corrente = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara()
         )
     )
     punto_gara_storico = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
 
@@ -498,14 +477,11 @@ async def test_bonus_manuale_persistito_con_sequenza_gara(
     """Il bonus manuale conserva i riferimenti della gara."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore",
-        hash_password="hash",
+        nome_utente="inseritore", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
 
     bonus = (
@@ -541,9 +517,7 @@ async def test_revisione_bonus_manuale_persistita_separatamente(
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     bonus = (
         await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
@@ -605,8 +579,7 @@ async def test_assegna_prossima_crea_il_contatore_mancante(
     async with tortoise.transactions.in_transaction() as connessione:
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara.id,
-                connessione,
+                gara.id, connessione
             )
         )
 

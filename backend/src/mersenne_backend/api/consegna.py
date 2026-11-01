@@ -123,24 +123,20 @@ async def crea_consegna(
     )
     if squadra is None:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Squadra non trovata",
+            status_code=404, detail="Squadra non trovata"
         )
     problema = await mersenne_backend.persistenza.problema.Problema.get_or_none(
-        id=dati.problema_id,
-        gara_id=gara_id,
+        id=dati.problema_id, gara_id=gara_id
     )
     if problema is None:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Problema non trovato",
+            status_code=404, detail="Problema non trovato"
         )
     if (
         utente.ruolo
         != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         and not await mersenne_backend.persistenza.squadra.Squadra.filter(
-            id=squadra_id,
-            inseritori=utente,
+            id=squadra_id, inseritori=utente
         ).exists()
     ):
         raise fastapi.HTTPException(
@@ -161,8 +157,7 @@ async def crea_consegna(
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
             raise fastapi.HTTPException(
-                status_code=409,
-                detail="La gara è terminata per gli inseritori",
+                status_code=409, detail="La gara è terminata per gli inseritori"
             )
         if (
             await mersenne_backend.persistenza.tempo.gara_sospesa(
@@ -188,8 +183,7 @@ async def crea_consegna(
         )
         if tempo_gara is None:
             raise fastapi.HTTPException(
-                status_code=409,
-                detail="La gara non è ancora iniziata",
+                status_code=409, detail="La gara non è ancora iniziata"
             )
         consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
             using_db=connessione,
@@ -209,13 +203,11 @@ async def crea_consegna(
             await mersenne_backend.persistenza.problema.proietta_problemi(
                 gara_id,
                 punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                    gara_id,
-                    mersenne_backend.dominio.punto_gara.PuntoGara(),
+                    gara_id, mersenne_backend.dominio.punto_gara.PuntoGara()
                 ),
             ),
             punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                gara_id,
-                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                gara_id, mersenne_backend.dominio.punto_gara.PuntoGara()
             ),
         )
         if consegna_proiettata.id == consegna.id
@@ -268,9 +260,7 @@ async def _elenca_consegne(
     )
     consegne_proiettate = (
         await mersenne_backend.persistenza.consegna.proietta_consegne(
-            gara_id,
-            problemi,
-            punto_proiezione,
+            gara_id, problemi, punto_proiezione
         )
     )
     consegne_effettive = {
@@ -311,10 +301,7 @@ async def _elenca_consegne(
     return risultato
 
 
-@router.get(
-    "/api/gare/{gara_id}/consegne",
-    response_model=ConsegneRisposta,
-)
+@router.get("/api/gare/{gara_id}/consegne", response_model=ConsegneRisposta)
 async def elenca_consegne(
     gara_id: int,
     utente: typing.Annotated[
@@ -330,8 +317,7 @@ async def elenca_consegne(
     )
     return ConsegneRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=await _elenca_consegne(gara_id, utente, punto_proiezione),
     )
@@ -383,8 +369,7 @@ async def elenca_consegne_incrementale(
         )
     return ConsegneIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -443,8 +428,7 @@ async def revisiona_consegna(
         )
         consegna = await (
             mersenne_backend.persistenza.consegna.Consegna.filter(
-                id=consegna_id,
-                gara_id=gara_id,
+                id=consegna_id, gara_id=gara_id
             )
             .using_db(connessione)
             .select_for_update()
@@ -452,13 +436,11 @@ async def revisiona_consegna(
         )
         if consegna is None:
             raise fastapi.HTTPException(
-                status_code=404,
-                detail="Consegna non trovata",
+                status_code=404, detail="Consegna non trovata"
             )
         squadra_consegna = (
             mersenne_backend.persistenza.squadra.Squadra.filter(
-                id=consegna.__dict__["squadra_id"],
-                inseritori=inseritore,
+                id=consegna.__dict__["squadra_id"], inseritori=inseritore
             )
             .using_db(connessione)
             .exists()
@@ -485,8 +467,7 @@ async def revisiona_consegna(
             )
         ):
             raise fastapi.HTTPException(
-                status_code=409,
-                detail="La gara è terminata per gli inseritori",
+                status_code=409, detail="La gara è terminata per gli inseritori"
             )
         if (
             inseritore.ruolo
@@ -559,13 +540,11 @@ async def elenca_revisioni_consegna(
 ) -> list[RevisioneConsegnaRisposta]:
     """Elenca le revisioni della consegna nell'ordine della cronologia."""
     consegna = await mersenne_backend.persistenza.consegna.Consegna.get_or_none(
-        id=consegna_id,
-        gara_id=gara_id,
+        id=consegna_id, gara_id=gara_id
     )
     if consegna is None:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Consegna non trovata",
+            status_code=404, detail="Consegna non trovata"
         )
     await mersenne_backend.api.gara._verifica_oscuramento_pubblico(
         gara_id,
@@ -576,8 +555,7 @@ async def elenca_revisioni_consegna(
     )
     revisioni = await (
         mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
-            gara_id=gara_id,
-            consegna_id=consegna_id,
+            gara_id=gara_id, consegna_id=consegna_id
         )
         .order_by("sequenza")
         .all()

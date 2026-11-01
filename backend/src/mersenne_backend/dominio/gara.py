@@ -34,13 +34,7 @@ class Gara:
         5,
         3,
     )
-    bonus_punti_per_soluzione_completa: tuple[int, ...] = (
-        50,
-        40,
-        30,
-        20,
-        10,
-    )
+    bonus_punti_per_soluzione_completa: tuple[int, ...] = (50, 40, 30, 20, 10)
     criteri_spareggio: tuple[str, ...] | None = (
         "punteggio_jolly",
         "punteggi_problemi",
@@ -52,10 +46,7 @@ class Gara:
     def __post_init__(self) -> None:
         """Controlla i vincoli minimi della configurazione."""
         if self.criteri_spareggio is None:
-            self.criteri_spareggio = (
-                "punteggio_jolly",
-                "punteggi_problemi",
-            )
+            self.criteri_spareggio = ("punteggio_jolly", "punteggi_problemi")
         campi_non_negativi = (
             self.durata_secondi,
             self.durata_crescita_secondi,
@@ -186,8 +177,7 @@ class RevisioneGara:
 
 
 def proietta_gara(
-    configurazione: Gara,
-    revisioni: typing.Iterable[RevisioneGara],
+    configurazione: Gara, revisioni: typing.Iterable[RevisioneGara]
 ) -> Gara:
     """Applica le revisioni alla configurazione di gara."""
     attive: dict[int, tuple[RevisioneGara, Gara]] = {}

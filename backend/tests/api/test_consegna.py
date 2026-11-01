@@ -121,8 +121,7 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_id = squadra.json()["id"]
     problema = await client_amministratore.post(
@@ -240,8 +239,7 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         )
         assert consegna_amministratore.status_code == 201
         seconda_squadra = await client_amministratore.post(
-            f"/api/gare/{gara_id}/squadre",
-            json={"num": 2, "nome": "Squadra 2"},
+            f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
         )
         jolly_amministratore = await client_amministratore.post(
             f"/api/gare/{gara_id}/squadre/{seconda_squadra.json()['id']}/jolly",
@@ -404,8 +402,7 @@ async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -413,10 +410,7 @@ async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
     )
     risposta = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
     assert risposta.status_code == 409
@@ -497,8 +491,7 @@ async def test_eliminazione_consegna_esclude_dai_contatori(
         sequenza=1,
     )
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -591,8 +584,7 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -636,8 +628,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
 ) -> None:
     """Una consegna oltre la durata configurata viene registrata."""
     gara = await client_amministratore.post(
-        "/api/gare",
-        json={"nome": "Gara terminata"},
+        "/api/gare", json={"nome": "Gara terminata"}
     )
     gara_id = gara.json()["id"]
     revisione = await client_amministratore.post(
@@ -652,8 +643,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         sequenza=1,
     )
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -668,8 +658,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-durata",
-            password="password",
+            nome_utente="inseritore-durata", password="password"
         ),
         amministratore,
     )
@@ -683,10 +672,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
     inseritore_client = await crea_client_inseritore(inseritore)
     risposta = await inseritore_client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     revisione = await inseritore_client.post(
         f"/api/gare/{gara_id}/consegne/{risposta.json()['id']}/revisioni",
@@ -701,8 +687,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         json={"problema_id": secondo_problema.json()["id"]},
     )
     seconda_squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 2, "nome": "Squadra 2"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
     )
     await client_amministratore.put(
         f"/api/gare/{gara_id}/squadre/{seconda_squadra.json()['id']}/inseritori/"
@@ -764,8 +749,7 @@ async def test_revisione_consegna_rifiuta_tempo_di_gara_futuro(
     assert revisione.status_code == 422
     assert (
         await mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
-            gara_id=gara["id"],
-            consegna_id=consegna.json()["id"],
+            gara_id=gara["id"], consegna_id=consegna.json()["id"]
         ).count()
         == 0
     )
@@ -796,8 +780,7 @@ async def test_revisioni_consegna_non_condividono_la_sequenza(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",

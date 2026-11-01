@@ -36,15 +36,10 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         incremento_punti_problema_per_intervallo=3,
     )
     await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     await mersenne_backend.persistenza.tempo.StatoGara.create(
@@ -61,8 +56,7 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2)
         )
     )
 
@@ -72,8 +66,7 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         gara.id,
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
-                problema,
-                punto_proiezione=punto_proiezione,
+                problema, punto_proiezione=punto_proiezione
             )
         ],
         punto_proiezione=punto_proiezione,
@@ -90,8 +83,7 @@ async def test_classifica_include_lo_scatto_al_tempo_della_soluzione(
     """La classifica include lo scatto simultaneo e blocca quelli successivi."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="amministratore-scatti-simultanei",
-        hash_password="hash",
+        nome_utente="amministratore-scatti-simultanei", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara scatto simultaneo",
@@ -166,20 +158,13 @@ async def test_contatori_arrestano_la_crescita_al_limite_configurato(
         blocco_incremento_punti_problema_dopo_soluzioni_corrette=2,
     )
     squadra_uno = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra uno",
+        gara=gara, num=1, nome="Squadra uno"
     )
     squadra_due = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=2,
-        nome="Squadra due",
+        gara=gara, num=2, nome="Squadra due"
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     await mersenne_backend.persistenza.tempo.StatoGara.create(
@@ -214,8 +199,7 @@ async def test_contatori_arrestano_la_crescita_al_limite_configurato(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=4),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=4)
         )
     )
 
@@ -225,8 +209,7 @@ async def test_contatori_arrestano_la_crescita_al_limite_configurato(
         gara.id,
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
-                problema,
-                punto_proiezione=punto_proiezione,
+                problema, punto_proiezione=punto_proiezione
             )
         ],
         punto_proiezione=punto_proiezione,
@@ -242,8 +225,7 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
     """La revisione temporale ricalcola gli scatti dall'inizio."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="amministratore-revisione-tempo",
-        hash_password="hash",
+        nome_utente="amministratore-revisione-tempo", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     await mersenne_backend.persistenza.gara.RevisioneGara.create(
@@ -258,10 +240,7 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
         sequenza=2,
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=33)
     await mersenne_backend.persistenza.tempo.StatoGara.create(
@@ -278,8 +257,7 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3)
         )
     )
 
@@ -289,8 +267,7 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
         gara.id,
         [
             await mersenne_backend.persistenza.problema.proietta_problema(
-                problema,
-                punto_proiezione=punto_proiezione,
+                problema, punto_proiezione=punto_proiezione
             )
         ],
         punto_proiezione=punto_proiezione,
@@ -301,8 +278,7 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
 
 @pytest.mark.anyio
 async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
-    database: None,
-    monkeypatch: pytest.MonkeyPatch,
+    database: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """La classifica usa il numero di squadra come spareggio predefinito."""
     del database
@@ -320,9 +296,7 @@ async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
         proietta_gara_senza_criteri,
     )
     await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     await mersenne_backend.persistenza.tempo.StatoGara.create(
         gara=gara,
@@ -332,8 +306,7 @@ async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara()
         )
     )
     classifica = (
@@ -352,8 +325,7 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
     """La classifica usa il valore corrente, non quello della prima risposta."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="amministratore-valore-classifica",
-        hash_password="hash",
+        nome_utente="amministratore-valore-classifica", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara valore corrente",
@@ -361,15 +333,10 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
         incremento_punti_problema_per_intervallo=2,
     )
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     await mersenne_backend.persistenza.tempo.StatoGara.create(
@@ -396,23 +363,18 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=3,
-            ),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3)
         )
     )
 
     punto_prima_della_fine = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2)
         )
     )
     classifica_prima_della_fine = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id,
-            punto_proiezione=punto_prima_della_fine,
+            gara.id, punto_proiezione=punto_prima_della_fine
         )
     )
 
@@ -420,8 +382,7 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
 
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id,
-            punto_proiezione=punto_proiezione,
+            gara.id, punto_proiezione=punto_proiezione
         )
     )
 
@@ -429,17 +390,12 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
 
     problemi_effettivi = [
         await mersenne_backend.persistenza.problema.proietta_problema(
-            problema,
-            punto_proiezione=punto_proiezione,
+            problema, punto_proiezione=punto_proiezione
         )
     ]
     dati_contatori = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
-    )(
-        gara.id,
-        problemi_effettivi,
-        punto_proiezione,
-    )
+    )(gara.id, problemi_effettivi, punto_proiezione)
     assert (
         dati_contatori[problema.id]
         .contributi_squadre[squadra.id]
@@ -451,14 +407,13 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(
-                tempo=dt.timedelta(seconds=30),
+                tempo=dt.timedelta(seconds=30)
             ),
         )
     )
     classifica_per_tempo = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id,
-            punto_proiezione=punto_proiezione_per_tempo,
+            gara.id, punto_proiezione=punto_proiezione_per_tempo
         )
     )
 
@@ -472,8 +427,7 @@ async def test_classifica_include_incrementi_per_errori_di_altre_squadre(
     """Il valore corrente include gli errori delle altre squadre."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="amministratore-errori-classifica",
-        hash_password="hash",
+        nome_utente="amministratore-errori-classifica", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara errori classifica",
@@ -482,20 +436,13 @@ async def test_classifica_include_incrementi_per_errori_di_altre_squadre(
         incremento_punti_problema_per_intervallo=2,
     )
     squadra_uno = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra uno",
+        gara=gara, num=1, nome="Squadra uno"
     )
     squadra_due = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=2,
-        nome="Squadra due",
+        gara=gara, num=2, nome="Squadra due"
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     await mersenne_backend.persistenza.tempo.StatoGara.create(
@@ -532,15 +479,13 @@ async def test_classifica_include_incrementi_per_errori_di_altre_squadre(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=4),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=4)
         )
     )
 
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id,
-            punto_proiezione=punto_proiezione,
+            gara.id, punto_proiezione=punto_proiezione
         )
     )
 
@@ -549,17 +494,12 @@ async def test_classifica_include_incrementi_per_errori_di_altre_squadre(
 
     problema_effettivo = (
         await mersenne_backend.persistenza.problema.proietta_problema(
-            problema,
-            punto_proiezione=punto_proiezione,
+            problema, punto_proiezione=punto_proiezione
         )
     )
     dati_contatori = await (
         mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
-    )(
-        gara.id,
-        [problema_effettivo],
-        punto_proiezione,
-    )
+    )(gara.id, [problema_effettivo], punto_proiezione)
     assert (
         dati_contatori[problema.id]
         .contributi_squadre[squadra_uno.id]
@@ -580,37 +520,27 @@ async def test_classifica_gara_non_iniziata_usa_i_valori_iniziali(
         incremento_punti_problema_per_intervallo=2,
     )
     await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara()
         )
     )
     problema_proiettato = (
         await mersenne_backend.persistenza.problema.proietta_problema(
-            problema,
-            punto_proiezione=punto_proiezione,
+            problema, punto_proiezione=punto_proiezione
         )
     )
     dati = await mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi(  # noqa: E501
-        gara.id,
-        [problema_proiettato],
-        punto_proiezione,
+        gara.id, [problema_proiettato], punto_proiezione
     )
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-            gara.id,
-            punto_proiezione,
+            gara.id, punto_proiezione
         )
     )
 
@@ -657,8 +587,7 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara()
         )
     )
 
@@ -679,14 +608,12 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
 
 @pytest.mark.anyio
 async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
-    database: None,
-    monkeypatch: pytest.MonkeyPatch,
+    database: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Una revisione del jolly sposta il moltiplicatore nel replay."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-jolly-revisione",
-        hash_password="hash",
+        nome_utente="inseritore-jolly-revisione", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara jolly revisionato",
@@ -764,8 +691,7 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
 
     punto_precedente = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5)
         )
     )
     punto_successivo = (
@@ -873,11 +799,7 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
         "numeri_problemi_con_consegna",
         "punteggio_jolly_atteso",
     ),
-    (
-        (2, (2, 3), 80),
-        (3, (3,), 100),
-        (2, (3,), 0),
-    ),
+    ((2, (2, 3), 80), (3, (3,), 100), (2, (3,), 0)),
 )
 @pytest.mark.anyio
 async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
@@ -890,8 +812,7 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
     """Il punteggio jolly usa l'identificativo del problema scelto."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-jolly-problema",
-        hash_password="hash",
+        nome_utente="inseritore-jolly-problema", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara jolly problema",
@@ -949,8 +870,7 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
         sequenza=5,
     )
     punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-        gara.id,
-        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5),
+        gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5)
     )
     punteggi_jolly: dict[int, int] = {}
     # alias-riferimento-qualificato-consentito
@@ -998,14 +918,12 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
 
 @pytest.mark.anyio
 async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
-    database: None,
-    monkeypatch: pytest.MonkeyPatch,
+    database: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """La tupla dei punteggi contiene zero per ogni problema non tentato."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-punteggi-problemi",
-        hash_password="hash",
+        nome_utente="inseritore-punteggi-problemi", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara punteggi problemi",
@@ -1014,9 +932,7 @@ async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
         incremento_punti_problema_per_risposta_errata=0,
     )
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     problemi = [
         await mersenne_backend.persistenza.problema.Problema.create(
@@ -1045,8 +961,7 @@ async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
         tempo_gara_millisecondi=1_000,
     )
     punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-        gara.id,
-        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
+        gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2)
     )
     punteggi_problemi: dict[int, tuple[int, ...]] = {}
     # alias-riferimento-qualificato-consentito
@@ -1085,8 +1000,7 @@ async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
         cattura_punteggi_problemi,
     )
     await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-        gara.id,
-        punto,
+        gara.id, punto
     )
 
     punteggi = punteggi_problemi[squadra.id]
@@ -1095,14 +1009,12 @@ async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
 
 @pytest.mark.anyio
 async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
-    database: None,
-    monkeypatch: pytest.MonkeyPatch,
+    database: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """I problemi non tentati valgono zero senza perdere contributi negativi."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-punteggi-negativi",
-        hash_password="hash",
+        nome_utente="inseritore-punteggi-negativi", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara punteggi negativi",
@@ -1112,9 +1024,7 @@ async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
         penalita_punti_squadra_per_risposta_errata=5,
     )
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Squadra",
+        gara=gara, num=1, nome="Squadra"
     )
     problemi = [
         await mersenne_backend.persistenza.problema.Problema.create(
@@ -1152,8 +1062,7 @@ async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
         tempo_gara_millisecondi=2_000,
     )
     punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-        gara.id,
-        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3),
+        gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3)
     )
     punteggi_problemi: dict[int, tuple[int, ...]] = {}
     # alias-riferimento-qualificato-consentito
@@ -1192,8 +1101,7 @@ async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
         cattura_punteggi_problemi,
     )
     await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
-        gara.id,
-        punto,
+        gara.id, punto
     )
 
     assert punteggi_problemi[squadra.id] == (20, 0, -5)

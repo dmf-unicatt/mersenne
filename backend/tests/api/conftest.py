@@ -54,8 +54,7 @@ async def client_pubblico(
     """Restituisce un client HTTP senza autenticazione."""
     del database
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=main.app),
-        base_url="http://test",
+        transport=httpx.ASGITransport(app=main.app), base_url="http://test"
     ) as c:
         yield c
 
@@ -64,8 +63,7 @@ async def client_pubblico(
 async def crea_inseritore(
     database: None,
 ) -> collections.abc.Callable[
-    [str],
-    collections.abc.Awaitable[mersenne_backend.persistenza.utente.Utente],
+    [str], collections.abc.Awaitable[mersenne_backend.persistenza.utente.Utente]
 ]:
     """Crea utenti persistenti con ruolo inseritore, senza assegnazioni."""
     del database

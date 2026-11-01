@@ -223,8 +223,7 @@ async def _elenca_bonus_manuali(
 
 
 @router.get(
-    "/api/gare/{gara_id}/bonus-manuali",
-    response_model=BonusManualiRisposta,
+    "/api/gare/{gara_id}/bonus-manuali", response_model=BonusManualiRisposta
 )
 async def elenca_bonus_manuali(
     gara_id: int,
@@ -241,8 +240,7 @@ async def elenca_bonus_manuali(
     )
     return BonusManualiRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=await _elenca_bonus_manuali(gara_id, utente, punto_proiezione),
     )
@@ -296,8 +294,7 @@ async def elenca_bonus_manuali_incrementale(
         )
     return BonusManualiIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -461,10 +458,7 @@ async def elenca_revisioni_bonus_manuale(
     ]
 
 
-@router.delete(
-    "/api/gare/{gara_id}/bonus-manuali/{bonus_id}",
-    status_code=204,
-)
+@router.delete("/api/gare/{gara_id}/bonus-manuali/{bonus_id}", status_code=204)
 async def elimina_bonus_manuale(
     gara_id: int,
     bonus_id: int,
@@ -498,8 +492,7 @@ async def elimina_bonus_manuale(
             )
         precedente = await (
             mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
-                gara_id=gara_id,
-                bonus_id=bonus_id,
+                gara_id=gara_id, bonus_id=bonus_id
             )
             .using_db(connessione)
             .order_by("-sequenza")

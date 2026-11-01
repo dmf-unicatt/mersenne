@@ -176,8 +176,7 @@ async def crea_utente(
         nome_utente=dati.nome_utente
     ):
         raise fastapi.HTTPException(
-            status_code=409,
-            detail="Il nome utente è già in uso",
+            status_code=409, detail="Il nome utente è già in uso"
         )
     utente = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente=dati.nome_utente,

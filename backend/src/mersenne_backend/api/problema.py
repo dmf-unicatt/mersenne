@@ -66,9 +66,7 @@ class RevisioneParametriProblemaCreazione(pydantic.BaseModel):
 
     num: int | None = pydantic.Field(default=None, ge=1)
     nome: str | None = pydantic.Field(
-        default=None,
-        min_length=1,
-        max_length=200,
+        default=None, min_length=1, max_length=200
     )
     risposta_corretta: int | None = pydantic.Field(default=None, ge=0, le=9999)
     valore_iniziale: int | None = pydantic.Field(default=None, ge=0)
@@ -147,10 +145,7 @@ async def _elenca_problemi(
     ]
 
 
-@router.get(
-    "/api/gare/{gara_id}/problemi",
-    response_model=ProblemiRisposta,
-)
+@router.get("/api/gare/{gara_id}/problemi", response_model=ProblemiRisposta)
 async def elenca_problemi(
     gara_id: int,
     utente: typing.Annotated[
@@ -166,8 +161,7 @@ async def elenca_problemi(
     )
     return ProblemiRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=await _elenca_problemi(gara_id, utente, punto_proiezione),
     )
@@ -219,8 +213,7 @@ async def elenca_problemi_incrementale(
         )
     return ProblemiIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -326,13 +319,12 @@ async def revisiona_parametri_problema(
         if dati.num is not None and dati.num != problema_corrente.num:
             if altro_problema is None and dati.num > len(problemi_effettivi):
                 raise fastapi.HTTPException(
-                    422,
-                    "Il numero deve appartenere alla numerazione corrente",
+                    422, "Il numero deve appartenere alla numerazione corrente"
                 )
         ultime_revisioni: dict[int, tuple[str | None, int | None]] = {}
         revisioni_multiarie_gara = await (
             mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter(
-                gara_id=gara_id,
+                gara_id=gara_id
             )
             .using_db(connessione)
             .order_by("-sequenza")
@@ -344,8 +336,7 @@ async def revisiona_parametri_problema(
         ):
             revisioni_unarie = await (
                 mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(
-                    gara_id=gara_id,
-                    problema_id=problema_effettivo.id,
+                    gara_id=gara_id, problema_id=problema_effettivo.id
                 )
                 .using_db(connessione)
                 .order_by("-sequenza")
@@ -367,10 +358,7 @@ async def revisiona_parametri_problema(
                 ultima,
                 mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
             ):
-                ultime_revisioni[problema_effettivo.id] = (
-                    "unaria",
-                    ultima.id,
-                )
+                ultime_revisioni[problema_effettivo.id] = ("unaria", ultima.id)
             else:
                 ultime_revisioni[problema_effettivo.id] = (
                     "multiaria",
@@ -399,8 +387,7 @@ async def revisiona_parametri_problema(
         )
         if tipo_specificato and predecessore_fornito != predecessore_richiesto:
             raise fastapi.HTTPException(
-                422,
-                "La revisione precedente non è l'ultima del problema",
+                422, "La revisione precedente non è l'ultima del problema"
             )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
@@ -446,15 +433,13 @@ async def revisiona_parametri_problema(
                 await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                     gara_id,
                     mersenne_backend.dominio.punto_gara.PuntoGara(
-                        sequenza=sequenza,
+                        sequenza=sequenza
                     ),
                     connessione=connessione,
                 )
             )
             await mersenne_backend.persistenza.problema.proietta_problemi(
-                gara_id,
-                punto_candidato,
-                connessione=connessione,
+                gara_id, punto_candidato, connessione=connessione
             )
         except ValueError as errore:
             raise fastapi.HTTPException(422, str(errore)) from errore
@@ -478,22 +463,19 @@ async def elenca_revisioni_parametri_problema(
     """Elenca la cronologia dei parametri del problema per amministratori."""
     del amministratore
     if not await mersenne_backend.persistenza.problema.Problema.exists(
-        id=problema_id,
-        gara_id=gara_id,
+        id=problema_id, gara_id=gara_id
     ):
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Problema non trovato",
+            status_code=404, detail="Problema non trovato"
         )
     revisioni_unarie = await (
         mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(
-            gara_id=gara_id,
-            problema_id=problema_id,
+            gara_id=gara_id, problema_id=problema_id
         ).order_by("sequenza")
     )
     revisioni_multiarie = await (
         mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter(
-            gara_id=gara_id,
+            gara_id=gara_id
         ).order_by("sequenza")
     )
     revisioni: list[

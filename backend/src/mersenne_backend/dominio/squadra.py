@@ -56,10 +56,7 @@ class RevisioneMultiariaSquadra:
 
 
 def _applica_valori(
-    squadra: Squadra,
-    num: int | None,
-    nome: str | None,
-    ospite: bool | None,
+    squadra: Squadra, num: int | None, nome: str | None, ospite: bool | None
 ) -> Squadra:
     """Applica i valori non nulli e verifica i vincoli della squadra."""
     risultato = dataclasses.replace(
@@ -188,9 +185,7 @@ def proietta_squadra(
 ) -> Squadra:
     """Proietta una squadra usando il contesto completo della gara."""
     squadre_proiettate = proietta_squadre(
-        squadre,
-        revisioni_unarie,
-        revisioni_multiarie,
+        squadre, revisioni_unarie, revisioni_multiarie
     )
     try:
         return next(

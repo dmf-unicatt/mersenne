@@ -52,9 +52,7 @@ def test_revisione_multiaria_di_tre_problemi_e_proiezione_singola() -> None:
     )
 
     proiezione = mersenne_backend.dominio.problema.proietta_problemi(
-        problemi,
-        [],
-        [revisione_multiaria],
+        problemi, [], [revisione_multiaria]
     )
 
     assert [(problema.id, problema.num) for problema in proiezione] == [
@@ -64,10 +62,7 @@ def test_revisione_multiaria_di_tre_problemi_e_proiezione_singola() -> None:
     ]
     for problema in problemi:
         risultato = mersenne_backend.dominio.problema.proietta_problema(
-            problemi,
-            [],
-            [revisione_multiaria],
-            problema.id,
+            problemi, [], [revisione_multiaria], problema.id
         )
         atteso = next(
             elemento for elemento in proiezione if elemento.id == problema.id
@@ -116,9 +111,7 @@ def test_revisione_multiaria_rifiuta_numeri_duplicati() -> None:
 
     with pytest.raises(ValueError, match="stesso numero"):
         mersenne_backend.dominio.problema.proietta_problemi(
-            problemi,
-            [],
-            [revisione_multiaria],
+            problemi, [], [revisione_multiaria]
         )
 
 
@@ -177,9 +170,7 @@ def test_revisione_unaria_successiva_a_multiaria_usa_predecessore_tipizzato() ->
     )
 
     proiezione = mersenne_backend.dominio.problema.proietta_problemi(
-        problemi,
-        [revisione_unaria],
-        [revisione_multiaria],
+        problemi, [revisione_unaria], [revisione_multiaria]
     )
 
     problema = next(elemento for elemento in proiezione if elemento.id == 2)
@@ -244,9 +235,7 @@ def test_revisione_unaria_rifiuta_predecessore_errato_dopo_multiaria() -> None:
 
     with pytest.raises(ValueError, match="catena"):
         mersenne_backend.dominio.problema.proietta_problemi(
-            problemi,
-            [revisione_unaria],
-            [revisione_multiaria],
+            problemi, [revisione_unaria], [revisione_multiaria]
         )
 
 
@@ -255,11 +244,7 @@ def test_replay_rifiuta_revisione_unaria_sconosciuta_e_sequenza_duplicata() -> (
 ):
     """Rifiuta revisioni unarie non riferite allo stato proiettato."""
     problema = mersenne_backend.dominio.problema.Problema(
-        id=1,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
-        valore_iniziale=20,
+        id=1, num=1, nome="Problema", risposta_corretta=42, valore_iniziale=20
     )
     revisione_sconosciuta = (
         mersenne_backend.dominio.problema.RevisioneUnariaProblema(
@@ -302,11 +287,7 @@ def test_replay_rifiuta_revisione_unaria_sconosciuta_e_sequenza_duplicata() -> (
 def test_replay_rifiuta_valori_invalidi_del_problema() -> None:
     """Rifiuta numeri, risposte e valori iniziali non validi."""
     problema = mersenne_backend.dominio.problema.Problema(
-        id=1,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
-        valore_iniziale=20,
+        id=1, num=1, nome="Problema", risposta_corretta=42, valore_iniziale=20
     )
     revisioni = (
         mersenne_backend.dominio.problema.RevisioneUnariaProblema(
@@ -344,9 +325,7 @@ def test_replay_rifiuta_valori_invalidi_del_problema() -> None:
         ),
     )
     for revisione, messaggio in zip(
-        revisioni,
-        ("positivo", "valida", "negativo"),
-        strict=True,
+        revisioni, ("positivo", "valida", "negativo"), strict=True
     ):
         with pytest.raises(ValueError, match=messaggio):
             mersenne_backend.dominio.problema.proietta_problemi(
@@ -357,11 +336,7 @@ def test_replay_rifiuta_valori_invalidi_del_problema() -> None:
 def test_replay_rifiuta_multiaria_non_allineata_o_incompleta() -> None:
     """Rifiuta tuple multiarie non allineate e oggetti sconosciuti."""
     problema = mersenne_backend.dominio.problema.Problema(
-        id=1,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
-        valore_iniziale=20,
+        id=1, num=1, nome="Problema", risposta_corretta=42, valore_iniziale=20
     )
     revisione_non_allineata = (
         mersenne_backend.dominio.problema.RevisioneMultiariaProblema(
@@ -382,8 +357,7 @@ def test_replay_rifiuta_multiaria_non_allineata_o_incompleta() -> None:
         )
 
     revisione_sconosciuta = dataclasses.replace(
-        revisione_non_allineata,
-        num=(2, 3),
+        revisione_non_allineata, num=(2, 3)
     )
     with pytest.raises(ValueError, match="inesistente"):
         mersenne_backend.dominio.problema.proietta_problemi(
@@ -467,11 +441,7 @@ def test_replay_rifiuta_predecessore_multiario_incoerente() -> None:
 def test_proiezione_singola_rifiuta_problema_assente() -> None:
     """La proiezione singola rifiuta un identificativo assente."""
     problema = mersenne_backend.dominio.problema.Problema(
-        id=1,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
-        valore_iniziale=20,
+        id=1, num=1, nome="Problema", risposta_corretta=42, valore_iniziale=20
     )
     with pytest.raises(ValueError, match="richiesto"):
         mersenne_backend.dominio.problema.proietta_problema(

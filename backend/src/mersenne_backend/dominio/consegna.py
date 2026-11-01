@@ -113,6 +113,5 @@ def proietta_consegne(
             )
         )
     return sorted(
-        risultato,
-        key=lambda consegna: (consegna.tempo_gara, consegna.sequenza),
+        risultato, key=lambda consegna: (consegna.tempo_gara, consegna.sequenza)
     )

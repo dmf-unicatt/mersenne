@@ -90,8 +90,7 @@ async def test_login_rifiuta_password_errata_via_http(
 
 @pytest.mark.anyio
 async def test_login_restituisce_token_per_utente_valido(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """Il login HTTP restituisce un token per credenziali valide."""
     risposta = await client_pubblico.post(
@@ -140,8 +139,7 @@ async def test_login_rifiuta_credenziali_errate(database: None) -> None:
     with pytest.raises(fastapi.HTTPException) as errore:
         await mersenne_backend.api.utente.login(
             mersenne_backend.api.utente.LoginDati(
-                nome_utente="admin",
-                password="password-errata",
+                nome_utente="admin", password="password-errata"
             )
         )
 
@@ -159,8 +157,7 @@ async def test_creazione_utente_hasha_la_password(database: None) -> None:
     )
     utente = await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore",
-            password="password-inseritore",
+            nome_utente="inseritore", password="password-inseritore"
         ),
         amministratore,
     )

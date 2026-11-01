@@ -73,10 +73,7 @@ class RevisioneJolly(tortoise.models.Model):
         related_name="revisioni_jolly_effettuate",
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
-    tipo = tortoise.fields.CharEnumField(
-        TipoRevisioneJolly,
-        max_length=20,
-    )
+    tipo = tortoise.fields.CharEnumField(TipoRevisioneJolly, max_length=20)
     problema_id = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField()
     sequenza = tortoise.fields.IntField()
@@ -138,6 +135,5 @@ async def proietta_jolly(
         if limite_sequenza is None or revisione.sequenza <= limite_sequenza
     ]
     return mersenne_backend.dominio.jolly.proietta_jolly(
-        jolly_dominio,
-        revisioni_dominio,
+        jolly_dominio, revisioni_dominio
     )

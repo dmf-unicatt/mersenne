@@ -207,7 +207,6 @@ async def proietta_problema(
 ) -> mersenne_backend.dominio.problema.Problema:
     """Proietta un problema usando la cronologia collettiva."""
     problemi = await _proietta_problemi(
-        typing.cast("int", problema.__dict__["gara_id"]),
-        punto_proiezione,
+        typing.cast("int", problema.__dict__["gara_id"]), punto_proiezione
     )
     return next(elemento for elemento in problemi if elemento.id == problema.id)

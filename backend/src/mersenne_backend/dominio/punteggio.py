@@ -182,8 +182,7 @@ class DatiSpareggioSquadra:
 
 
 def calcola_punti_problema_squadra(
-    valore_problema: int,
-    contatori: ContatoriProblema,
+    valore_problema: int, contatori: ContatoriProblema
 ) -> int:
     """Restituisce il valore del problema se la squadra lo ha risolto."""
     return valore_problema if contatori.risposte_corrette else 0
@@ -218,10 +217,7 @@ def calcola_moltiplicatore_jolly_squadra(
     if prima_risposta_corretta is not None and (
         jolly.tempo_gara,
         jolly.sequenza,
-    ) >= (
-        prima_risposta_corretta.tempo_gara,
-        prima_risposta_corretta.sequenza,
-    ):
+    ) >= (prima_risposta_corretta.tempo_gara, prima_risposta_corretta.sequenza):
         raise ValueError(
             "Il jolly deve essere attivato prima della prima risposta corretta"
         )
@@ -229,8 +225,7 @@ def calcola_moltiplicatore_jolly_squadra(
 
 
 def inseritore_puo_modificare_jolly(
-    inserimento_jolly_terminato: bool,
-    amministratore: bool,
+    inserimento_jolly_terminato: bool, amministratore: bool
 ) -> bool:
     """Indica se un utente può inserire o modificare un jolly."""
     return amministratore or not inserimento_jolly_terminato
@@ -411,8 +406,7 @@ def calcola_classifica_squadre_gara(
 
 
 def calcola_punti_iniziali_squadra(
-    numero_problemi: int,
-    punti_configurati: int | None,
+    numero_problemi: int, punti_configurati: int | None
 ) -> int:
     """Calcola il punteggio iniziale esplicito o quello derivato."""
     if numero_problemi < 0:
@@ -540,10 +534,7 @@ def calcola_punteggi_risposte_corrette(
             consegna.sequenza,
         )
         bonus = calcola_bonus_per_risposta_corretta(
-            configurazione,
-            consegne,
-            squadre,
-            consegna.squadra_id,
+            configurazione, consegne, squadre, consegna.squadra_id
         )
         jolly = jolly_per_squadra.get(consegna.squadra_id)
         moltiplicatore = (
@@ -840,9 +831,7 @@ def calcola_contatori_problema(
         consegne, key=lambda consegna: (consegna.tempo_gara, consegna.sequenza)
     )
     per_squadra = calcola_contatori_per_squadra(
-        consegne_ordinate,
-        squadre,
-        includi_ospiti=False,
+        consegne_ordinate, squadre, includi_ospiti=False
     )
     squadre_per_id = {squadra.id: squadra for squadra in squadre}
     errori_per_squadra: dict[int, int] = {}

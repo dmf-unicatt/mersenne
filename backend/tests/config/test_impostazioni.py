@@ -30,7 +30,7 @@ def crea_impostazioni() -> mersenne_backend.config.impostazioni.Impostazioni:
     d'ambiente correnti.
     """
     return mersenne_backend.config.impostazioni.Impostazioni(
-        _env_file=mersenne_backend.config.impostazioni._determina_env_file(),
+        _env_file=mersenne_backend.config.impostazioni._determina_env_file()
     )
 
 
@@ -64,9 +64,7 @@ def test_url_database_richiede_la_configurazione_postgres() -> None:
     """Senza le variabili PostgreSQL l'URL del database è rifiutato."""
     impostazioni = (
         mersenne_backend.config.impostazioni.Impostazioni.model_construct(
-            POSTGRES_USER=None,
-            POSTGRES_PASSWORD=None,
-            POSTGRES_DB=None,
+            POSTGRES_USER=None, POSTGRES_PASSWORD=None, POSTGRES_DB=None
         )
     )
 
@@ -86,8 +84,7 @@ def test_default_env_esiste() -> None:
 
 
 @pytest.mark.skipif(
-    not ENV_FILE_DEFAULT.exists(),
-    reason="Il file .env di default non esiste",
+    not ENV_FILE_DEFAULT.exists(), reason="Il file .env di default non esiste"
 )
 def test_default_env_file_contiene_tutti_i_campi() -> None:
     """Verifica che il file .env di default contenga tutti i campi necessari."""
@@ -110,8 +107,7 @@ def test_default_env_file_contiene_tutti_i_campi() -> None:
 
 
 @pytest.mark.skipif(
-    not ENV_FILE_DEFAULT.exists(),
-    reason="Il file .env di default non esiste",
+    not ENV_FILE_DEFAULT.exists(), reason="Il file .env di default non esiste"
 )
 def test_default_env_file_costruisce_impostazioni_correttamente(
     monkeypatch: pytest.MonkeyPatch,

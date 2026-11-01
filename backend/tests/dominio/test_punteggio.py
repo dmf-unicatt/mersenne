@@ -76,9 +76,7 @@ def test_premio_non_assegnato_senza_candidati() -> None:
 
     assert (
         mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(
-            classifica,
-            {},
-            "migliore_risposta_esclusa_prima_classificata",
+            classifica, {}, "migliore_risposta_esclusa_prima_classificata"
         )
         == {}
     )
@@ -130,7 +128,7 @@ def test_premio_ignora_contributo_senza_tempo() -> None:
     """Un contributo senza tempo di risposta non è candidato."""
     contributo = mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
         contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
-            risposte_corrette=1,
+            risposte_corrette=1
         ),
         punti_problema=10,
         penalita_punti_per_risposte_errate=0,
@@ -508,22 +506,10 @@ def test_superbonus_ospite_non_consuma_la_posizione_ufficiale() -> None:
     consegne = {
         1: [
             mersenne_backend.dominio.consegna.Consegna(
-                1,
-                1,
-                0,
-                True,
-                1,
-                dt.timedelta(seconds=1),
-                10,
+                1, 1, 0, True, 1, dt.timedelta(seconds=1), 10
             ),
             mersenne_backend.dominio.consegna.Consegna(
-                2,
-                1,
-                0,
-                True,
-                2,
-                dt.timedelta(seconds=2),
-                20,
+                2, 1, 0, True, 2, dt.timedelta(seconds=2), 20
             ),
         ]
     }
@@ -554,42 +540,18 @@ def test_superbonus_a_parita_di_tempo_usa_la_sequenza() -> None:
     consegne = {
         1: [
             mersenne_backend.dominio.consegna.Consegna(
-                1,
-                1,
-                0,
-                True,
-                1,
-                dt.timedelta(seconds=10),
-                3,
+                1, 1, 0, True, 1, dt.timedelta(seconds=10), 3
             ),
             mersenne_backend.dominio.consegna.Consegna(
-                2,
-                1,
-                0,
-                True,
-                2,
-                dt.timedelta(seconds=10),
-                4,
+                2, 1, 0, True, 2, dt.timedelta(seconds=10), 4
             ),
         ],
         2: [
             mersenne_backend.dominio.consegna.Consegna(
-                3,
-                2,
-                0,
-                True,
-                3,
-                dt.timedelta(seconds=20),
-                4,
+                3, 2, 0, True, 3, dt.timedelta(seconds=20), 4
             ),
             mersenne_backend.dominio.consegna.Consegna(
-                4,
-                2,
-                0,
-                True,
-                4,
-                dt.timedelta(seconds=20),
-                3,
+                4, 2, 0, True, 4, dt.timedelta(seconds=20), 3
             ),
         ],
     }
@@ -622,7 +584,7 @@ def test_contributi_gara_mantengono_separati_i_componenti() -> None:
         [
             mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
                 contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
-                    risposte_corrette=1,
+                    risposte_corrette=1
                 ),
                 punti_problema=35,
                 penalita_punti_per_risposte_errate=-10,
@@ -647,7 +609,7 @@ def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
             {
                 1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
                     contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
-                        risposte_corrette=1,
+                        risposte_corrette=1
                     ),
                     punti_problema=35,
                     penalita_punti_per_risposte_errate=-10,
@@ -663,12 +625,12 @@ def test_contributi_squadre_gara_aggregano_tutti_i_problemi() -> None:
             {
                 1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
                     contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
-                        risposte_corrette=1,
+                        risposte_corrette=1
                     ),
                     punti_problema=40,
                     penalita_punti_per_risposte_errate=0,
                     bonus_punti_per_ordine_risposte_corrette=0,
-                ),
+                )
             },
         ],
         {1: 0, 2: 0},
@@ -817,10 +779,7 @@ def test_classifica_con_spareggi_usa_il_punteggio_jolly() -> None:
 
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            1,
-            contributi,
-            dati,
-            ("punteggio_jolly", "numero_squadra"),
+            1, contributi, dati, ("punteggio_jolly", "numero_squadra")
         )
     )
 
@@ -860,11 +819,7 @@ def test_classifica_con_spareggi_usa_i_punteggi_delle_risposte() -> None:
             1,
             contributi,
             dati,
-            (
-                "punteggio_jolly",
-                "punteggi_risposte_corrette",
-                "numero_squadra",
-            ),
+            ("punteggio_jolly", "punteggi_risposte_corrette", "numero_squadra"),
         )
     )
 
@@ -901,10 +856,7 @@ def test_classifica_con_spareggi_usa_numero_squadra_revisionato() -> None:
 
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            1,
-            contributi,
-            dati,
-            ("numero_squadra",),
+            1, contributi, dati, ("numero_squadra",)
         )
     )
 
@@ -941,10 +893,7 @@ def test_classifica_con_spareggio_sorteggio_deterministico_per_gruppo() -> None:
     )
     classifica_ripetuta = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            1,
-            dict(reversed(tuple(contributi.items()))),
-            dati,
-            (),
+            1, dict(reversed(tuple(contributi.items()))), dati, ()
         )
     )
 
@@ -1041,10 +990,7 @@ def test_sorteggio_conserva_distinzioni_del_criterio_precedente() -> None:
 
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            1,
-            contributi,
-            dati,
-            ("punteggio_jolly",),
+            1, contributi, dati, ("punteggio_jolly",)
         )
     )
 
@@ -1197,29 +1143,25 @@ def test_classifica_senza_squadre_e_vuota() -> None:
 def test_crescita_temporale_si_arresta_alla_fine_della_fase() -> None:
     """La crescita si ferma alla fine della fase configurata."""
     configurazione = mersenne_backend.dominio.gara.Gara(
-        durata_secondi=7200,
-        durata_crescita_secondi=6000,
+        durata_secondi=7200, durata_crescita_secondi=6000
     )
 
     incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
-        configurazione,
-        dt.timedelta(minutes=40),
+        configurazione, dt.timedelta(minutes=40)
     )
 
     assert incremento == 40
 
 
 @pytest.mark.parametrize(
-    ("secondi", "incremento_atteso"),
-    ((5999, 99), (6000, 100), (6001, 100)),
+    ("secondi", "incremento_atteso"), ((5999, 99), (6000, 100), (6001, 100))
 )
 def test_crescita_temporale_rispetta_gli_estremi_della_fase(
     secondi: int, incremento_atteso: int
 ) -> None:
     """La crescita include l'estremo finale della fase e non lo supera."""
     configurazione = mersenne_backend.dominio.gara.Gara(
-        durata_secondi=7200,
-        durata_crescita_secondi=6000,
+        durata_secondi=7200, durata_crescita_secondi=6000
     )
 
     incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
@@ -1230,8 +1172,7 @@ def test_crescita_temporale_rispetta_gli_estremi_della_fase(
 
 
 @pytest.mark.parametrize(
-    ("secondi", "incremento_atteso"),
-    ((59, 0), (60, 1), (61, 1)),
+    ("secondi", "incremento_atteso"), ((59, 0), (60, 1), (61, 1))
 )
 def test_crescita_temporale_si_blocca_al_tempo_della_soluzione(
     secondi: int, incremento_atteso: int
@@ -1243,9 +1184,7 @@ def test_crescita_temporale_si_blocca_al_tempo_della_soluzione(
     configurazione = mersenne_backend.dominio.gara.Gara()
 
     incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
-        configurazione,
-        dt.timedelta(seconds=secondi),
-        dt.timedelta(seconds=60),
+        configurazione, dt.timedelta(seconds=secondi), dt.timedelta(seconds=60)
     )
 
     assert incremento == incremento_atteso
@@ -1256,9 +1195,7 @@ def test_crescita_temporale_si_arresta_al_limite_configurato() -> None:
     configurazione = mersenne_backend.dominio.gara.Gara()
 
     incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
-        configurazione,
-        dt.timedelta(minutes=40),
-        dt.timedelta(minutes=15),
+        configurazione, dt.timedelta(minutes=40), dt.timedelta(minutes=15)
     )
 
     assert incremento == 15
@@ -1272,9 +1209,7 @@ def test_crescita_temporale_non_supera_un_blocco_non_allineato() -> None:
     )
 
     incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
-        configurazione,
-        dt.timedelta(seconds=40),
-        dt.timedelta(seconds=15),
+        configurazione, dt.timedelta(seconds=40), dt.timedelta(seconds=15)
     )
 
     assert incremento == 3
@@ -1288,25 +1223,20 @@ def test_crescita_temporale_usa_l_intervallo_configurato() -> None:
     )
 
     incremento = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
-        configurazione,
-        dt.timedelta(minutes=4),
+        configurazione, dt.timedelta(minutes=4)
     )
 
     assert incremento == 63
 
 
-@pytest.mark.parametrize(
-    "tempo_gara",
-    (dt.timedelta(minutes=-1),),
-)
+@pytest.mark.parametrize("tempo_gara", (dt.timedelta(minutes=-1),))
 def test_crescita_temporale_rifiuta_tempo_negativo(
     tempo_gara: dt.timedelta,
 ) -> None:
     """Un tempo negativo non può entrare nel calcolo."""
     with pytest.raises(ValueError, match="non può essere negativo"):
         mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(
-            mersenne_backend.dominio.gara.Gara(),
-            tempo_gara,
+            mersenne_backend.dominio.gara.Gara(), tempo_gara
         )
 
 
@@ -1356,11 +1286,7 @@ def test_calcola_punteggi_delle_risposte_corrette() -> None:
 def test_bonus_manuale_conserva_squadra_punti_e_sequenza() -> None:
     """Il bonus manuale conserva squadra, punti e sequenza."""
     bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(
-        squadra_id=4,
-        punti=-98,
-        id=1,
-        tempo_gara=dt.timedelta(),
-        sequenza=12,
+        squadra_id=4, punti=-98, id=1, tempo_gara=dt.timedelta(), sequenza=12
     )
 
     assert bonus.squadra_id == 4
@@ -1465,10 +1391,7 @@ def test_superbonus_senza_problemi_restituisce_zero() -> None:
     """Senza problemi non si assegna il superbonus."""
     assert (
         mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
-            mersenne_backend.dominio.gara.Gara(),
-            {},
-            [],
-            1,
+            mersenne_backend.dominio.gara.Gara(), {}, [], 1
         )
         == 0
     )

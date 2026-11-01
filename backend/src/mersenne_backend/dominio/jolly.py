@@ -43,8 +43,7 @@ class RevisioneJolly:
 
 
 def proietta_jolly(
-    jolly: typing.Iterable[Jolly],
-    revisioni: typing.Iterable[RevisioneJolly],
+    jolly: typing.Iterable[Jolly], revisioni: typing.Iterable[RevisioneJolly]
 ) -> list[Jolly]:
     """Proietta i jolly attivi applicando le revisioni ordinate."""
     risultato = []
@@ -86,6 +85,5 @@ def proietta_jolly(
         if attivo in stati:
             risultato.append(stati[attivo])
     return sorted(
-        risultato,
-        key=lambda jolly: (jolly.tempo_gara, jolly.sequenza),
+        risultato, key=lambda jolly: (jolly.tempo_gara, jolly.sequenza)
     )

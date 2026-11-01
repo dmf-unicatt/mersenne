@@ -76,9 +76,7 @@ class RevisioneSquadraCreazione(pydantic.BaseModel):
     revisione_precedente_id: int | None = pydantic.Field(default=None, ge=1)
 
     @pydantic.model_validator(mode="after")
-    def verifica_campo_modificato(
-        self,
-    ) -> typing.Self:
+    def verifica_campo_modificato(self) -> typing.Self:
         """Richiede almeno un campo non nullo da modificare."""
         if not self.model_fields_set:
             raise ValueError("La modifica deve indicare almeno un campo")
@@ -149,10 +147,7 @@ async def _elenca_squadre(
     return [SquadraRisposta.model_validate(squadra) for squadra in squadre]
 
 
-@router.get(
-    "/api/gare/{gara_id}/squadre",
-    response_model=SquadreRisposta,
-)
+@router.get("/api/gare/{gara_id}/squadre", response_model=SquadreRisposta)
 async def elenca_squadre(
     gara_id: int,
     utente: typing.Annotated[
@@ -168,8 +163,7 @@ async def elenca_squadre(
     )
     return SquadreRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=await _elenca_squadre(gara_id, utente, punto_proiezione),
     )
@@ -221,8 +215,7 @@ async def elenca_squadre_incrementale(
         )
     return SquadreIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -261,10 +254,7 @@ async def crea_squadra(
             ),
         )
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara_id=gara_id,
-        num=dati.num,
-        nome=dati.nome,
-        ospite=dati.ospite,
+        gara_id=gara_id, num=dati.num, nome=dati.nome, ospite=dati.ospite
     )
     return SquadraRisposta.model_validate(squadra)
 
@@ -446,15 +436,13 @@ async def revisiona_parametri_squadra(
                 await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                     gara_id,
                     mersenne_backend.dominio.punto_gara.PuntoGara(
-                        sequenza=sequenza,
+                        sequenza=sequenza
                     ),
                     connessione=connessione,
                 )
             )
             await mersenne_backend.persistenza.squadra.proietta_squadre(
-                gara_id,
-                punto_candidato,
-                connessione=connessione,
+                gara_id, punto_candidato, connessione=connessione
             )
         except ValueError as errore:
             raise fastapi.HTTPException(422, str(errore)) from errore
@@ -478,22 +466,19 @@ async def elenca_revisioni_parametri_squadra(
     """Elenca la cronologia dei parametri della squadra per amministratori."""
     del amministratore
     if not await mersenne_backend.persistenza.squadra.Squadra.exists(
-        id=squadra_id,
-        gara_id=gara_id,
+        id=squadra_id, gara_id=gara_id
     ):
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Squadra non trovata",
+            status_code=404, detail="Squadra non trovata"
         )
     revisioni_unarie = await (
         mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
-            gara_id=gara_id,
-            squadra_id=squadra_id,
+            gara_id=gara_id, squadra_id=squadra_id
         ).order_by("sequenza")
     )
     revisioni_multiarie = await (
         mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter(
-            gara_id=gara_id,
+            gara_id=gara_id
         ).order_by("sequenza")
     )
     eventi = [
@@ -537,8 +522,7 @@ async def assegna_inseritore_squadra(
     )
     if squadra is None:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Squadra non trovata",
+            status_code=404, detail="Squadra non trovata"
         )
     inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
         nome_utente=nome_utente,
@@ -546,8 +530,7 @@ async def assegna_inseritore_squadra(
     )
     if inseritore is None:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Inseritore non trovato",
+            status_code=404, detail="Inseritore non trovato"
         )
     await squadra.inseritori.add(inseritore)
 
@@ -572,8 +555,7 @@ async def rimuovi_inseritore_squadra(
     )
     if squadra is None:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Squadra non trovata",
+            status_code=404, detail="Squadra non trovata"
         )
     inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
         nome_utente=nome_utente,

@@ -43,8 +43,7 @@ spec.loader.exec_module(main)
 
 @pytest.mark.anyio
 async def test_amministratore_inserisce_e_chiude_i_jolly(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """L'amministratore può chiudere e poi correggere gli inserimenti."""
     gara = (
@@ -67,14 +66,12 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     ).json()
     squadra_uno = (
         await client_amministratore.post(
-            f"/api/gare/{gara_id}/squadre",
-            json={"num": 1, "nome": "Uno"},
+            f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Uno"}
         )
     ).json()
     squadra_due = (
         await client_amministratore.post(
-            f"/api/gare/{gara_id}/squadre",
-            json={"num": 2, "nome": "Due"},
+            f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Due"}
         )
     ).json()
     assert (
@@ -551,8 +548,7 @@ async def test_jolly_dopo_corretta_non_raddoppia_il_punteggio_precedente(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     squadra_id = squadra.json()["id"]
     problema = await client_amministratore.post(
@@ -601,8 +597,7 @@ async def test_classifica_applica_il_jolly_solo_alle_consegne_successive(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     squadra_id = squadra.json()["id"]
     problema = await client_amministratore.post(
@@ -681,8 +676,7 @@ async def test_jolly_rifiutato_dopo_risposta_corretta(
         json={"nome": "Problema", "risposta_corretta": 42},
     )
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     assert (
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
@@ -695,10 +689,7 @@ async def test_jolly_rifiutato_dopo_risposta_corretta(
     client_inseritore = await crea_client_inseritore(inseritore)
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert consegna.status_code == 201
     jolly = await client_inseritore.post(
@@ -972,8 +963,7 @@ async def test_amministratore_inserisce_jolly_e_bonus_dopo_il_termine(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1009,8 +999,7 @@ async def test_amministratore_revisiona_jolly_e_bonus_dopo_il_termine(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1056,8 +1045,7 @@ async def test_revisione_jolly_futura_annulla_la_sequenza(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1083,8 +1071,7 @@ async def test_revisione_jolly_futura_annulla_la_sequenza(
     assert revisione.status_code == 422
     assert (
         await mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-            gara_id=gara_id,
-            jolly_id=jolly.json()["id"],
+            gara_id=gara_id, jolly_id=jolly.json()["id"]
         ).count()
         == 0
     )

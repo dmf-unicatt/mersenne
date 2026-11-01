@@ -57,8 +57,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     gara_id = gara.json()["id"]
     assert await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_id = squadra.json()["id"]
 
@@ -111,10 +110,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     )
     assert {
         elemento["punti"] for elemento in elenco_revisionato.json()["dati"]
-    } == {
-        -50,
-        -25,
-    }
+    } == {-50, -25}
     dopo_revisione = await client_amministratore.post(
         f"/api/gare/{gara_id}/bonus-manuali/incrementale",
         json={"punto_finale": {"sequenza": revisione.json()["sequenza"]}},
@@ -149,8 +145,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     )
     eliminazione_modello = await (
         mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
-            bonus_id=bonus.json()["id"],
-            tipo="eliminazione",
+            bonus_id=bonus.json()["id"], tipo="eliminazione"
         )
         .order_by("-sequenza")
         .first()
@@ -199,8 +194,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
 
 @pytest.mark.anyio
 async def test_bonus_manuale_rifiuta_risorse_e_tempo_non_validi(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """I bonus manuali verificano risorse, avvio e tempo delle revisioni."""
     gara = (
@@ -215,8 +209,7 @@ async def test_bonus_manuale_rifiuta_risorse_e_tempo_non_validi(
         )
     ).json()
     gara_inesistente = await client_amministratore.post(
-        "/api/gare/999999/squadre/999999/bonus-manuali",
-        json={"punti": 5},
+        "/api/gare/999999/squadre/999999/bonus-manuali", json={"punti": 5}
     )
     squadra_inesistente = await client_amministratore.post(
         f"/api/gare/{gara['id']}/squadre/999999/bonus-manuali",
@@ -243,8 +236,7 @@ async def test_bonus_manuale_rifiuta_risorse_e_tempo_non_validi(
         json={"punti": 7},
     )
     revisione_gara_inesistente = await client_amministratore.post(
-        "/api/gare/999999/bonus-manuali/999999/revisioni",
-        json={"punti": 7},
+        "/api/gare/999999/bonus-manuali/999999/revisioni", json={"punti": 7}
     )
     assert revisione_inesistente.status_code == 404
     assert revisione_gara_inesistente.status_code == 404
@@ -340,8 +332,7 @@ async def test_revisione_parametri_gara_modifica_superbonus(
     assert gare.json()[0]["bonus_punti_per_soluzione_completa"] == [60, 45]
 
     revisione_altra_gara = await client_amministratore.post(
-        "/api/gare",
-        json={"nome": "Altra gara"},
+        "/api/gare", json={"nome": "Altra gara"}
     )
     revisione_altra = await client_amministratore.post(
         f"/api/gare/{revisione_altra_gara.json()['id']}/revisioni-parametri",
@@ -368,8 +359,7 @@ async def test_eliminazione_consegna_rimuove_superbonus(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -412,12 +402,10 @@ async def test_revisione_consegna_ricalcola_bonus_ordinato(
     )
     gara_id = gara.json()["id"]
     squadra_uno = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_due = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 2, "nome": "Squadra 2"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -490,12 +478,10 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
     )
     gara_id = gara.json()["id"]
     squadra_uno = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_due = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 2, "nome": "Squadra 2"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -554,12 +540,10 @@ async def test_revisione_tempo_ricalcola_superbonus(
     )
     gara_id = gara.json()["id"]
     squadra_uno = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_due = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 2, "nome": "Squadra 2"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
     )
     problemi = [
         await client_amministratore.post(

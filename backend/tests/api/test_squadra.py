@@ -131,8 +131,7 @@ async def test_squadra_puo_avere_piu_inseritori(
     )
     gara_id = creazione_gara.json()["id"]
     creazione_squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_id = creazione_squadra.json()["id"]
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
@@ -141,8 +140,7 @@ async def test_squadra_puo_avere_piu_inseritori(
     for nome_utente in ("inseritore-a", "inseritore-b"):
         await mersenne_backend.api.utente.crea_utente(
             mersenne_backend.api.utente.UtenteCreazione(
-                nome_utente=nome_utente,
-                password="password",
+                nome_utente=nome_utente, password="password"
             ),
             amministratore,
         )
@@ -366,8 +364,7 @@ async def test_endpoint_squadre_rifiuta_risorse_inesistenti(
     """Gli endpoint delle squadre restituiscono 404 per risorse assenti."""
     elenco = await client_amministratore.get("/api/gare/999/squadre")
     creazione = await client_amministratore.post(
-        "/api/gare/999/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        "/api/gare/999/squadre", json={"num": 1, "nome": "Squadra"}
     )
     revisione = await client_amministratore.post(
         "/api/gare/999/squadre/999/revisioni-parametri",
@@ -401,8 +398,7 @@ async def test_revisione_squadra_rifiuta_numero_e_predecessore_errati(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     squadra_id = squadra.json()["id"]
     url = f"/api/gare/{gara_id}/squadre/{squadra_id}/revisioni-parametri"

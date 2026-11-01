@@ -223,8 +223,7 @@ async def test_punteggi_problemi_rifiuta_gara_inesistente(
 
 @pytest.mark.anyio
 async def test_classifica_unica_restituisce_tutte_le_viste(
-    client_amministratore: httpx.AsyncClient,
-    monkeypatch: pytest.MonkeyPatch,
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """La classifica unica restituisce un payload composto coerente."""
     gara = (
@@ -237,8 +236,7 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
         json={"nome": "Problema", "risposta_corretta": 42},
     )
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara['id']}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara['id']}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
@@ -358,8 +356,7 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
 
 @pytest.mark.anyio
 async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
-    client_amministratore: httpx.AsyncClient,
-    monkeypatch: pytest.MonkeyPatch,
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Un evento fra le sezioni non cambia il punto della risposta."""
     gara = (
@@ -623,8 +620,7 @@ async def test_classifica_gara_leggibile_dall_api(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_id = squadra.json()["id"]
     problema = await client_amministratore.post(
@@ -646,10 +642,7 @@ async def test_classifica_gara_leggibile_dall_api(
     ).status_code == 204
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert consegna.status_code == 201
     bonus = await client_amministratore.post(
@@ -815,18 +808,12 @@ async def test_classifica_assegna_il_premio_esclusa_la_prima(
         assert consegna.status_code == 201
     risposta_errata = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadre[1]}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 41,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 41},
     )
     assert risposta_errata.status_code == 201
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadre[1]}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert consegna.status_code == 201
 
@@ -848,13 +835,11 @@ async def test_classifica_ordina_i_problemi_con_i_numeri_revisionati(
 ) -> None:
     """La classifica ordina i punteggi con i numeri effettivi dei problemi."""
     gara = await client_amministratore.post(
-        "/api/gare",
-        json={"nome": "Gara numeri problemi"},
+        "/api/gare", json={"nome": "Gara numeri problemi"}
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problemi = []
     for numero, risposta, valore in ((1, 41, 10), (2, 42, 20)):
@@ -888,8 +873,7 @@ async def test_classifica_ordina_i_problemi_con_i_numeri_revisionati(
 
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara_id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(),
+            gara_id, mersenne_backend.dominio.punto_gara.PuntoGara()
         )
     )
     classifica = (
@@ -915,8 +899,7 @@ async def test_classifica_rifiuta_gara_inesistente(
 
 @pytest.mark.anyio
 async def test_classifica_leggibile_senza_autenticazione(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """La classifica è disponibile in sola lettura senza token."""
     gara = await client_amministratore.post(
@@ -944,8 +927,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1000,8 +982,7 @@ async def test_contatori_contano_le_risposte_errate_successive(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1083,8 +1064,7 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     )
     assert revisione.status_code == 201
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1096,10 +1076,7 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     )
     await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 41,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 41},
     )
 
     contatori = await client_amministratore.get(
@@ -1161,8 +1138,7 @@ async def test_viste_correnti_calcolano_la_crescita_a_sequenza_invariata(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1293,8 +1269,7 @@ async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1305,10 +1280,7 @@ async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
     ).status_code == 204
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert consegna.status_code == 201
 

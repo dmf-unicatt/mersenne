@@ -31,8 +31,7 @@ class Utente(tortoise.models.Model):
     nome_utente = tortoise.fields.CharField(max_length=150, unique=True)
     hash_password = tortoise.fields.CharField(max_length=256)
     ruolo = tortoise.fields.CharEnumField(
-        RuoloUtente,
-        default=RuoloUtente.INSERITORE,
+        RuoloUtente, default=RuoloUtente.INSERITORE
     )
 
 
@@ -40,10 +39,7 @@ def crea_hash_password(password: str) -> str:
     """Crea un hash non reversibile della password con un salt casuale."""
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt,
-        600_000,
+        "sha256", password.encode("utf-8"), salt, 600_000
     )
     return ":".join(
         (
@@ -77,10 +73,7 @@ def verifica_password(hash_password: str, password: str) -> bool:
     except (TypeError, ValueError):
         return False
     digest_calcolato = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt,
-        600_000,
+        "sha256", password.encode("utf-8"), salt, 600_000
     )
     return hmac.compare_digest(digest_calcolato, digest)
 

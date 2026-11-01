@@ -18,11 +18,7 @@ import mersenne_backend.dominio.squadra
 def test_revisioni_problema_accumulano_modifiche_su_parametri_diversi() -> None:
     """Le revisioni su parametri diversi conservano tutti i valori."""
     problema = mersenne_backend.dominio.problema.Problema(
-        id=1,
-        nome="Problema",
-        risposta_corretta=41,
-        valore_iniziale=20,
-        num=1,
+        id=1, nome="Problema", risposta_corretta=41, valore_iniziale=20, num=1
     )
     risultato = mersenne_backend.dominio.problema.proietta_problema(
         [problema],
@@ -68,11 +64,7 @@ def test_revisioni_problema_accumulano_modifiche_su_parametri_diversi() -> None:
 def test_proiezione_revisiona_numero_del_problema() -> None:
     """La proiezione applica anche il numero revisionato del problema."""
     problema = mersenne_backend.dominio.problema.Problema(
-        id=1,
-        nome="Problema",
-        risposta_corretta=41,
-        valore_iniziale=20,
-        num=1,
+        id=1, nome="Problema", risposta_corretta=41, valore_iniziale=20, num=1
     )
     risultato = mersenne_backend.dominio.problema.proietta_problema(
         [problema],
@@ -111,10 +103,7 @@ def test_proiezione_problemi_ordina_i_problemi_effettivi() -> None:
         for problema in mersenne_backend.dominio.problema.proietta_problemi(
             problemi, [], []
         )
-    ] == [
-        1,
-        2,
-    ]
+    ] == [1, 2]
 
 
 def test_revisioni_problema_accumulano_modifiche_sullo_stesso_parametro() -> (
@@ -122,11 +111,7 @@ def test_revisioni_problema_accumulano_modifiche_sullo_stesso_parametro() -> (
 ):
     """La revisione più recente dello stesso campo prevale nella catena."""
     problema = mersenne_backend.dominio.problema.Problema(
-        id=1,
-        num=1,
-        nome="Problema",
-        risposta_corretta=41,
-        valore_iniziale=20,
+        id=1, num=1, nome="Problema", risposta_corretta=41, valore_iniziale=20
     )
     revisioni = [
         mersenne_backend.dominio.problema.RevisioneUnariaProblema(
@@ -311,13 +296,11 @@ def test_fine_inserimento_jolly_blocca_solo_l_inseritore() -> None:
     """Dopo la chiusura solo l'amministratore può modificare un jolly."""
     assert not (
         mersenne_backend.dominio.punteggio.inseritore_puo_modificare_jolly(
-            inserimento_jolly_terminato=True,
-            amministratore=False,
+            inserimento_jolly_terminato=True, amministratore=False
         )
     )
     assert mersenne_backend.dominio.punteggio.inseritore_puo_modificare_jolly(
-        inserimento_jolly_terminato=True,
-        amministratore=True,
+        inserimento_jolly_terminato=True, amministratore=True
     )
 
 
@@ -596,10 +579,7 @@ def test_incremento_per_errore_limita_valore_ma_non_penalita() -> None:
         )
     )
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
-        configurazione,
-        consegne,
-        squadre,
-        valore_problema=20,
+        configurazione, consegne, squadre, valore_problema=20
     )
 
     assert valore == 25
@@ -657,8 +637,7 @@ def test_valore_statico_non_aumenta_con_blocco_per_errore_zero() -> None:
             blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=0,
         ),
         mersenne_backend.dominio.punteggio.ContatoriProblema(
-            risposte_errate=3,
-            risposte_errate_che_aumentano_valore=0,
+            risposte_errate=3, risposte_errate_che_aumentano_valore=0
         ),
         20,
     )
@@ -955,11 +934,10 @@ def test_penalita_include_errori_dopo_risposta_corretta() -> None:
     """La penalità comprende ogni risposta errata della squadra."""
     penalita = mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate(  # noqa: E501
         mersenne_backend.dominio.gara.Gara(
-            penalita_punti_squadra_per_risposta_errata=10,
+            penalita_punti_squadra_per_risposta_errata=10
         ),
         mersenne_backend.dominio.punteggio.ContatoriProblema(
-            risposte_corrette=1,
-            risposte_errate=3,
+            risposte_corrette=1, risposte_errate=3
         ),
     )
 
@@ -996,7 +974,7 @@ def test_contributi_squadra_problema_filtrano_la_squadra() -> None:
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
             mersenne_backend.dominio.gara.Gara(
-                penalita_punti_squadra_per_risposta_errata=10,
+                penalita_punti_squadra_per_risposta_errata=10
             ),
             consegne,
             squadre,
@@ -1086,7 +1064,7 @@ def test_jolly_moltiplica_solo_le_consegne_successive() -> None:
     contributi = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
             mersenne_backend.dominio.gara.Gara(
-                incremento_punti_problema_per_risposta_errata=0,
+                incremento_punti_problema_per_risposta_errata=0
             ),
             consegne,
             squadre,
@@ -1112,15 +1090,14 @@ def test_punti_problema_squadra_sono_assegnati_alla_risposta_corretta() -> None:
         mersenne_backend.dominio.punteggio.calcola_punti_problema_squadra(
             24,
             mersenne_backend.dominio.punteggio.ContatoriProblema(
-                risposte_corrette=1,
+                risposte_corrette=1
             ),
         )
         == 24
     )
     assert (
         mersenne_backend.dominio.punteggio.calcola_punti_problema_squadra(
-            24,
-            mersenne_backend.dominio.punteggio.ContatoriProblema(),
+            24, mersenne_backend.dominio.punteggio.ContatoriProblema()
         )
         == 0
     )
@@ -1240,19 +1217,14 @@ def test_limite_individuale_conserva_le_penalita() -> None:
         max_risposte_errate_per_squadra_per_incremento_punti_problema=2,
     )
     contributi = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
-        configurazione,
-        consegne,
-        [squadra],
-        valore_problema=20,
+        configurazione, consegne, [squadra], valore_problema=20
     )
 
     assert contatori.risposte_errate_che_aumentano_valore == 2
     assert contributi[1].penalita_punti_per_risposte_errate == -30
     assert (
         mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
-            configurazione,
-            contatori,
-            valore_iniziale=20,
+            configurazione, contatori, valore_iniziale=20
         )
         == 24
     )
@@ -1298,9 +1270,7 @@ def test_seconda_soluzione_blocca_gli_incrementi_per_errore() -> None:
     assert contatori.risposte_errate == 3
     assert (
         mersenne_backend.dominio.punteggio.calcola_valore_statico_problema(
-            configurazione,
-            contatori,
-            valore_iniziale=20,
+            configurazione, contatori, valore_iniziale=20
         )
         == 26
     )
@@ -1430,7 +1400,7 @@ def test_contatori_usano_lesito_ricalcolato() -> None:
                 ],
                 [],
                 1,
-            ),
+            )
         ],
     )
 

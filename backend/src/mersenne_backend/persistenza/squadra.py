@@ -28,8 +28,7 @@ class Squadra(tortoise.models.Model):
     nome = tortoise.fields.CharField(max_length=200)
     ospite = tortoise.fields.BooleanField(default=False)
     inseritori = tortoise.fields.ManyToManyField(
-        "modelli.Utente",
-        related_name="squadre_inserite",
+        "modelli.Utente", related_name="squadre_inserite"
     )
 
     class Meta:
@@ -193,7 +192,6 @@ async def proietta_squadra(
 ) -> mersenne_backend.dominio.squadra.Squadra:
     """Proietta una squadra usando la cronologia collettiva."""
     squadre = await proietta_squadre(
-        typing.cast("int", squadra.__dict__["gara_id"]),
-        punto_proiezione,
+        typing.cast("int", squadra.__dict__["gara_id"]), punto_proiezione
     )
     return next(elemento for elemento in squadre if elemento.id == squadra.id)

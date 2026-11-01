@@ -179,8 +179,7 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
         json={"nome": "Problema", "risposta_corretta": 42},
     )
     await client_amministratore.post(
-        f"/api/gare/{gara['id']}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara['id']}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     richiesta = {"punto_finale": {"sequenza": 0}}
 
@@ -189,20 +188,16 @@ async def test_le_letture_di_risorse_accettano_una_proiezione_a_sequenza(
             f"/api/gare/{gara['id']}/incrementale", json=richiesta
         ),
         client_amministratore.post(
-            f"/api/gare/{gara['id']}/problemi/incrementale",
-            json=richiesta,
+            f"/api/gare/{gara['id']}/problemi/incrementale", json=richiesta
         ),
         client_amministratore.post(
-            f"/api/gare/{gara['id']}/squadre/incrementale",
-            json=richiesta,
+            f"/api/gare/{gara['id']}/squadre/incrementale", json=richiesta
         ),
         client_amministratore.post(
-            f"/api/gare/{gara['id']}/consegne/incrementale",
-            json=richiesta,
+            f"/api/gare/{gara['id']}/consegne/incrementale", json=richiesta
         ),
         client_amministratore.post(
-            f"/api/gare/{gara['id']}/jolly/incrementale",
-            json=richiesta,
+            f"/api/gare/{gara['id']}/jolly/incrementale", json=richiesta
         ),
         client_amministratore.post(
             f"/api/gare/{gara['id']}/bonus-manuali/incrementale", json=richiesta
@@ -291,12 +286,10 @@ async def test_consegne_ricevono_una_sequenza_globale_per_gara(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra_uno = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_due = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 2, "nome": "Squadra 2"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",

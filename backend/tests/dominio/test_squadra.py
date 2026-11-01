@@ -128,10 +128,7 @@ def test_proiezione_squadre_ordina_le_squadre_effettive() -> None:
         for squadra in mersenne_backend.dominio.squadra.proietta_squadre(
             squadre, [], []
         )
-    ] == [
-        1,
-        2,
-    ]
+    ] == [1, 2]
 
 
 def test_revisione_multiaria_di_tre_squadre_e_proiezioni_singole() -> None:
@@ -276,10 +273,7 @@ def test_revisione_multiaria_rifiuta_dati_incoerenti() -> None:
         )
 
     revisione = dataclasses.replace(
-        revisione,
-        squadre_id=(1, 2),
-        num=(2,),
-        nomi=(None, None),
+        revisione, squadre_id=(1, 2), num=(2,), nomi=(None, None)
     )
     with pytest.raises(ValueError):
         mersenne_backend.dominio.squadra.proietta_squadre(

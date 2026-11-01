@@ -62,10 +62,7 @@ class Impostazioni(pydantic_settings.BaseSettings):
         pydantic.Field(description="URL di Redis per funzionalità future."),
     ] = pydantic.Field(default=...)
     REDIS_PASSWORD: str = pydantic.Field(default=...)
-    ADMIN_PASSWORD: str = pydantic.Field(
-        default=...,
-        min_length=1,
-    )
+    ADMIN_PASSWORD: str = pydantic.Field(default=..., min_length=1)
 
     @property
     def url_database(self) -> str:

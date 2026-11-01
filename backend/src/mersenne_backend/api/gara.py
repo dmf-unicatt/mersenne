@@ -144,13 +144,7 @@ class GaraCreazione(pydantic.BaseModel):
         5,
         3,
     )
-    bonus_punti_per_soluzione_completa: tuple[int, ...] = (
-        50,
-        40,
-        30,
-        20,
-        10,
-    )
+    bonus_punti_per_soluzione_completa: tuple[int, ...] = (50, 40, 30, 20, 10)
     criteri_spareggio: tuple[str, ...] = (
         "punteggio_jolly",
         "punteggi_problemi",
@@ -205,9 +199,7 @@ class RevisioneGaraCreazione(pydantic.BaseModel):
     revisione_precedente_id: int | None = pydantic.Field(default=None, ge=1)
 
     @pydantic.model_validator(mode="after")
-    def verifica_campi_modificati(
-        self,
-    ) -> typing.Self:
+    def verifica_campi_modificati(self) -> typing.Self:
         """Richiede almeno un parametro esplicitamente presente."""
         if not self.model_fields_set - {"revisione_precedente_id"}:
             raise ValueError("La revisione deve modificare almeno un parametro")
@@ -264,8 +256,7 @@ async def elenca_gare() -> list[GaraRisposta]:
     for gara in gare:
         punto_proiezione = (
             await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-                gara.id,
-                None,
+                gara.id, None
             )
         )
         configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
@@ -341,8 +332,7 @@ async def elenca_gare_assegnate(
     for gara in gare:
         punto_proiezione = (
             await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-                gara.id,
-                None,
+                gara.id, None
             )
         )
         configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
@@ -466,16 +456,14 @@ async def leggi_gara(
     )
     return GaraConPuntoRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_proiezione.sequenza,
-            tempo=punto_proiezione.tempo,
+            sequenza=punto_proiezione.sequenza, tempo=punto_proiezione.tempo
         ),
         dati=await _leggi_gara(gara_id, utente, punto_proiezione),
     )
 
 
 @router.post(
-    "/api/gare/{gara_id}/incrementale",
-    response_model=GaraIncrementaleRisposta,
+    "/api/gare/{gara_id}/incrementale", response_model=GaraIncrementaleRisposta
 )
 async def leggi_gara_incrementale(
     gara_id: int,
@@ -519,8 +507,7 @@ async def leggi_gara_incrementale(
         )
     return GaraIncrementaleRisposta(
         punto_corrente=mersenne_backend.api.punto_gara.PuntoCorrenteRisposta(
-            sequenza=punto_finale.sequenza,
-            tempo=punto_finale.tempo,
+            sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
         ),
         dati=dati,
         elementi_modificati=elementi_modificati,
@@ -573,7 +560,7 @@ async def crea_gara(
         criterio_assegnazione_premi=dati.criterio_assegnazione_premi,
     )
     await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara=gara,
+        gara=gara
     )
     return GaraRisposta.model_validate(gara)
 
@@ -596,8 +583,7 @@ async def revisiona_parametri_gara(
         sorted(dati.model_fields_set - {"revisione_precedente_id"})
     )
     valori = dati.model_dump(
-        exclude={"revisione_precedente_id"},
-        exclude_unset=True,
+        exclude={"revisione_precedente_id"}, exclude_unset=True
     )
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
@@ -627,8 +613,7 @@ async def revisiona_parametri_gara(
             ):
                 precedente = await (
                     mersenne_backend.persistenza.gara.RevisioneGara.filter(
-                        id=dati.revisione_precedente_id,
-                        gara_id=gara_id,
+                        id=dati.revisione_precedente_id, gara_id=gara_id
                     )
                     .using_db(connessione)
                     .get_or_none()
@@ -655,8 +640,7 @@ async def revisiona_parametri_gara(
             ):
                 precedente = await (
                     mersenne_backend.persistenza.gara.RevisioneGara.filter(
-                        id=dati.revisione_precedente_id,
-                        gara_id=gara_id,
+                        id=dati.revisione_precedente_id, gara_id=gara_id
                     )
                     .using_db(connessione)
                     .get_or_none()
@@ -679,8 +663,7 @@ async def revisiona_parametri_gara(
             await mersenne_backend.persistenza.gara.proietta_gara(
                 gara,
                 mersenne_backend.persistenza.punto_gara.PuntoGara(
-                    sequenza=None,
-                    tempo=None,
+                    sequenza=None, tempo=None
                 ),
             )
         )
@@ -690,8 +673,7 @@ async def revisiona_parametri_gara(
             mersenne_backend.dominio.gara.Gara(**valori_configurazione)
         except (TypeError, ValueError) as errore:
             raise fastapi.HTTPException(
-                status_code=422,
-                detail=str(errore),
+                status_code=422, detail=str(errore)
             ) from errore
         sequenza = await (
             mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
@@ -758,8 +740,7 @@ async def assegna_inseritore(
     )
     if inseritore is None:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Inseritore non trovato",
+            status_code=404, detail="Inseritore non trovato"
         )
     await gara.inseritori.add(inseritore)
 

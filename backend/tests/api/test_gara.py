@@ -227,8 +227,7 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
 
 @pytest.mark.anyio
 async def test_reset_gara_richiede_amministratore(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """Solo l'amministratore può eseguire il reset distruttivo."""
     gara = (
@@ -248,8 +247,7 @@ async def test_elimina_gara_cancella_gara_e_dati_associati(
     """La cancellazione amministrativa elimina la gara e i dati associati."""
     gara = (
         await client_amministratore.post(
-            "/api/gare",
-            json={"nome": "Gara da cancellare"},
+            "/api/gare", json={"nome": "Gara da cancellare"}
         )
     ).json()
     problema = (
@@ -274,14 +272,12 @@ async def test_elimina_gara_cancella_gara_e_dati_associati(
 
 @pytest.mark.anyio
 async def test_elimina_gara_richiede_amministratore(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """Solo l'amministratore può cancellare definitivamente una gara."""
     gara = (
         await client_amministratore.post(
-            "/api/gare",
-            json={"nome": "Gara protetta"},
+            "/api/gare", json={"nome": "Gara protetta"}
         )
     ).json()
     eliminazione = await client_pubblico.delete(f"/api/gare/{gara['id']}")
@@ -489,8 +485,7 @@ async def test_gara_puo_avere_piu_inseritori(
     for nome_utente in ("inseritore1", "inseritore2"):
         await mersenne_backend.api.utente.crea_utente(
             mersenne_backend.api.utente.UtenteCreazione(
-                nome_utente=nome_utente,
-                password="password",
+                nome_utente=nome_utente, password="password"
             ),
             amministratore,
         )
@@ -533,8 +528,7 @@ async def test_gare_assegnate_separate_per_ruolo(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-assegnato",
-            password="password",
+            nome_utente="inseritore-assegnato", password="password"
         ),
         amministratore,
     )
@@ -552,8 +546,7 @@ async def test_gare_assegnate_separate_per_ruolo(
         3600,
     )
     risposta = await client_amministratore.get(
-        "/api/gare/assegnate",
-        headers={"Authorization": f"Bearer {token}"},
+        "/api/gare/assegnate", headers={"Authorization": f"Bearer {token}"}
     )
 
     assert risposta.status_code == 200
@@ -607,8 +600,7 @@ async def test_stato_problemi_restituisce_problemi_e_squadre(
         json={"nome": "Problema 1", "risposta_corretta": 1234},
     )
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
 
     risposta = await client_amministratore.get(
@@ -893,8 +885,7 @@ async def test_stato_problemi_ricalcola_il_valore_revisionato(
 
 @pytest.mark.anyio
 async def test_stato_problemi_pubblico_non_esprime_dati_riservati(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """La lettura pubblica non espone risposta o inseritore."""
     gara = (
@@ -972,8 +963,7 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
     )
     gara_id = creazione_gara.json()["id"]
     risposta = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
 
     assert risposta.status_code == 201
@@ -984,8 +974,7 @@ async def test_amministratore_crea_squadre_con_numero_univoco(
 
     assert numerazione_non_consecutiva.status_code == 422
     seconda_squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 2, "nome": "Squadra 2"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
     )
     assert seconda_squadra.status_code == 201
     scambio = await client_amministratore.post(
@@ -1068,8 +1057,7 @@ async def test_amministratore_puo_inserire_eventi_durante_la_sospensione(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1084,10 +1072,7 @@ async def test_amministratore_puo_inserire_eventi_durante_la_sospensione(
 
     risposta = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
     assert risposta.status_code == 201
@@ -1106,10 +1091,7 @@ async def test_amministratore_puo_inserire_eventi_durante_la_sospensione(
     ).status_code == 204
     ripresa = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert ripresa.status_code == 201
 
@@ -1187,8 +1169,7 @@ async def test_scambio_problemi_usa_una_revisione_multiaria(
     prima = await mersenne_backend.persistenza.problema.proietta_problemi(
         gara_id,
         mersenne_backend.persistenza.punto_gara.PuntoGara(
-            sequenza=1,
-            tempo=None,
+            sequenza=1, tempo=None
         ),
     )
     assert {problema.id: problema.num for problema in prima} == {
@@ -1204,8 +1185,7 @@ async def test_scambio_problemi_usa_una_revisione_multiaria(
     dopo = await mersenne_backend.persistenza.problema.proietta_problemi(
         gara_id,
         mersenne_backend.persistenza.punto_gara.PuntoGara(
-            sequenza=2,
-            tempo=None,
+            sequenza=2, tempo=None
         ),
     )
     assert {problema.id: problema.num for problema in dopo} == {
@@ -1241,8 +1221,7 @@ async def test_scambio_problemi_usa_una_revisione_multiaria(
         await mersenne_backend.persistenza.problema.proietta_problemi(
             gara_id,
             mersenne_backend.persistenza.punto_gara.PuntoGara(
-                sequenza=revisione_successiva.json()["sequenza"],
-                tempo=None,
+                sequenza=revisione_successiva.json()["sequenza"], tempo=None
             ),
         )
     )
@@ -1259,8 +1238,7 @@ async def test_scambio_problemi_usa_una_revisione_multiaria(
 
 @pytest.mark.anyio
 async def test_revisione_multiaria_squadre_invalida_annulla_tutto(
-    client_amministratore: httpx.AsyncClient,
-    monkeypatch: pytest.MonkeyPatch,
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Un errore nel replay annulla una revisione multiaria di squadre."""
     gara = await client_amministratore.post(
@@ -1288,9 +1266,7 @@ async def test_revisione_multiaria_squadre_invalida_annulla_tutto(
         numero_chiamate += 1
         if numero_chiamate == 1:
             return await proietta_squadre(
-                gara_id,
-                punto_proiezione,
-                connessione=connessione,
+                gara_id, punto_proiezione, connessione=connessione
             )
         raise ValueError("Configurazione della squadra non valida")
 
@@ -1338,8 +1314,7 @@ async def test_revisione_multiaria_squadre_invalida_annulla_tutto(
 
 @pytest.mark.anyio
 async def test_revisione_multiaria_invalida_annulla_revisione_e_sequenza(
-    client_amministratore: httpx.AsyncClient,
-    monkeypatch: pytest.MonkeyPatch,
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Un errore nel replay annulla anche una revisione multiaria."""
     gara = await client_amministratore.post(
@@ -1367,9 +1342,7 @@ async def test_revisione_multiaria_invalida_annulla_revisione_e_sequenza(
         numero_chiamate += 1
         if numero_chiamate == 1:
             return await proietta_problemi(
-                gara_id,
-                punto_proiezione,
-                connessione=connessione,
+                gara_id, punto_proiezione, connessione=connessione
             )
         raise ValueError("Configurazione dei problemi non valida")
 
@@ -1423,8 +1396,7 @@ async def test_viste_non_crescono_dopo_il_termine_della_gara(
     )
     gara_id = gara.json()["id"]
     await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -1577,8 +1549,7 @@ async def test_inseritore_non_revisiona_parametri_gara(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-parametri",
-            password="password",
+            nome_utente="inseritore-parametri", password="password"
         ),
         amministratore,
     )
@@ -1672,8 +1643,7 @@ async def test_revisioni_gara_formano_una_catena_unica(
     )
     gara_id = gara.json()["id"]
     gara_inesistente = await client_amministratore.post(
-        "/api/gare/999999/revisioni-parametri",
-        json={"moltiplicatore_jolly": 3},
+        "/api/gare/999999/revisioni-parametri", json={"moltiplicatore_jolly": 3}
     )
     assert gara_inesistente.status_code == 404
     gara_altra = await client_amministratore.post(
@@ -1733,10 +1703,7 @@ async def test_revisioni_gara_formano_una_catena_unica(
     assert biforcazione.status_code == 422
     revisione_senza_precedente = await client_amministratore.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
-        json={
-            "moltiplicatore_jolly": 4,
-            "revisione_precedente_id": None,
-        },
+        json={"moltiplicatore_jolly": 4, "revisione_precedente_id": None},
     )
     assert revisione_senza_precedente.status_code == 422
 
@@ -1770,8 +1737,7 @@ async def test_revisione_gara_valida_la_configurazione_effettiva(
     assert configurazione.json()["dati"]["durata_secondi"] == 1500
     assert configurazione.json()["dati"]["durata_crescita_secondi"] == 1000
     quarta_invalida = await client_amministratore.post(
-        f"/api/gare/{gara_id}/revisioni-parametri",
-        json={"durata_secondi": 900},
+        f"/api/gare/{gara_id}/revisioni-parametri", json={"durata_secondi": 900}
     )
     assert quarta_invalida.status_code == 422
 
@@ -1805,8 +1771,7 @@ async def test_revisione_gara_supporta_tutti_i_parametri_configurabili(
     }
 
     revisione = await client_amministratore.post(
-        f"/api/gare/{gara_id}/revisioni-parametri",
-        json=parametri,
+        f"/api/gare/{gara_id}/revisioni-parametri", json=parametri
     )
 
     assert revisione.status_code == 201
@@ -1896,8 +1861,7 @@ async def test_eventi_di_tipi_diversi_condividono_la_sequenza_della_gara(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
@@ -1967,14 +1931,11 @@ async def test_creazione_gara_rifiuta_incremento_negativo(
     ],
 )
 async def test_creazione_gara_rifiuta_derive_non_valide(
-    client_amministratore: httpx.AsyncClient,
-    parametro: str,
-    valore: int,
+    client_amministratore: httpx.AsyncClient, parametro: str, valore: int
 ) -> None:
     """L'API rifiuta valori incompatibili con le derive."""
     risposta = await client_amministratore.post(
-        "/api/gare",
-        json={"nome": "Gara non valida", parametro: valore},
+        "/api/gare", json={"nome": "Gara non valida", parametro: valore}
     )
 
     assert risposta.status_code == 422
@@ -1993,8 +1954,7 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -2026,8 +1986,7 @@ async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -2041,8 +2000,7 @@ async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-gara-chiusa",
-            password="password",
+            nome_utente="inseritore-gara-chiusa", password="password"
         ),
         amministratore,
     )
@@ -2059,10 +2017,7 @@ async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
     client_inseritore = await crea_client_inseritore(inseritore)
     risposta = await client_inseritore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
     assert risposta.status_code == 409
@@ -2078,8 +2033,7 @@ async def test_amministratore_inserisce_dopo_il_termine_della_gara(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -2094,10 +2048,7 @@ async def test_amministratore_inserisce_dopo_il_termine_della_gara(
 
     risposta = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
 
     assert risposta.status_code == 201
@@ -2116,8 +2067,7 @@ async def test_lettura_consegne_usa_il_tempo_di_gara(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -2154,8 +2104,7 @@ async def test_inseritore_registra_una_revisione_separata(
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra 1"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -2185,8 +2134,7 @@ async def test_inseritore_registra_una_revisione_separata(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-revisioni",
-            password="password",
+            nome_utente="inseritore-revisioni", password="password"
         ),
         amministratore,
     )

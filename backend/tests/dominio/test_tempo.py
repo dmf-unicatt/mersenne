@@ -274,9 +274,7 @@ def test_numero_incrementi_temporali_fino_al_tempo_finale() -> None:
     """Gli incrementi temporali includono solo gli scatti entro il limite."""
     numero_incrementi = (
         mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(
-            dt.timedelta(),
-            dt.timedelta(seconds=35),
-            dt.timedelta(seconds=11),
+            dt.timedelta(), dt.timedelta(seconds=35), dt.timedelta(seconds=11)
         )
     )
 
@@ -284,8 +282,7 @@ def test_numero_incrementi_temporali_fino_al_tempo_finale() -> None:
 
 
 @pytest.mark.parametrize(
-    ("secondi", "incrementi_attesi"),
-    ((59, 0), (60, 1), (61, 1)),
+    ("secondi", "incrementi_attesi"), ((59, 0), (60, 1), (61, 1))
 )
 def test_numero_incrementi_temporali_include_l_estremo_finale(
     secondi: int, incrementi_attesi: int
@@ -329,12 +326,7 @@ def test_numero_incrementi_temporali_esclude_il_punto_iniziale() -> None:
             dt.timedelta(seconds=1),
             "finale",
         ),
-        (
-            dt.timedelta(),
-            dt.timedelta(seconds=10),
-            dt.timedelta(),
-            "positivo",
-        ),
+        (dt.timedelta(), dt.timedelta(seconds=10), dt.timedelta(), "positivo"),
     ),
 )
 def test_numero_incrementi_temporali_rifiuta_intervalli_non_validi(

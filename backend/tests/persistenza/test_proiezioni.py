@@ -27,15 +27,11 @@ async def test_proiezione_problemi_rispetta_il_limite_di_sequenza(
     """La proiezione multipla dei problemi rispetta il limite storico."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-problemi",
-        hash_password="hash",
+        nome_utente="inseritore-problemi", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
         gara=gara,
@@ -48,15 +44,13 @@ async def test_proiezione_problemi_rispetta_il_limite_di_sequenza(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
 
     problemi_storici = (
         await mersenne_backend.persistenza.problema.proietta_problemi(
-            gara.id,
-            punto_proiezione=punto_proiezione,
+            gara.id, punto_proiezione=punto_proiezione
         )
     )
 
@@ -76,9 +70,7 @@ async def test_proiezione_squadre_rispetta_il_limite_di_sequenza(
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara=gara,
-        num=1,
-        nome="Nome originario",
+        gara=gara, num=1, nome="Nome originario"
     )
     await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
         gara=gara,
@@ -91,15 +83,13 @@ async def test_proiezione_squadre_rispetta_il_limite_di_sequenza(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
 
     squadre_storiche = (
         await mersenne_backend.persistenza.squadra.proietta_squadre(
-            gara.id,
-            punto_proiezione=punto_proiezione,
+            gara.id, punto_proiezione=punto_proiezione
         )
     )
 
@@ -138,8 +128,7 @@ async def test_proiezione_jolly_rispetta_il_limite_di_sequenza(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
     risultato = await mersenne_backend.persistenza.jolly.proietta_jolly(
@@ -186,8 +175,7 @@ async def test_proiezione_bonus_manuali_rispetta_il_limite_di_sequenza(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
     risultato = (
@@ -224,8 +212,7 @@ async def test_proiezione_problema_rispetta_il_limite_di_sequenza(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
     risultato = await mersenne_backend.persistenza.problema.proietta_problema(
@@ -261,8 +248,7 @@ async def test_proiezione_squadra_rispetta_il_limite_di_sequenza(
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
     risultato = await mersenne_backend.persistenza.squadra.proietta_squadra(
@@ -303,8 +289,7 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
     )
     punto_iniziale = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=1)
         )
     )
     risultato_iniziale = await mersenne_backend.persistenza.gara.proietta_gara(
@@ -312,8 +297,7 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
     )
     punto_intermedio = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2),
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=2)
         )
     )
     risultato_intermedio = (
@@ -322,8 +306,7 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
         )
     )
     punto_finale = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-        gara.id,
-        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3),
+        gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3)
     )
     risultato_finale = await mersenne_backend.persistenza.gara.proietta_gara(
         gara, punto_proiezione=punto_finale
@@ -344,15 +327,11 @@ async def test_proiezione_problema_rispetta_una_proiezione_a_istante(
     """La proiezione a istante include soltanto le revisioni già avvenute."""
     del database
     utente = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente="inseritore-proiezione-istante",
-        hash_password="hash",
+        nome_utente="inseritore-proiezione-istante", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     problema = await mersenne_backend.persistenza.problema.Problema.create(
-        gara=gara,
-        num=1,
-        nome="Problema",
-        risposta_corretta=42,
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     primo_istante = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     secondo_istante = primo_istante + dt.timedelta(minutes=1)
@@ -392,8 +371,7 @@ async def test_proiezione_problema_rispetta_una_proiezione_a_istante(
         )
     )
     risultato = await mersenne_backend.persistenza.problema.proietta_problema(
-        problema,
-        punto_proiezione=punto_proiezione,
+        problema, punto_proiezione=punto_proiezione
     )
 
     assert punto_proiezione.sequenza == 2

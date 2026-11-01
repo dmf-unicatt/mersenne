@@ -167,8 +167,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     )
     gara_id = gara.json()["id"]
     squadra = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre",
-        json={"num": 1, "nome": "Squadra"},
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
     )
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
@@ -182,10 +181,7 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
     )
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
-        json={
-            "problema_id": problema.json()["id"],
-            "risposta_consegnata": 42,
-        },
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
     )
     assert consegna.status_code == 201
 
@@ -329,8 +325,7 @@ async def test_revisioni_parametri_problema_non_condividono_la_sequenza(
 
 @pytest.mark.anyio
 async def test_revisione_problema_invalida_annulla_revisione_e_sequenza(
-    client_amministratore: httpx.AsyncClient,
-    monkeypatch: pytest.MonkeyPatch,
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Una revisione invalida annulla anche la sequenza assegnata."""
     gara = await client_amministratore.post(
@@ -356,9 +351,7 @@ async def test_revisione_problema_invalida_annulla_revisione_e_sequenza(
         numero_chiamate += 1
         if numero_chiamate == 1:
             return await proietta_problemi(
-                gara_id,
-                punto_proiezione,
-                connessione=connessione,
+                gara_id, punto_proiezione, connessione=connessione
             )
         raise ValueError("Configurazione del problema non valida")
 
@@ -421,8 +414,7 @@ async def test_revisione_problema_rifiuta_nome_di_solispazi(
         await mersenne_backend.persistenza.problema.proietta_problemi(
             gara_id,
             await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-                gara_id,
-                None,
+                gara_id, None
             ),
         )
     )
@@ -439,8 +431,7 @@ async def test_revisione_problema_rifiuta_nome_di_solispazi(
 
 @pytest.mark.anyio
 async def test_contatori_problema_sono_pubblici(
-    client_amministratore: httpx.AsyncClient,
-    client_pubblico: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
     """I contatori di un problema sono leggibili senza autenticazione."""
     gara = await client_amministratore.post(

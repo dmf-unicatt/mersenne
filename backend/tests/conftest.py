@@ -76,8 +76,7 @@ async def _crea_database_postgres(url: str) -> str:
     parti = urllib.parse.urlsplit(url)
     nome = parti.path.lstrip("/")
     amministrazione = await asyncpg.connect(
-        urllib.parse.urlunsplit(parti._replace(path="/postgres")),
-        timeout=3,
+        urllib.parse.urlunsplit(parti._replace(path="/postgres")), timeout=3
     )
     try:
         await amministrazione.execute(f'CREATE DATABASE "{nome}"')
@@ -129,8 +128,7 @@ async def database(
     if scelta in ("auto", "postgres") and url_postgres is not None:
         try:
             await asyncio.wait_for(
-                _crea_database_postgres(url_postgres),
-                timeout=5,
+                _crea_database_postgres(url_postgres), timeout=5
             )
             await asyncio.wait_for(
                 mersenne_backend.persistenza.database.inizializza_database(

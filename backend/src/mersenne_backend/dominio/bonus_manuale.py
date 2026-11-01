@@ -87,6 +87,5 @@ def proietta_bonus_manuali(
         if attivo in stati:
             risultato.append(stati[attivo])
     return sorted(
-        risultato,
-        key=lambda bonus: (bonus.tempo_gara, bonus.sequenza),
+        risultato, key=lambda bonus: (bonus.tempo_gara, bonus.sequenza)
     )

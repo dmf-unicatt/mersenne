@@ -49,10 +49,7 @@ def test_revisione_configurazione_rifiuta_assenza_di_campi() -> None:
     """Una revisione senza campi non rappresenta una modifica."""
     with pytest.raises(ValueError, match="almeno un campo"):
         mersenne_backend.dominio.gara.RevisioneGara(
-            id=3,
-            sequenza=8,
-            revisione_precedente_id=None,
-            campi_modificati=(),
+            id=3, sequenza=8, revisione_precedente_id=None, campi_modificati=()
         )
 
 

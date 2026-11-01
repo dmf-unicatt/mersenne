@@ -207,9 +207,7 @@ def proietta_problema(
 ) -> Problema:
     """Proietta un problema usando il contesto completo della gara."""
     problemi_proiettati = proietta_problemi(
-        problemi,
-        revisioni_unarie,
-        revisioni_multiarie,
+        problemi, revisioni_unarie, revisioni_multiarie
     )
     try:
         return next(

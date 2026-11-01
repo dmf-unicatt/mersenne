@@ -249,8 +249,7 @@ async def contributi_squadre_problemi(
     problemi: list[mersenne_backend.dominio.problema.Problema],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> dict[
-    int,
-    dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
+    int, dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema]
 ]:
     """Calcola in un'unica proiezione i contributi di tutti i problemi."""
     dati = await proietta_dati_contributi(gara_id, problemi, punto_proiezione)
@@ -260,8 +259,7 @@ async def contributi_squadre_problemi(
 def calcola_contributi_squadre_problemi(
     dati: DatiContributiProiettati,
 ) -> dict[
-    int,
-    dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
+    int, dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema]
 ]:
     """Calcola i contributi usando dati già proiettati allo stesso punto."""
     configurazione = dati.configurazione
@@ -367,10 +365,7 @@ async def calcola_dati_classifica_squadre_gara(
     superbonus = {
         squadra.id: (
             mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
-                configurazione,
-                consegne_per_problema,
-                squadre,
-                squadra.id,
+                configurazione, consegne_per_problema, squadre, squadra.id
             )
         )
         for squadra in squadre
@@ -384,10 +379,7 @@ async def calcola_dati_classifica_squadre_gara(
         bonus_manuali[bonus.squadra_id] += bonus.punti
     contributi_squadre = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
-            punti_iniziali,
-            contributi,
-            superbonus,
-            bonus_manuali,
+            punti_iniziali, contributi, superbonus, bonus_manuali
         )
     )
     problema_jolly_per_squadra: dict[int, int] = {}
@@ -459,10 +451,7 @@ async def calcola_dati_classifica_squadre_gara(
             mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
                 punteggio_jolly=punteggio_jolly,
                 punteggi_risposte_corrette=tuple(
-                    sorted(
-                        punteggi_risposte_corrette[squadra.id],
-                        reverse=True,
-                    )
+                    sorted(punteggi_risposte_corrette[squadra.id], reverse=True)
                 ),
                 punteggi_problemi=punteggi_problemi,
                 numero_squadra=numeri[squadra.id],
@@ -478,16 +467,10 @@ async def calcola_dati_classifica_squadre_gara(
         )
     criteri_spareggio = configurazione.criteri_spareggio
     if criteri_spareggio is None:
-        criteri_spareggio = (
-            "punteggio_jolly",
-            "punteggi_problemi",
-        )
+        criteri_spareggio = ("punteggio_jolly", "punteggi_problemi")
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            gara_id,
-            contributi_squadre,
-            dati_spareggio,
-            criteri_spareggio,
+            gara_id, contributi_squadre, dati_spareggio, criteri_spareggio
         )
     )
     return RisultatoClassificaSquadre(
