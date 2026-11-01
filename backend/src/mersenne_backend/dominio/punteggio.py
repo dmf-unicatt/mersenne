@@ -59,6 +59,7 @@ class ContributiSquadraProblema:
     punti_problema: int
     penalita_punti_per_risposte_errate: int
     bonus_punti_per_ordine_risposte_corrette: int
+    jolly_utilizzato: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -623,6 +624,7 @@ def calcola_contributi_squadra_problema(
         squadra_id, ContatoriProblema()
     )
     moltiplicatore_soluzione = 1
+    jolly_utilizzato = False
     prima_risposta_corretta = min(
         (consegna for consegna in consegne_squadra if consegna.corretta),
         key=lambda consegna: (consegna.tempo_gara, consegna.sequenza),
@@ -638,6 +640,7 @@ def calcola_contributi_squadra_problema(
         )
     ):
         moltiplicatore_soluzione = configurazione.moltiplicatore_jolly
+        jolly_utilizzato = True
     penalita = 0
     for consegna in consegne_squadra:
         if not consegna.corretta:
@@ -664,6 +667,7 @@ def calcola_contributi_squadra_problema(
         * moltiplicatore_soluzione,
         bonus_punti_per_ordine_risposte_corrette=bonus,
         penalita_punti_per_risposte_errate=penalita,
+        jolly_utilizzato=jolly_utilizzato,
     )
 
 

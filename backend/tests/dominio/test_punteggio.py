@@ -352,6 +352,19 @@ def test_jolly_usa_il_moltiplicatore_configurato() -> None:
     assert contributi.punti_problema == 60
     assert contributi.bonus_punti_per_ordine_risposte_corrette == 60
     assert contributi.penalita_punti_per_risposte_errate == -40
+    assert contributi.jolly_utilizzato is True
+    contributi_moltiplicatore_unitario = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
+            mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=1),
+            consegne,
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+            1,
+            20,
+            jolly,
+        )
+    )
+    assert contributi_moltiplicatore_unitario.punti_problema == 20
+    assert contributi_moltiplicatore_unitario.jolly_utilizzato is True
 
 
 def test_punteggio_per_premio_rifiuta_criterio_sconosciuto() -> None:

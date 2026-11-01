@@ -615,6 +615,7 @@ async def test_stato_problemi_restituisce_problemi_e_squadre(
             "risolto": False,
             "risposte_errate": 0,
             "ha_jolly": False,
+            "jolly_utilizzato": False,
         }
     ]
 
@@ -917,6 +918,7 @@ async def test_stato_problemi_pubblico_non_esprime_dati_riservati(
             "risolto": False,
             "risposte_errate": 0,
             "ha_jolly": None,
+            "jolly_utilizzato": False,
         }
     ]
 

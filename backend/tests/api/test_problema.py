@@ -153,6 +153,7 @@ async def test_contatori_problema_leggibili_dall_api(
         "bonus_punti_per_ordine_risposte_corrette": 40,
         "sequenza_prima_risposta_corretta": 5,
         "ha_jolly": True,
+        "jolly_utilizzato": True,
         "punteggio_per_premio": 84,
     }
 

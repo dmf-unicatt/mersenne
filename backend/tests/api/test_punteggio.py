@@ -965,6 +965,7 @@ async def test_revisione_parametro_aggiorna_i_contatori(
         "bonus_punti_per_ordine_risposte_corrette": 20,
         "sequenza_prima_risposta_corretta": 2,
         "ha_jolly": False,
+        "jolly_utilizzato": False,
         "punteggio_per_premio": None,
     }
 

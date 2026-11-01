@@ -37,6 +37,7 @@ class ContatoriSquadraRisposta(pydantic.BaseModel):
     sequenza_prima_risposta_corretta: int | None
     bonus_punti_per_ordine_risposte_corrette: int
     ha_jolly: bool | None
+    jolly_utilizzato: bool
     punteggio_per_premio: int | None
 
 
@@ -60,6 +61,7 @@ class StatoProblemaSquadraRisposta(pydantic.BaseModel):
     risolto: bool
     risposte_errate: int
     ha_jolly: bool | None
+    jolly_utilizzato: bool
 
 
 class PunteggioProblemaRisposta(pydantic.BaseModel):
@@ -220,6 +222,12 @@ def _elenca_contatori_problemi(
                             if squadre_jolly_visibili is not None
                             and squadra_id not in squadre_jolly_visibili
                             else squadra_id in dati.squadre_con_jolly
+                        ),
+                        "jolly_utilizzato": (
+                            False
+                            if squadre_jolly_visibili is not None
+                            and squadra_id not in squadre_jolly_visibili
+                            else contributi_squadra.jolly_utilizzato
                         ),
                         "punteggio_per_premio": dati.punteggi_per_premio[
                             squadra_id
@@ -389,6 +397,15 @@ def _elenca_stato_problemi(
                         if squadre_jolly_visibili is not None
                         and squadra.id not in squadre_jolly_visibili
                         else squadra.id in dati.squadre_con_jolly
+                    ),
+                    jolly_utilizzato=(
+                        False
+                        if squadre_jolly_visibili is not None
+                        and squadra.id not in squadre_jolly_visibili
+                        else (
+                            contributi_squadra is not None
+                            and contributi_squadra.jolly_utilizzato
+                        )
                     ),
                 )
             )

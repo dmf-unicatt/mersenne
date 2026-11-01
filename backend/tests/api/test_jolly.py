@@ -120,6 +120,41 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     )
     assert revisione.status_code == 201
     assert revisione.json()["jolly_id"] == jolly.json()["id"]
+    consegna_secondo_problema = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_uno['id']}/consegne",
+        json={"problema_id": secondo_problema["id"], "risposta_consegnata": 43},
+    )
+    assert consegna_secondo_problema.status_code == 201
+    stato_revisionato = await client_amministratore.get(
+        f"/api/gare/{gara_id}/stato-problemi"
+    )
+    stato_per_problema = {
+        elemento["problema_id"]: elemento
+        for elemento in stato_revisionato.json()["dati"]
+        if elemento["squadra_id"] == squadra_uno["id"]
+    }
+    assert stato_per_problema[problema["id"]]["ha_jolly"] is False
+    assert stato_per_problema[problema["id"]]["jolly_utilizzato"] is False
+    assert stato_per_problema[secondo_problema["id"]]["ha_jolly"] is True
+    assert (
+        stato_per_problema[secondo_problema["id"]]["jolly_utilizzato"] is True
+    )
+    storico_stato = await client_amministratore.post(
+        f"/api/gare/{gara_id}/stato-problemi/incrementale",
+        json={"punto_finale": {"sequenza": revisione.json()["sequenza"] - 1}},
+    )
+    storico_per_problema = {
+        elemento["problema_id"]: elemento
+        for elemento in storico_stato.json()["dati"]
+        if elemento["squadra_id"] == squadra_uno["id"]
+    }
+    assert storico_per_problema[problema["id"]]["ha_jolly"] is True
+    assert storico_per_problema[problema["id"]]["jolly_utilizzato"] is False
+    assert storico_per_problema[secondo_problema["id"]]["ha_jolly"] is False
+    assert (
+        storico_per_problema[secondo_problema["id"]]["jolly_utilizzato"]
+        is False
+    )
     elenco_revisionato = await client_amministratore.get(
         f"/api/gare/{gara_id}/jolly"
     )
@@ -274,11 +309,16 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             f"/api/gare/{gara['id']}/stato-problemi"
         )
         assert stato_pubblico.json()["dati"][0]["ha_jolly"] is None
+        assert stato_pubblico.json()["dati"][0]["jolly_utilizzato"] is False
         classifica_pubblica = await client_pubblico.get(
             f"/api/gare/{gara['id']}/classifica-unica"
         )
         assert (
             classifica_pubblica.json()["stato_problemi"][0]["ha_jolly"] is None
+        )
+        assert (
+            classifica_pubblica.json()["stato_problemi"][0]["jolly_utilizzato"]
+            is False
         )
         classifica_pre_chiusura = await client_pubblico.post(
             f"/api/gare/{gara['id']}/classifica-unica/incrementale",
@@ -290,6 +330,12 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
         assert (
             classifica_pre_chiusura.json()["stato_problemi"][0]["ha_jolly"]
             is None
+        )
+        assert (
+            classifica_pre_chiusura.json()["stato_problemi"][0][
+                "jolly_utilizzato"
+            ]
+            is False
         )
         assert all(
             not elementi
@@ -328,11 +374,23 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
         ).json()["dati"][0]["ha_jolly"] is None
         assert (
             await client_non_assegnato.get(
+                f"/api/gare/{gara['id']}/stato-problemi"
+            )
+        ).json()["dati"][0]["jolly_utilizzato"] is False
+        assert (
+            await client_non_assegnato.get(
                 f"/api/gare/{gara['id']}/contatori-problemi"
             )
         ).json()["dati"][0]["per_squadra"][str(squadra_assegnata["id"])][
             "ha_jolly"
         ] is None
+        assert (
+            await client_non_assegnato.get(
+                f"/api/gare/{gara['id']}/contatori-problemi"
+            )
+        ).json()["dati"][0]["per_squadra"][str(squadra_assegnata["id"])][
+            "jolly_utilizzato"
+        ] is False
         incremento_pubblico = await client_pubblico.post(
             f"/api/gare/{gara['id']}/jolly/incrementale",
             json={
@@ -350,6 +408,7 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             },
         )
         assert storico_pubblico.json()["dati"][0]["ha_jolly"] is None
+        assert storico_pubblico.json()["dati"][0]["jolly_utilizzato"] is False
         assert storico_pubblico.json()["elementi_modificati"]["dati"] == []
         contatori_storici = await client_pubblico.post(
             f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
@@ -365,6 +424,12 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             is None
         )
         assert contatori_storici.json()["elementi_modificati"]["dati"] == []
+        assert (
+            contatori_storici.json()["dati"][0]["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["jolly_utilizzato"]
+            is False
+        )
         incremento_assegnato = await client_assegnato.post(
             f"/api/gare/{gara['id']}/jolly/incrementale",
             json={
@@ -408,12 +473,22 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             await client_pubblico.get(f"/api/gare/{gara['id']}/stato-problemi")
         ).json()["dati"][0]["ha_jolly"] is True
         assert (
+            await client_pubblico.get(f"/api/gare/{gara['id']}/stato-problemi")
+        ).json()["dati"][0]["jolly_utilizzato"] is False
+        assert (
             await client_pubblico.get(
                 f"/api/gare/{gara['id']}/contatori-problemi"
             )
         ).json()["dati"][0]["per_squadra"][str(squadra_assegnata["id"])][
             "ha_jolly"
         ] is True
+        assert (
+            await client_pubblico.get(
+                f"/api/gare/{gara['id']}/contatori-problemi"
+            )
+        ).json()["dati"][0]["per_squadra"][str(squadra_assegnata["id"])][
+            "jolly_utilizzato"
+        ] is False
         storico_dopo_chiusura = await client_pubblico.post(
             f"/api/gare/{gara['id']}/stato-problemi/incrementale",
             json={
@@ -422,6 +497,9 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             },
         )
         assert storico_dopo_chiusura.json()["dati"][0]["ha_jolly"] is True
+        assert (
+            storico_dopo_chiusura.json()["dati"][0]["jolly_utilizzato"] is False
+        )
         assert storico_dopo_chiusura.json()["elementi_modificati"]["dati"]
         assert (
             storico_dopo_chiusura.json()["elementi_modificati"]["dati"][0][
@@ -444,6 +522,12 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             is True
         )
         assert (
+            contatori_dopo_chiusura.json()["dati"][0]["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["jolly_utilizzato"]
+            is False
+        )
+        assert (
             contatori_dopo_chiusura.json()["elementi_modificati"]["dati"][0][
                 "valori_precedenti"
             ]["per_squadra"][str(squadra_assegnata["id"])]["ha_jolly"]
@@ -464,6 +548,12 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
         assert (
             classifica_dopo_chiusura.json()["stato_problemi"][0]["ha_jolly"]
             is True
+        )
+        assert (
+            classifica_dopo_chiusura.json()["stato_problemi"][0][
+                "jolly_utilizzato"
+            ]
+            is False
         )
 
 
@@ -507,6 +597,7 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
         f"/api/gare/{gara['id']}/stato-problemi"
     )
     assert prima_chiusura.json()["dati"][0]["ha_jolly"] is True
+    assert prima_chiusura.json()["dati"][0]["jolly_utilizzato"] is False
     prima_chiusura_contatori = await client_amministratore.post(
         f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
         json={"punto_finale": {"sequenza": 3}},
@@ -527,6 +618,7 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
         f"/api/gare/{gara['id']}/stato-problemi"
     )
     assert dopo_chiusura.json()["dati"][0]["ha_jolly"] is True
+    assert dopo_chiusura.json()["dati"][0]["jolly_utilizzato"] is True
     dopo_chiusura_contatori = await client_amministratore.get(
         f"/api/gare/{gara['id']}/contatori-problemi"
     )
@@ -535,6 +627,12 @@ async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
             str(squadra["id"])
         ]["punti_problema"]
         == 40
+    )
+    assert (
+        dopo_chiusura_contatori.json()["dati"][0]["per_squadra"][
+            str(squadra["id"])
+        ]["jolly_utilizzato"]
+        is True
     )
 
 
@@ -584,6 +682,15 @@ async def test_jolly_dopo_corretta_non_raddoppia_il_punteggio_precedente(
     assert (
         classifica.json()["dati"][0]["bonus_punti_per_ordine_risposte_corrette"]
         == 20
+    )
+    contatori = await client_amministratore.get(
+        f"/api/gare/{gara_id}/contatori-problemi"
+    )
+    assert (
+        contatori.json()["dati"][0]["per_squadra"][str(squadra_id)][
+            "jolly_utilizzato"
+        ]
+        is False
     )
 
 
