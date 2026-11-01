@@ -361,6 +361,7 @@ def test_contatori_problema_rispettano_il_tempo_di_gara() -> None:
     assert mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         squadre,
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
@@ -703,6 +704,7 @@ def test_incremento_per_errore_limita_per_squadra_e_dopo_le_soluzioni() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         squadre,
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=1,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=1,
     )
@@ -759,6 +761,7 @@ def test_incremento_per_errore_conta_squadre_distinte() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         squadre,
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=2,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     )
@@ -804,6 +807,7 @@ def test_errori_dopo_la_soluzione_non_incrementano_con_blocco_illimitato() -> (
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         [squadra],
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     )
@@ -837,12 +841,41 @@ def test_zero_disattiva_gli_incrementi_per_errore() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         [consegna],
         [squadra],
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=0,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     )
 
     assert contatori.risposte_errate_che_aumentano_valore == 0
     assert contatori.risposte_errate == 1
+
+
+def test_errori_dopo_la_crescita_non_incrementano_il_valore() -> None:
+    """Gli errori oltre il limite restano contati ma non aumentano il valore."""
+    squadra = mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=indice,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=False,
+            tempo_gara=dt.timedelta(minutes=minuto),
+            sequenza=indice,
+        )
+        for indice, minuto in enumerate((90, 100, 105), start=1)
+    ]
+
+    contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
+        consegne,
+        [squadra],
+        100 * 60,
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
+        max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
+    )
+
+    assert contatori.risposte_errate == 3
+    assert contatori.risposte_errate_che_aumentano_valore == 2
 
 
 def test_limite_individuale_zero_disattiva_gli_incrementi() -> None:
@@ -861,6 +894,7 @@ def test_limite_individuale_zero_disattiva_gli_incrementi() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         [consegna],
         [squadra],
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=0,
     )
@@ -885,6 +919,7 @@ def test_ospiti_non_producono_incrementi_per_errore() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         [consegna],
         [squadra],
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     )
@@ -923,6 +958,7 @@ def test_stesso_tempo_usa_la_sequenza_per_le_soglie() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         squadre,
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=1,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     )
@@ -1181,6 +1217,7 @@ def test_contatori_problema_ignorano_le_risposte_ospiti() -> None:
     assert mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         squadre,
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
@@ -1213,6 +1250,7 @@ def test_limite_individuale_conserva_le_penalita() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         [squadra],
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=2,
     )
@@ -1258,6 +1296,7 @@ def test_seconda_soluzione_blocca_gli_incrementi_per_errore() -> None:
     contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(
         consegne,
         squadre,
+        100 * 60,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=2,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     )
@@ -1347,7 +1386,7 @@ def test_contatori_da_consegne_filtrano_il_problema() -> None:
     ]
 
     assert mersenne_backend.dominio.punteggio.calcola_contatori_da_consegne(
-        consegne, squadre, problema_id=1
+        consegne, squadre, problema_id=1, durata_crescita_secondi=100 * 60
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
         risposte_errate=1,
@@ -1405,7 +1444,10 @@ def test_contatori_usano_lesito_ricalcolato() -> None:
     )
 
     assert mersenne_backend.dominio.punteggio.calcola_contatori_da_consegne(
-        consegne_ricalcolate, squadre, problema_id=1
+        consegne_ricalcolate,
+        squadre,
+        problema_id=1,
+        durata_crescita_secondi=100 * 60,
     ) == mersenne_backend.dominio.punteggio.ContatoriProblema(
         risposte_corrette=1,
         risposte_errate=0,

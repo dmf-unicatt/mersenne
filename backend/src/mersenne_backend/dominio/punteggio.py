@@ -764,6 +764,7 @@ def calcola_valore_problema_al_tempo(
     contatori = calcola_contatori_problema(
         consegne_fino_al_tempo,
         squadre,
+        configurazione.durata_crescita_secondi,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
             configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
         ),
@@ -817,6 +818,7 @@ def calcola_tempo_blocco_crescita_problema(
 def calcola_contatori_problema(
     consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
     squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
+    durata_crescita_secondi: int,
     blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: int  # noqa: E501
     | None,
     max_risposte_errate_per_squadra_per_incremento_punti_problema: int | None,
@@ -837,6 +839,7 @@ def calcola_contatori_problema(
     errori_per_squadra: dict[int, int] = {}
     squadre_che_hanno_risolto: set[int] = set()
     risposte_errate_che_aumentano_valore = 0
+    durata_crescita = dt.timedelta(seconds=durata_crescita_secondi)
     for consegna in consegne_ordinate:
         squadra = squadre_per_id[consegna.squadra_id]
         if squadra.ospite:
@@ -862,7 +865,11 @@ def calcola_contatori_problema(
                 < max_risposte_errate_per_squadra_per_incremento_punti_problema
             )
         )
-        if soglia_soluzioni_rispettata and limite_squadra_rispettato:
+        if (
+            consegna.tempo_gara <= durata_crescita
+            and soglia_soluzioni_rispettata
+            and limite_squadra_rispettato
+        ):
             risposte_errate_che_aumentano_valore += 1
         errori_per_squadra[consegna.squadra_id] = numero_errori_squadra + 1
     return ContatoriProblema(
@@ -924,6 +931,7 @@ def calcola_contatori_da_consegne(
     consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
     squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
     problema_id: int,
+    durata_crescita_secondi: int,
 ) -> ContatoriProblema:
     """Calcola i contatori filtrando le consegne di un problema."""
     consegne_problema = [
@@ -932,6 +940,7 @@ def calcola_contatori_da_consegne(
     return calcola_contatori_problema(
         consegne_problema,
         squadre,
+        durata_crescita_secondi,
         blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
         max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
     )

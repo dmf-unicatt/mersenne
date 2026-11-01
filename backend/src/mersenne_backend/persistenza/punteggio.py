@@ -159,6 +159,7 @@ async def calcola_dati_contatori_problemi(
         contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
             consegne_problema,
             squadre,
+            configurazione.durata_crescita_secondi,
             blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
                 configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
             ),
@@ -293,6 +294,7 @@ def calcola_contributi_squadre_problemi(
         contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
             consegne_problema,
             squadre,
+            configurazione.durata_crescita_secondi,
             blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
                 configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
             ),

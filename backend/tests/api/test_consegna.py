@@ -620,6 +620,160 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
 
 
 @pytest.mark.anyio
+async def test_revisione_tempo_oltre_crescita_conserva_penalita_e_storico(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Spostare un errore oltre la crescita modifica solo l'incremento."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara limite errori"}
+        )
+    ).json()
+    gara_id = gara["id"]
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/revisioni-parametri",
+            json={
+                "durata_secondi": 7_200,
+                "durata_crescita_secondi": 6_000,
+                "incremento_punti_problema_per_risposta_errata": 5,
+                "penalita_punti_squadra_per_risposta_errata": 7,
+            },
+        )
+    ).status_code == 201
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={
+                "nome": "Problema",
+                "risposta_corretta": 42,
+                "valore_iniziale": 20,
+            },
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+    ).update(avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=90))
+
+    consegna = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 0},
+    )
+    assert consegna.status_code == 201
+    sequenza_consegna = consegna.json()["sequenza"]
+    prima = await client_amministratore.get(
+        f"/api/gare/{gara_id}/contatori-problemi"
+    )
+    contatori_prima = prima.json()["dati"][0]
+    assert contatori_prima["valore_iniziale"] == 20
+    assert contatori_prima["incremento_punti_per_risposte_errate"] == 5
+    assert (
+        prima.json()["dati"][0]["per_squadra"][str(squadra["id"])][
+            "penalita_punti_per_risposte_errate"
+        ]
+        == -7
+    )
+    punteggi_prima = await client_amministratore.get(
+        f"/api/gare/{gara_id}/punteggi-problemi"
+    )
+    assert punteggi_prima.json()["dati"][0]["valore_problema"] == (
+        contatori_prima["valore_iniziale"]
+        + contatori_prima["crescita_punti_per_tempo"]
+        + contatori_prima["incremento_punti_per_risposte_errate"]
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara_id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+    ).update(avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=110))
+
+    revisione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        json={
+            "tipo": "modifica",
+            "risposta_consegnata": 0,
+            "tempo_gara_millisecondi": 105 * 60 * 1_000,
+        },
+    )
+    assert revisione.status_code == 201
+    dopo = await client_amministratore.get(
+        f"/api/gare/{gara_id}/contatori-problemi"
+    )
+    contatori_dopo = dopo.json()["dati"][0]
+    assert contatori_dopo["valore_iniziale"] == 20
+    assert contatori_dopo["incremento_punti_per_risposte_errate"] == 0
+    assert (
+        dopo.json()["dati"][0]["per_squadra"][str(squadra["id"])][
+            "penalita_punti_per_risposte_errate"
+        ]
+        == -7
+    )
+    stato = await client_amministratore.get(
+        f"/api/gare/{gara_id}/stato-problemi"
+    )
+    punteggi = await client_amministratore.get(
+        f"/api/gare/{gara_id}/punteggi-problemi"
+    )
+    classifica = await client_amministratore.get(
+        f"/api/gare/{gara_id}/classifica-squadre"
+    )
+    classifica_unica = await client_amministratore.get(
+        f"/api/gare/{gara_id}/classifica-unica"
+    )
+    assert stato.json()["dati"][0]["risposte_errate"] == 1
+    assert punteggi.json()["dati"][0]["valore_problema"] == (
+        contatori_dopo["valore_iniziale"]
+        + contatori_dopo["crescita_punti_per_tempo"]
+        + contatori_dopo["incremento_punti_per_risposte_errate"]
+    )
+    assert classifica.json()["dati"][0]["punti_problemi"] == 0
+    assert (
+        classifica.json()["dati"][0]["penalita_punti_per_risposte_errate"] == -7
+    )
+    valore_problema_classifica_unica = classifica_unica.json()[
+        "punteggi_problemi"
+    ][0]["valore_problema"]
+    assert (
+        valore_problema_classifica_unica
+        == punteggi.json()["dati"][0]["valore_problema"]
+    )
+    assert (
+        classifica_unica.json()["classifica_squadre"][0]["punti_problemi"] == 0
+    )
+    assert (
+        classifica_unica.json()["classifica_squadre"][0][
+            "penalita_punti_per_risposte_errate"
+        ]
+        == -7
+    )
+    storico = await client_amministratore.post(
+        f"/api/gare/{gara_id}/contatori-problemi/incrementale",
+        json={"punto_finale": {"sequenza": sequenza_consegna}},
+    )
+    assert storico.status_code == 200
+    contatori_storici = storico.json()["dati"][0]
+    assert contatori_storici["incremento_punti_per_risposte_errate"] == 5
+    punteggi_storici = await client_amministratore.post(
+        f"/api/gare/{gara_id}/punteggi-problemi/incrementale",
+        json={"punto_finale": {"sequenza": sequenza_consegna}},
+    )
+    assert punteggi_storici.status_code == 200
+    assert punteggi_storici.json()["dati"][0]["valore_problema"] == (
+        contatori_storici["valore_iniziale"]
+        + contatori_storici["crescita_punti_per_tempo"]
+        + contatori_storici["incremento_punti_per_risposte_errate"]
+    )
+
+
+@pytest.mark.anyio
 async def test_consegna_consentita_dopo_la_durata_della_gara(
     client_amministratore: httpx.AsyncClient,
     crea_client_inseritore: typing.Callable[
