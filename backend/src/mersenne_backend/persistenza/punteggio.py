@@ -70,10 +70,16 @@ async def proietta_dati_contributi(
             gara_id, punto_proiezione
         )
     )
-    consegne = tuple(
+    squadre_id = {squadra.id for squadra in squadre}
+    consegne_proiettate = (
         await mersenne_backend.persistenza.consegna.proietta_consegne(
             gara_id, problemi, punto_proiezione
         )
+    )
+    consegne = tuple(
+        consegna
+        for consegna in consegne_proiettate
+        if consegna.squadra_id in squadre_id
     )
     query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
@@ -91,6 +97,12 @@ async def proietta_dati_contributi(
         )
         if await query_stato.exists()
         else ()
+    )
+    problemi_id = {problema.id for problema in problemi}
+    jolly = tuple(
+        scelta
+        for scelta in jolly
+        if scelta.problema_id in problemi_id and scelta.squadra_id in squadre_id
     )
     return DatiContributiProiettati(
         configurazione=configurazione,
@@ -120,6 +132,10 @@ async def calcola_dati_contatori_problemi(
         gara_id, punto_proiezione
     )
     squadre = sorted(squadre, key=lambda squadra: squadra.num)
+    squadre_id = {squadra.id for squadra in squadre}
+    consegne = [
+        consegna for consegna in consegne if consegna.squadra_id in squadre_id
+    ]
     tempo_gara = punto_proiezione.tempo or dt.timedelta()
     query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara_id,
@@ -130,6 +146,12 @@ async def calcola_dati_contatori_problemi(
     jolly_selezionati = await mersenne_backend.persistenza.jolly.proietta_jolly(
         gara_id, punto_proiezione
     )
+    problemi_id = {problema.id for problema in problemi}
+    jolly_selezionati = [
+        scelta
+        for scelta in jolly_selezionati
+        if scelta.problema_id in problemi_id and scelta.squadra_id in squadre_id
+    ]
     jolly = jolly_selezionati if await query_stato.exists() else []
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
@@ -378,7 +400,8 @@ async def calcola_dati_classifica_squadre_gara(
             gara_id, punto_proiezione
         )
     ):
-        bonus_manuali[bonus.squadra_id] += bonus.punti
+        if bonus.squadra_id in bonus_manuali:
+            bonus_manuali[bonus.squadra_id] += bonus.punti
     contributi_squadre = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadre_gara(
             punti_iniziali, contributi, superbonus, bonus_manuali

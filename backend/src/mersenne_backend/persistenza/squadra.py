@@ -56,6 +56,10 @@ class RevisioneUnariaSquadra(tortoise.models.Model):
         related_name="revisioni_unarie_squadre_effettuate",
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
+    tipo = tortoise.fields.CharEnumField(
+        mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra,
+        default=mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.MODIFICA,
+    )
     num = tortoise.fields.SmallIntField(null=True)
     nome = tortoise.fields.CharField(max_length=200, null=True)
     ospite = tortoise.fields.BooleanField(null=True)
@@ -158,6 +162,9 @@ async def proietta_squadre(
                     )
                 ),
                 revisione_precedente_id=revisione.revisione_precedente_id,
+                tipo=mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra(
+                    revisione.tipo.value
+                ),
             )
             for revisione in revisioni_unarie
         ],

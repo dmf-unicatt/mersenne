@@ -11,6 +11,23 @@ import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 
 
+def test_consegna_di_problema_eliminato_viene_esclusa() -> None:
+    """Una consegna senza problema attivo non entra nella proiezione."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        id=1,
+        squadra_id=1,
+        problema_id=1,
+        risposta_consegnata=42,
+        corretta=False,
+        sequenza=1,
+        tempo_gara=dt.timedelta(minutes=1),
+    )
+    assert (
+        mersenne_backend.dominio.consegna.proietta_consegne([consegna], [], [])
+        == []
+    )
+
+
 def test_revisione_consegna_non_collegabile_viene_ignorata() -> None:
     """Una revisione che non segue la catena attiva viene ignorata."""
     consegna = mersenne_backend.dominio.consegna.Consegna(

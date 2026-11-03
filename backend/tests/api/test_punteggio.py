@@ -1310,3 +1310,161 @@ async def test_revisione_parametro_gara_ricalcola_classifica_precedente(
         ]
         == -25
     )
+
+
+@pytest.mark.anyio
+async def test_incrementali_escludono_problema_eliminato_nelle_viste_aggregate(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Le viste aggregate attraversano una eliminazione di problema."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Incrementale eliminazione"}
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 42},
+        )
+    ).status_code == 201
+    punto_iniziale = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    ).ultima
+    eliminazione = await client_amministratore.delete(
+        f"/api/gare/{gara['id']}/problemi/{problema['id']}"
+    )
+    assert eliminazione.status_code == 201
+    for vista in (
+        "contatori-problemi",
+        "stato-problemi",
+        "punteggi-problemi",
+        "classifica-squadre",
+        "classifica-unica",
+    ):
+        punto_storico = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/{vista}/incrementale",
+            json={"punto_finale": {"sequenza": punto_iniziale}},
+        )
+        punto_corrente = await client_amministratore.get(
+            f"/api/gare/{gara['id']}/{vista}"
+        )
+        assert punto_storico.status_code == 200, vista
+        assert punto_corrente.status_code == 200, vista
+        storico_json = punto_storico.json()
+        corrente_json = punto_corrente.json()
+        if vista == "contatori-problemi":
+            storico = storico_json["dati"][0]
+            assert storico["problema_id"] == problema["id"]
+            assert storico["risposte_corrette"] == 1
+            assert (
+                storico["per_squadra"][str(squadra["id"])]["punti_problema"] > 0
+            )
+            assert corrente_json["dati"] == []
+        elif vista == "stato-problemi":
+            storico = storico_json["dati"][0]
+            assert storico["problema_id"] == problema["id"]
+            assert storico["risolto"] is True
+            assert corrente_json["dati"] == []
+        elif vista == "punteggi-problemi":
+            assert storico_json["dati"][0]["problema_id"] == problema["id"]
+            assert storico_json["dati"][0]["valore_problema"] > 0
+            assert corrente_json["dati"] == []
+        elif vista == "classifica-squadre":
+            storico_punteggio = storico_json["dati"][0]["punteggio_totale"]
+            corrente_punteggio = corrente_json["dati"][0]["punteggio_totale"]
+            assert storico_json["dati"][0]["squadra_id"] == squadra["id"]
+            assert corrente_json["dati"][0]["squadra_id"] == squadra["id"]
+            assert storico_punteggio > corrente_punteggio
+        else:
+            storico_punteggio = storico_json["classifica_squadre"][0][
+                "punteggio_totale"
+            ]
+            corrente_punteggio = corrente_json["classifica_squadre"][0][
+                "punteggio_totale"
+            ]
+            assert storico_punteggio > corrente_punteggio
+        risposta = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/{vista}/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": punto_iniziale},
+                "punto_finale": {},
+            },
+        )
+        assert risposta.status_code == 200, vista
+        if vista in {
+            "contatori-problemi",
+            "stato-problemi",
+            "punteggi-problemi",
+        }:
+            assert all(
+                elemento.get("problema_id") != problema["id"]
+                for elemento in risposta.json()["dati"]
+            )
+            modifiche = risposta.json()["elementi_modificati"]["dati"]
+            assert len(modifiche) == 1
+            assert (
+                modifiche[0]["identificatore"]["problema_id"] == problema["id"]
+            )
+            valori_precedenti = modifiche[0]["valori_precedenti"]
+            if vista == "contatori-problemi":
+                assert valori_precedenti["risposte_corrette"] == 1
+                assert valori_precedenti["per_squadra"]
+            elif vista == "stato-problemi":
+                assert valori_precedenti["risolto"] is True
+            else:
+                assert valori_precedenti["valore_problema"] > 0
+        else:
+            if vista == "classifica-squadre":
+                assert squadra["id"] in {
+                    elemento["squadra_id"]
+                    for elemento in risposta.json()["dati"]
+                }
+                modifiche = risposta.json()["elementi_modificati"]["dati"]
+                assert [
+                    elemento["identificatore"] for elemento in modifiche
+                ] == [{"squadra_id": squadra["id"]}]
+                assert (
+                    modifiche[0]["valori_precedenti"]["punteggio_totale"]
+                    == storico_punteggio
+                )
+            else:
+                modifiche = risposta.json()["elementi_modificati"]
+                assert all(
+                    modifiche[nome_sezione] for nome_sezione in modifiche
+                )
+                assert (
+                    modifiche["classifica_squadre"][0]["valori_precedenti"][
+                        "punteggio_totale"
+                    ]
+                    == storico_punteggio
+                )
+                for nome_sezione in (
+                    "classifica_squadre",
+                    "stato_problemi",
+                    "contatori_problemi",
+                    "punteggi_problemi",
+                ):
+                    dati_sezione = risposta.json()[nome_sezione]
+                    if dati_sezione:
+                        assert any(
+                            elemento["squadra_id"] == squadra["id"]
+                            for elemento in dati_sezione
+                        )

@@ -54,6 +54,10 @@ class RevisioneUnariaProblema(tortoise.models.Model):
         related_name="revisioni_unarie_problemi_effettuate",
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
+    tipo = tortoise.fields.CharEnumField(
+        mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema,
+        default=mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.MODIFICA,
+    )
     num = tortoise.fields.SmallIntField(null=True)
     nome = tortoise.fields.CharField(max_length=200, null=True)
     risposta_corretta = tortoise.fields.IntField(null=True)
@@ -163,6 +167,9 @@ async def _proietta_problemi(
                     )
                 ),
                 revisione_precedente_id=revisione.revisione_precedente_id,
+                tipo=mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema(
+                    revisione.tipo.value
+                ),
             )
             for revisione in revisioni_unarie
         ],

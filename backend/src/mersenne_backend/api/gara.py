@@ -1102,7 +1102,7 @@ async def reset_gara(
             .using_db(connessione)
             .delete()
         )
-        ultime_revisioni = []
+        revisioni_strutturali = []
         for modello_revisione in (
             mersenne_backend.persistenza.gara.RevisioneGara,
             mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
@@ -1110,20 +1110,38 @@ async def reset_gara(
             mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
             mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
         ):
-            revisione = await (
+            revisioni = await (
                 modello_revisione.filter(gara_id=gara_id)
                 .using_db(connessione)
-                .order_by("-sequenza")
-                .first()
+                .order_by("sequenza")
             )
-            if revisione is not None:
-                ultime_revisioni.append(revisione.sequenza)
+            revisioni_strutturali.extend(
+                (revisione.sequenza, revisione) for revisione in revisioni
+            )
+        sequenze_originarie = [
+            sequenza for sequenza, _ in revisioni_strutturali
+        ]
+        if len(sequenze_originarie) != len(set(sequenze_originarie)):
+            raise RuntimeError(
+                "Sequenze strutturali duplicate nella cronologia della gara"
+            )
+        revisioni_strutturali.sort(key=lambda elemento: elemento[0])
+        for indice, (_, revisione) in enumerate(revisioni_strutturali, start=1):
+            revisione.sequenza = -indice
+            await revisione.save(
+                using_db=connessione, update_fields=["sequenza"]
+            )
+        for indice, (_, revisione) in enumerate(revisioni_strutturali, start=1):
+            revisione.sequenza = indice
+            await revisione.save(
+                using_db=connessione, update_fields=["sequenza"]
+            )
         await (
             mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
                 gara_id=gara_id
             )
             .using_db(connessione)
-            .update(ultima=max(ultime_revisioni, default=0))
+            .update(ultima=len(revisioni_strutturali))
         )
 
 

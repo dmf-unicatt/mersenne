@@ -12,6 +12,158 @@ import pytest
 import mersenne_backend.dominio.squadra
 
 
+def test_eliminazione_squadra_congela_il_numero_e_termina_la_catena() -> None:
+    """L'eliminazione esclude la squadra e riserva il numero effettivo."""
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(
+            id=1, num=5, nome="A", ospite=False
+        ),
+        mersenne_backend.dominio.squadra.Squadra(
+            id=2, num=6, nome="B", ospite=False
+        ),
+    ]
+    scambio = mersenne_backend.dominio.squadra.RevisioneMultiariaSquadra(
+        id=10,
+        squadre_id=(1, 2),
+        num=(6, 5),
+        nomi=(None, None),
+        ospiti=(None, None),
+        sequenza=1,
+        revisioni_precedenti_tipo=(None, None),
+        revisioni_precedenti_id=(None, None),
+    )
+    eliminazione = mersenne_backend.dominio.squadra.RevisioneUnariaSquadra(
+        id=11,
+        squadra_id=1,
+        num=None,
+        nome=None,
+        ospite=None,
+        sequenza=2,
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.squadra.TipoRevisioneSquadra.MULTIARIA
+        ),
+        revisione_precedente_id=10,
+        tipo=(
+            mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.ELIMINAZIONE
+        ),
+    )
+    storico = mersenne_backend.dominio.squadra.proietta_squadre(
+        squadre, [], [scambio]
+    )
+    corrente = mersenne_backend.dominio.squadra.proietta_squadre(
+        squadre, [eliminazione], [scambio]
+    )
+    assert [(squadra.id, squadra.num) for squadra in storico] == [
+        (2, 5),
+        (1, 6),
+    ]
+    assert [(squadra.id, squadra.num) for squadra in corrente] == [(2, 5)]
+    riuso = dataclasses.replace(
+        eliminazione,
+        id=12,
+        squadra_id=2,
+        num=6,
+        tipo=(
+            mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.MODIFICA
+        ),
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.squadra.TipoRevisioneSquadra.MULTIARIA
+        ),
+        revisione_precedente_id=10,
+        sequenza=3,
+    )
+    with pytest.raises(ValueError, match="stesso numero"):
+        mersenne_backend.dominio.squadra.proietta_squadre(
+            squadre, [eliminazione, riuso], [scambio]
+        )
+    riuso_numero_storico_prima = dataclasses.replace(
+        eliminazione,
+        id=16,
+        squadra_id=2,
+        num=7,
+        tipo=(
+            mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.MODIFICA
+        ),
+        sequenza=3,
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.squadra.TipoRevisioneSquadra.MULTIARIA
+        ),
+        revisione_precedente_id=10,
+    )
+    riuso_numero_storico = dataclasses.replace(
+        riuso_numero_storico_prima,
+        id=17,
+        num=5,
+        sequenza=4,
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.squadra.TipoRevisioneSquadra.UNARIA
+        ),
+        revisione_precedente_id=16,
+    )
+    assert [
+        squadra.num
+        for squadra in mersenne_backend.dominio.squadra.proietta_squadre(
+            squadre,
+            [eliminazione, riuso_numero_storico_prima, riuso_numero_storico],
+            [scambio],
+        )
+    ] == [5]
+    with pytest.raises(ValueError, match="parametri"):
+        mersenne_backend.dominio.squadra.proietta_squadre(
+            squadre, [dataclasses.replace(eliminazione, num=3)], [scambio]
+        )
+    with pytest.raises(ValueError, match="eliminata"):
+        mersenne_backend.dominio.squadra.proietta_squadre(
+            squadre,
+            [
+                eliminazione,
+                dataclasses.replace(
+                    eliminazione,
+                    id=13,
+                    num=4,
+                    sequenza=3,
+                    revisione_precedente_tipo=(
+                        mersenne_backend.dominio.squadra.TipoRevisioneSquadra.UNARIA
+                    ),
+                    revisione_precedente_id=11,
+                ),
+            ],
+            [scambio],
+        )
+    with pytest.raises(ValueError, match="parametro"):
+        mersenne_backend.dominio.squadra.proietta_squadre(
+            squadre,
+            [
+                dataclasses.replace(
+                    eliminazione,
+                    tipo=(
+                        mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.MODIFICA
+                    ),
+                )
+            ],
+            [scambio],
+        )
+    with pytest.raises(ValueError, match="stesso numero"):
+        mersenne_backend.dominio.squadra.proietta_squadre(
+            [*squadre, dataclasses.replace(squadre[0], id=3)], [], []
+        )
+    multiaria_dopo_eliminazione = dataclasses.replace(
+        scambio,
+        id=14,
+        num=(7, 4),
+        revisioni_precedenti_tipo=(
+            mersenne_backend.dominio.squadra.TipoRevisioneSquadra.UNARIA,
+            mersenne_backend.dominio.squadra.TipoRevisioneSquadra.MULTIARIA,
+        ),
+        revisioni_precedenti_id=(11, 10),
+        sequenza=3,
+    )
+    with pytest.raises(ValueError, match="eliminata"):
+        mersenne_backend.dominio.squadra.proietta_squadre(
+            squadre, [eliminazione], [scambio, multiaria_dopo_eliminazione]
+        )
+
+
 def test_revisione_squadra_con_predecessore_errato_viene_rifiutata() -> None:
     """Una revisione che non segue la catena attiva viene rifiutata."""
     squadra = mersenne_backend.dominio.squadra.Squadra(

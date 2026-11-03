@@ -99,10 +99,15 @@ def proietta_consegne(
         if consegna_effettiva is None:
             continue
         problema = next(
-            problema
-            for problema in problemi_elenco
-            if problema.id == consegna_effettiva.problema_id
+            (
+                problema
+                for problema in problemi_elenco
+                if problema.id == consegna_effettiva.problema_id
+            ),
+            None,
         )
+        if problema is None:
+            continue
         risultato.append(
             dataclasses.replace(
                 consegna_effettiva,

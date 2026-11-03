@@ -130,6 +130,22 @@ async def crea_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Squadra non trovata"
             )
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        squadre_effettive = (
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        if not any(elemento.id == squadra_id for elemento in squadre_effettive):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Squadra non trovata"
+            )
         creato_il = dt.datetime.now(dt.UTC)
         tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
             await mersenne_backend.persistenza.tempo.cronologia_dominio(
@@ -337,6 +353,25 @@ async def revisiona_bonus_manuale(
         if bonus is None:
             raise fastapi.HTTPException(
                 status_code=404, detail="Bonus manuale non trovato"
+            )
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        squadre_effettive = (
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        if not any(
+            elemento.id == bonus.__dict__["squadra_id"]
+            for elemento in squadre_effettive
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Squadra non trovata"
             )
         precedente = await (
             mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(

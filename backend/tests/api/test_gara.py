@@ -191,6 +191,15 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
         revisione_problema.json()["sequenza"],
         revisione_squadra.json()["sequenza"],
     )
+    revisioni_conservate = [
+        await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.get(
+            id=revisione_problema.json()["id"]
+        ),
+        await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.get(
+            id=revisione_squadra.json()["id"]
+        ),
+    ]
+    assert [revisione.sequenza for revisione in revisioni_conservate] == [1, 2]
     problemi = await client_amministratore.get(
         f"/api/gare/{gara['id']}/problemi"
     )
@@ -223,6 +232,502 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
     )
     stato = await client_amministratore.get(f"/api/gare/{gara['id']}/stato")
     assert stato.json()["iniziata"] is True
+    reset_ripetuto = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/reset"
+    )
+    assert reset_ripetuto.status_code == 204
+    revisioni_dopo_reset_ripetuto = [
+        await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.get(
+            id=revisione_problema.json()["id"]
+        ),
+        await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.get(
+            id=revisione_squadra.json()["id"]
+        ),
+    ]
+    assert [
+        revisione.sequenza for revisione in revisioni_dopo_reset_ripetuto
+    ] == [1, 2]
+
+
+@pytest.mark.anyio
+async def test_reset_gara_ripristina_la_transazione_con_sequenze_duplicate(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Una cronologia incoerente non lascia eventi parzialmente cancellati."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara con sequenze duplicate"}
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    revisione_problema = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
+        json={"nome": "Problema revisionato"},
+    )
+    revisione_squadra = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/revisioni-parametri",
+        json={"nome": "Squadra revisionata"},
+    )
+    assert revisione_problema.status_code == 201
+    assert revisione_squadra.status_code == 201
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
+        id=revisione_squadra.json()["id"]
+    ).update(sequenza=revisione_problema.json()["sequenza"])
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+
+    with pytest.raises(RuntimeError):
+        await mersenne_backend.api.gara.reset_gara(gara["id"], amministratore)
+
+    assert await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara["id"]
+    ).exists()
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    ).ultima == 3
+
+
+@pytest.mark.anyio
+async def test_reset_gara_ripristina_la_transazione_se_scrive_fallisce(
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un errore durante la rinumerazione annulla ogni modifica del reset."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara con errore di scrittura"}
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    revisione = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
+        json={"nome": "Problema revisionato"},
+    )
+    assert revisione.status_code == 201
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    sequenza_originaria = revisione.json()["sequenza"]
+    # alias-riferimento-qualificato-consentito
+    salvataggio_originale = (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.save
+    )
+
+    async def salva_con_errore(
+        revisione_corrente: (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+        ),
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+        update_fields: collections.abc.Iterable[str] | None = None,
+        force_create: bool = False,
+        force_update: bool = False,
+    ) -> None:
+        if revisione_corrente.sequenza > 0:
+            raise RuntimeError("Errore simulato durante la rinumerazione")
+        await salvataggio_originale(
+            revisione_corrente,
+            using_db=using_db,
+            update_fields=update_fields,
+            force_create=force_create,
+            force_update=force_update,
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+        "save",
+        salva_con_errore,
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+
+    with pytest.raises(RuntimeError, match="Errore simulato"):
+        await mersenne_backend.api.gara.reset_gara(gara["id"], amministratore)
+
+    revisione_dopo = await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.get(
+            id=revisione.json()["id"]
+        )
+    )
+    assert revisione_dopo.sequenza == sequenza_originaria
+    assert await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara["id"]
+    ).exists()
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    ).ultima == sequenza_originaria + 1
+
+
+@pytest.mark.anyio
+async def test_reset_gara_rinumera_tutte_le_revisioni_strutturali(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Il reset ricostruisce la cronologia strutturale completa."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara con cronologia completa"}
+        )
+    ).json()
+    gara_id = gara["id"]
+    problemi = [
+        (
+            await client_amministratore.post(
+                f"/api/gare/{gara_id}/problemi",
+                json={
+                    "num": numero,
+                    "nome": f"Problema {numero}",
+                    "risposta_corretta": numero,
+                },
+            )
+        ).json()
+        for numero in (1, 2)
+    ]
+    squadre = [
+        (
+            await client_amministratore.post(
+                f"/api/gare/{gara_id}/squadre",
+                json={"num": numero, "nome": f"Squadra {numero}"},
+            )
+        ).json()
+        for numero in (1, 2)
+    ]
+    revisione_gara = await client_amministratore.post(
+        f"/api/gare/{gara_id}/revisioni-parametri",
+        json={"durata_secondi": 7201},
+    )
+    revisione_problema = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi/{problemi[0]['id']}/revisioni-parametri",
+        json={"nome": "Problema unario"},
+    )
+    revisione_problemi = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi/{problemi[0]['id']}/revisioni-parametri",
+        json={"num": 2},
+    )
+    revisione_squadra = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[0]['id']}/revisioni-parametri",
+        json={"nome": "Squadra unaria"},
+    )
+    revisione_squadre = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[0]['id']}/revisioni-parametri",
+        json={"num": 2},
+    )
+    assert all(
+        risposta.status_code == 201
+        for risposta in (
+            revisione_gara,
+            revisione_problema,
+            revisione_problemi,
+            revisione_squadra,
+            revisione_squadre,
+        )
+    )
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    consegna = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadre[0]['id']}/consegne",
+        json={"problema_id": problemi[0]["id"], "risposta_consegnata": 1},
+    )
+    assert consegna.status_code == 201
+    eliminazione_problema = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/problemi/{problemi[1]['id']}"
+    )
+    eliminazione_squadra = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/squadre/{squadre[1]['id']}"
+    )
+    assert eliminazione_problema.status_code == 201
+    assert eliminazione_squadra.status_code == 201
+    revisione_eliminazione_problema = eliminazione_problema.json()
+    revisione_eliminazione_squadra = eliminazione_squadra.json()
+    revisioni = []
+    for modello_revisione in (
+        mersenne_backend.persistenza.gara.RevisioneGara,
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+    ):
+        revisioni.extend(await modello_revisione.filter(gara_id=gara_id))
+    revisioni.sort(key=lambda revisione: revisione.sequenza)
+    identificativi_revisioni = {
+        (type(revisione), revisione.id): revisione.sequenza
+        for revisione in revisioni
+    }
+    ordine_originario = [
+        (type(revisione), revisione.id) for revisione in revisioni
+    ]
+    predecessori_originari = {
+        (type(revisione), revisione.id): (
+            getattr(revisione, "revisione_precedente_tipo", None),
+            getattr(revisione, "revisione_precedente_id", None),
+            tuple(getattr(revisione, "revisioni_precedenti_tipo", [])),
+            tuple(getattr(revisione, "revisioni_precedenti_id", [])),
+        )
+        for revisione in revisioni
+    }
+    reset = await client_amministratore.post(f"/api/gare/{gara_id}/reset")
+    assert reset.status_code == 204
+    revisioni_dopo = []
+    for modello_revisione in (
+        mersenne_backend.persistenza.gara.RevisioneGara,
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+    ):
+        revisioni_dopo.extend(await modello_revisione.filter(gara_id=gara_id))
+    revisioni_dopo.sort(key=lambda revisione: revisione.sequenza)
+    assert [revisione.sequenza for revisione in revisioni_dopo] == list(
+        range(1, len(revisioni_dopo) + 1)
+    )
+    ordine_nuovo = [
+        (type(revisione), revisione.id) for revisione in revisioni_dopo
+    ]
+    assert ordine_nuovo == ordine_originario
+    identificativi_nuovi = {
+        (type(revisione), revisione.id): revisione.sequenza
+        for revisione in revisioni_dopo
+    }
+    assert set(identificativi_nuovi) == set(identificativi_revisioni)
+    assert identificativi_nuovi == {
+        identita: indice
+        for indice, identita in enumerate(ordine_originario, start=1)
+    }
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima == len(revisioni_dopo)
+    sequenza_storica = (
+        min(
+            revisione.sequenza
+            for revisione in revisioni_dopo
+            if (type(revisione), revisione.id)
+            in {
+                (
+                    mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+                    revisione_eliminazione_problema["id"],
+                ),
+                (
+                    mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+                    revisione_eliminazione_squadra["id"],
+                ),
+            }
+        )
+        - 1
+    )
+    sequenze_nuove = {
+        (type(revisione), revisione.id): revisione.sequenza
+        for revisione in revisioni_dopo
+    }
+    predecessori_nuovi = {
+        (type(revisione), revisione.id): (
+            getattr(revisione, "revisione_precedente_tipo", None),
+            getattr(revisione, "revisione_precedente_id", None),
+            tuple(getattr(revisione, "revisioni_precedenti_tipo", [])),
+            tuple(getattr(revisione, "revisioni_precedenti_id", [])),
+        )
+        for revisione in revisioni_dopo
+    }
+    assert predecessori_nuovi == predecessori_originari
+    for revisione in revisioni_dopo:
+        predecessore_id = getattr(revisione, "revisione_precedente_id", None)
+        if predecessore_id is not None:
+            tipo = getattr(revisione, "revisione_precedente_tipo", None)
+            assert tipo is not None
+            if type(revisione) is (
+                mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+            ):
+                modello_predecessore = {
+                    "unaria": (
+                        mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+                    ),
+                    "multiaria": (
+                        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema
+                    ),
+                }[tipo]
+            elif type(revisione) is (
+                mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
+            ):
+                modello_predecessore = {
+                    "unaria": (
+                        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
+                    ),
+                    "multiaria": (
+                        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra
+                    ),
+                }[tipo]
+            else:
+                modello_predecessore = type(revisione)
+            assert sequenze_nuove[(modello_predecessore, predecessore_id)] < (
+                revisione.sequenza
+            )
+        predecessori_id = getattr(revisione, "revisioni_precedenti_id", [])
+        predecessori_tipo = getattr(revisione, "revisioni_precedenti_tipo", [])
+        for tipo, predecessore_id in zip(
+            predecessori_tipo, predecessori_id, strict=True
+        ):
+            if predecessore_id is not None:
+                modello = type(revisione)
+                tipo = tipo.value if hasattr(tipo, "value") else tipo
+                if modello is (
+                    mersenne_backend.persistenza.problema.RevisioneMultiariaProblema
+                ):
+                    modello_predecessore = {
+                        "unaria": (
+                            mersenne_backend.persistenza.problema.RevisioneUnariaProblema
+                        ),
+                        "multiaria": (
+                            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema
+                        ),
+                    }[tipo]
+                else:
+                    modello_predecessore = {
+                        "unaria": (
+                            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
+                        ),
+                        "multiaria": (
+                            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra
+                        ),
+                    }[tipo]
+                assert sequenze_nuove[
+                    (modello_predecessore, predecessore_id)
+                ] < (revisione.sequenza)
+    revisione_multiaria_problemi = await (
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.get(
+            id=revisione_problemi.json()["id"]
+        )
+    )
+    revisione_multiaria_squadre = await (
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.get(
+            id=revisione_squadre.json()["id"]
+        )
+    )
+    assert revisione_multiaria_problemi.revisioni_precedenti_tipo == [
+        "unaria",
+        None,
+    ]
+    assert revisione_multiaria_problemi.revisioni_precedenti_id == [
+        revisione_problema.json()["id"],
+        None,
+    ]
+    assert revisione_multiaria_squadre.revisioni_precedenti_tipo == [
+        "unaria",
+        None,
+    ]
+    assert revisione_multiaria_squadre.revisioni_precedenti_id == [
+        revisione_squadra.json()["id"],
+        None,
+    ]
+    problemi_storici = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=sequenza_storica, tempo=None
+            ),
+        )
+    )
+    problemi_correnti = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=len(revisioni_dopo), tempo=None
+            ),
+        )
+    )
+    assert problemi[1]["id"] in {problema.id for problema in problemi_storici}
+    assert (
+        next(
+            problema
+            for problema in problemi_storici
+            if problema.id == problemi[1]["id"]
+        ).num
+        == 1
+    )
+    assert problemi[1]["id"] not in {
+        problema.id for problema in problemi_correnti
+    }
+    assert 1 not in {problema.num for problema in problemi_correnti}
+    squadre_correnti = (
+        await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara_id,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=len(revisioni_dopo), tempo=None
+            ),
+        )
+    )
+    assert squadre[1]["id"] not in {squadra.id for squadra in squadre_correnti}
+    squadre_storiche = (
+        await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara_id,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=sequenza_storica, tempo=None
+            ),
+        )
+    )
+    assert (
+        next(
+            squadra
+            for squadra in squadre_storiche
+            if squadra.id == squadre[1]["id"]
+        ).num
+        == 1
+    )
+    assert 1 not in {squadra.num for squadra in squadre_correnti}
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima == len(revisioni_dopo) + 1
+    sequenze_prima_secondo_reset = {
+        (type(revisione), revisione.id): revisione.sequenza
+        for revisione in revisioni_dopo
+    }
+    reset_secondo = await client_amministratore.post(
+        f"/api/gare/{gara_id}/reset"
+    )
+    assert reset_secondo.status_code == 204
+    revisioni_dopo_secondo_reset = []
+    for modello_revisione in (
+        mersenne_backend.persistenza.gara.RevisioneGara,
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+    ):
+        revisioni_dopo_secondo_reset.extend(
+            await modello_revisione.filter(gara_id=gara_id)
+        )
+    assert {
+        (type(revisione), revisione.id): revisione.sequenza
+        for revisione in revisioni_dopo_secondo_reset
+    } == sequenze_prima_secondo_reset
 
 
 @pytest.mark.anyio

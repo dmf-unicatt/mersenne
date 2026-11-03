@@ -102,6 +102,7 @@ class RevisioneUnariaSquadraRisposta(pydantic.BaseModel):
     sequenza: int
     revisione_precedente_tipo: str | None
     revisione_precedente_id: int | None
+    tipo: str
     creata_il: typing.Any
 
     model_config = pydantic.ConfigDict(from_attributes=True)
@@ -297,10 +298,15 @@ async def revisiona_parametri_squadra(
             )
         )
         squadra_effettiva = next(
-            elemento
-            for elemento in squadre_effettive
-            if elemento.id == squadra_id
+            (
+                elemento
+                for elemento in squadre_effettive
+                if elemento.id == squadra_id
+            ),
+            None,
         )
+        if squadra_effettiva is None:
+            raise fastapi.HTTPException(404, "Squadra non trovata")
         altra_squadra = next(
             (
                 elemento
@@ -451,6 +457,110 @@ async def revisiona_parametri_squadra(
     return RevisioneUnariaSquadraRisposta.model_validate(revisione)
 
 
+@router.delete(
+    "/api/gare/{gara_id}/squadre/{squadra_id}",
+    response_model=RevisioneUnariaSquadraRisposta,
+    status_code=201,
+)
+async def elimina_squadra(
+    gara_id: int,
+    squadra_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
+    ],
+) -> RevisioneUnariaSquadraRisposta:
+    """Registra l'eliminazione storica di una squadra."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(404, "Gara non trovata")
+        squadra = await (
+            mersenne_backend.persistenza.squadra.Squadra.filter(
+                gara_id=gara_id, id=squadra_id
+            )
+            .using_db(connessione)
+            .select_for_update()
+            .first()
+        )
+        if squadra is None:
+            raise fastapi.HTTPException(404, "Squadra non trovata")
+        punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara_id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(),
+            connessione=connessione,
+        )
+        squadre_effettive = await (
+            mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto, connessione=connessione
+            )
+        )
+        if all(elemento.id != squadra_id for elemento in squadre_effettive):
+            raise fastapi.HTTPException(409, "Squadra già eliminata")
+        revisioni_unarie = await (
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
+                gara_id=gara_id, squadra_id=squadra_id
+            ).using_db(connessione)
+        )
+        query_revisioni_multiarie = mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter(  # noqa: E501
+            gara_id=gara_id
+        )
+        revisioni_multiarie = await query_revisioni_multiarie.using_db(
+            connessione
+        )
+        revisioni = [
+            *revisioni_unarie,
+            *[
+                revisione
+                for revisione in revisioni_multiarie
+                if squadra_id in revisione.squadre_id
+            ],
+        ]
+        ultima = max(
+            revisioni, key=lambda revisione: revisione.sequenza, default=None
+        )
+        sequenza = (
+            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
+                gara_id, connessione
+            )
+        )
+        revisione = await (
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create
+        )(
+            using_db=connessione,
+            gara_id=gara_id,
+            squadra_id=squadra_id,
+            amministratore_id=amministratore.id,
+            tipo=mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.ELIMINAZIONE,
+            sequenza=sequenza,
+            revisione_precedente_tipo=(
+                None
+                if ultima is None
+                else (
+                    "unaria"
+                    if isinstance(
+                        ultima,
+                        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+                    )
+                    else "multiaria"
+                )
+            ),
+            revisione_precedente_id=None if ultima is None else ultima.id,
+        )
+        await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara_id,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=sequenza, tempo=punto.tempo
+            ),
+            connessione=connessione,
+        )
+    return RevisioneUnariaSquadraRisposta.model_validate(revisione)
+
+
 @router.get(
     "/api/gare/{gara_id}/squadre/{squadra_id}/revisioni-parametri",
     response_model=list[RevisioneSquadraRisposta],
@@ -517,22 +627,48 @@ async def assegna_inseritore_squadra(
 ) -> None:
     """Assegna un inseritore a una squadra in modo idempotente."""
     del amministratore
-    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
-        id=squadra_id, gara_id=gara_id
-    )
-    if squadra is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Squadra non trovata"
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
         )
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
-        nome_utente=nome_utente,
-        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-    )
-    if inseritore is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Inseritore non trovato"
+        if gara is None:
+            raise fastapi.HTTPException(404, "Gara non trovata")
+        squadra = await (
+            mersenne_backend.persistenza.squadra.Squadra.filter(
+                id=squadra_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .get_or_none()
         )
-    await squadra.inseritori.add(inseritore)
+        if squadra is None:
+            raise fastapi.HTTPException(404, "Squadra non trovata")
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        squadre_effettive = (
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        if not any(elemento.id == squadra_id for elemento in squadre_effettive):
+            raise fastapi.HTTPException(404, "Squadra non trovata")
+        inseritore = await (
+            mersenne_backend.persistenza.utente.Utente.filter(
+                nome_utente=nome_utente,
+                ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if inseritore is None:
+            raise fastapi.HTTPException(404, "Inseritore non trovato")
+        await squadra.inseritori.add(inseritore, using_db=connessione)
 
 
 @router.delete(
@@ -550,16 +686,44 @@ async def rimuovi_inseritore_squadra(
 ) -> None:
     """Rimuove un inseritore da una squadra in modo idempotente."""
     del amministratore
-    squadra = await mersenne_backend.persistenza.squadra.Squadra.get_or_none(
-        id=squadra_id, gara_id=gara_id
-    )
-    if squadra is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Squadra non trovata"
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
         )
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
-        nome_utente=nome_utente,
-        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-    )
-    if inseritore is not None:
-        await squadra.inseritori.remove(inseritore)
+        if gara is None:
+            raise fastapi.HTTPException(404, "Gara non trovata")
+        squadra = await (
+            mersenne_backend.persistenza.squadra.Squadra.filter(
+                id=squadra_id, gara_id=gara_id
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if squadra is None:
+            raise fastapi.HTTPException(404, "Squadra non trovata")
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        squadre_effettive = (
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        if not any(elemento.id == squadra_id for elemento in squadre_effettive):
+            raise fastapi.HTTPException(404, "Squadra non trovata")
+        inseritore = await (
+            mersenne_backend.persistenza.utente.Utente.filter(
+                nome_utente=nome_utente,
+                ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if inseritore is not None:
+            await squadra.inseritori.remove(inseritore, using_db=connessione)

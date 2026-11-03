@@ -11,17 +11,380 @@ import typing
 import pytest
 
 import mersenne_backend.dominio.gara
+import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
+import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
+import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
+import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+
+
+@pytest.mark.anyio
+async def test_eliminazione_problema_esclude_i_contributi_successivi(
+    database: None,
+) -> None:
+    """L'eliminazione esclude i contributi, conservando il punto storico."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin-eliminazione-calcoli", hash_password="hash"
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra"
+    )
+    problema_eliminato = (
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara, num=1, nome="Eliminato", risposta_corretta=42
+        )
+    )
+    problema_attivo = (
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara, num=2, nome="Attivo", risposta_corretta=43
+        )
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problema_eliminato,
+        inseritore=utente,
+        risposta_consegnata=42,
+        sequenza=2,
+        tempo_gara_millisecondi=1_000,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra,
+        problema=problema_attivo,
+        inseritore=utente,
+        risposta_consegnata=43,
+        sequenza=3,
+        tempo_gara_millisecondi=2_000,
+    )
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+        id=10,
+        gara=gara,
+        problema=problema_eliminato,
+        inseritore=utente,
+        tipo=(
+            mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.ELIMINAZIONE
+        ),
+        sequenza=4,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
+    )
+    punto_historico = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=3, tempo=dt.timedelta(seconds=2)
+    )
+    punto_corrente = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=4, tempo=dt.timedelta(seconds=2)
+    )
+    problemi_storici = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, punto_proiezione=punto_historico
+        )
+    )
+    problemi_correnti = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, punto_proiezione=punto_corrente
+        )
+    )
+    dati_storici = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(gara.id, problemi_storici, punto_historico)
+    dati_correnti = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(gara.id, problemi_correnti, punto_corrente)
+    assert set(dati_storici) == {problema_eliminato.id, problema_attivo.id}
+    assert set(dati_correnti) == {problema_attivo.id}
+    assert dati_storici[problema_eliminato.id].contatori.risposte_corrette == 1
+    assert dati_correnti[problema_attivo.id].contatori.risposte_corrette == 1
+
+
+@pytest.mark.anyio
+async def test_eliminazione_squadra_ricalcola_contatori_e_classifica(
+    database: None,
+) -> None:
+    """Una squadra eliminata non altera più contatori e classifica correnti."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin-eliminazione-squadra", hash_password="hash"
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara eliminazione squadra",
+        intervallo_incremento_punti_problema_secondi=1,
+        incremento_punti_problema_per_intervallo=1,
+    )
+    squadre = [
+        await mersenne_backend.persistenza.squadra.Squadra.create(
+            gara=gara, num=num, nome=f"Squadra {num}"
+        )
+        for num in (1, 2, 3)
+    ]
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=1, nome="Problema", risposta_corretta=42
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+        sequenza=1,
+    )
+    consegne = (
+        (squadre[0], 41, 2, 1_000),
+        (squadre[0], 42, 3, 2_000),
+        (squadre[1], 42, 4, 3_000),
+        (squadre[2], 42, 5, 4_000),
+    )
+    for squadra, risposta, sequenza, millisecondi in consegne:
+        await mersenne_backend.persistenza.consegna.Consegna.create(
+            gara=gara,
+            squadra=squadra,
+            problema=problema,
+            inseritore=utente,
+            risposta_consegnata=risposta,
+            sequenza=sequenza,
+            tempo_gara_millisecondi=millisecondi,
+        )
+    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
+        id=20,
+        gara=gara,
+        squadra=squadre[0],
+        amministratore=utente,
+        tipo=(
+            mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.ELIMINAZIONE
+        ),
+        sequenza=6,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
+    )
+    punto_storico = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=5, tempo=dt.timedelta(seconds=4)
+    )
+    punto_corrente = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=6, tempo=dt.timedelta(seconds=4)
+    )
+    problemi = [
+        await mersenne_backend.persistenza.problema.proietta_problema(
+            problema, punto_proiezione=punto_storico
+        )
+    ]
+    dati_storici = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(gara.id, problemi, punto_storico)
+    problemi_correnti = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, punto_proiezione=punto_corrente
+        )
+    )
+    dati_correnti = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+    )(gara.id, problemi_correnti, punto_corrente)
+    storico = dati_storici[problema.id]
+    corrente = dati_correnti[problema.id]
+    assert storico.contatori.risposte_errate_che_aumentano_valore == 1
+    assert corrente.contatori.risposte_errate_che_aumentano_valore == 0
+    assert storico.contributi_valore.crescita_punti_per_tempo == 3
+    assert storico.contributi_valore.incremento_punti_per_risposte_errate == 2
+    assert storico.valore_problema == 25
+    assert corrente.contributi_valore.crescita_punti_per_tempo == 4
+    assert corrente.contributi_valore.incremento_punti_per_risposte_errate == 0
+    assert corrente.valore_problema == 24
+    classifica_storica = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id, punto_storico
+        )
+    )
+    assert [squadra_id for squadra_id, _ in classifica_storica] == [
+        squadre[0].id,
+        squadre[1].id,
+        squadre[2].id,
+    ]
+    assert [
+        contributi.bonus_punti_per_ordine_risposte_corrette
+        for _, contributi in classifica_storica
+    ] == [20, 15, 10]
+    assert [
+        contributi.punteggio_totale for _, contributi in classifica_storica
+    ] == [95, 90, 75]
+    classifica = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id, punto_corrente
+        )
+    )
+    assert [squadra_id for squadra_id, _ in classifica] == [
+        squadre[1].id,
+        squadre[2].id,
+    ]
+    assert [
+        contributi.bonus_punti_per_ordine_risposte_corrette
+        for _, contributi in classifica
+    ] == [20, 15]
+    assert [contributi.punteggio_totale for _, contributi in classifica] == [
+        104,
+        89,
+    ]
+    assert all(
+        contributi.penalita_punti_per_risposte_errate == 0
+        for _, contributi in classifica
+    )
+
+
+@pytest.mark.anyio
+async def test_eliminazioni_escludono_jolly_bonus_e_ricalcolano_superbonus(
+    database: None,
+) -> None:
+    """Le risorse eliminate non contribuiscono al punteggio corrente."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin-eliminazioni-collegate", hash_password="hash"
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara contributi collegati"
+    )
+    squadre = [
+        await mersenne_backend.persistenza.squadra.Squadra.create(
+            gara=gara, num=num, nome=f"Squadra {num}"
+        )
+        for num in (1, 2)
+    ]
+    problemi = [
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara,
+            num=num,
+            nome=f"Problema {num}",
+            risposta_corretta=42 + num,
+        )
+        for num in (1, 2)
+    ]
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.jolly.Jolly.create(
+        id=30,
+        gara=gara,
+        squadra=squadre[1],
+        problema_id=problemi[0].id,
+        inseritore=utente,
+        tempo_gara_millisecondi=1_000,
+        sequenza=2,
+    )
+    sequenza = 3
+    for squadra, problema in (
+        (squadre[1], problemi[0]),
+        (squadre[1], problemi[1]),
+        (squadre[0], problemi[0]),
+        (squadre[0], problemi[1]),
+    ):
+        await mersenne_backend.persistenza.consegna.Consegna.create(
+            gara=gara,
+            squadra=squadra,
+            problema=problema,
+            inseritore=utente,
+            risposta_consegnata=problema.risposta_corretta,
+            sequenza=sequenza,
+            tempo_gara_millisecondi=sequenza * 1_000,
+        )
+        sequenza += 1
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+        sequenza=sequenza,
+    )
+    sequenza += 1
+    await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
+        id=30,
+        gara=gara,
+        squadra=squadre[1],
+        inseritore=utente,
+        punti=25,
+        sequenza=sequenza,
+        tempo_gara_millisecondi=5_000,
+    )
+    sequenza += 1
+    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
+        id=31,
+        gara=gara,
+        squadra=squadre[1],
+        amministratore=utente,
+        tipo=(
+            mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.ELIMINAZIONE
+        ),
+        sequenza=sequenza,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
+    )
+    sequenza += 1
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+        id=32,
+        gara=gara,
+        problema=problemi[1],
+        inseritore=utente,
+        tipo=(
+            mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.ELIMINAZIONE
+        ),
+        sequenza=sequenza,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
+    )
+    punto_storico = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=8, tempo=dt.timedelta(seconds=6)
+    )
+    punto_corrente = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=sequenza, tempo=dt.timedelta(seconds=6)
+    )
+    storico = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id, punto_storico
+        )
+    )
+    corrente = (
+        await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+            gara.id, punto_corrente
+        )
+    )
+    storico_per_id = dict(storico)
+    corrente_per_id = dict(corrente)
+    assert storico_per_id[squadre[1].id].bonus_manuali == 25
+    problemi_storici = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id, punto_proiezione=punto_storico
+        )
+    )
+    contributi_storici = await (
+        mersenne_backend.persistenza.punteggio.contributi_squadre_problemi
+    )(gara.id, problemi_storici, punto_storico)
+    assert contributi_storici[problemi[0].id][squadre[1].id].jolly_utilizzato
+    assert (
+        contributi_storici[problemi[0].id][squadre[1].id].punti_problema == 40
+    )
+    assert (
+        storico_per_id[squadre[0].id].bonus_punti_per_soluzione_completa == 40
+    )
+    assert list(corrente_per_id) == [squadre[0].id]
+    assert (
+        corrente_per_id[squadre[0].id].bonus_punti_per_soluzione_completa == 50
+    )
+    assert corrente_per_id[squadre[0].id].bonus_manuali == 0
+    assert corrente_per_id[squadre[0].id].punteggio_totale == 100
 
 
 @pytest.mark.anyio

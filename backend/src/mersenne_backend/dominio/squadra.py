@@ -27,6 +27,13 @@ class TipoRevisioneSquadra(enum.StrEnum):
     MULTIARIA = "multiaria"
 
 
+class TipoOperazioneRevisioneSquadra(enum.StrEnum):
+    """Operazione applicata da una revisione unaria."""
+
+    MODIFICA = "modifica"
+    ELIMINAZIONE = "eliminazione"
+
+
 @dataclasses.dataclass(frozen=True)
 class RevisioneUnariaSquadra:
     """Revisione unaria e parziale dei parametri di una squadra."""
@@ -39,6 +46,9 @@ class RevisioneUnariaSquadra:
     sequenza: int
     revisione_precedente_tipo: TipoRevisioneSquadra | None
     revisione_precedente_id: int | None
+    tipo: TipoOperazioneRevisioneSquadra = (
+        TipoOperazioneRevisioneSquadra.MODIFICA
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -79,6 +89,16 @@ def _verifica_numeri_univoci(squadre: typing.Mapping[int, Squadra]) -> None:
         raise ValueError("Due squadre hanno lo stesso numero")
 
 
+def _verifica_numeri_attivi(
+    squadre: typing.Mapping[int, Squadra],
+    attive: set[int],
+    numeri_eliminati: set[int],
+) -> None:
+    numeri = [squadre[squadra_id].num for squadra_id in attive]
+    if len(numeri) != len(set(numeri)) or set(numeri) & numeri_eliminati:
+        raise ValueError("Due squadre hanno lo stesso numero")
+
+
 def proietta_squadre(
     squadre: typing.Iterable[Squadra],
     revisioni_unarie: typing.Iterable[RevisioneUnariaSquadra],
@@ -90,6 +110,8 @@ def proietta_squadre(
     ultima_revisione: dict[
         int, tuple[TipoRevisioneSquadra | None, int | None]
     ] = dict.fromkeys(risultato, (None, None))
+    attive = set(risultato)
+    numeri_eliminati: set[int] = set()
     eventi: list[RevisioneUnariaSquadra | RevisioneMultiariaSquadra] = [
         *revisioni_unarie,
         *revisioni_multiarie,
@@ -111,6 +133,32 @@ def proietta_squadre(
                 raise ValueError(
                     "La revisione unaria non segue la catena della squadra"
                 )
+            if revisione.squadra_id not in attive:
+                raise ValueError("Non si può revisionare una squadra eliminata")
+            if revisione.tipo is TipoOperazioneRevisioneSquadra.ELIMINAZIONE:
+                if any(
+                    valore is not None
+                    for valore in (
+                        revisione.num,
+                        revisione.nome,
+                        revisione.ospite,
+                    )
+                ):
+                    raise ValueError(
+                        "Un'eliminazione non può modificare i parametri"
+                    )
+                numeri_eliminati.add(risultato[revisione.squadra_id].num)
+                attive.remove(revisione.squadra_id)
+                ultima_revisione[revisione.squadra_id] = (
+                    TipoRevisioneSquadra.UNARIA,
+                    revisione.id,
+                )
+                continue
+            if all(
+                valore is None
+                for valore in (revisione.num, revisione.nome, revisione.ospite)
+            ):
+                raise ValueError("La modifica deve indicare un parametro")
             nuova_squadra = _applica_valori(
                 risultato[revisione.squadra_id],
                 revisione.num,
@@ -119,7 +167,9 @@ def proietta_squadre(
             )
             risultato_candidato = dict(risultato)
             risultato_candidato[revisione.squadra_id] = nuova_squadra
-            _verifica_numeri_univoci(risultato_candidato)
+            _verifica_numeri_attivi(
+                risultato_candidato, attive, numeri_eliminati
+            )
             risultato[revisione.squadra_id] = nuova_squadra
             ultima_revisione[revisione.squadra_id] = (
                 TipoRevisioneSquadra.UNARIA,
@@ -147,6 +197,8 @@ def proietta_squadre(
                 raise ValueError(
                     "La revisione riguarda una squadra inesistente"
                 )
+            if squadra_id not in attive:
+                raise ValueError("Non si può revisionare una squadra eliminata")
             predecessore = (
                 revisione.revisioni_precedenti_tipo[indice],
                 revisione.revisioni_precedenti_id[indice],
@@ -167,14 +219,17 @@ def proietta_squadre(
         risultato_candidato = dict(risultato)
         for indice, squadra_id in enumerate(revisione.squadre_id):
             risultato_candidato[squadra_id] = nuovi_valori[indice]
-        _verifica_numeri_univoci(risultato_candidato)
+        _verifica_numeri_attivi(risultato_candidato, attive, numeri_eliminati)
         for squadra_id in revisione.squadre_id:
             risultato[squadra_id] = risultato_candidato[squadra_id]
             ultima_revisione[squadra_id] = (
                 TipoRevisioneSquadra.MULTIARIA,
                 revisione.id,
             )
-    return sorted(risultato.values(), key=lambda squadra: squadra.num)
+    return sorted(
+        (risultato[squadra_id] for squadra_id in attive),
+        key=lambda squadra: squadra.num,
+    )
 
 
 def proietta_squadra(

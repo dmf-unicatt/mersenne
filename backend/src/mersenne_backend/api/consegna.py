@@ -169,6 +169,33 @@ async def crea_consegna(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è attualmente sospesa"
             )
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        problemi_effettivi = (
+            await mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        squadre_effettive = (
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        if not any(
+            elemento.id == problema.id for elemento in problemi_effettivi
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Problema non trovato"
+            )
+        if not any(elemento.id == squadra.id for elemento in squadre_effettive):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Squadra non trovata"
+            )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
@@ -437,6 +464,33 @@ async def revisiona_consegna(
         if consegna is None:
             raise fastapi.HTTPException(
                 status_code=404, detail="Consegna non trovata"
+            )
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        problemi_effettivi = (
+            await mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        squadre_effettive = (
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        if not any(
+            elemento.id == consegna.__dict__["problema_id"]
+            for elemento in problemi_effettivi
+        ) or not any(
+            elemento.id == consegna.__dict__["squadra_id"]
+            for elemento in squadre_effettive
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Risorsa della consegna non trovata"
             )
         squadra_consegna = (
             mersenne_backend.persistenza.squadra.Squadra.filter(

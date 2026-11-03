@@ -17,6 +17,13 @@ class TipoRevisioneProblema(enum.StrEnum):
     MULTIARIA = "multiaria"
 
 
+class TipoOperazioneRevisioneProblema(enum.StrEnum):
+    """Operazione applicata da una revisione unaria."""
+
+    MODIFICA = "modifica"
+    ELIMINAZIONE = "eliminazione"
+
+
 @dataclasses.dataclass(frozen=True)
 class Problema:
     """Parametri di un problema validi a un punto della cronologia."""
@@ -41,6 +48,9 @@ class RevisioneUnariaProblema:
     sequenza: int
     revisione_precedente_tipo: TipoRevisioneProblema | None
     revisione_precedente_id: int | None
+    tipo: TipoOperazioneRevisioneProblema = (
+        TipoOperazioneRevisioneProblema.MODIFICA
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -98,6 +108,16 @@ def _verifica_numeri_univoci(problemi: typing.Mapping[int, Problema]) -> None:
         raise ValueError("Due problemi hanno lo stesso numero")
 
 
+def _verifica_numeri_attivi(
+    problemi: typing.Mapping[int, Problema],
+    attivi: set[int],
+    numeri_eliminati: set[int],
+) -> None:
+    numeri = [problemi[problema_id].num for problema_id in attivi]
+    if len(numeri) != len(set(numeri)) or set(numeri) & numeri_eliminati:
+        raise ValueError("Due problemi hanno lo stesso numero")
+
+
 def proietta_problemi(
     problemi: typing.Iterable[Problema],
     revisioni_unarie: typing.Iterable[RevisioneUnariaProblema],
@@ -109,6 +129,8 @@ def proietta_problemi(
     ultima_revisione: dict[
         int, tuple[TipoRevisioneProblema | None, int | None]
     ] = dict.fromkeys(risultato, (None, None))
+    attivi = set(risultato)
+    numeri_eliminati: set[int] = set()
     eventi: list[RevisioneUnariaProblema | RevisioneMultiariaProblema] = [
         *revisioni_unarie,
         *revisioni_multiarie,
@@ -130,6 +152,38 @@ def proietta_problemi(
                 raise ValueError(
                     "La revisione unaria non segue la catena del problema"
                 )
+            if revisione.problema_id not in attivi:
+                raise ValueError("Non si può revisionare un problema eliminato")
+            if revisione.tipo is TipoOperazioneRevisioneProblema.ELIMINAZIONE:
+                if any(
+                    valore is not None
+                    for valore in (
+                        revisione.num,
+                        revisione.nome,
+                        revisione.risposta_corretta,
+                        revisione.valore_iniziale,
+                    )
+                ):
+                    raise ValueError(
+                        "Un'eliminazione non può modificare i parametri"
+                    )
+                numeri_eliminati.add(risultato[revisione.problema_id].num)
+                attivi.remove(revisione.problema_id)
+                ultima_revisione[revisione.problema_id] = (
+                    TipoRevisioneProblema.UNARIA,
+                    revisione.id,
+                )
+                continue
+            if all(
+                valore is None
+                for valore in (
+                    revisione.num,
+                    revisione.nome,
+                    revisione.risposta_corretta,
+                    revisione.valore_iniziale,
+                )
+            ):
+                raise ValueError("La modifica deve indicare un parametro")
             nuovo_problema = _applica_valori(
                 risultato[revisione.problema_id],
                 revisione.num,
@@ -139,7 +193,9 @@ def proietta_problemi(
             )
             risultato_candidato = dict(risultato)
             risultato_candidato[revisione.problema_id] = nuovo_problema
-            _verifica_numeri_univoci(risultato_candidato)
+            _verifica_numeri_attivi(
+                risultato_candidato, attivi, numeri_eliminati
+            )
             risultato[revisione.problema_id] = nuovo_problema
             ultima_revisione[revisione.problema_id] = (
                 TipoRevisioneProblema.UNARIA,
@@ -168,6 +224,8 @@ def proietta_problemi(
                 raise ValueError(
                     "La revisione riguarda un problema inesistente"
                 )
+            if problema_id not in attivi:
+                raise ValueError("Non si può revisionare un problema eliminato")
             predecessore = (
                 revisione.revisioni_precedenti_tipo[indice],
                 revisione.revisioni_precedenti_id[indice],
@@ -189,14 +247,17 @@ def proietta_problemi(
         risultato_candidato = dict(risultato)
         for _indice, problema_id in enumerate(revisione.problemi_id):
             risultato_candidato[problema_id] = nuovi_valori[_indice]
-        _verifica_numeri_univoci(risultato_candidato)
+        _verifica_numeri_attivi(risultato_candidato, attivi, numeri_eliminati)
         for problema_id in revisione.problemi_id:
             risultato[problema_id] = risultato_candidato[problema_id]
             ultima_revisione[problema_id] = (
                 TipoRevisioneProblema.MULTIARIA,
                 revisione.id,
             )
-    return sorted(risultato.values(), key=lambda problema: problema.num)
+    return sorted(
+        (risultato[problema_id] for problema_id in attivi),
+        key=lambda problema: problema.num,
+    )
 
 
 def proietta_problema(

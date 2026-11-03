@@ -45,6 +45,222 @@ spec.loader.exec_module(main)
 
 
 @pytest.mark.anyio
+async def test_elimina_problema_crea_revisione_terminalmente(
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
+) -> None:
+    """La seconda eliminazione restituisce 409 senza effetti persistenti."""
+    assert (
+        await client_amministratore.delete("/api/gare/999/problemi/999")
+    ).status_code == 404
+    gara = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara elimina problema"}
+    )
+    gara_id = gara.json()["id"]
+    problema = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"num": 1, "nome": "Problema", "risposta_corretta": 42},
+    )
+    problema_due = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"num": 2, "nome": "Problema due", "risposta_corretta": 43},
+    )
+    squadra = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
+    )
+    await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    squadra_id = squadra.json()["id"]
+    consegna = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 41},
+    )
+    jolly = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/jolly",
+        json={"problema_id": problema.json()["id"]},
+    )
+    bonus = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+        json={"punti": 5},
+    )
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/sospendi")
+    ).status_code == 204
+    sequenza_prima = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima
+    percorso = f"/api/gare/{gara_id}/problemi/{problema.json()['id']}"
+    eliminazione = await client_amministratore.delete(percorso)
+    assert eliminazione.status_code == 201
+    assert eliminazione.json()["tipo"] == "eliminazione"
+    assert eliminazione.json()["sequenza"] == sequenza_prima + 1
+    assert (await client_pubblico.delete(percorso)).status_code == 401
+    assert (await client_amministratore.delete(percorso)).status_code == 409
+    revisione_rifiutata = await client_amministratore.post(
+        f"{percorso}/revisioni-parametri", json={"nome": "Dopo eliminazione"}
+    )
+    assert revisione_rifiutata.status_code == 404
+    revisione_multiaria_rifiutata = await client_amministratore.post(
+        f"{percorso}/revisioni-parametri", json={"num": 2}
+    )
+    assert revisione_multiaria_rifiutata.status_code == 404
+    revisioni = await client_amministratore.get(
+        f"{percorso}/revisioni-parametri"
+    )
+    assert revisioni.status_code == 200
+    assert revisioni.json()[-1]["tipo"] == "eliminazione"
+    problemi_correnti = await client_amministratore.get(
+        f"/api/gare/{gara_id}/problemi"
+    )
+    assert problema.json()["id"] not in {
+        elemento["id"] for elemento in problemi_correnti.json()["dati"]
+    }
+    problemi_storici = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi/incrementale",
+        json={"punto_finale": {"sequenza": sequenza_prima}},
+    )
+    assert problema.json()["id"] in {
+        elemento["id"] for elemento in problemi_storici.json()["dati"]
+    }
+    differenziale = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": sequenza_prima},
+            "punto_finale": {},
+        },
+    )
+    assert differenziale.status_code == 200
+    assert problema.json()["id"] not in {
+        elemento["id"] for elemento in differenziale.json()["dati"]
+    }
+    assert any(
+        elemento["identificatore"] == {"problema_id": problema.json()["id"]}
+        for elemento in differenziale.json()["elementi_modificati"]["dati"]
+    )
+    modifica_problema = next(
+        elemento
+        for elemento in differenziale.json()["elementi_modificati"]["dati"]
+        if elemento["identificatore"] == {"problema_id": problema.json()["id"]}
+    )
+    assert modifica_problema["valori_precedenti"]["nome"] == "Problema"
+    assert [
+        elemento["identificatore"]
+        for elemento in differenziale.json()["elementi_modificati"]["dati"]
+    ] == [{"problema_id": problema.json()["id"]}]
+    assert (
+        await client_amministratore.delete(f"/api/gare/{gara_id}/problemi/999")
+    ).status_code == 404
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+            json={"tipo": "modifica", "risposta_consegnata": 42},
+        )
+    ).status_code == 404
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
+            json={"problema_id": problema.json()["id"]},
+        )
+    ).status_code == 404
+    consegna_problema_eliminato = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={"problema_id": problema.json()["id"], "risposta_consegnata": 42},
+    )
+    assert consegna_problema_eliminato.status_code == 404
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/jolly",
+            json={"problema_id": problema.json()["id"]},
+        )
+    ).status_code == 404
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/riprendi")
+    ).status_code == 204
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/termina")
+    ).status_code == 204
+    sequenza_prima_eliminazione_squadra = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima
+    eliminazione_squadra = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}"
+    )
+    assert eliminazione_squadra.status_code == 201
+    assert eliminazione_squadra.json()["tipo"] == "eliminazione"
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima == sequenza_prima_eliminazione_squadra + 1
+    consegna_squadra_eliminata = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
+        json={
+            "problema_id": problema_due.json()["id"],
+            "risposta_consegnata": 43,
+        },
+    )
+    assert consegna_squadra_eliminata.status_code == 404
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/jolly",
+            json={"problema_id": problema_due.json()["id"]},
+        )
+    ).status_code == 404
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/bonus-manuali",
+            json={"punti": 5},
+        )
+    ).status_code == 404
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni",
+            json={"punti": 10},
+        )
+    ).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_elimina_problema_dopo_revisione_multiaria(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """L'eliminazione concatena correttamente una revisione multiaria."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Eliminazione multiaria"}
+        )
+    ).json()
+    problemi = [
+        (
+            await client_amministratore.post(
+                f"/api/gare/{gara['id']}/problemi",
+                json={
+                    "num": numero,
+                    "nome": f"P{numero}",
+                    "risposta_corretta": numero,
+                },
+            )
+        ).json()
+        for numero in (1, 2)
+    ]
+    revisione = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/problemi/{problemi[0]['id']}/revisioni-parametri",
+        json={"num": 2},
+    )
+    assert revisione.status_code == 201
+    eliminazione = await client_amministratore.delete(
+        f"/api/gare/{gara['id']}/problemi/{problemi[0]['id']}"
+    )
+    assert eliminazione.status_code == 201
+    assert eliminazione.json()["revisione_precedente_tipo"] == "multiaria"
+    assert (
+        eliminazione.json()["revisione_precedente_id"] == revisione.json()["id"]
+    )
+
+
+@pytest.mark.anyio
 async def test_amministratore_crea_problema_e_lettura_pubblica(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
@@ -231,6 +447,7 @@ async def test_amministratore_storicizza_i_parametri_del_problema(
     assert revisione.status_code == 201
     assert revisione.json()["risposta_corretta"] == 42
     assert revisione.json()["valore_iniziale"] == 25
+    assert revisione.json()["tipo"] == "modifica"
     assert revisione.json()["sequenza"] == 1
     sostituzione = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi/{problema.json()['id']}/"

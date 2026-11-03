@@ -43,6 +43,119 @@ main = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(main)
 
 
+@pytest.mark.anyio
+async def test_elimina_squadra_crea_revisione_terminalmente(
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
+) -> None:
+    """La seconda eliminazione restituisce 409 senza effetti persistenti."""
+    assert (
+        await client_amministratore.delete("/api/gare/999/squadre/999")
+    ).status_code == 404
+    gara = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara elimina squadra"}
+    )
+    squadra = await client_amministratore.post(
+        f"/api/gare/{gara.json()['id']}/squadre",
+        json={"num": 1, "nome": "Squadra"},
+    )
+    sequenza_prima = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.json()["id"]
+        )
+    ).ultima
+    percorso = f"/api/gare/{gara.json()['id']}/squadre/{squadra.json()['id']}"
+    eliminazione = await client_amministratore.delete(percorso)
+    assert eliminazione.status_code == 201
+    assert eliminazione.json()["tipo"] == "eliminazione"
+    assert eliminazione.json()["sequenza"] == sequenza_prima + 1
+    assert (await client_pubblico.delete(percorso)).status_code == 401
+    assert (await client_amministratore.delete(percorso)).status_code == 409
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara.json()['id']}/squadre/999"
+        )
+    ).status_code == 404
+    revisione_rifiutata = await client_amministratore.post(
+        f"{percorso}/revisioni-parametri", json={"nome": "Dopo eliminazione"}
+    )
+    assert revisione_rifiutata.status_code == 404
+    revisione_multiaria_rifiutata = await client_amministratore.post(
+        f"{percorso}/revisioni-parametri", json={"num": 2}
+    )
+    assert revisione_multiaria_rifiutata.status_code == 404
+    revisioni = await client_amministratore.get(
+        f"{percorso}/revisioni-parametri"
+    )
+    assert revisioni.status_code == 200
+    assert revisioni.json()[-1]["tipo"] == "eliminazione"
+    squadre_correnti = await client_amministratore.get(
+        f"/api/gare/{gara.json()['id']}/squadre"
+    )
+    assert squadra.json()["id"] not in {
+        elemento["id"] for elemento in squadre_correnti.json()["dati"]
+    }
+    squadre_storiche = await client_amministratore.post(
+        f"/api/gare/{gara.json()['id']}/squadre/incrementale",
+        json={"punto_finale": {"sequenza": sequenza_prima}},
+    )
+    assert squadra.json()["id"] in {
+        elemento["id"] for elemento in squadre_storiche.json()["dati"]
+    }
+    differenziale = await client_amministratore.post(
+        f"/api/gare/{gara.json()['id']}/squadre/incrementale",
+        json={
+            "punto_iniziale": {"sequenza": sequenza_prima},
+            "punto_finale": {},
+        },
+    )
+    assert differenziale.status_code == 200
+    assert squadra.json()["id"] not in {
+        elemento["id"] for elemento in differenziale.json()["dati"]
+    }
+    assert any(
+        elemento["identificatore"] == {"squadra_id": squadra.json()["id"]}
+        for elemento in differenziale.json()["elementi_modificati"]["dati"]
+    )
+    modifica_squadra = next(
+        elemento
+        for elemento in differenziale.json()["elementi_modificati"]["dati"]
+        if elemento["identificatore"] == {"squadra_id": squadra.json()["id"]}
+    )
+    assert modifica_squadra["valori_precedenti"]["nome"] == "Squadra"
+    assert [
+        elemento["identificatore"]
+        for elemento in differenziale.json()["elementi_modificati"]["dati"]
+    ] == [{"squadra_id": squadra.json()["id"]}]
+    assert (
+        await client_amministratore.put(
+            f"/api/gare/{gara.json()['id']}/squadre/{squadra.json()['id']}"
+            "/inseritori/inesistente"
+        )
+    ).status_code == 404
+    assert (
+        await client_amministratore.put(
+            f"/api/gare/{gara.json()['id']}/squadre/999/inseritori/inesistente"
+        )
+    ).status_code == 404
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara.json()['id']}/squadre/{squadra.json()['id']}"
+            "/inseritori/inesistente"
+        )
+    ).status_code == 404
+    sequenza_dopo_rifiuti = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.json()["id"]
+        )
+    ).ultima
+    assert sequenza_dopo_rifiuti == sequenza_prima + 1
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara.json()['id']}/squadre/999/inseritori/inesistente"
+        )
+    ).status_code == 404
+
+
 def test_revisione_squadra_rifiuta_campi_modificati_nulli() -> None:
     """I campi esplicitamente modificati non possono essere nulli."""
     with pytest.raises(pydantic.ValidationError):
@@ -232,6 +345,7 @@ async def test_classifica_include_squadra_ospite_ma_non_contatori_globali(
         json={"ospite": False},
     )
     assert revisione.status_code == 201
+    assert revisione.json()["tipo"] == "modifica"
     classifica_revisionata = await client_amministratore.get(
         f"/api/gare/{gara_id}/classifica-squadre"
     )

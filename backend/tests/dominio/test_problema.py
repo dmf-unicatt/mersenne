@@ -5,7 +5,10 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione dei parametri dei problemi."""
 
+import dataclasses
 import datetime as dt
+
+import pytest
 
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.gara
@@ -13,6 +16,160 @@ import mersenne_backend.dominio.jolly
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.squadra
+
+
+def test_eliminazione_problema_congela_il_numero_e_termina_la_catena() -> None:
+    """L'eliminazione esclude il problema e riserva il numero effettivo."""
+    problemi = [
+        mersenne_backend.dominio.problema.Problema(
+            id=1, num=5, nome="A", risposta_corretta=1, valore_iniziale=20
+        ),
+        mersenne_backend.dominio.problema.Problema(
+            id=2, num=6, nome="B", risposta_corretta=2, valore_iniziale=20
+        ),
+    ]
+    scambio = mersenne_backend.dominio.problema.RevisioneMultiariaProblema(
+        id=10,
+        problemi_id=(1, 2),
+        num=(6, 5),
+        nomi=(None, None),
+        risposte_corrette=(None, None),
+        valori_iniziali=(None, None),
+        sequenza=1,
+        revisioni_precedenti_tipo=(None, None),
+        revisioni_precedenti_id=(None, None),
+    )
+    eliminazione = mersenne_backend.dominio.problema.RevisioneUnariaProblema(
+        id=11,
+        problema_id=1,
+        num=None,
+        nome=None,
+        risposta_corretta=None,
+        valore_iniziale=None,
+        sequenza=2,
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.problema.TipoRevisioneProblema.MULTIARIA
+        ),
+        revisione_precedente_id=10,
+        tipo=(
+            mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.ELIMINAZIONE
+        ),
+    )
+    storico = mersenne_backend.dominio.problema.proietta_problemi(
+        problemi, [], [scambio]
+    )
+    corrente = mersenne_backend.dominio.problema.proietta_problemi(
+        problemi, [eliminazione], [scambio]
+    )
+    assert [(problema.id, problema.num) for problema in storico] == [
+        (2, 5),
+        (1, 6),
+    ]
+    assert [(problema.id, problema.num) for problema in corrente] == [(2, 5)]
+    riuso = dataclasses.replace(
+        eliminazione,
+        id=12,
+        problema_id=2,
+        num=6,
+        tipo=(
+            mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.MODIFICA
+        ),
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.problema.TipoRevisioneProblema.MULTIARIA
+        ),
+        revisione_precedente_id=10,
+        sequenza=3,
+    )
+    with pytest.raises(ValueError, match="stesso numero"):
+        mersenne_backend.dominio.problema.proietta_problemi(
+            problemi, [eliminazione, riuso], [scambio]
+        )
+    riuso_numero_storico_prima = dataclasses.replace(
+        eliminazione,
+        id=16,
+        problema_id=2,
+        num=7,
+        tipo=(
+            mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.MODIFICA
+        ),
+        sequenza=3,
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.problema.TipoRevisioneProblema.MULTIARIA
+        ),
+        revisione_precedente_id=10,
+    )
+    riuso_numero_storico = dataclasses.replace(
+        riuso_numero_storico_prima,
+        id=17,
+        num=5,
+        sequenza=4,
+        revisione_precedente_tipo=(
+            mersenne_backend.dominio.problema.TipoRevisioneProblema.UNARIA
+        ),
+        revisione_precedente_id=16,
+    )
+    assert [
+        problema.num
+        for problema in mersenne_backend.dominio.problema.proietta_problemi(
+            problemi,
+            [eliminazione, riuso_numero_storico_prima, riuso_numero_storico],
+            [scambio],
+        )
+    ] == [5]
+    with pytest.raises(ValueError, match="parametri"):
+        mersenne_backend.dominio.problema.proietta_problemi(
+            problemi, [dataclasses.replace(eliminazione, num=3)], [scambio]
+        )
+    with pytest.raises(ValueError, match="eliminato"):
+        mersenne_backend.dominio.problema.proietta_problemi(
+            problemi,
+            [
+                eliminazione,
+                dataclasses.replace(
+                    eliminazione,
+                    id=13,
+                    num=4,
+                    sequenza=3,
+                    revisione_precedente_tipo=(
+                        mersenne_backend.dominio.problema.TipoRevisioneProblema.UNARIA
+                    ),
+                    revisione_precedente_id=11,
+                ),
+            ],
+            [scambio],
+        )
+    with pytest.raises(ValueError, match="parametro"):
+        mersenne_backend.dominio.problema.proietta_problemi(
+            problemi,
+            [
+                dataclasses.replace(
+                    eliminazione,
+                    tipo=(
+                        mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.MODIFICA
+                    ),
+                )
+            ],
+            [scambio],
+        )
+    with pytest.raises(ValueError, match="stesso numero"):
+        mersenne_backend.dominio.problema.proietta_problemi(
+            [*problemi, dataclasses.replace(problemi[0], id=3)], [], []
+        )
+    multiaria_dopo_eliminazione = dataclasses.replace(
+        scambio,
+        id=14,
+        num=(7, 4),
+        revisioni_precedenti_tipo=(
+            mersenne_backend.dominio.problema.TipoRevisioneProblema.UNARIA,
+            mersenne_backend.dominio.problema.TipoRevisioneProblema.MULTIARIA,
+        ),
+        revisioni_precedenti_id=(11, 10),
+        sequenza=3,
+    )
+    with pytest.raises(ValueError, match="eliminato"):
+        mersenne_backend.dominio.problema.proietta_problemi(
+            problemi, [eliminazione], [scambio, multiaria_dopo_eliminazione]
+        )
 
 
 def test_revisioni_problema_accumulano_modifiche_su_parametri_diversi() -> None:

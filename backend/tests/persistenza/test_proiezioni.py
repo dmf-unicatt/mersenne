@@ -9,15 +9,131 @@ import datetime as dt
 
 import pytest
 
+import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punto_gara
+import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+
+
+@pytest.mark.anyio
+async def test_proiezione_problema_esclusione_storica_e_numero_congelato(
+    database: None,
+) -> None:
+    """Distingue il punto prima e dopo l'eliminazione."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-eliminazione-problema", hash_password="hash"
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    problema_a = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=5, nome="A", risposta_corretta=1
+    )
+    problema_b = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=6, nome="B", risposta_corretta=2
+    )
+    scambio = await (
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.create(
+            gara=gara,
+            inseritore=utente,
+            problemi_id=[problema_a.id, problema_b.id],
+            num=[6, 5],
+            nomi=[None, None],
+            risposte_corrette=[None, None],
+            valori_iniziali=[None, None],
+            sequenza=1,
+            revisioni_precedenti_tipo=[None, None],
+            revisioni_precedenti_id=[None, None],
+        )
+    )
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+        gara=gara,
+        problema=problema_a,
+        inseritore=utente,
+        tipo=(
+            mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.ELIMINAZIONE
+        ),
+        sequenza=2,
+        revisione_precedente_tipo="multiaria",
+        revisione_precedente_id=scambio.id,
+    )
+    prima = await mersenne_backend.persistenza.problema.proietta_problemi(
+        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(1, None)
+    )
+    dopo = await mersenne_backend.persistenza.problema.proietta_problemi(
+        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(2, None)
+    )
+    assert [(problema.id, problema.num) for problema in prima] == [
+        (problema_b.id, 5),
+        (problema_a.id, 6),
+    ]
+    assert [(problema.id, problema.num) for problema in dopo] == [
+        (problema_b.id, 5)
+    ]
+
+
+@pytest.mark.anyio
+async def test_proiezione_squadra_esclusione_storica_e_numero_congelato(
+    database: None,
+) -> None:
+    """La proiezione persistente esclude la squadra eliminata."""
+    del database
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="amministratore-eliminazione-squadra",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra_a = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=5, nome="A"
+    )
+    squadra_b = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=6, nome="B"
+    )
+    scambio = await (
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.create(
+            gara=gara,
+            amministratore=amministratore,
+            squadre_id=[squadra_a.id, squadra_b.id],
+            num=[6, 5],
+            nomi=[None, None],
+            ospiti=[None, None],
+            sequenza=1,
+            revisioni_precedenti_tipo=[None, None],
+            revisioni_precedenti_id=[None, None],
+        )
+    )
+    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
+        gara=gara,
+        squadra=squadra_a,
+        amministratore=amministratore,
+        tipo=(
+            mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.ELIMINAZIONE
+        ),
+        sequenza=2,
+        revisione_precedente_tipo="multiaria",
+        revisione_precedente_id=scambio.id,
+    )
+    prima = await mersenne_backend.persistenza.squadra.proietta_squadre(
+        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(1, None)
+    )
+    dopo = await mersenne_backend.persistenza.squadra.proietta_squadre(
+        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(2, None)
+    )
+    assert [(squadra.id, squadra.num) for squadra in prima] == [
+        (squadra_b.id, 5),
+        (squadra_a.id, 6),
+    ]
+    assert [(squadra.id, squadra.num) for squadra in dopo] == [
+        (squadra_b.id, 5)
+    ]
 
 
 @pytest.mark.anyio
