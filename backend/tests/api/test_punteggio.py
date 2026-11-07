@@ -379,13 +379,11 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
     ).status_code == 204
-    assert (
-        await client_amministratore.post(
-            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
-            json={"problema_id": problema["id"], "risposta_consegnata": 42},
-        )
-    ).status_code == 201
-
+    consegna = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+    assert consegna.status_code == 201
     # alias-riferimento-qualificato-consentito
     classifica_originale = (
         mersenne_backend.api.punteggio._elenca_classifica_squadre_gara
@@ -1337,12 +1335,21 @@ async def test_incrementali_escludono_problema_eliminato_nelle_viste_aggregate(
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
     ).status_code == 204
-    assert (
-        await client_amministratore.post(
-            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
-            json={"problema_id": problema["id"], "risposta_consegnata": 42},
-        )
-    ).status_code == 201
+    consegna = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+    assert consegna.status_code == 201
+    jolly = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly.status_code == 201
+    bonus = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/bonus-manuali",
+        json={"punti": 25},
+    )
+    assert bonus.status_code == 201
     punto_iniziale = (
         await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
             gara_id=gara["id"]
@@ -1352,6 +1359,54 @@ async def test_incrementali_escludono_problema_eliminato_nelle_viste_aggregate(
         f"/api/gare/{gara['id']}/problemi/{problema['id']}"
     )
     assert eliminazione.status_code == 201
+    for percorso in ("consegne", "jolly", "bonus-manuali"):
+        storico_eventi = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/{percorso}/incrementale",
+            json={"punto_finale": {"sequenza": punto_iniziale}},
+        )
+        corrente_eventi = await client_amministratore.get(
+            f"/api/gare/{gara['id']}/{percorso}"
+        )
+        assert storico_eventi.status_code == 200, percorso
+        assert corrente_eventi.status_code == 200, percorso
+        assert storico_eventi.json()["dati"]
+        differenziale_eventi = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/{percorso}/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": punto_iniziale},
+                "punto_finale": {},
+            },
+        )
+        assert differenziale_eventi.status_code == 200, percorso
+        modifiche_eventi = differenziale_eventi.json()["elementi_modificati"][
+            "dati"
+        ]
+        identificativo_evento = (
+            consegna.json()["id"]
+            if percorso == "consegne"
+            else jolly.json()["id"]
+            if percorso == "jolly"
+            else bonus.json()["id"]
+        )
+        chiave_identificatore = {
+            "consegne": "consegna_id",
+            "jolly": "jolly_id",
+            "bonus-manuali": "bonus_manuale_id",
+        }[percorso]
+        if percorso == "bonus-manuali":
+            assert modifiche_eventi == []
+            assert [
+                elemento["id"] for elemento in corrente_eventi.json()["dati"]
+            ] == [bonus.json()["id"]]
+        else:
+            assert [
+                elemento["identificatore"] for elemento in modifiche_eventi
+            ] == [{chiave_identificatore: identificativo_evento}]
+            assert (
+                modifiche_eventi[0]["valori_precedenti"]["problema_id"]
+                == (problema["id"])
+            )
+            assert corrente_eventi.json()["dati"] == [], percorso
     for vista in (
         "contatori-problemi",
         "stato-problemi",

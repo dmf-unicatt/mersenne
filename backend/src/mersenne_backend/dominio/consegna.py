@@ -56,8 +56,9 @@ def proietta_consegne(
     consegne_per_id = {consegna.id: consegna for consegna in consegne}
     risultato: list[Consegna] = []
     for consegna in consegne_per_id.values():
-        stati: dict[int, Consegna] = {consegna.id: consegna}
-        attivo = consegna.id
+        stato_attivo: Consegna | None = consegna
+        ultima_revisione_id: int | None = None
+        eliminata = False
         for revisione in sorted(
             (
                 revisione
@@ -66,18 +67,26 @@ def proietta_consegne(
             ),
             key=lambda revisione: revisione.sequenza,
         ):
-            if revisione.revisione_precedente_id is not None:
-                precedente = stati.get(revisione.revisione_precedente_id)
-                if (
-                    precedente is None
-                    or revisione.revisione_precedente_id != attivo
-                ):
-                    continue
+            if eliminata:
+                raise ValueError(
+                    "Una consegna eliminata non può essere revisionata"
+                )
+            if revisione.revisione_precedente_id is None:
+                if ultima_revisione_id is not None:
+                    raise ValueError(
+                        "La revisione della consegna non segue la catena"
+                    )
+                precedente = consegna
             else:
-                precedente = stati[consegna.id]
+                if revisione.revisione_precedente_id != ultima_revisione_id:
+                    raise ValueError(
+                        "La revisione della consegna non segue la catena"
+                    )
+                precedente = typing.cast("Consegna", stato_attivo)
             if revisione.tipo is TipoRevisioneConsegna.ELIMINAZIONE:
-                stati.pop(attivo, None)
-                attivo = revisione.id
+                stato_attivo = None
+                ultima_revisione_id = revisione.id
+                eliminata = True
                 continue
             consegna_effettiva = dataclasses.replace(
                 precedente,
@@ -92,10 +101,9 @@ def proietta_consegne(
                     else revisione.tempo_gara
                 ),
             )
-            stati.pop(attivo, None)
-            stati[revisione.id] = consegna_effettiva
-            attivo = revisione.id
-        consegna_effettiva = stati.get(attivo)
+            stato_attivo = consegna_effettiva
+            ultima_revisione_id = revisione.id
+        consegna_effettiva = stato_attivo
         if consegna_effettiva is None:
             continue
         problema = next(

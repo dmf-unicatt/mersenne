@@ -5,7 +5,10 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione pura delle consegne."""
 
+import dataclasses
 import datetime as dt
+
+import pytest
 
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
@@ -28,8 +31,8 @@ def test_consegna_di_problema_eliminato_viene_esclusa() -> None:
     )
 
 
-def test_revisione_consegna_non_collegabile_viene_ignorata() -> None:
-    """Una revisione che non segue la catena attiva viene ignorata."""
+def test_revisione_consegna_non_collegabile_fallisce() -> None:
+    """Una revisione non collegabile fallisce esplicitamente."""
     consegna = mersenne_backend.dominio.consegna.Consegna(
         id=1,
         squadra_id=1,
@@ -48,20 +51,20 @@ def test_revisione_consegna_non_collegabile_viene_ignorata() -> None:
         tempo_gara=None,
         revisione_precedente_id=99,
     )
-    risultato = mersenne_backend.dominio.consegna.proietta_consegne(
-        [consegna],
-        [revisione],
-        [
-            mersenne_backend.dominio.problema.Problema(
-                id=1,
-                num=1,
-                nome="Problema",
-                risposta_corretta=42,
-                valore_iniziale=20,
-            )
-        ],
-    )
-    assert risultato == [consegna]
+    with pytest.raises(ValueError, match=r"catena|collegabile"):
+        mersenne_backend.dominio.consegna.proietta_consegne(
+            [consegna],
+            [revisione],
+            [
+                mersenne_backend.dominio.problema.Problema(
+                    id=1,
+                    num=1,
+                    nome="Problema",
+                    risposta_corretta=42,
+                    valore_iniziale=20,
+                )
+            ],
+        )
 
 
 def test_revisioni_consegna_accumulano_modifiche_sullo_stesso_parametro() -> (
@@ -85,10 +88,10 @@ def test_revisioni_consegna_accumulano_modifiche_sullo_stesso_parametro() -> (
             risposta_consegnata=43,
             sequenza=3,
             tempo_gara=None,
-            revisione_precedente_id=2,
+            revisione_precedente_id=1,
         ),
         mersenne_backend.dominio.consegna.RevisioneConsegna(
-            id=2,
+            id=1,
             consegna_id=1,
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
             risposta_consegnata=42,
@@ -123,6 +126,23 @@ def test_revisioni_consegna_accumulano_modifiche_sullo_stesso_parametro() -> (
             tempo_gara=dt.timedelta(minutes=10),
         )
     ]
+    revisione_senza_predecessore = dataclasses.replace(
+        revisioni[0], id=4, sequenza=4, revisione_precedente_id=None
+    )
+    with pytest.raises(ValueError, match="catena"):
+        mersenne_backend.dominio.consegna.proietta_consegne(
+            [consegna],
+            [*revisioni, revisione_senza_predecessore],
+            [
+                mersenne_backend.dominio.problema.Problema(
+                    id=1,
+                    num=1,
+                    nome="Problema",
+                    risposta_corretta=42,
+                    valore_iniziale=20,
+                )
+            ],
+        )
 
 
 def test_eliminazione_esclude_la_consegna() -> None:
@@ -162,6 +182,28 @@ def test_eliminazione_esclude_la_consegna() -> None:
         )
         == []
     )
+    revisione_successiva = dataclasses.replace(
+        revisione,
+        id=3,
+        tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
+        risposta_consegnata=43,
+        sequenza=3,
+        revisione_precedente_id=2,
+    )
+    with pytest.raises(ValueError, match="eliminata"):
+        mersenne_backend.dominio.consegna.proietta_consegne(
+            [consegna],
+            [revisione, revisione_successiva],
+            [
+                mersenne_backend.dominio.problema.Problema(
+                    id=1,
+                    num=1,
+                    nome="Problema",
+                    risposta_corretta=42,
+                    valore_iniziale=20,
+                )
+            ],
+        )
 
 
 def test_modifica_sostituisce_il_tempo_solo_se_indicato() -> None:

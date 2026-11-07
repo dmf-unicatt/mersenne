@@ -213,6 +213,15 @@ async def _elenca_bonus_manuali(
             gara_id, punto_proiezione=punto_proiezione
         )
     )
+    squadre_proiettate = (
+        await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara_id, punto_proiezione=punto_proiezione
+        )
+    )
+    squadre_attive = {squadra.id for squadra in squadre_proiettate}
+    bonus_effettivi = [
+        bonus for bonus in bonus_effettivi if bonus.squadra_id in squadre_attive
+    ]
     mostra_dati_riservati = utente is not None
     risultato = []
     for bonus_effettivo in bonus_effettivi:
@@ -381,6 +390,12 @@ async def revisiona_bonus_manuale(
             .order_by("-sequenza")
             .first()
         )
+        if precedente is not None and precedente.tipo == (
+            mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Bonus manuale già eliminato"
+            )
         tempo_gara_millisecondi = (
             dati.tempo_gara_millisecondi
             if dati.tempo_gara_millisecondi is not None
@@ -533,6 +548,12 @@ async def elimina_bonus_manuale(
             .order_by("-sequenza")
             .first()
         )
+        if precedente is not None and precedente.tipo == (
+            mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE
+        ):
+            raise fastapi.HTTPException(
+                status_code=409, detail="Il bonus manuale è già eliminato"
+            )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione

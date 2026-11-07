@@ -180,35 +180,23 @@ def proietta_gara(
     configurazione: Gara, revisioni: typing.Iterable[RevisioneGara]
 ) -> Gara:
     """Applica le revisioni alla configurazione di gara."""
-    attive: dict[int, tuple[RevisioneGara, Gara]] = {}
+    stato_precedente: tuple[RevisioneGara, Gara] | None = None
     for revisione in sorted(
         revisioni, key=lambda revisione: revisione.sequenza
     ):
-        stato_precedente = (
-            attive.get(revisione.revisione_precedente_id)
-            if revisione.revisione_precedente_id is not None
-            else None
-        )
-        if (
-            revisione.revisione_precedente_id is not None
-            and stato_precedente is None
-        ):
-            continue
-        base = (
-            configurazione if stato_precedente is None else stato_precedente[1]
-        )
+        if stato_precedente is None:
+            if revisione.revisione_precedente_id is not None:
+                raise ValueError("La revisione della gara non segue la catena")
+            base = configurazione
+        else:
+            if revisione.revisione_precedente_id != stato_precedente[0].id:
+                raise ValueError("La revisione della gara non segue la catena")
+            base = stato_precedente[1]
         valori = {
             campo: getattr(revisione, campo)
             for campo in revisione.campi_modificati
         }
         stato = dataclasses.replace(base, **valori)
-        if stato_precedente is not None:
-            attive.pop(stato_precedente[0].id, None)
-        attive[revisione.id] = (revisione, stato)
+        stato_precedente = (revisione, stato)
 
-    risultato = configurazione
-    for _revisione, stato in sorted(
-        attive.values(), key=lambda valore: valore[0].sequenza
-    ):
-        risultato = stato
-    return risultato
+    return configurazione if stato_precedente is None else stato_precedente[1]

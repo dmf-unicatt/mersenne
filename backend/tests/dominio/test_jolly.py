@@ -5,13 +5,16 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione dei jolly."""
 
+import dataclasses
 import datetime as dt
+
+import pytest
 
 import mersenne_backend.dominio.jolly
 
 
-def test_revisione_jolly_non_collegabile_viene_ignorata() -> None:
-    """Una revisione che non segue la catena attiva viene ignorata."""
+def test_revisione_jolly_non_collegabile_fallisce() -> None:
+    """Una revisione non collegabile fallisce esplicitamente."""
     jolly = mersenne_backend.dominio.jolly.Jolly(
         id=1,
         squadra_id=1,
@@ -28,9 +31,8 @@ def test_revisione_jolly_non_collegabile_viene_ignorata() -> None:
         sequenza=2,
         revisione_precedente_id=99,
     )
-    assert mersenne_backend.dominio.jolly.proietta_jolly(
-        [jolly], [revisione]
-    ) == [jolly]
+    with pytest.raises(ValueError, match=r"catena|collegabile"):
+        mersenne_backend.dominio.jolly.proietta_jolly([jolly], [revisione])
 
 
 def test_eliminazione_jolly_esclude_il_jolly() -> None:
@@ -55,6 +57,18 @@ def test_eliminazione_jolly_esclude_il_jolly() -> None:
         mersenne_backend.dominio.jolly.proietta_jolly([jolly], [revisione])
         == []
     )
+    revisione_successiva = dataclasses.replace(
+        revisione,
+        id=3,
+        tipo=mersenne_backend.dominio.jolly.TipoRevisioneJolly.MODIFICA,
+        problema_id=2,
+        sequenza=3,
+        revisione_precedente_id=2,
+    )
+    with pytest.raises(ValueError, match="eliminato"):
+        mersenne_backend.dominio.jolly.proietta_jolly(
+            [jolly], [revisione, revisione_successiva]
+        )
 
 
 def test_revisioni_jolly_accumulano_modifiche_sullo_stesso_parametro() -> None:
@@ -68,7 +82,7 @@ def test_revisioni_jolly_accumulano_modifiche_sullo_stesso_parametro() -> None:
     )
     revisioni = [
         mersenne_backend.dominio.jolly.RevisioneJolly(
-            id=2,
+            id=1,
             jolly_id=1,
             tipo=mersenne_backend.dominio.jolly.TipoRevisioneJolly.MODIFICA,
             problema_id=2,
@@ -83,7 +97,7 @@ def test_revisioni_jolly_accumulano_modifiche_sullo_stesso_parametro() -> None:
             problema_id=3,
             tempo_gara=None,
             sequenza=3,
-            revisione_precedente_id=2,
+            revisione_precedente_id=1,
         ),
     ]
 
@@ -92,6 +106,13 @@ def test_revisioni_jolly_accumulano_modifiche_sullo_stesso_parametro() -> None:
     )
 
     assert risultato[0].problema_id == 3
+    revisione_senza_predecessore = dataclasses.replace(
+        revisioni[-1], id=4, sequenza=4, revisione_precedente_id=None
+    )
+    with pytest.raises(ValueError, match="catena"):
+        mersenne_backend.dominio.jolly.proietta_jolly(
+            [jolly], [*revisioni, revisione_senza_predecessore]
+        )
 
 
 def test_revisione_jolly_accumula_problema_e_tempo() -> None:

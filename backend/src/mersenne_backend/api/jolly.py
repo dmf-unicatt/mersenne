@@ -324,6 +324,24 @@ async def _elenca_jolly(
     jolly_effettivi = await mersenne_backend.persistenza.jolly.proietta_jolly(
         gara_id, punto_proiezione=punto_proiezione
     )
+    problemi_proiettati = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara_id, punto_proiezione=punto_proiezione
+        )
+    )
+    problemi_attivi = {problema.id for problema in problemi_proiettati}
+    squadre_proiettate = (
+        await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara_id, punto_proiezione=punto_proiezione
+        )
+    )
+    squadre_attive = {squadra.id for squadra in squadre_proiettate}
+    jolly_effettivi = [
+        jolly
+        for jolly in jolly_effettivi
+        if jolly.problema_id in problemi_attivi
+        and jolly.squadra_id in squadre_attive
+    ]
     jolly_effettivi = await _filtra_jolly_visibili(
         gara_id, utente, punto_proiezione, jolly_effettivi
     )
@@ -523,6 +541,20 @@ async def revisiona_jolly(
             raise fastapi.HTTPException(
                 status_code=404, detail="Jolly non trovato"
             )
+        precedente = await (
+            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+                gara_id=gara_id, jolly_id=jolly_id
+            )
+            .using_db(connessione)
+            .order_by("-sequenza")
+            .first()
+        )
+        if precedente is not None and precedente.tipo == (
+            mersenne_backend.persistenza.jolly.TipoRevisioneJolly.ELIMINAZIONE
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Jolly già eliminato"
+            )
         problema = await (
             mersenne_backend.persistenza.problema.Problema.filter(
                 id=dati.problema_id, gara_id=gara_id
@@ -684,6 +716,7 @@ async def revisiona_jolly(
             problema_id=dati.problema_id,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
             sequenza=sequenza,
+            revisione_precedente=precedente,
         )
     return RevisioneJollyRisposta(
         id=revisione.id,
@@ -836,4 +869,5 @@ async def elimina_jolly(
                 else precedente.tempo_gara_millisecondi
             ),
             sequenza=sequenza,
+            revisione_precedente=precedente,
         )

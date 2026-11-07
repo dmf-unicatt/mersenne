@@ -5,13 +5,16 @@
 # SPDX-License-Identifier: MIT
 """Test della proiezione dei bonus manuali."""
 
+import dataclasses
 import datetime as dt
+
+import pytest
 
 import mersenne_backend.dominio.bonus_manuale
 
 
-def test_revisione_bonus_non_collegabile_viene_ignorata() -> None:
-    """Una revisione che non segue la catena attiva viene ignorata."""
+def test_revisione_bonus_non_collegabile_fallisce() -> None:
+    """Una revisione non collegabile fallisce esplicitamente."""
     bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(
         id=1,
         squadra_id=2,
@@ -20,7 +23,7 @@ def test_revisione_bonus_non_collegabile_viene_ignorata() -> None:
         sequenza=1,
     )
     revisione = mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
-        id=2,
+        id=1,
         bonus_id=1,
         tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
         punti=8,
@@ -28,9 +31,10 @@ def test_revisione_bonus_non_collegabile_viene_ignorata() -> None:
         sequenza=2,
         revisione_precedente_id=99,
     )
-    assert mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
-        [bonus], [revisione]
-    ) == [bonus]
+    with pytest.raises(ValueError, match=r"catena|collegabile"):
+        mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
+            [bonus], [revisione]
+        )
 
 
 def test_revisioni_bonus_accumulano_modifiche_su_parametri_diversi() -> None:
@@ -92,6 +96,18 @@ def test_eliminazione_esclude_il_bonus() -> None:
         )
         == []
     )
+    revisione_successiva = dataclasses.replace(
+        revisione,
+        id=3,
+        tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+        punti=8,
+        sequenza=3,
+        revisione_precedente_id=1,
+    )
+    with pytest.raises(ValueError, match="eliminato"):
+        mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
+            [bonus], [revisione, revisione_successiva]
+        )
 
 
 def test_revisioni_bonus_accumulano_modifiche_sullo_stesso_parametro() -> None:
@@ -105,7 +121,7 @@ def test_revisioni_bonus_accumulano_modifiche_sullo_stesso_parametro() -> None:
     )
     revisioni = [
         mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
-            id=2,
+            id=1,
             bonus_id=1,
             tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
             punti=8,
@@ -120,7 +136,7 @@ def test_revisioni_bonus_accumulano_modifiche_sullo_stesso_parametro() -> None:
             punti=11,
             tempo_gara=None,
             sequenza=3,
-            revisione_precedente_id=2,
+            revisione_precedente_id=1,
         ),
     ]
 
@@ -129,3 +145,10 @@ def test_revisioni_bonus_accumulano_modifiche_sullo_stesso_parametro() -> None:
     )
 
     assert risultato[0].punti == 11
+    revisione_senza_predecessore = dataclasses.replace(
+        revisioni[-1], id=4, sequenza=4, revisione_precedente_id=None
+    )
+    with pytest.raises(ValueError, match="catena"):
+        mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
+            [bonus], [*revisioni, revisione_senza_predecessore]
+        )

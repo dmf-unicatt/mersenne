@@ -120,6 +120,14 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     )
     assert revisione.status_code == 201
     assert revisione.json()["jolly_id"] == jolly.json()["id"]
+    seconda_revisione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
+        json={
+            "problema_id": secondo_problema["id"],
+            "tempo_gara_millisecondi": 0,
+        },
+    )
+    assert seconda_revisione.status_code == 201
     consegna_secondo_problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra_uno['id']}/consegne",
         json={"problema_id": secondo_problema["id"], "risposta_consegnata": 43},
@@ -191,8 +199,39 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
     )
     assert [evento["tipo"] for evento in cronologia_finale.json()] == [
         "modifica",
+        "modifica",
         "eliminazione",
     ]
+    revisione_modello = await (
+        mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+            gara_id=gara_id, jolly_id=jolly.json()["id"]
+        ).order_by("sequenza")
+    )
+    assert len(revisione_modello) == 3
+    assert revisione_modello[0].__dict__["revisione_precedente_id"] is None
+    assert (
+        revisione_modello[1].__dict__["revisione_precedente_id"]
+        == revisione_modello[0].id
+    )
+    assert (
+        revisione_modello[2].__dict__["revisione_precedente_id"]
+        == revisione_modello[1].id
+    )
+    sequenza_prima_rifiuto = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima
+    revisione_dopo_eliminazione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/jolly/{jolly.json()['id']}/revisioni",
+        json={"problema_id": secondo_problema["id"]},
+    )
+    assert revisione_dopo_eliminazione.status_code == 404
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima == sequenza_prima_rifiuto
 
     seconda_chiusura = await client_amministratore.post(
         f"/api/gare/{gara_id}/fine-inserimenti-jolly"
@@ -229,10 +268,12 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             json={"num": 1, "nome": "Assegnata"},
         )
     ).json()
-    await client_amministratore.post(
-        f"/api/gare/{gara['id']}/squadre",
-        json={"num": 2, "nome": "Non assegnata"},
-    )
+    squadra_non_assegnata = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 2, "nome": "Non assegnata"},
+        )
+    ).json()
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
@@ -448,6 +489,53 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
         )
         assert stato_assegnato.json()["dati"][0]["ha_jolly"] is True
         assert stato_assegnato.json()["elementi_modificati"]["dati"]
+
+        problema_eliminato = (
+            await client_amministratore.post(
+                f"/api/gare/{gara['id']}/problemi",
+                json={"nome": "Problema eliminato", "risposta_corretta": 43},
+            )
+        ).json()
+        jolly_nascosto_eliminato = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra_non_assegnata['id']}/jolly",
+            json={"problema_id": problema_eliminato["id"]},
+        )
+        assert jolly_nascosto_eliminato.status_code == 201
+        sequenza_prima_eliminazione = (
+            await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+                gara_id=gara["id"]
+            )
+        ).ultima
+        assert (
+            await client_amministratore.delete(
+                f"/api/gare/{gara['id']}/problemi/{problema_eliminato['id']}"
+            )
+        ).status_code == 201
+        jolly_nascosto_eliminato_incrementale = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_prima_eliminazione},
+                "punto_finale": {},
+            },
+        )
+        assert jolly_nascosto_eliminato_incrementale.json()["dati"] == []
+        assert (
+            jolly_nascosto_eliminato_incrementale.json()["elementi_modificati"][
+                "dati"
+            ]
+            == []
+        )
+        incremento_non_assegnato = await client_non_assegnato.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": sequenza_prima_eliminazione},
+                "punto_finale": {},
+            },
+        )
+        assert incremento_non_assegnato.json()["dati"] == []
+        assert (
+            incremento_non_assegnato.json()["elementi_modificati"]["dati"] == []
+        )
 
     assert (
         await client_amministratore.post(

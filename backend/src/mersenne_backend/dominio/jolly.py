@@ -48,23 +48,32 @@ def proietta_jolly(
     """Proietta i jolly attivi applicando le revisioni ordinate."""
     risultato = []
     for jolly_originale in jolly:
-        stati = {jolly_originale.id: jolly_originale}
-        attivo = jolly_originale.id
+        stato_attivo: Jolly | None = jolly_originale
+        ultima_revisione_id: int | None = None
+        eliminato = False
         for revisione in sorted(
             (r for r in revisioni if r.jolly_id == jolly_originale.id),
             key=lambda revisione: revisione.sequenza,
         ):
-            riferimento = (
-                attivo
-                if revisione.revisione_precedente_id is None
-                else revisione.revisione_precedente_id
-            )
-            precedente = stati.get(riferimento)
-            if precedente is None or riferimento != attivo:
-                continue
+            if eliminato:
+                raise ValueError(
+                    "Un jolly eliminato non può essere revisionato"
+                )
+            riferimento = revisione.revisione_precedente_id
+            if riferimento is None:
+                if ultima_revisione_id is not None:
+                    raise ValueError(
+                        "La revisione del jolly non segue la catena"
+                    )
+                precedente = jolly_originale
+            elif riferimento != ultima_revisione_id:
+                raise ValueError("La revisione del jolly non segue la catena")
+            else:
+                precedente = typing.cast("Jolly", stato_attivo)
             if revisione.tipo is TipoRevisioneJolly.ELIMINAZIONE:
-                stati.pop(attivo, None)
-                attivo = revisione.id
+                stato_attivo = None
+                ultima_revisione_id = revisione.id
+                eliminato = True
                 continue
             stato = dataclasses.replace(
                 precedente,
@@ -79,11 +88,10 @@ def proietta_jolly(
                     else revisione.tempo_gara
                 ),
             )
-            stati.pop(attivo, None)
-            stati[revisione.id] = stato
-            attivo = revisione.id
-        if attivo in stati:
-            risultato.append(stati[attivo])
+            stato_attivo = stato
+            ultima_revisione_id = revisione.id
+        if stato_attivo is not None:
+            risultato.append(stato_attivo)
     return sorted(
         risultato, key=lambda jolly: (jolly.tempo_gara, jolly.sequenza)
     )

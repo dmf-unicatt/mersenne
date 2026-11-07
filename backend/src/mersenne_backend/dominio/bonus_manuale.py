@@ -50,23 +50,32 @@ def proietta_bonus_manuali(
     bonus_per_id = {bonus.id: bonus for bonus in bonus_manuali}
     risultato = []
     for bonus in bonus_per_id.values():
-        stati = {bonus.id: bonus}
-        attivo = bonus.id
+        stato_attivo: BonusManuale | None = bonus
+        ultima_revisione_id: int | None = None
+        eliminato = False
         for revisione in sorted(
             (r for r in revisioni if r.bonus_id == bonus.id),
             key=lambda revisione: revisione.sequenza,
         ):
-            riferimento = (
-                attivo
-                if revisione.revisione_precedente_id is None
-                else revisione.revisione_precedente_id
-            )
-            precedente = stati.get(riferimento)
-            if precedente is None or riferimento != attivo:
-                continue
+            if eliminato:
+                raise ValueError(
+                    "Un bonus manuale eliminato non può essere revisionato"
+                )
+            riferimento = revisione.revisione_precedente_id
+            if riferimento is None:
+                if ultima_revisione_id is not None:
+                    raise ValueError(
+                        "La revisione del bonus non segue la catena"
+                    )
+                precedente = bonus
+            elif riferimento != ultima_revisione_id:
+                raise ValueError("La revisione del bonus non segue la catena")
+            else:
+                precedente = typing.cast("BonusManuale", stato_attivo)
             if revisione.tipo is TipoRevisioneBonusManuale.ELIMINAZIONE:
-                stati.pop(attivo, None)
-                attivo = revisione.id
+                stato_attivo = None
+                ultima_revisione_id = revisione.id
+                eliminato = True
                 continue
             stato = dataclasses.replace(
                 precedente,
@@ -81,11 +90,10 @@ def proietta_bonus_manuali(
                     else revisione.tempo_gara
                 ),
             )
-            stati.pop(attivo, None)
-            stati[revisione.id] = stato
-            attivo = revisione.id
-        if attivo in stati:
-            risultato.append(stati[attivo])
+            stato_attivo = stato
+            ultima_revisione_id = revisione.id
+        if stato_attivo is not None:
+            risultato.append(stato_attivo)
     return sorted(
         risultato, key=lambda bonus: (bonus.tempo_gara, bonus.sequenza)
     )

@@ -1686,13 +1686,25 @@ introduce un codice generico che perda questa distinzione. La configurazione
 gara è quindi riscritta integralmente da `013`, senza un riferimento separato
 alla configurazione originale.
 
-Per gara, problema, squadra, consegna, jolly e bonus manuale la revisione può
-indicare esplicitamente la revisione precedente tramite `revisione_precedente_id`; una
-seconda revisione può quindi applicarsi alla prima. La prima revisione si applica
-implicitamente all'oggetto originario. La proiezione segue la catena, applica i
-campi modificati alla versione effettiva precedente e considera attiva soltanto
-l'ultima versione non sostituita. Un'eliminazione chiude la catena e non
-produce un oggetto effettivo.
+Per gara, consegna, jolly e bonus manuale la revisione indica il predecessore
+tramite l'ID della revisione; per problemi e squadre il predecessore è invece
+tipizzato e distingue la revisione unaria da quella multiaria. La prima
+revisione ha predecessore nullo; ogni revisione successiva deve indicare
+esattamente l'ultima revisione della stessa catena. Il replay rifiuta con
+`ValueError` i predecessori non collegabili, le biforcazioni e le revisioni
+dopo un'eliminazione terminale. L'unicità globale delle sequenze non è
+verificata da questi quattro replay: è garantita proceduralmente dal contatore
+condiviso e dai lock della gara. Un'eliminazione chiude la catena e non produce
+un oggetto effettivo; via API le revisioni successive restituiscono `404`,
+mentre una seconda eliminazione di jolly o bonus manuale restituisce `409`.
+
+Le revisioni valide restano proiettabili ai punti storici precedenti agli eventi
+successivi. Le letture autonome di consegne, jolly e bonus manuali escludono gli
+eventi collegati a problemi o squadre eliminate al punto richiesto, senza
+creare eliminazioni a cascata; le cronologie amministrative restano consultabili.
+Il reset conserva le revisioni strutturali e le rinumera globalmente in modo
+consecutivo, invalidando semanticamente i vecchi punti storici basati sulle
+sequenze precedenti.
 
 Questi codici sono una proposta di estensione, non una modifica retroattiva
 dei codici `r25013`. Prima di implementarli bisogna mantenere il controllo

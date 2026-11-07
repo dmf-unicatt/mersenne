@@ -716,6 +716,117 @@ async def test_assegnazione_e_rimozione_rifiutano_inseritore_inesistente(
         mersenne_backend.persistenza.squadra.Squadra.get(id=squadra["id"])
     ).prefetch_related("inseritori")
     assert inseritore not in squadra_persistita.inseritori
+
+
+@pytest.mark.anyio
+async def test_eliminazione_squadra_filtra_le_letture_autonome(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Le letture autonome escludono gli eventi della squadra eliminata."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Eventi squadra eliminata"}
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra_eliminata = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Da eliminare"},
+        )
+    ).json()
+    squadra_attiva = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre", json={"num": 2, "nome": "Attiva"}
+        )
+    ).json()
     assert (
-        await client_amministratore.delete(percorso_reale)
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
     ).status_code == 204
+    consegne = []
+    for squadra in (squadra_eliminata, squadra_attiva):
+        consegna = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 42},
+        )
+        assert consegna.status_code == 201
+        consegne.append(consegna.json())
+    jolly = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra_eliminata['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly.status_code == 201
+    bonus = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra_eliminata['id']}/bonus-manuali",
+        json={"punti": 25},
+    )
+    assert bonus.status_code == 201
+    punto_precedente = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    ).ultima
+    eliminazione = await client_amministratore.delete(
+        f"/api/gare/{gara['id']}/squadre/{squadra_eliminata['id']}"
+    )
+    assert eliminazione.status_code == 201
+    for percorso in ("consegne", "jolly", "bonus-manuali"):
+        storico = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/{percorso}/incrementale",
+            json={"punto_finale": {"sequenza": punto_precedente}},
+        )
+        corrente = await client_amministratore.get(
+            f"/api/gare/{gara['id']}/{percorso}"
+        )
+        assert storico.status_code == 200
+        assert corrente.status_code == 200
+        assert storico.json()["dati"]
+        differenziale = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/{percorso}/incrementale",
+            json={
+                "punto_iniziale": {"sequenza": punto_precedente},
+                "punto_finale": {},
+            },
+        )
+        assert differenziale.status_code == 200
+        modifiche = differenziale.json()["elementi_modificati"]["dati"]
+        identificativo = (
+            consegne[0]["id"]
+            if percorso == "consegne"
+            else jolly.json()["id"]
+            if percorso == "jolly"
+            else bonus.json()["id"]
+        )
+        chiave_identificatore = {
+            "consegne": "consegna_id",
+            "jolly": "jolly_id",
+            "bonus-manuali": "bonus_manuale_id",
+        }[percorso]
+        assert [elemento["identificatore"] for elemento in modifiche] == [
+            {chiave_identificatore: identificativo}
+        ]
+        assert (
+            modifiche[0]["valori_precedenti"]["squadra_id"]
+            == (squadra_eliminata["id"])
+        )
+        dati_correnti = corrente.json()["dati"]
+        if percorso == "consegne":
+            assert [elemento["squadra_id"] for elemento in dati_correnti] == [
+                squadra_attiva["id"]
+            ]
+        else:
+            assert dati_correnti == []
+    for percorso, identificativo in (
+        ("consegne", consegne[0]["id"]),
+        ("jolly", jolly.json()["id"]),
+        ("bonus-manuali", bonus.json()["id"]),
+    ):
+        cronologia = await client_amministratore.get(
+            f"/api/gare/{gara['id']}/{percorso}/{identificativo}/revisioni"
+        )
+        assert cronologia.status_code == 200

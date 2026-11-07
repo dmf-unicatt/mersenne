@@ -621,6 +621,169 @@ async def test_revisione_parametro_ricalcola_consegna_precedente(
 
 
 @pytest.mark.anyio
+async def test_revisioni_consegna_formano_una_catena_lineare(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Due revisioni successive conservano la catena e lo storico."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara catena consegna"}
+        )
+    ).json()
+    gara_id = gara["id"]
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 43},
+        )
+    ).json()
+    squadra_filler = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": 2, "nome": "Squadra filler"},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    filler = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra_filler['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 40},
+    )
+    assert filler.status_code == 201
+    filler_revisione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{filler.json()['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 40},
+    )
+    assert filler_revisione.status_code == 201
+    filler_seconda_revisione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{filler.json()['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 40},
+    )
+    assert filler_seconda_revisione.status_code == 201
+    consegna = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 41},
+    )
+    assert consegna.status_code == 201
+    consegna_dati = consegna.json()
+    prima = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{consegna_dati['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 42},
+    )
+    seconda = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{consegna_dati['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 43},
+    )
+    assert prima.status_code == 201
+    assert seconda.status_code == 201
+    prima_dati = prima.json()
+    seconda_dati = seconda.json()
+    assert consegna_dati["id"] != prima_dati["id"]
+    assert consegna_dati["id"] != seconda_dati["id"]
+    assert prima_dati["id"] != seconda_dati["id"]
+    revisioni = await (
+        mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara_id, consegna_id=consegna_dati["id"]
+        ).order_by("sequenza")
+    )
+    assert len(revisioni) == 2
+    assert revisioni[0].__dict__["revisione_precedente_id"] is None
+    assert revisioni[1].__dict__["revisione_precedente_id"] == revisioni[0].id
+
+    prima_proiezione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/incrementale",
+        json={"punto_finale": {"sequenza": consegna_dati["sequenza"]}},
+    )
+    seconda_proiezione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/incrementale",
+        json={"punto_finale": {"sequenza": prima_dati["sequenza"]}},
+    )
+    finale = await client_amministratore.get(f"/api/gare/{gara_id}/consegne")
+    prima_dati_proiettati = next(
+        elemento
+        for elemento in prima_proiezione.json()["dati"]
+        if elemento["id"] == consegna_dati["id"]
+    )
+    seconda_dati_proiettati = next(
+        elemento
+        for elemento in seconda_proiezione.json()["dati"]
+        if elemento["id"] == consegna_dati["id"]
+    )
+    finale_dati_proiettati = next(
+        elemento
+        for elemento in finale.json()["dati"]
+        if elemento["id"] == consegna_dati["id"]
+    )
+    assert prima_dati_proiettati["risposta_consegnata"] == 41
+    assert seconda_dati_proiettati["risposta_consegnata"] == 42
+    assert finale_dati_proiettati["risposta_consegnata"] == 43
+    assert (
+        prima_dati_proiettati["tempo_gara"]
+        == seconda_dati_proiettati["tempo_gara"]
+    )
+    assert seconda_dati_proiettati["corretta"] is False
+    assert finale_dati_proiettati["corretta"] is True
+    terza = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{consegna_dati['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 42},
+    )
+    assert terza.status_code == 201
+    terza_dati = terza.json()
+    revisioni = await (
+        mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara_id, consegna_id=consegna_dati["id"]
+        ).order_by("sequenza")
+    )
+    assert len(revisioni) == 3
+    assert revisioni[0].__dict__["revisione_precedente_id"] is None
+    assert revisioni[1].__dict__["revisione_precedente_id"] == revisioni[0].id
+    assert revisioni[2].__dict__["revisione_precedente_id"] == revisioni[1].id
+    storico_terza = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/incrementale",
+        json={"punto_finale": {"sequenza": terza_dati["sequenza"]}},
+    )
+    terza_proiettata = next(
+        elemento
+        for elemento in storico_terza.json()["dati"]
+        if elemento["id"] == consegna_dati["id"]
+    )
+    assert terza_proiettata["risposta_consegnata"] == 42
+    assert terza_proiettata["corretta"] is False
+    sequenza_prima_eliminazione = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima
+    eliminazione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{consegna_dati['id']}/revisioni",
+        json={"tipo": "eliminazione"},
+    )
+    assert eliminazione.status_code == 201
+    sequenza_dopo_eliminazione = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima
+    assert sequenza_dopo_eliminazione == sequenza_prima_eliminazione + 1
+    revisione_dopo_eliminazione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/consegne/{consegna_dati['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 43},
+    )
+    assert revisione_dopo_eliminazione.status_code == 404
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima == sequenza_dopo_eliminazione
+
+
+@pytest.mark.anyio
 async def test_revisione_tempo_oltre_crescita_conserva_penalita_e_storico(
     client_amministratore: httpx.AsyncClient,
 ) -> None:

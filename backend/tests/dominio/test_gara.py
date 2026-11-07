@@ -119,8 +119,8 @@ def test_revisioni_gara_accumulano_modifiche_su_parametri_diversi() -> None:
     assert risultato.moltiplicatore_jolly == 3
 
 
-def test_revisione_gara_non_collegabile_viene_ignorata() -> None:
-    """Una revisione che non segue la catena attiva viene ignorata."""
+def test_revisione_gara_non_collegabile_fallisce() -> None:
+    """Una revisione non collegabile fallisce esplicitamente."""
     configurazione = mersenne_backend.dominio.gara.Gara()
     revisione = mersenne_backend.dominio.gara.RevisioneGara(
         id=2,
@@ -129,10 +129,19 @@ def test_revisione_gara_non_collegabile_viene_ignorata() -> None:
         campi_modificati=("moltiplicatore_jolly",),
         moltiplicatore_jolly=3,
     )
-    assert (
-        mersenne_backend.dominio.gara.proietta_gara(configurazione, [revisione])
-        == configurazione
+    revisione_precedente = mersenne_backend.dominio.gara.RevisioneGara(
+        id=1,
+        sequenza=1,
+        revisione_precedente_id=None,
+        campi_modificati=("moltiplicatore_jolly",),
+        moltiplicatore_jolly=2,
     )
+    with pytest.raises(ValueError, match="catena"):
+        mersenne_backend.dominio.gara.proietta_gara(configurazione, [revisione])
+    with pytest.raises(ValueError, match="catena"):
+        mersenne_backend.dominio.gara.proietta_gara(
+            configurazione, [revisione_precedente, revisione]
+        )
 
 
 def test_proiezione_configurazione_revisiona_intervallo_e_incremento() -> None:

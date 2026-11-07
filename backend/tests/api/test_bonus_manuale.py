@@ -158,6 +158,30 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
         )
         == revisione_modello.id
     )
+    sequenza_prima_rifiuti = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima
+    revisione_dopo_eliminazione_nuovo = await client_amministratore.post(
+        f"/api/gare/{gara_id}/bonus-manuali/{nuovo_bonus.json()['id']}/revisioni",
+        json={"punti": -40},
+    )
+    assert revisione_dopo_eliminazione_nuovo.status_code == 404
+    seconda_eliminazione = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}"
+    )
+    assert seconda_eliminazione.status_code == 409
+    revisione_dopo_eliminazione = await client_amministratore.post(
+        f"/api/gare/{gara_id}/bonus-manuali/{bonus.json()['id']}/revisioni",
+        json={"punti": -40},
+    )
+    assert revisione_dopo_eliminazione.status_code == 404
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima == sequenza_prima_rifiuti
     classifica = await client_amministratore.get(
         f"/api/gare/{gara_id}/classifica-squadre"
     )

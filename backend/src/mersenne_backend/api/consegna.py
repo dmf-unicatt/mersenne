@@ -285,6 +285,10 @@ async def _elenca_consegne(
         ),
         key=lambda problema: problema.num,
     )
+    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
+        gara_id, punto_proiezione=punto_proiezione
+    )
+    squadre_attive = {squadra.id for squadra in squadre}
     consegne_proiettate = (
         await mersenne_backend.persistenza.consegna.proietta_consegne(
             gara_id, problemi, punto_proiezione
@@ -297,7 +301,10 @@ async def _elenca_consegne(
     mostra_dati_riservati = utente is not None
     for consegna in consegne:
         consegna_effettiva = consegne_effettive.get(consegna.id)
-        if consegna_effettiva is None:
+        if (
+            consegna_effettiva is None
+            or consegna_effettiva.squadra_id not in squadre_attive
+        ):
             continue
         if consegna_effettiva.corretta is None:  # pragma: no cover
             raise RuntimeError(
@@ -465,6 +472,20 @@ async def revisiona_consegna(
             raise fastapi.HTTPException(
                 status_code=404, detail="Consegna non trovata"
             )
+        ultima_revisione = await (
+            mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+                gara_id=gara_id, consegna_id=consegna_id
+            )
+            .using_db(connessione)
+            .order_by("-sequenza")
+            .first()
+        )
+        if ultima_revisione is not None and ultima_revisione.tipo is (
+            mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.ELIMINAZIONE
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Consegna già eliminata"
+            )
         punto_proiezione = (
             await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                 gara_id,
@@ -574,6 +595,7 @@ async def revisiona_consegna(
             risposta_consegnata=dati.risposta_consegnata,
             sequenza=sequenza,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
+            revisione_precedente=ultima_revisione,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
 
