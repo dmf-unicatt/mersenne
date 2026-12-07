@@ -1,0 +1,2008 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Test dello schema logico JSON nativo."""
+
+import copy
+import datetime as dt
+import json
+import pathlib
+import types
+import typing
+
+import pydantic
+import pytest
+
+import mersenne_backend.io.json as schema
+
+
+def configurazione() -> dict[str, object]:
+    """Restituisce una configurazione completa con valori nulli."""
+    return {
+        "durata_secondi": 300,
+        "durata_crescita_secondi": 240,
+        "durata_oscuramento_secondi": 0,
+        "intervallo_incremento_punti_problema_secondi": 30,
+        "incremento_punti_problema_per_intervallo": 2,
+        "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 2,
+        "incremento_punti_problema_per_risposta_errata": 3,
+        (
+            "blocco_incremento_punti_problema_per_risposta_errata_"
+            "dopo_soluzioni_corrette"
+        ): 1,
+        "max_risposte_errate_per_squadra_per_incremento_punti_problema": 1,
+        "penalita_punti_squadra_per_risposta_errata": 10,
+        "bonus_punti_per_ordine_risposte_corrette": [20, 15, 10],
+        "bonus_punti_per_soluzione_completa": [50, 40],
+        "criteri_spareggio": ["punteggio_jolly", "numero_squadra"],
+        "punti_iniziali_squadra": None,
+        "moltiplicatore_jolly": 2,
+        "criterio_assegnazione_premi": None,
+    }
+
+
+def viste() -> dict[str, list[dict[str, object]]]:
+    """Restituisce quattro viste complete, con i campi annidati."""
+    return {
+        "classifica_squadre": [
+            {
+                "posizione": 1,
+                "squadra": "squadra:origine:1",
+                "punti_iniziali": 20,
+                "punti_problemi": 22,
+                "penalita_punti_per_risposte_errate": -10,
+                "bonus_punti_per_ordine_risposte_corrette": 20,
+                "bonus_punti_per_soluzione_completa": 0,
+                "bonus_manuali": 5,
+                "punteggio_totale": 57,
+                "premio_assegnato": False,
+                "premio_problema": None,
+                "punteggio_premio": None,
+            }
+        ],
+        "stato_problemi": [
+            {
+                "problema": "problema:origine:1",
+                "squadra": "squadra:origine:1",
+                "risolto": True,
+                "risposte_errate": 1,
+                "ha_jolly": True,
+                "jolly_utilizzato": True,
+            }
+        ],
+        "contatori_problemi": [
+            {
+                "problema": "problema:origine:1",
+                "valore_iniziale": 20,
+                "risposte_corrette": 1,
+                "risposte_errate": 1,
+                "incremento_punti_per_risposte_errate": 3,
+                "crescita_punti_per_tempo": 2,
+                "per_squadra": {
+                    "squadra:origine:1": {
+                        "risposte_corrette": 1,
+                        "risposte_errate": 1,
+                        "punti_problema": 22,
+                        "penalita_punti_per_risposte_errate": -10,
+                        "sequenza_prima_risposta_corretta": 4,
+                        "bonus_punti_per_ordine_risposte_corrette": 20,
+                        "ha_jolly": True,
+                        "jolly_utilizzato": True,
+                        "punteggio_per_premio": None,
+                    }
+                },
+            }
+        ],
+        "punteggi_problemi": [
+            {
+                "problema": "problema:origine:1",
+                "num": 1,
+                "nome": "Problema 1",
+                "valore_problema": 22,
+                "bonus_punti_per_ordine_risposte_corrette": 20,
+                "bloccato": False,
+            }
+        ],
+    }
+
+
+def documento(
+    eventi: list[dict[str, object]], **extra: object
+) -> dict[str, object]:
+    """Costruisce un documento minimo con la struttura normativa."""
+    punti = [
+        typing.cast("dict[str, object]", evento.get("punto", {}))
+        for evento in eventi
+    ]
+    punto_finale = max(
+        punti,
+        key=lambda punto: (
+            punto.get("sequenza") is not None,
+            punto.get("sequenza") or -1,
+            punto.get("tempo") or "",
+        ),
+        default={"sequenza": None, "tempo": None},
+    )
+    risultato: dict[str, object] = {
+        "formato": "mersenne",
+        "versione_formato": 1,
+        "esportato_il": "2030-01-01T00:00:00Z",
+        "modalita": "completo",
+        "punto_finale": punto_finale,
+        "gara": {
+            "riferimento": "gara:1",
+            "chiave_sorteggio": 101,
+            "nome": "Gara",
+            "configurazione_iniziale": configurazione(),
+        },
+        "squadre": [
+            {
+                "riferimento": "squadra:origine:1",
+                "chiave_sorteggio": 11,
+                "num": 1,
+                "nome": "Squadra",
+                "ospite": False,
+                "sequenza_creazione": 0,
+                "tempo_creazione": None,
+            }
+        ],
+        "problemi": [
+            {
+                "riferimento": "problema:origine:1",
+                "num": 1,
+                "nome": "Problema",
+                "risposta_corretta": 42,
+                "valore_iniziale": 20,
+                "sequenza_creazione": 0,
+                "tempo_creazione": None,
+            }
+        ],
+        "cronologia": [{"evento": evento, **viste()} for evento in eventi],
+    }
+    risultato.update(extra)
+    return risultato
+
+
+def evento_stato(sequenza: int = 1) -> dict[str, object]:
+    """Costruisce un evento persistente di stato."""
+    tempo = "00:00:00.000"
+    return {
+        "tipo": "avvio",
+        "persistente": True,
+        "sequenza": sequenza,
+        "punto": {"sequenza": sequenza, "tempo": tempo},
+        "tempo_registrazione": tempo,
+        "creato_il": "2030-01-01T00:00:00Z",
+        "stato": "avvio",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
+        "tempo_gara": tempo,
+    }
+
+
+def documenti_canonici() -> tuple[dict[str, object], dict[str, object]]:
+    """Estrae gli esempi canonici completi dall'inventario approvato."""
+    percorso = (
+        pathlib.Path(__file__).parents[3]
+        / "docs"
+        / ("inventario-funzionalita-migrazione.md")
+    )
+    testo = percorso.read_text(encoding="utf-8")
+    marcatori = (
+        "Esempio canonico completo:",
+        "Esempio concreto di export incrementale",
+    )
+    documenti: list[dict[str, object]] = []
+    for marcatore in marcatori:
+        inizio = testo.index("```json", testo.index(marcatore)) + len("```json")
+        fine = testo.index("```", inizio)
+        documenti.append(json.loads(testo[inizio:fine]))
+    return typing.cast(
+        "tuple[dict[str, object], dict[str, object]]", tuple(documenti)
+    )
+
+
+def test_valida_documento_completo_con_configurazione_completa() -> None:
+    """La struttura completa conserva configurazione, punti e viste."""
+    risultato = schema.valida_documento_json(
+        json.dumps(documento([evento_stato()]))
+    )
+
+    assert isinstance(risultato, schema.DocumentoJsonNativo)
+    assert risultato.gara.configurazione_iniziale.punti_iniziali_squadra is None
+    assert risultato.cronologia[0].classifica_squadre[0].bonus_manuali == 5
+
+
+def test_esempi_canonici_completo_e_incrementale_sono_validi_e_stabili() -> (
+    None
+):
+    """Gli esempi approvati sono validi e non cambiano in serializzazione."""
+    completo, incrementale = documenti_canonici()
+    modello_completo = schema.DocumentoJsonNativo.model_validate(completo)
+    modello_incrementale = schema.DocumentoJsonNativo.model_validate(
+        incrementale
+    )
+
+    assert modello_completo.model_dump(mode="json") == completo
+    assert modello_incrementale.model_dump(mode="json") == incrementale
+    assert modello_completo.modalita == "completo"
+    assert modello_incrementale.modalita == "incrementale"
+
+
+def test_riferimento_logico_gara_non_collide_con_la_catena_interna() -> None:
+    """Il riferimento opaco ``gara`` resta disponibile alle risorse."""
+    completo, _ = documenti_canonici()
+
+    def rinomina(valore: object) -> object:
+        if isinstance(valore, str):
+            return "gara" if valore == "squadra:origine:1" else valore
+        if isinstance(valore, list):
+            return [rinomina(elemento) for elemento in valore]
+        if isinstance(valore, dict):
+            return {
+                ("gara" if chiave == "squadra:origine:1" else chiave): rinomina(
+                    elemento
+                )
+                for chiave, elemento in valore.items()
+            }
+        return valore
+
+    documento = typing.cast(
+        "dict[str, object]", rinomina(copy.deepcopy(completo))
+    )
+    validato = schema.DocumentoJsonNativo.model_validate(documento)
+    assert validato.squadre[0].riferimento == "gara"
+
+
+def test_documento_completo_vuoto_non_raggiunge_punti_non_rappresentabili() -> (
+    None
+):
+    """Una gara vuota distingue sequenza nulla e tempo zero senza avvio."""
+    dati = documento([])
+    dati["punto_finale"] = {"sequenza": 27, "tempo": None}
+    with pytest.raises(pydantic.ValidationError, match="senza eventi"):
+        schema.valida_documento_json(json.dumps(dati))
+
+    dati = documento([])
+    dati["punto_finale"] = {"sequenza": 0, "tempo": "00:00:00.000"}
+    with pytest.raises(pydantic.ValidationError, match="tempo zero"):
+        schema.valida_documento_json(json.dumps(dati))
+
+    dati = documento([])
+    dati["punto_finale"] = {"sequenza": None, "tempo": "00:00:00.000"}
+    with pytest.raises(pydantic.ValidationError, match="sequenza del punto"):
+        schema.valida_documento_json(json.dumps(dati))
+
+    dati = documento([])
+    with pytest.raises(
+        pydantic.ValidationError, match=r"sequenza.*punto finale"
+    ):
+        schema.valida_documento_json(json.dumps(dati))
+
+
+def test_documento_canonico_rifiuta_metadati_di_creazione_incoerenti() -> None:
+    """I metadati delle definizioni rispettano la cronologia rappresentata."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+
+    def rifiuta(sequenza: int, tempo: str | None) -> None:
+        dati = copy.deepcopy(completo)
+        squadra = typing.cast("list[dict[str, typing.Any]]", dati["squadre"])[0]
+        squadra["sequenza_creazione"] = sequenza
+        squadra["tempo_creazione"] = tempo
+        with pytest.raises(pydantic.ValidationError):
+            schema.valida_documento_json(json.dumps(dati))
+
+    rifiuta(999, "00:00:00.000")
+    rifiuta(0, "00:00:05.000")
+    rifiuta(26, "00:03:50.000")
+    rifiuta(27, "00:10:00.000")
+    rifiuta(8, None)
+
+
+def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
+    """I metadati non possono riferirsi a uno stato temporale incoerente."""
+    completo, _ = documenti_canonici()
+    senza_secondo_evento = typing.cast(
+        "dict[str, typing.Any]", copy.deepcopy(completo)
+    )
+    senza_secondo_evento["cronologia"] = [
+        elemento
+        for elemento in senza_secondo_evento["cronologia"]
+        if elemento["evento"].get("sequenza") != 2
+    ]
+    senza_secondo_evento["squadre"][0]["sequenza_creazione"] = 2
+    senza_secondo_evento["squadre"][0]["tempo_creazione"] = None
+    with pytest.raises(pydantic.ValidationError, match="non appartiene"):
+        schema.valida_documento_json(json.dumps(senza_secondo_evento))
+
+    pre_avvio = typing.cast(
+        "dict[str, typing.Any]", documento([evento_stato()])
+    )
+    pre_avvio["cronologia"][0]["evento"].update(
+        {"tipo": "sospensione", "stato": "sospensione"}
+    )
+    pre_avvio["squadre"][0]["sequenza_creazione"] = 1
+    pre_avvio["squadre"][0]["tempo_creazione"] = "00:00:00.000"
+    with pytest.raises(pydantic.ValidationError, match="prima dell'avvio"):
+        schema.valida_documento_json(json.dumps(pre_avvio))
+
+    tempo_precedente = typing.cast(
+        "dict[str, typing.Any]", documento([evento_stato(), evento_stato(2)])
+    )
+    tempo_precedente["cronologia"][1]["evento"].update(
+        {
+            "tipo": "sospensione",
+            "stato": "sospensione",
+            "punto": {"sequenza": 2, "tempo": "00:00:10.000"},
+            "tempo_registrazione": "00:00:10.000",
+            "tempo_gara": "00:00:10.000",
+        }
+    )
+    tempo_precedente["squadre"][0]["sequenza_creazione"] = 2
+    tempo_precedente["squadre"][0]["tempo_creazione"] = "00:00:05.000"
+    with pytest.raises(pydantic.ValidationError, match="precede"):
+        schema.valida_documento_json(json.dumps(tempo_precedente))
+
+    sospensione = typing.cast(
+        "dict[str, typing.Any]", documento([evento_stato()])
+    )
+    sospensione["cronologia"][0]["evento"].update(
+        {"tipo": "sospensione", "stato": "sospensione"}
+    )
+    with pytest.raises(pydantic.ValidationError, match="prima dell'avvio"):
+        schema.valida_documento_json(json.dumps(sospensione))
+
+    sospensione = evento_stato(2)
+    sospensione.update(
+        {
+            "tipo": "sospensione",
+            "stato": "sospensione",
+            "punto": {"sequenza": 2, "tempo": "00:00:20.000"},
+            "tempo_registrazione": "00:00:20.000",
+            "avvenuto_il": "2030-01-01T00:00:20Z",
+            "tempo_gara": "00:00:20.000",
+        }
+    )
+    ripresa = evento_stato(3)
+    ripresa.update(
+        {
+            "tipo": "ripresa",
+            "stato": "ripresa",
+            "punto": {"sequenza": 3, "tempo": "00:00:20.000"},
+            "tempo_registrazione": "00:00:20.000",
+            "avvenuto_il": "2030-01-01T00:00:21Z",
+            "tempo_gara": "00:00:20.000",
+        }
+    )
+    creazione_in_sospensione = typing.cast(
+        "dict[str, typing.Any]",
+        documento([evento_stato(), sospensione, ripresa]),
+    )
+    creazione_in_sospensione["squadre"][0]["sequenza_creazione"] = 2
+    creazione_in_sospensione["squadre"][0]["tempo_creazione"] = "00:00:20.000"
+    schema.valida_documento_json(json.dumps(creazione_in_sospensione))
+
+    completo, _ = documenti_canonici()
+    for sequenza, tempo in (
+        (1, "00:01:09.000"),
+        (2, "00:00:25.000"),
+        (3, "00:01:20.000"),
+    ):
+        dati = typing.cast("dict[str, typing.Any]", copy.deepcopy(completo))
+        dati["squadre"][0]["sequenza_creazione"] = sequenza
+        dati["squadre"][0]["tempo_creazione"] = tempo
+        with pytest.raises(
+            pydantic.ValidationError, match="supera la cronologia successiva"
+        ):
+            schema.valida_documento_json(json.dumps(dati))
+
+    _, incrementale = documenti_canonici()
+    for sequenza, tempo in (
+        (999, "00:00:00.000"),
+        (8, "00:02:11.000"),
+        (8, "00:02:00.000"),
+        (7, "00:01:56.000"),
+        (9, "00:02:10.000"),
+    ):
+        dati = typing.cast("dict[str, typing.Any]", copy.deepcopy(incrementale))
+        dati["squadre"][0]["sequenza_creazione"] = sequenza
+        dati["squadre"][0]["tempo_creazione"] = tempo
+        with pytest.raises(pydantic.ValidationError):
+            schema.valida_documento_json(json.dumps(dati))
+
+    dati = typing.cast("dict[str, typing.Any]", copy.deepcopy(incrementale))
+    dati["squadre"][0]["sequenza_creazione"] = 8
+    dati["squadre"][0]["tempo_creazione"] = "00:01:54.000"
+    schema.valida_documento_json(json.dumps(dati))
+
+
+def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
+    """Ogni modifica negativa parte da un documento canonico valido."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+
+    def rifiuta(
+        modifica: typing.Callable[[dict[str, typing.Any]], None],
+    ) -> None:
+        dati = copy.deepcopy(completo)
+        modifica(dati)
+        with pytest.raises(pydantic.ValidationError):
+            schema.valida_documento_json(json.dumps(dati))
+
+    rifiuta(lambda dati: dati.__setitem__("versione_formato", 999))
+    rifiuta(
+        lambda dati: dati["cronologia"][0]["evento"]["punto"].__setitem__(
+            "tempo", "00:99:99.12345"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+            "tempo_registrazione", -1
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+            "avvenuto_il", "2030-01-01"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+            "avvenuto_il", 1
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][3]["evento"].__setitem__(
+            "risposta_consegnata", 10000
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][3]["evento"].__setitem__(
+            "risposta_consegnata", "9999"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["gara"]["configurazione_iniziale"].pop(
+            "durata_secondi"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["gara"]["configurazione_iniziale"].__setitem__(
+            "criteri_spareggio", ["pippo"]
+        )
+    )
+    rifiuta(lambda dati: dati["punto_finale"].__setitem__("sequenza", 1))
+    rifiuta(
+        lambda dati: dati["punto_finale"].update(
+            {"sequenza": None, "tempo": None}
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][8]["evento"]["punto"].__setitem__(
+            "sequenza", 999
+        )
+    )
+    rifiuta(lambda dati: dati["cronologia"].pop(4))
+    rifiuta(
+        lambda dati: dati["cronologia"][8]["evento"]["punto"].update(
+            {"sequenza": 9, "tempo": "00:02:00.000"}
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+            "tempo_registrazione", "00:00:01.000"
+        )
+    )
+
+    def termine_fuori_ordine(dati: dict[str, typing.Any]) -> None:
+        evento = dati["cronologia"][27]["evento"]
+        evento["punto"]["tempo"] = "00:00:10.000"
+        evento["tempo_registrazione"] = "00:00:10.000"
+        dati["punto_finale"]["tempo"] = "00:00:10.000"
+
+    rifiuta(termine_fuori_ordine)
+    rifiuta(
+        lambda dati: dati["cronologia"][3]["evento"].__setitem__(
+            "squadra", "problema:origine:1"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["squadre"][1].__setitem__(
+            "num", dati["squadre"][0]["num"]
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+            "riferimento_revisione_precedente", "PROT:999"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][18]["evento"].__setitem__(
+            "predecessore", "DEF:abc"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][23]["evento"]["elementi"][
+            0
+        ].__setitem__("predecessore", "nonsense")
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"].update(
+            {"tipo": "revisione_consegna", "operazione": "ELIMINAZIONE"}
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+            "stato", "pippo"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+            "campi_modificati", {"pippo": 1}
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+            "campi_modificati", {"risposta_consegnata": 9999}
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][12]["evento"].__setitem__(
+            "riferimento_revisione_precedente", "PROT:4"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][12]["evento"].__setitem__(
+            "riferimento_revisione_precedente", None
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][23]["evento"]["elementi"][
+            0
+        ].__setitem__("predecessore", "DEF:1")
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][22]["evento"].__setitem__(
+            "riferimento_revisione_precedente", "PROT:20"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+            "persistente", 1
+        )
+    )
+    rifiuta(lambda dati: dati.__setitem__("versione_formato", True))
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+            "tempo_gara", "00:11:01.000"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+            "corretta", not dati["cronologia"][11]["evento"]["corretta"]
+        )
+    )
+    rifiuta(
+        lambda dati: (
+            dati["cronologia"][0]["classifica_squadre"]
+            .__getitem__(0)
+            .__setitem__("squadra", "problema:origine:1")
+        )
+    )
+    rifiuta(
+        lambda dati: (
+            dati["cronologia"][0]["classifica_squadre"]
+            .__getitem__(0)
+            .__setitem__("premio_problema", "squadra:origine:1")
+        )
+    )
+    rifiuta(
+        lambda dati: (
+            dati["cronologia"][0]["stato_problemi"]
+            .__getitem__(0)
+            .__setitem__("squadra", "problema:origine:1")
+        )
+    )
+    rifiuta(
+        lambda dati: (
+            dati["cronologia"][3]["contatori_problemi"]
+            .__getitem__(0)["per_squadra"]
+            .__setitem__(
+                "problema:origine:1",
+                dati["cronologia"][3]["contatori_problemi"][0][
+                    "per_squadra"
+                ].pop("squadra:origine:1"),
+            )
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][3]["contatori_problemi"][0].__setitem__(
+            "problema", "problema:inesistente"
+        )
+    )
+    rifiuta(
+        lambda dati: (
+            dati["cronologia"][0]["punteggi_problemi"]
+            .__getitem__(0)
+            .__setitem__("problema", "squadra:origine:1")
+        )
+    )
+
+    def aggiungi_revisione_dopo_eliminazione(
+        dati: dict[str, typing.Any],
+    ) -> None:
+        revisione = copy.deepcopy(dati["cronologia"][12])
+        evento = revisione["evento"]
+        evento.update(
+            {
+                "sequenza": 28,
+                "punto": {"sequenza": 28, "tempo": "00:04:10.000"},
+                "tempo_registrazione": "00:04:10.000",
+                "creata_il": "2030-01-01T00:04:10Z",
+                "riferimento": "revisione-consegna:PROT:28",
+                "riferimento_revisione_precedente": "PROT:13",
+            }
+        )
+        dati["cronologia"].append(revisione)
+        dati["punto_finale"] = {"sequenza": 28, "tempo": "00:04:10.000"}
+
+    rifiuta(aggiungi_revisione_dopo_eliminazione)
+
+    def evento_originario_mancante(dati: dict[str, typing.Any]) -> None:
+        evento = dati["cronologia"][11]["evento"]
+        evento["riferimento_evento_originale"] = "consegna:inesistente"
+        evento["snapshot"]["riferimento"] = "consegna:inesistente"
+
+    rifiuta(evento_originario_mancante)
+
+    def famiglia_originaria_errata(dati: dict[str, typing.Any]) -> None:
+        for indice in (11, 12, 13):
+            evento = dati["cronologia"][indice]["evento"]
+            evento["riferimento_evento_originale"] = "jolly:PROT:7"
+            evento["snapshot"]["riferimento"] = "jolly:PROT:7"
+        dati["cronologia"][11]["evento"]["riferimento_revisione_precedente"] = (
+            "PROT:7"
+        )
+
+    rifiuta(famiglia_originaria_errata)
+
+    def origine_non_precedente(dati: dict[str, typing.Any]) -> None:
+        evento = dati["cronologia"][11]["evento"]
+        evento["riferimento_evento_originale"] = "consegna:PROT:9"
+        evento["snapshot"]["riferimento"] = "consegna:PROT:9"
+        evento["riferimento_revisione_precedente"] = "PROT:9"
+
+    rifiuta(origine_non_precedente)
+
+    rifiuta(
+        lambda dati: dati["cronologia"][14]["evento"].__setitem__(
+            "tempo_gara", "00:01:51.000"
+        )
+    )
+
+    completo, _ = documenti_canonici()
+    incrementale = copy.deepcopy(completo)
+    incrementale["modalita"] = "incrementale"
+    incrementale["punto_iniziale"] = {"sequenza": 28, "tempo": "00:04:00.000"}
+    incrementale["punto_finale"] = {"sequenza": 27, "tempo": "00:04:00.000"}
+    with pytest.raises(pydantic.ValidationError, match=r"iniziale|finale"):
+        schema.valida_documento_json(json.dumps(incrementale))
+
+
+def test_incrementale_ammette_la_prima_revisione_gara_locale() -> None:
+    """La prima revisione della gara può iniziare la catena locale."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    incrementale = copy.deepcopy(completo)
+    incrementale["modalita"] = "incrementale"
+    incrementale["punto_iniziale"] = {"sequenza": 19, "tempo": "00:03:15.000"}
+    incrementale["punto_finale"] = {"sequenza": 20, "tempo": "00:03:25.000"}
+    incrementale["cronologia"] = [copy.deepcopy(completo["cronologia"][20])]
+    incrementale["cronologia"][0]["evento"][
+        "riferimento_revisione_precedente"
+    ] = None
+
+    risultato = schema.valida_documento_json(json.dumps(incrementale))
+    assert risultato.cronologia[0].evento.sequenza == 20
+    evento = typing.cast(
+        "schema.EventoRevisioneGara", risultato.cronologia[0].evento
+    )
+    assert evento.riferimento_revisione_precedente is None
+
+
+def test_documento_completo_vuoto_non_raggiunge_una_sequenza() -> None:
+    """Una cronologia vuota non può dichiarare eventi inesistenti."""
+    dati = documento([])
+    dati["punto_finale"] = {"sequenza": 10**9, "tempo": None}
+
+    with pytest.raises(pydantic.ValidationError, match="sequenza"):
+        schema.valida_documento_json(json.dumps(dati))
+
+
+def test_punti_iniziale_finale_e_virtuali_rispettano_l_ordine_temporale() -> (
+    None
+):
+    """I punti dell'intervallo sono monotoni anche a sequenze diverse."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    incrementale = copy.deepcopy(completo)
+    incrementale["modalita"] = "incrementale"
+    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:03:00.000"}
+    incrementale["punto_finale"] = {"sequenza": 9, "tempo": "00:02:10.000"}
+    with pytest.raises(pydantic.ValidationError):
+        schema.valida_documento_json(json.dumps(incrementale))
+
+    incrementale = copy.deepcopy(completo)
+    incrementale["modalita"] = "incrementale"
+    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
+    incrementale["punto_finale"] = {"sequenza": 9, "tempo": "00:02:10.000"}
+    incrementale["cronologia"] = [
+        copy.deepcopy(completo["cronologia"][8]),
+        copy.deepcopy(completo["cronologia"][9]),
+    ]
+    virtuale = incrementale["cronologia"][0]
+    virtuale["evento"]["punto"]["tempo"] = "00:02:00.000"
+    virtuale["evento"]["punto_richiesto"]["tempo"] = "00:02:00.000"
+    consegna = incrementale["cronologia"][1]
+    consegna["evento"]["punto"]["tempo"] = "00:01:56.000"
+    consegna["evento"]["tempo_registrazione"] = "00:01:56.000"
+    with pytest.raises(pydantic.ValidationError, match="tempi"):
+        schema.valida_documento_json(json.dumps(incrementale))
+
+
+def test_catene_lineari_ammettono_base_incrementale_e_riferimenti_opachi() -> (
+    None
+):
+    """Le teste seguono i predecessori senza analizzare i riferimenti."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    riferimenti_opachi = "evento-originario-opaco"
+    completo["cronologia"][3]["evento"]["riferimento"] = riferimenti_opachi
+    for indice in (11, 12, 13):
+        evento = completo["cronologia"][indice]["evento"]
+        evento["riferimento_evento_originale"] = riferimenti_opachi
+        evento["snapshot"]["riferimento"] = riferimenti_opachi
+
+    assert (
+        schema.valida_documento_json(json.dumps(completo)).modalita
+        == "completo"
+    )
+
+    incrementale = copy.deepcopy(completo)
+    incrementale["modalita"] = "incrementale"
+    incrementale["punto_iniziale"] = copy.deepcopy(
+        completo["cronologia"][10]["evento"]["punto"]
+    )
+    incrementale["punto_finale"] = copy.deepcopy(
+        completo["cronologia"][12]["evento"]["punto"]
+    )
+    incrementale["cronologia"] = [
+        copy.deepcopy(completo["cronologia"][11]),
+        copy.deepcopy(completo["cronologia"][12]),
+    ]
+    risultato = schema.valida_documento_json(json.dumps(incrementale))
+    assert risultato.punto_iniziale is not None
+    assert risultato.punto_iniziale.sequenza == 10
+    assert risultato.punto_finale.sequenza == 12
+
+
+def test_incrementale_solo_temporale_conserva_la_sequenza_di_base() -> None:
+    """Un intervallo senza eventi persistenti può avanzare nel tempo."""
+    _, incrementale = documenti_canonici()
+    incrementale = typing.cast("dict[str, typing.Any]", incrementale)
+    virtuale = copy.deepcopy(incrementale["cronologia"][0])
+    virtuale["evento"]["punto"]["tempo"] = "00:02:00.000"
+    virtuale["evento"]["punto_richiesto"]["tempo"] = "00:02:00.000"
+    virtuale["evento"]["tempo_gara"] = "00:02:00.000"
+    incrementale["cronologia"] = [virtuale]
+    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
+    incrementale["punto_finale"] = {"sequenza": 8, "tempo": "00:02:10.000"}
+
+    risultato = schema.valida_documento_json(json.dumps(incrementale))
+    assert risultato.punto_iniziale is not None
+    assert risultato.punto_iniziale.sequenza == risultato.punto_finale.sequenza
+
+    _, incrementale_con_evento = documenti_canonici()
+    incrementale_con_evento = typing.cast(
+        "dict[str, typing.Any]", incrementale_con_evento
+    )
+    incrementale_con_evento["cronologia"].pop()
+    with pytest.raises(pydantic.ValidationError, match="intervallo"):
+        schema.valida_documento_json(json.dumps(incrementale_con_evento))
+
+
+def test_modalita_incrementale_richiede_punto_iniziale() -> None:
+    """Un incrementale espone entrambi i punti risolti."""
+    dati = documento(
+        [evento_stato()],
+        modalita="incrementale",
+        punto_iniziale={"sequenza": 0, "tempo": "00:00:00.000"},
+    )
+
+    assert schema.valida_documento_json(json.dumps(dati)).punto_iniziale
+    dati["punto_iniziale"] = {"sequenza": None, "tempo": None}
+    dati["punto_finale"] = {"sequenza": None, "tempo": None}
+    dati["cronologia"] = []
+    assert schema.valida_documento_json(json.dumps(dati)).punto_iniziale
+
+    dati.pop("punto_iniziale")
+    with pytest.raises(pydantic.ValidationError, match="punto_iniziale"):
+        schema.valida_documento_json(json.dumps(dati))
+
+
+def test_documento_completo_rifiuta_punto_iniziale() -> None:
+    """Un completo non può contenere il delimitatore X."""
+    dati = documento(
+        [evento_stato()],
+        punto_iniziale={"sequenza": 0, "tempo": "00:00:00.000"},
+    )
+
+    with pytest.raises(pydantic.ValidationError, match="punto_iniziale"):
+        schema.valida_documento_json(json.dumps(dati))
+
+
+def test_sequenze_persistenti_coerenti_con_il_punto() -> None:
+    """Le sequenze persistenti sono coerenti con il punto."""
+    primo = evento_stato(1)
+    secondo = evento_stato(2)
+    secondo["punto"] = {"sequenza": 1, "tempo": "00:00:00.000"}
+
+    with pytest.raises(pydantic.ValidationError, match="punto"):
+        schema.valida_documento_json(json.dumps(documento([primo, secondo])))
+
+    secondo["punto"] = {"sequenza": 2, "tempo": "00:00:00.000"}
+    secondo["sequenza"] = 1
+    with pytest.raises(pydantic.ValidationError, match=r"uniche|ordinate"):
+        schema.valida_documento_json(json.dumps(documento([primo, secondo])))
+
+
+def test_evento_virtuale_non_consuma_sequenza() -> None:
+    """Gli aggiornamenti temporali hanno sequenza nulla."""
+    virtuale: dict[str, object] = {
+        "tipo": "avanzamento_tempo",
+        "persistente": False,
+        "sequenza": None,
+        "punto": {"sequenza": 1, "tempo": "00:00:30.000"},
+        "punto_richiesto": {"sequenza": 1, "tempo": "00:00:30.000"},
+        "operazione": "avanzamento_tempo",
+        "tempo_gara": "00:00:30.000",
+        "periodo_incremento": 1,
+    }
+    assert (
+        schema.valida_documento_json(
+            json.dumps(documento([evento_stato(), virtuale]))
+        )
+        .cronologia[1]
+        .evento.persistente
+        is False
+    )
+
+
+def test_revisioni_strutturali_unarie_e_multiarie() -> None:
+    """Predecessori e snapshot delle revisioni strutturali sono tipizzati."""
+    snapshot = {
+        "riferimento": "problema:origine:1",
+        "num_originario": 1,
+        "num": 2,
+        "nome": "Problema",
+        "risposta_corretta": 42,
+        "valore_iniziale": 20,
+    }
+    unaria = {
+        "tipo": "revisione_problema",
+        "persistente": True,
+        "sequenza": 1,
+        "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+        "tempo_registrazione": "00:00:00.000",
+        "creata_il": "2030-01-01T00:00:00Z",
+        "riferimento": "revisione-problema:PROT:1",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "predecessore": "DEF:1",
+        "operazione": "MODIFICA",
+        "campi_modificati": {"num": 2},
+        "snapshot": snapshot,
+    }
+    evento = schema.EventoRevisioneProblema.model_validate(unaria)
+    assert evento.predecessore == "DEF:1"
+
+    elemento = {
+        "riferimento": "problema:origine:1",
+        "problema": "problema:origine:1",
+        "predecessore": "PROT:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "campi_modificati": {"num": 3},
+        "snapshot": {**snapshot, "num": 3},
+    }
+    multiaria = {
+        "persistente": True,
+        "sequenza": 2,
+        "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
+        "tempo_registrazione": "00:00:01.000",
+        "tipo": "revisione_multiaria_problemi",
+        "riferimento": "revisione-multiaria-problemi:PROT:2",
+        "creata_il": "2030-01-01T00:00:01Z",
+        "operazione": "MODIFICA",
+        "elementi": [
+            elemento,
+            {
+                **elemento,
+                "problema": "problema:origine:2",
+                "riferimento": "problema:origine:2",
+                "riferimento_evento_originale": "problema:origine:2",
+                "predecessore": "DEF:2",
+            },
+        ],
+    }
+    assert (
+        len(
+            schema.EventoRevisioneMultiariaProblemi.model_validate(
+                multiaria
+            ).elementi
+        )
+        == 2
+    )
+
+    squadra = {
+        "riferimento": "squadra:origine:1",
+        "squadra": "squadra:origine:1",
+        "predecessore": "PROT:1",
+        "riferimento_evento_originale": "squadra:origine:1",
+        "campi_modificati": {"num": 2},
+        "snapshot": {
+            "riferimento": "squadra:origine:1",
+            "num_originario": 1,
+            "num": 2,
+            "nome": "Squadra",
+            "ospite": False,
+        },
+    }
+    squadra_evento = {
+        chiave: valore
+        for chiave, valore in unaria.items()
+        if chiave != "problema"
+    }
+    squadra_evento.update(
+        {
+            "tipo": "revisione_squadra",
+            "riferimento": "revisione-squadra:PROT:3",
+            "squadra": "squadra:origine:1",
+            "snapshot": squadra["snapshot"],
+        }
+    )
+    assert schema.EventoRevisioneSquadra.model_validate(
+        squadra_evento
+    ).squadra == ("squadra:origine:1")
+    multi_squadra = {
+        **multiaria,
+        "tipo": "revisione_multiaria_squadre",
+        "riferimento": "revisione-multiaria-squadre:PROT:4",
+        "elementi": [
+            squadra,
+            {
+                **squadra,
+                "squadra": "squadra:origine:2",
+                "riferimento": "squadra:origine:2",
+                "riferimento_evento_originale": "squadra:origine:2",
+                "predecessore": "DEF:2",
+            },
+        ],
+    }
+    assert (
+        len(
+            schema.EventoRevisioneMultiariaSquadre.model_validate(
+                multi_squadra
+            ).elementi
+        )
+        == 2
+    )
+
+
+def test_operazioni_e_snapshot_distinguono_modifica_ed_eliminazione() -> None:
+    """Le revisioni espongono operazione, campi modificati e snapshot."""
+    dati = {
+        "tipo": "revisione_problema",
+        "persistente": True,
+        "sequenza": 1,
+        "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+        "tempo_registrazione": "00:00:00.000",
+        "creata_il": "2030-01-01T00:00:00Z",
+        "riferimento": "revisione-problema:PROT:1",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "predecessore": "DEF:1",
+        "operazione": "ELIMINAZIONE",
+        "campi_modificati": {},
+        "snapshot": {
+            "riferimento": "problema:origine:1",
+            "num_originario": 1,
+            "num": 1,
+            "nome": "Problema",
+            "risposta_corretta": 42,
+            "valore_iniziale": 20,
+        },
+    }
+    assert (
+        schema.EventoRevisioneProblema.model_validate(
+            {**dati, "tipo": "eliminazione_problema"}
+        ).operazione
+        == "ELIMINAZIONE"
+    )
+
+
+def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
+    """I validatori coprono i casi locali non rappresentabili."""
+    assert (
+        schema.PuntoRisposta.model_validate(
+            {"sequenza": None, "tempo": dt.timedelta()}
+        ).tempo
+        == dt.timedelta()
+    )
+    with pytest.raises(pydantic.ValidationError, match="formato"):
+        schema.PuntoRisposta.model_validate(
+            {"sequenza": 1, "tempo": "non-un-tempo"}
+        )
+    with pytest.raises(pydantic.ValidationError, match="negativa"):
+        schema.PuntoRisposta.model_validate(
+            {"sequenza": -1, "tempo": "00:00:00.000"}
+        )
+
+    configurazione_non_valida = configurazione()
+    configurazione_non_valida["durata_crescita_secondi"] = 301
+    with pytest.raises(pydantic.ValidationError, match="crescita"):
+        schema.ConfigurazioneGara.model_validate(configurazione_non_valida)
+
+    stato = evento_stato()
+    stato["avvenuto_il"] = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
+    assert isinstance(
+        schema.EventoStato.model_validate(stato).avvenuto_il, dt.datetime
+    )
+    stato["avvenuto_il"] = "non-un-timestamp"
+    with pytest.raises(pydantic.ValidationError, match="Timestamp"):
+        schema.EventoStato.model_validate(stato)
+
+    snapshot_problema = {
+        "riferimento": "problema:origine:1",
+        "num_originario": 1,
+        "num": 1,
+        "nome": "Problema",
+        "risposta_corretta": 42,
+        "valore_iniziale": 20,
+    }
+    elemento_problema = {
+        "riferimento": "problema:origine:1",
+        "problema": "problema:origine:1",
+        "predecessore": "DEF:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "campi_modificati": {},
+        "snapshot": snapshot_problema,
+    }
+    multiaria_problemi = {
+        "tipo": "revisione_multiaria_problemi",
+        "persistente": True,
+        "sequenza": 1,
+        "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+        "tempo_registrazione": "00:00:00.000",
+        "riferimento": "revisione-multiaria-problemi:PROT:1",
+        "creata_il": "2030-01-01T00:00:00Z",
+        "operazione": "MODIFICA",
+        "elementi": [elemento_problema, elemento_problema],
+    }
+    with pytest.raises(pydantic.ValidationError, match="ripete un problema"):
+        schema.EventoRevisioneMultiariaProblemi.model_validate(
+            multiaria_problemi
+        )
+
+    snapshot_squadra = {
+        "riferimento": "squadra:origine:1",
+        "num_originario": 1,
+        "num": 1,
+        "nome": "Squadra",
+        "ospite": False,
+    }
+    elemento_squadra = {
+        "riferimento": "squadra:origine:1",
+        "squadra": "squadra:origine:1",
+        "predecessore": "DEF:1",
+        "riferimento_evento_originale": "squadra:origine:1",
+        "campi_modificati": {},
+        "snapshot": snapshot_squadra,
+    }
+    multiaria_squadre = {
+        "tipo": "revisione_multiaria_squadre",
+        "persistente": True,
+        "sequenza": 1,
+        "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+        "tempo_registrazione": "00:00:00.000",
+        "riferimento": "revisione-multiaria-squadre:PROT:1",
+        "creata_il": "2030-01-01T00:00:00Z",
+        "operazione": "MODIFICA",
+        "elementi": [elemento_squadra, elemento_squadra],
+    }
+    with pytest.raises(pydantic.ValidationError, match="ripete una squadra"):
+        schema.EventoRevisioneMultiariaSquadre.model_validate(multiaria_squadre)
+
+    revisione = {
+        "tipo": "revisione_problema",
+        "persistente": True,
+        "sequenza": 1,
+        "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+        "tempo_registrazione": "00:00:00.000",
+        "riferimento": "revisione-problema:PROT:1",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "predecessore": "DEF:1",
+        "creata_il": "2030-01-01T00:00:00Z",
+        "operazione": "MODIFICA",
+        "campi_modificati": {},
+        "snapshot": snapshot_problema,
+    }
+    con_predecessore_non_valido = documento(
+        [{**revisione, "predecessore": "RISORSA:1"}]
+    )
+    with pytest.raises(pydantic.ValidationError, match="Predecessore"):
+        schema.valida_documento_json(json.dumps(con_predecessore_non_valido))
+
+    con_riferimento_duplicato = documento(
+        [
+            revisione,
+            {
+                **revisione,
+                "sequenza": 2,
+                "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
+                "tempo_registrazione": "00:00:01.000",
+            },
+        ]
+    )
+    with pytest.raises(pydantic.ValidationError, match="riferimenti logici"):
+        schema.valida_documento_json(json.dumps(con_riferimento_duplicato))
+
+    eventi_inversi: list[dict[str, object]] = [
+        {
+            **revisione,
+            "sequenza": 2,
+            "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
+        },
+        {
+            **revisione,
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "riferimento": "revisione-problema:PROT:2",
+        },
+    ]
+    con_ordine_inverso = documento(eventi_inversi)
+    with pytest.raises(pydantic.ValidationError, match="ordinate"):
+        schema.valida_documento_json(json.dumps(con_ordine_inverso))
+
+
+def test_campi_sconosciuti_e_riferimenti_duplicati_sono_rifiutati() -> None:
+    """Lo schema non accetta dati ORM o campi estranei."""
+    dati = documento([evento_stato()])
+    typing.cast("dict[str, object]", dati["gara"])["id"] = 1
+    with pytest.raises(pydantic.ValidationError, match="extra"):
+        schema.valida_documento_json(json.dumps(dati))
+
+    dati = documento([evento_stato()])
+    typing.cast("list[dict[str, object]]", dati["squadre"]).append(
+        {
+            "riferimento": "squadra:origine:1",
+            "chiave_sorteggio": 12,
+            "num": 2,
+            "nome": "Duplicata",
+            "ospite": False,
+            "sequenza_creazione": 0,
+            "tempo_creazione": None,
+        }
+    )
+    with pytest.raises(pydantic.ValidationError, match="riferimenti"):
+        schema.valida_documento_json(json.dumps(dati))
+
+
+def test_chiavi_sorteggio_delle_squadre_devono_essere_uniche() -> None:
+    """Le chiavi funzionali non possono identificare due squadre della gara."""
+    dati = documento([evento_stato()])
+    typing.cast("list[dict[str, object]]", dati["squadre"]).append(
+        {
+            "riferimento": "squadra:origine:2",
+            "chiave_sorteggio": 11,
+            "num": 2,
+            "nome": "Seconda squadra",
+            "ospite": False,
+            "sequenza_creazione": 0,
+            "tempo_creazione": None,
+        }
+    )
+    with pytest.raises(pydantic.ValidationError, match="chiavi di sorteggio"):
+        schema.valida_documento_json(json.dumps(dati))
+
+
+def test_chiavi_sorteggio_non_accettano_id_orm_o_valori_non_positivi() -> None:
+    """Le chiavi sono interi positivi appartenenti al formato di scambio."""
+    dati = documento([evento_stato()])
+    typing.cast("dict[str, object]", dati["gara"])["chiave_sorteggio"] = 0
+    with pytest.raises(pydantic.ValidationError):
+        schema.valida_documento_json(json.dumps(dati))
+
+    evento: dict[str, object] = {
+        "tipo": "revisione_problema",
+        "persistente": True,
+        "sequenza": 1,
+        "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+        "tempo_registrazione": "00:00:00.000",
+        "riferimento": "revisione-problema:PROT:1",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "predecessore": "DEF:1",
+        "creata_il": "2030-01-01T00:00:00Z",
+        "operazione": "MODIFICA",
+        "campi_modificati": {"utente_id": 4},
+        "snapshot": {
+            "riferimento": "problema:origine:1",
+            "num_originario": 1,
+            "num": 1,
+            "nome": "Problema",
+            "risposta_corretta": 42,
+            "valore_iniziale": 20,
+        },
+    }
+    dati = documento([evento])
+    with pytest.raises(pydantic.ValidationError, match="identificativi"):
+        schema.valida_documento_json(json.dumps(dati))
+
+
+def test_parseri_temporali_e_campi_modificati_rifiutano_tipi_invalidi() -> None:
+    """I parser locali rifiutano intervalli, precisioni e tipi non ammessi."""
+    with pytest.raises(ValueError, match="inferiori"):
+        schema._parse_tempo("00:60:00.000")
+    with pytest.raises(ValueError, match="non negativo"):
+        schema._parse_tempo(dt.timedelta(hours=100))
+    with pytest.raises(ValueError, match="precisione"):
+        schema._parse_tempo(dt.timedelta(microseconds=1))
+    assert (
+        schema._valore_serializzato(dt.datetime(2030, 1, 1, tzinfo=dt.UTC))
+        == "2030-01-01T00:00:00Z"
+    )
+
+    casi: list[
+        tuple[dict[str, object], dict[str, object], dict[str, str], str, str]
+    ] = [
+        ({"campo": 1}, {}, {}, "ELIMINAZIONE", "campi modificati"),
+        (
+            {"campo": "1"},
+            {"campo": "1"},
+            {"campo": "int"},
+            "MODIFICA",
+            "intero",
+        ),
+        (
+            {"campo": "1"},
+            {"campo": "1"},
+            {"campo": "int_nullable"},
+            "MODIFICA",
+            "intero o null",
+        ),
+        ({"campo": 1}, {"campo": 1}, {"campo": "bool"}, "MODIFICA", "booleano"),
+        ({"campo": 1}, {"campo": 1}, {"campo": "str"}, "MODIFICA", "stringa"),
+        (
+            {"campo": 1},
+            {"campo": 1},
+            {"campo": "str_nullable"},
+            "MODIFICA",
+            "stringa o null",
+        ),
+        (
+            {"campo": [1, "2"]},
+            {"campo": [1, "2"]},
+            {"campo": "lista_int"},
+            "MODIFICA",
+            "lista di interi",
+        ),
+        (
+            {"campo": ["1", 2]},
+            {"campo": ["1", 2]},
+            {"campo": "lista_str"},
+            "MODIFICA",
+            "lista di stringhe",
+        ),
+        (
+            {"campo": 1},
+            {"campo": 1},
+            {"campo": "non_supportato"},
+            "MODIFICA",
+            "Tipo di campo",
+        ),
+    ]
+    for campi, snapshot, tipi, operazione, messaggio in casi:
+        with pytest.raises(ValueError, match=messaggio):
+            schema._verifica_campi_modificati(campi, snapshot, tipi, operazione)
+    schema._verifica_campi_modificati(
+        {"campo": True}, {"campo": True}, {"campo": "bool"}, "MODIFICA"
+    )
+    schema._verifica_campi_modificati(
+        {"campo": None}, {"campo": None}, {"campo": "str_nullable"}, "MODIFICA"
+    )
+    schema._verifica_campi_modificati(
+        {"campo": ["uno"]},
+        {"campo": ["uno"]},
+        {"campo": "lista_str"},
+        "MODIFICA",
+    )
+
+
+def test_tempo_nullo_non_riappare_dopo_che_e_stato_definito() -> None:
+    """Dopo l'avvio, gli eventi non possono tornare senza tempo di gara."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+
+    consegna = next(
+        elemento["evento"]
+        for elemento in completo["cronologia"]
+        if elemento["evento"]["tipo"] == "consegna"
+    )
+    consegna["punto"]["tempo"] = None
+    consegna["tempo_registrazione"] = None
+    with pytest.raises(pydantic.ValidationError, match="tornare nullo"):
+        schema.valida_documento_json(json.dumps(completo))
+
+
+def test_avvio_richiede_il_tempo_zero() -> None:
+    """L'avvio non può avere coordinate nulle o diverse da zero."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    avvio = next(
+        elemento["evento"]
+        for elemento in completo["cronologia"]
+        if elemento["evento"]["tipo"] == "avvio"
+    )
+    avvio["punto"]["tempo"] = None
+    avvio["tempo_registrazione"] = None
+    avvio["tempo_gara"] = None
+    with pytest.raises(pydantic.ValidationError, match="tempo di gara zero"):
+        schema.valida_documento_json(json.dumps(completo))
+
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    avvio = next(
+        elemento["evento"]
+        for elemento in completo["cronologia"]
+        if elemento["evento"]["tipo"] == "avvio"
+    )
+    avvio["punto"]["tempo"] = "00:00:01.000"
+    avvio["tempo_registrazione"] = "00:00:01.000"
+    avvio["tempo_gara"] = "00:00:01.000"
+    with pytest.raises(pydantic.ValidationError, match="tempo di gara zero"):
+        schema.valida_documento_json(json.dumps(completo))
+
+
+def test_incrementale_con_tempo_iniziale_non_puo_terminare_nullo() -> None:
+    """Un intervallo temporale risolto conserva il tempo anche senza eventi."""
+    _, incrementale = documenti_canonici()
+    incrementale = typing.cast("dict[str, typing.Any]", incrementale)
+    incrementale["cronologia"] = []
+    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
+    incrementale["punto_finale"] = {"sequenza": 8, "tempo": None}
+    with pytest.raises(pydantic.ValidationError, match="tempo risolto"):
+        schema.valida_documento_json(json.dumps(incrementale))
+
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    sospensione = next(
+        elemento["evento"]
+        for elemento in completo["cronologia"]
+        if elemento["evento"]["tipo"] == "sospensione"
+    )
+    sospensione["punto"]["tempo"] = None
+    sospensione["tempo_registrazione"] = None
+    sospensione["tempo_gara"] = None
+    with pytest.raises(pydantic.ValidationError, match="tornare nullo"):
+        schema.valida_documento_json(json.dumps(completo))
+
+
+@pytest.mark.parametrize("indice_definizione", ["squadre", "problemi"])
+def test_incrementale_rifiuta_tempo_con_sequenza_creazione_zero(
+    indice_definizione: str,
+) -> None:
+    """La sequenza zero rappresenta sempre una creazione pre-avvio."""
+    _, incrementale = documenti_canonici()
+    incrementale = typing.cast("dict[str, typing.Any]", incrementale)
+    incrementale["modalita"] = "incrementale"
+    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
+    incrementale["punto_finale"] = {"sequenza": 9, "tempo": "00:02:10.000"}
+    incrementale[indice_definizione][0]["sequenza_creazione"] = 0
+    incrementale[indice_definizione][0]["tempo_creazione"] = "00:00:05.000"
+
+    with pytest.raises(pydantic.ValidationError, match="sequenza zero"):
+        schema.valida_documento_json(json.dumps(incrementale))
+
+
+def test_completo_ammette_creazione_al_tempo_congelato() -> None:
+    """Una creazione durante una sospensione usa il tempo congelato."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    completo["cronologia"] = copy.deepcopy(completo["cronologia"][:2])
+    completo["punto_finale"] = {"sequenza": 2, "tempo": "00:00:20.000"}
+    completo["squadre"][0]["sequenza_creazione"] = 2
+    completo["squadre"][0]["tempo_creazione"] = "00:00:20.000"
+
+    assert schema.valida_documento_json(json.dumps(completo)).punto_finale.tempo
+
+
+@pytest.mark.parametrize(
+    "tempo_creazione, tempo_finale",
+    [("00:00:25.000", "00:00:20.000"), ("00:00:20.000", "00:00:25.000")],
+)
+def test_completo_rifiuta_tempo_non_congelato_durante_sospensione(
+    tempo_creazione: str, tempo_finale: str
+) -> None:
+    """Creazione e punto finale rispettano una sospensione aperta."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+    completo["cronologia"] = copy.deepcopy(completo["cronologia"][:2])
+    completo["punto_finale"] = {"sequenza": 2, "tempo": tempo_finale}
+    completo["squadre"][0]["sequenza_creazione"] = 2
+    completo["squadre"][0]["tempo_creazione"] = tempo_creazione
+
+    with pytest.raises(pydantic.ValidationError, match="sospensione aperta"):
+        schema.valida_documento_json(json.dumps(completo))
+
+
+def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
+    """Le regole locali distinguono operazioni, snapshot e predecessori."""
+    punto = schema.PuntoRisposta.model_construct(
+        sequenza=1, tempo=dt.timedelta(seconds=1)
+    )
+    virtuale = schema.EventoAvanzamentoTempo.model_construct(
+        punto=punto, tempo_gara=dt.timedelta(seconds=2)
+    )
+    with pytest.raises(ValueError, match="punto"):
+        schema._verifica_evento_locale(virtuale)
+
+    snapshot_consegna = schema.SnapshotConsegna.model_construct(attiva=False)
+    with pytest.raises(ValueError, match="snapshot"):
+        schema._verifica_evento_locale(
+            schema.EventoRevisioneConsegna.model_construct(
+                tipo="revisione_consegna",
+                operazione="MODIFICA",
+                snapshot=snapshot_consegna,
+                campi_modificati={},
+            )
+        )
+    with pytest.raises(ValueError, match="Operazione"):
+        schema._verifica_evento_locale(
+            schema.EventoRevisioneConsegna.model_construct(
+                tipo="revisione_consegna",
+                operazione="ELIMINAZIONE",
+                snapshot=schema.SnapshotConsegna.model_construct(attiva=True),
+                campi_modificati={},
+            )
+        )
+
+    for classe, tipo, snapshot in (
+        (
+            schema.EventoRevisioneJolly,
+            "revisione_jolly",
+            schema.SnapshotJolly.model_construct(attiva=False),
+        ),
+        (
+            schema.EventoRevisioneBonusManuale,
+            "revisione_bonus_manuale",
+            schema.SnapshotBonusManuale.model_construct(attiva=False),
+        ),
+    ):
+        with pytest.raises(ValueError, match="snapshot"):
+            schema._verifica_evento_locale(
+                classe.model_construct(
+                    tipo=tipo,
+                    operazione="MODIFICA",
+                    snapshot=snapshot,
+                    campi_modificati={},
+                )
+            )
+        with pytest.raises(ValueError, match="Operazione"):
+            schema._verifica_evento_locale(
+                classe.model_construct(
+                    tipo=tipo,
+                    operazione="ELIMINAZIONE",
+                    snapshot=type(snapshot).model_construct(attiva=True),
+                    campi_modificati={},
+                )
+            )
+
+    config = schema.ConfigurazioneGara.model_construct()
+    with pytest.raises(ValueError, match="deve essere una modifica"):
+        schema._verifica_evento_locale(
+            schema.EventoRevisioneGara.model_construct(
+                tipo="revisione_gara",
+                operazione="ELIMINAZIONE",
+                campi_modificati={},
+                snapshot=config,
+            )
+        )
+    with pytest.raises(ValueError, match="specializzata"):
+        schema._verifica_evento_locale(
+            schema.EventoRevisioneGara.model_construct(
+                tipo="revisione_bonus_ordine",
+                operazione="MODIFICA",
+                campi_modificati={"durata_secondi": 1},
+                snapshot=config,
+            )
+        )
+    with pytest.raises(ValueError, match="specializzata"):
+        schema._verifica_evento_locale(
+            schema.EventoRevisioneGara.model_construct(
+                tipo="revisione_superbonus",
+                operazione="MODIFICA",
+                campi_modificati={"durata_secondi": 1},
+                snapshot=config,
+            )
+        )
+
+    for classe, messaggio in (
+        (schema.EventoRevisioneProblema, "problema"),
+        (schema.EventoRevisioneSquadra, "squadra"),
+        (schema.EventoRevisioneMultiariaProblemi, "multiaria di problemi"),
+        (schema.EventoRevisioneMultiariaSquadre, "multiaria di squadre"),
+    ):
+        with pytest.raises(ValueError, match=messaggio):
+            schema._verifica_evento_locale(
+                classe.model_construct(
+                    tipo="revisione_problema"
+                    if classe is schema.EventoRevisioneProblema
+                    else "revisione_squadra"
+                    if classe is schema.EventoRevisioneSquadra
+                    else "revisione_multiaria_problemi"
+                    if classe is schema.EventoRevisioneMultiariaProblemi
+                    else "revisione_multiaria_squadre",
+                    operazione="ELIMINAZIONE",
+                )
+            )
+
+    with pytest.raises(ValueError, match="predecessore"):
+        schema._verifica_predecessore_locale("DEF:1", 2, set(), None, False)
+    with pytest.raises(ValueError, match="presente"):
+        schema._verifica_predecessore_locale("PROT:1", 2, set(), None, True)
+    with pytest.raises(ValueError, match="altra risorsa"):
+        schema._verifica_predecessore_risorsa(
+            "PROT:1", "squadra:origine:2", {1: {"squadra:origine:1"}}
+        )
+    assert (
+        schema._confronta_punti(
+            schema.PuntoRisposta.model_construct(sequenza=None, tempo=None),
+            schema.PuntoRisposta.model_construct(sequenza=None, tempo=None),
+        )
+        == 0
+    )
+
+
+def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
+    """Il documento rifiuta riferimenti, intervalli e punti incoerenti."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+
+    def rifiuta(
+        modifica: typing.Callable[[dict[str, typing.Any]], None],
+    ) -> None:
+        dati = copy.deepcopy(completo)
+        modifica(dati)
+        with pytest.raises(pydantic.ValidationError):
+            schema.valida_documento_json(json.dumps(dati))
+
+    rifiuta(
+        lambda dati: dati["problemi"][1].__setitem__(
+            "riferimento", dati["problemi"][0]["riferimento"]
+        )
+    )
+    rifiuta(
+        lambda dati: dati["problemi"][1].__setitem__(
+            "num", dati["problemi"][0]["num"]
+        )
+    )
+    rifiuta(
+        lambda dati: dati["squadre"][0].__setitem__(
+            "riferimento", dati["problemi"][0]["riferimento"]
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][6]["evento"].__setitem__(
+            "riferimento_evento_originale", "jolly:inesistente"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][10]["evento"].__setitem__(
+            "riferimento_evento_originale", "bonus:inesistente"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"]["snapshot"].__setitem__(
+            "riferimento", "consegna:altra"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][14]["evento"]["snapshot"].__setitem__(
+            "riferimento", "jolly:altra"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][16]["evento"]["snapshot"].__setitem__(
+            "riferimento", "bonus:altra"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][1]["evento"]["punto"].__setitem__(
+            "tempo", "00:00:00.000"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][8]["evento"].__setitem__("sequenza", 8)
+    )
+
+    incrementale = copy.deepcopy(completo)
+    incrementale.update(
+        {
+            "modalita": "incrementale",
+            "punto_iniziale": {"sequenza": 0, "tempo": "00:00:00.000"},
+        }
+    )
+    evento = incrementale["cronologia"][11]["evento"]
+    evento["riferimento_evento_originale"] = ""
+    evento["snapshot"]["riferimento"] = ""
+    with pytest.raises(pydantic.ValidationError, match="vuoto"):
+        schema.valida_documento_json(json.dumps(incrementale))
+
+    documento_iniziale = documento(
+        [evento_stato()],
+        modalita="incrementale",
+        punto_iniziale={"sequenza": 2, "tempo": "00:00:02.000"},
+        punto_finale={"sequenza": 1, "tempo": "00:00:01.000"},
+    )
+    with pytest.raises(pydantic.ValidationError, match="iniziale"):
+        schema.valida_documento_json(json.dumps(documento_iniziale))
+
+    virtuale: dict[str, object] = {
+        "tipo": "avanzamento_tempo",
+        "persistente": False,
+        "sequenza": None,
+        "punto": {"sequenza": 1, "tempo": "00:00:01.000"},
+        "punto_richiesto": {"sequenza": 1, "tempo": "00:00:01.000"},
+        "operazione": "avanzamento_tempo",
+        "tempo_gara": "00:00:01.000",
+        "periodo_incremento": 1,
+    }
+    outside_initial = documento(
+        [evento_stato(), virtuale],
+        modalita="incrementale",
+        punto_iniziale={"sequenza": 1, "tempo": "00:00:01.000"},
+    )
+    with pytest.raises(pydantic.ValidationError, match="intervallo"):
+        schema.valida_documento_json(json.dumps(outside_initial))
+
+    beyond_final = documento(
+        [
+            evento_stato(1),
+            {
+                **evento_stato(2),
+                "tipo": "sospensione",
+                "stato": "sospensione",
+                "tempo_registrazione": "00:00:02.000",
+                "punto": {"sequenza": 2, "tempo": "00:00:02.000"},
+                "tempo_gara": "00:00:02.000",
+            },
+        ],
+        modalita="incrementale",
+        punto_iniziale={"sequenza": 0, "tempo": "00:00:00.000"},
+        punto_finale={"sequenza": 2, "tempo": "00:00:01.000"},
+    )
+    with pytest.raises(pydantic.ValidationError, match="finale"):
+        schema.valida_documento_json(json.dumps(beyond_final))
+
+    no_persistenti = typing.cast(
+        "dict[str, typing.Any]",
+        documento(
+            [copy.deepcopy(virtuale)],
+            modalita="incrementale",
+            punto_iniziale={"sequenza": 0, "tempo": "00:00:00.000"},
+            punto_finale={"sequenza": 1, "tempo": "00:00:01.000"},
+        ),
+    )
+    no_persistenti["cronologia"][0]["evento"]["punto"]["sequenza"] = 2
+    no_persistenti["cronologia"][0]["evento"]["punto_richiesto"]["sequenza"] = 2
+    with pytest.raises(pydantic.ValidationError, match="persistente"):
+        schema.valida_documento_json(json.dumps(no_persistenti))
+
+    punto_finale_mancante = documento([evento_stato()])
+    punto_finale_mancante["punto_finale"] = {"sequenza": 1, "tempo": None}
+    with pytest.raises(pydantic.ValidationError, match="tempo risolto"):
+        schema.valida_documento_json(json.dumps(punto_finale_mancante))
+
+    documento_virtuale_finale = documento(
+        [evento_stato(), copy.deepcopy(virtuale)]
+    )
+    documento_virtuale_finale["punto_finale"] = {
+        "sequenza": 1,
+        "tempo": "00:00:00.000",
+    }
+    with pytest.raises(pydantic.ValidationError, match="precede"):
+        schema.valida_documento_json(json.dumps(documento_virtuale_finale))
+
+    evento_problema = copy.deepcopy(completo["cronologia"][18]["evento"])
+    evento_problema.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-problema:PROT:1",
+            "predecessore": "DEF:1",
+        }
+    )
+    evento_problema["problema"] = "problema:inesistente"
+    evento_problema["riferimento_evento_originale"] = "problema:inesistente"
+    evento_problema["snapshot"]["riferimento"] = "problema:inesistente"
+    with pytest.raises(pydantic.ValidationError, match="problema inesistente"):
+        schema.valida_documento_json(json.dumps(documento([evento_problema])))
+
+    evento_problema = copy.deepcopy(completo["cronologia"][18]["evento"])
+    evento_problema.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-problema:PROT:1",
+            "predecessore": "DEF:1",
+        }
+    )
+    evento_problema["snapshot"]["riferimento"] = "problema:altra"
+    with pytest.raises(pydantic.ValidationError, match="snapshot"):
+        schema.valida_documento_json(json.dumps(documento([evento_problema])))
+
+    evento_problema["snapshot"]["riferimento"] = "problema:origine:1"
+    evento_problema["predecessore"] = "DEF:999"
+    with pytest.raises(pydantic.ValidationError, match="definizione"):
+        schema.valida_documento_json(json.dumps(documento([evento_problema])))
+
+    evento_squadra = copy.deepcopy(completo["cronologia"][19]["evento"])
+    evento_squadra.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-squadra:PROT:1",
+            "predecessore": "DEF:1",
+        }
+    )
+    evento_squadra["squadra"] = "squadra:inesistente"
+    evento_squadra["riferimento_evento_originale"] = "squadra:inesistente"
+    evento_squadra["snapshot"]["riferimento"] = "squadra:inesistente"
+    with pytest.raises(pydantic.ValidationError, match="squadra inesistente"):
+        schema.valida_documento_json(json.dumps(documento([evento_squadra])))
+
+    evento_squadra = copy.deepcopy(completo["cronologia"][19]["evento"])
+    evento_squadra.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-squadra:PROT:1",
+            "predecessore": "DEF:1",
+        }
+    )
+    evento_squadra["snapshot"]["riferimento"] = "squadra:altra"
+    with pytest.raises(pydantic.ValidationError, match="snapshot"):
+        schema.valida_documento_json(json.dumps(documento([evento_squadra])))
+
+    evento_squadra["snapshot"]["riferimento"] = "squadra:origine:1"
+    evento_squadra["predecessore"] = "DEF:999"
+    with pytest.raises(pydantic.ValidationError, match="definizione"):
+        schema.valida_documento_json(json.dumps(documento([evento_squadra])))
+
+    evento_multi_problema = copy.deepcopy(completo["cronologia"][23]["evento"])
+    evento_multi_problema.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-multiaria-problemi:PROT:1",
+        }
+    )
+    evento_multi_problema["elementi"][0]["predecessore"] = "DEF:1"
+    evento_multi_problema["elementi"][1]["predecessore"] = "DEF:2"
+    evento_multi_problema["elementi"][0]["problema"] = "problema:inesistente"
+    evento_multi_problema["elementi"][0]["riferimento_evento_originale"] = (
+        "problema:inesistente"
+    )
+    evento_multi_problema["elementi"][0]["snapshot"]["riferimento"] = (
+        "problema:inesistente"
+    )
+    with pytest.raises(pydantic.ValidationError, match="problema inesistente"):
+        schema.valida_documento_json(
+            json.dumps(documento([evento_multi_problema]))
+        )
+
+    evento_multi_problema = copy.deepcopy(completo["cronologia"][23]["evento"])
+    evento_multi_problema.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-multiaria-problemi:PROT:1",
+        }
+    )
+    evento_multi_problema["elementi"][0]["predecessore"] = "DEF:1"
+    evento_multi_problema["elementi"][1]["predecessore"] = "DEF:2"
+    evento_multi_problema["elementi"][0]["snapshot"]["riferimento"] = (
+        "problema:altra"
+    )
+    with pytest.raises(pydantic.ValidationError, match="multiario"):
+        schema.valida_documento_json(
+            json.dumps(documento([evento_multi_problema]))
+        )
+
+    evento_multi_problema["elementi"][0]["snapshot"]["riferimento"] = (
+        "problema:origine:1"
+    )
+    evento_multi_problema["elementi"][0]["predecessore"] = "DEF:999"
+    with pytest.raises(pydantic.ValidationError, match="definizione"):
+        schema.valida_documento_json(
+            json.dumps(documento([evento_multi_problema]))
+        )
+
+    evento_multi_squadra = copy.deepcopy(completo["cronologia"][25]["evento"])
+    evento_multi_squadra.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-multiaria-squadre:PROT:1",
+        }
+    )
+    evento_multi_squadra["elementi"][0]["predecessore"] = "DEF:1"
+    evento_multi_squadra["elementi"][1]["predecessore"] = "DEF:2"
+    evento_multi_squadra["elementi"][0]["squadra"] = "squadra:inesistente"
+    evento_multi_squadra["elementi"][0]["riferimento_evento_originale"] = (
+        "squadra:inesistente"
+    )
+    evento_multi_squadra["elementi"][0]["snapshot"]["riferimento"] = (
+        "squadra:inesistente"
+    )
+    with pytest.raises(pydantic.ValidationError, match="squadra inesistente"):
+        schema.valida_documento_json(
+            json.dumps(documento([evento_multi_squadra]))
+        )
+
+    evento_multi_squadra = copy.deepcopy(completo["cronologia"][25]["evento"])
+    evento_multi_squadra.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-multiaria-squadre:PROT:1",
+        }
+    )
+    evento_multi_squadra["elementi"][0]["predecessore"] = "DEF:1"
+    evento_multi_squadra["elementi"][1]["predecessore"] = "DEF:2"
+    evento_multi_squadra["elementi"][0]["snapshot"]["riferimento"] = (
+        "squadra:altra"
+    )
+    with pytest.raises(pydantic.ValidationError, match="multiario"):
+        schema.valida_documento_json(
+            json.dumps(documento([evento_multi_squadra]))
+        )
+
+    evento_multi_squadra["elementi"][0]["snapshot"]["riferimento"] = (
+        "squadra:origine:1"
+    )
+    evento_multi_squadra["elementi"][0]["predecessore"] = "DEF:999"
+    with pytest.raises(pydantic.ValidationError, match="definizione"):
+        schema.valida_documento_json(
+            json.dumps(documento([evento_multi_squadra]))
+        )
+
+    evento_revisione = copy.deepcopy(completo["cronologia"][11]["evento"])
+    evento_revisione.update(
+        {
+            "sequenza": 1,
+            "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
+            "tempo_registrazione": "00:00:00.000",
+            "riferimento": "revisione-consegna:PROT:1",
+            "riferimento_evento_originale": "",
+            "riferimento_revisione_precedente": None,
+        }
+    )
+    evento_revisione["snapshot"]["riferimento"] = ""
+    incrementale_minimo = documento(
+        [evento_revisione],
+        modalita="incrementale",
+        punto_iniziale={"sequenza": 0, "tempo": "00:00:00.000"},
+    )
+    with pytest.raises(pydantic.ValidationError, match="vuoto"):
+        schema.valida_documento_json(json.dumps(incrementale_minimo))
+
+    fuori_ordine = typing.cast(
+        "dict[str, typing.Any]", documento([evento_stato(1), evento_stato(2)])
+    )
+    fuori_ordine["cronologia"][0]["evento"].update(
+        {"tipo": "sospensione", "stato": "sospensione"}
+    )
+    fuori_ordine["cronologia"][0]["evento"]["punto"] = {
+        "sequenza": 1,
+        "tempo": "00:00:01.000",
+    }
+    fuori_ordine["cronologia"][0]["evento"]["tempo_registrazione"] = (
+        "00:00:01.000"
+    )
+    fuori_ordine["cronologia"][0]["evento"]["tempo_gara"] = "00:00:01.000"
+    fuori_ordine["cronologia"][1]["evento"]["punto"] = {
+        "sequenza": 1,
+        "tempo": "00:00:00.000",
+    }
+    with pytest.raises(pydantic.ValidationError, match="ordinati"):
+        schema.valida_documento_json(json.dumps(fuori_ordine))
+
+    fuori_ordine_registrazione = typing.cast(
+        "dict[str, typing.Any]", documento([evento_stato(1), evento_stato(2)])
+    )
+    fuori_ordine_registrazione["cronologia"][0]["evento"].update(
+        {"tipo": "sospensione", "stato": "sospensione"}
+    )
+    fuori_ordine_registrazione["cronologia"][0]["evento"][
+        "tempo_registrazione"
+    ] = "00:00:01.000"
+    fuori_ordine_registrazione["cronologia"][0]["evento"]["punto"] = {
+        "sequenza": 1,
+        "tempo": "00:00:01.000",
+    }
+    fuori_ordine_registrazione["cronologia"][0]["evento"]["tempo_gara"] = (
+        "00:00:01.000"
+    )
+    with pytest.raises(pydantic.ValidationError, match="registrazione"):
+        schema.valida_documento_json(json.dumps(fuori_ordine_registrazione))
+
+    con_punto_incoerente = typing.cast(
+        "dict[str, typing.Any]", documento([evento_stato(1), evento_stato(2)])
+    )
+    con_punto_incoerente["punto_finale"] = {
+        "sequenza": 2,
+        "tempo": "00:00:00.000",
+    }
+    con_punto_incoerente["cronologia"][1]["evento"]["punto"] = {
+        "sequenza": 1,
+        "tempo": "00:00:00.000",
+    }
+    with pytest.raises(pydantic.ValidationError, match="sequenza"):
+        schema.valida_documento_json(json.dumps(con_punto_incoerente))
+
+    con_riferimento_stato = schema.DocumentoJsonNativo.model_validate(
+        documento([evento_stato()])
+    )
+    con_riferimento_stato.cronologia[0].evento.__dict__["riferimento"] = (
+        "stato:PROT:1"
+    )
+    verifica_documento = typing.cast(
+        "typing.Any", con_riferimento_stato.verifica_documento
+    )
+    assert verifica_documento() is con_riferimento_stato
+
+    punto_virtuale = schema.PuntoRisposta.model_construct(
+        sequenza=1, tempo=dt.timedelta(seconds=1)
+    )
+    evento_virtuale = schema.EventoAvanzamentoTempo.model_construct(
+        sequenza=1, punto=punto_virtuale, tempo_gara=dt.timedelta(seconds=1)
+    )
+    documento_fittizio = types.SimpleNamespace(
+        model_dump=lambda: {},
+        modalita="incrementale",
+        punto_iniziale=punto_virtuale,
+        punto_finale=punto_virtuale,
+        squadre=[],
+        problemi=[],
+        cronologia=[types.SimpleNamespace(evento=evento_virtuale)],
+    )
+    verifica_documento = typing.cast(
+        "typing.Any", schema.DocumentoJsonNativo.verifica_documento
+    )
+    with pytest.raises(ValueError, match="consumare sequenza"):
+        verifica_documento(documento_fittizio)
+
+    evento_virtuale.__dict__["sequenza"] = None
+    with pytest.raises(ValueError, match="fuori dall'intervallo"):
+        verifica_documento(documento_fittizio)

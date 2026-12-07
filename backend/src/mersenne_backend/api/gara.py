@@ -1137,6 +1137,18 @@ async def reset_gara(
                 using_db=connessione, update_fields=["sequenza"]
             )
         await (
+            mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara_id)
+            .using_db(connessione)
+            .update(sequenza_creazione=0, tempo_creazione_millisecondi=None)
+        )
+        await (
+            mersenne_backend.persistenza.problema.Problema.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .update(sequenza_creazione=0, tempo_creazione_millisecondi=None)
+        )
+        await (
             mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
                 gara_id=gara_id
             )

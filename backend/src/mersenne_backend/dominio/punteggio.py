@@ -178,6 +178,7 @@ class DatiSpareggioSquadra:
     punteggi_risposte_corrette: tuple[int, ...]
     punteggi_problemi: tuple[int, ...]
     numero_squadra: int
+    chiave_sorteggio: int
     numero_problemi_risolti: int = 0
     numero_risposte_errate: int = 0
 
@@ -294,7 +295,7 @@ def ordina_classifica(
 
 
 def ordina_classifica_con_spareggi(
-    gara_id: int,
+    chiave_sorteggio_gara: int,
     contributi_per_squadra: dict[int, ContributiSquadraGara],
     dati_spareggio_per_squadra: typing.Mapping[int, DatiSpareggioSquadra],
     criteri_spareggio: tuple[str, ...],
@@ -352,15 +353,25 @@ def ordina_classifica_con_spareggi(
         for gruppo in gruppi:
             if criterio == "sorteggio":
                 identificativi = ",".join(
-                    str(squadra_id) for squadra_id in sorted(gruppo)
+                    str(dati_spareggio_per_squadra[squadra_id].chiave_sorteggio)
+                    for squadra_id in sorted(
+                        gruppo,
+                        key=lambda id_squadra: (
+                            dati_spareggio_per_squadra[
+                                id_squadra
+                            ].chiave_sorteggio
+                        ),
+                    )
                 )
                 seed = hashlib.sha256(
-                    f"{gara_id}:{identificativi}".encode("ascii")
+                    f"{chiave_sorteggio_gara}:{identificativi}".encode("ascii")
                 ).hexdigest()
                 gruppo = sorted(
                     gruppo,
                     key=lambda squadra_id: hashlib.sha256(
-                        f"{seed}:{squadra_id}".encode("ascii")
+                        f"{seed}:{dati_spareggio_per_squadra[squadra_id].chiave_sorteggio}".encode(
+                            "ascii"
+                        )
                     ).digest(),
                 )
                 valori_per_squadra = dict.fromkeys(gruppo, (seed,))

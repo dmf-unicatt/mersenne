@@ -607,7 +607,7 @@ replay e quindi possono cambiare i valori derivati.
 | Punteggio totale della squadra | `Squadra.punteggio` | Migrata: `persistenza.punteggio.classifica_squadre_gara` ricostruisce dal replay il punteggio iniziale, i problemi, le penalità, i bonus ordinati, il superbonus, il jolly, i bonus manuali e i premi; l'ordinamento applica inoltre i criteri di spareggio configurati | `GET /api/gare/{id}/classifica-squadre` |
 | Classifica e ordinamento | `Gara.classifica`, `Gara.custom_sort` | Migrata: mersenne espone una classifica backend con replay evento per evento, ordinamento deterministico, bonus, superbonus, jolly, penalità, premi e criteri di spareggio; le viste frontend storiche ancora mancanti sono elencate separatamente | `GET /api/gare/{id}/classifica-squadre` |
 | Vista unificata e scorrimento | `classifica/<id>/unica`, `classifica/<id>/scorrimento`, `_mostraUnicaOScorrimento` in `client.js` | Non ancora migrata come presentazione frontend. Il backend espone già i dati da comporre: classifica totale, stato problema-squadra e contatori dettagliati per problema e squadra, inclusi jolly, penalità, bonus d'ordine e punteggio utile all'assegnazione del premio. La composizione della vista e gli aggiornamenti visuali restano da implementare | `GET /api/gare/{id}/classifica-squadre`, `GET /api/gare/{id}/stato-problemi`, `GET /api/gare/{id}/contatori-problemi` |
-| Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Migrata: la configurazione è persistita e revisionabile e l'ordinamento backend applica il punteggio algebrico totale e i criteri ordinari configurati. Il default è `punteggio_jolly`, `punteggi_problemi`; il sorteggio finale è automatico e si applica soltanto ai gruppi ancora in parità. Il seed è la stringa ASCII `{gara_id}:{id_squadra_1,id_squadra_2,...}` con gli ID ordinati, seguita da SHA-256; ogni squadra è ordinata tramite SHA-256 di `{seed_esadecimale}:{id_squadra}`. `punteggi_risposte_corrette` e `numero_squadra` sono criteri espliciti alternativi | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/classifica-squadre` |
+| Spareggi della classifica | `Gara.custom_sort`: punteggio totale, punteggio jolly, punteggi dei singoli problemi decrescenti, ID squadra | Migrata: la configurazione è persistita e revisionabile e l'ordinamento backend applica il punteggio algebrico totale e i criteri ordinari configurati. Il default è `punteggio_jolly`, `punteggi_problemi`; il sorteggio finale è automatico e si applica soltanto ai gruppi ancora in parità. Il seed usa le chiavi persistenti dedicate al sorteggio: `{chiave_sorteggio_gara}:{chiave_squadra_1,chiave_squadra_2,...}` con le chiavi ordinate, seguito da SHA-256; ogni squadra è ordinata tramite SHA-256 di `{seed_esadecimale}:{chiave_squadra}`. `punteggi_risposte_corrette` e `numero_squadra` sono criteri espliciti alternativi. | `POST /api/gare`, `POST /api/gare/{id}/revisioni-parametri`, `GET /api/gare/{id}/classifica-squadre` |
 
 | Punteggi aggregati per problema | `Gara.punti_problemi` e `Problema.punti_base`/`bonus` | Migrata: l'endpoint espone contatori globali e per squadra, valore iniziale, incremento per risposte errate, crescita temporale, penalità, bonus ordinati, indicatore di jolly e punteggio rilevante per l'assegnazione dei premi; il jolly resta correttamente un contributo della singola squadra nel replay della classifica | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Posizioni storiche per replay | `Gara.get_classifica_posizioni`, `passato_consegne_posizioni`, `futuro_consegne_posizioni` | Non migrata | Il replay richiede snapshot o ricalcolo deterministico; mantenere liste mutabili nel processo web non è sufficiente |
@@ -693,8 +693,8 @@ non esiste ancora un endpoint FastAPI equivalente.
 |---|---|---|---|
 | Creazione del superutente da comando | `engine.management.commands.createsu.Command` | Non migrata | Nessuno |
 | Importazione delle squadre da CSV | `engine.management.commands.load_teams.Command` | Non migrata | Nessuno |
-| Importazione completa di una gara JSON | — | Non prevista: il JSON nativo sarà esportabile e reimportabile in una fase successiva, ma non si manterrà il formato JSON storico di turing | Nessuno |
-| Esportazione completa di una gara JSON | — | Non migrata: il JSON nativo contiene dati logici ricostruibili, senza ID del database, con date originali, eventi persistenti, revisioni, eventi virtuali di avanzamento tempo e le quattro viste derivate complete dopo ogni elemento della cronologia. `classifica-unica` non viene duplicata perché è la loro composizione | Nessuno |
+| Importazione completa di una gara JSON | `mersenne_backend.io.importazione_json` | Implementata come servizio interno transazionale; valida il JSON nativo, ricostruisce gli eventi persistenti, rigenera i virtuali e verifica le proiezioni prima del commit. Il JSON storico di Turing non è migrato | Nessuno |
+| Esportazione completa di una gara JSON | `mersenne_backend.io.esportazione_json` | Implementata come servizio interno: il JSON nativo contiene dati logici senza ID del database, eventi persistenti, revisioni, virtuali di avanzamento tempo e quattro viste complete dopo ogni elemento. `classifica-unica` non è duplicata perché è una loro composizione | Nessuno |
 | Gestione di file dei testi dei problemi | `get_file_path`, `UploadGaraForm`, `CreaGaraForm._read_text_upload` | Non migrata | Nessuno |
 | Database SQLite locale | `Turing.settings.DATABASES` | Supportato solo per i test di mersenne, con database in memoria; non è il database applicativo previsto | Nessuno |
 | Database PostgreSQL configurabile | `Turing.settings.DATABASES`, variabili `RDS_*` | Supportato nel backend mersenne tramite `DATABASE_URL` costruita dalla configurazione `POSTGRES_*` e Compose; restano soltanto il deployment completo e il confronto con la configurazione Turing | Nessuno |
@@ -714,35 +714,45 @@ Il documento contiene questi campi principali:
 - `versione_formato`, che identifica la versione dello schema JSON;
 - `esportato_il`, timestamp dell'esportazione, utile per audit ma ignorato nel
   reimport;
-- `gara`, con nome, configurazione iniziale e revisioni della configurazione;
-- `squadre`, con valori iniziali e revisioni;
-- `problemi`, con valori iniziali e revisioni;
+- `modalita`, con valore `completo` oppure `incrementale`;
+- `punto_finale`, il punto risolto `Y`, e, nella modalità incrementale,
+  `punto_iniziale`, il punto risolto `X`;
+- `gara`, con nome, `chiave_sorteggio` persistente e configurazione iniziale
+  completa;
+- `squadre`, con `chiave_sorteggio` persistente e valori iniziali;
+- `problemi`, con valori iniziali;
 - `cronologia`, unica lista ordinata degli eventi e dei risultati derivati.
 
 Il documento non deve contenere password, token o altri dati di autenticazione.
-L'autore di un evento può essere conservato con il nome utente e il ruolo, per
-esempio `admin` e `amministratore`; il criterio con cui il reimport associa
-l'autore a un utente locale sarà definito insieme all'import nativo.
+Gli autori originali non vengono esportati. L'utente autenticato che importa
+il documento diventa autore di tutti gli eventi importati.
 
 Gli oggetti gara, squadra e problema devono avere un `riferimento` logico
 locale al documento, per esempio `gara-1`, `squadra-1` e `problema-1`. Questi
-riferimenti sostituiscono rispettivamente `gara_id`, `squadra_id` e
+`riferimenti` non sono le chiavi di sorteggio: la `chiave_sorteggio` della gara
+e quella di ogni squadra sono interi positivi, indipendenti dagli ID ORM, dai
+riferimenti logici e dai numeri revisionabili. La chiave della gara è
+persistente e quella delle squadre è unica nella gara, anche per risorse
+eliminate logicamente; entrambe restano immutate nelle revisioni e nel reset,
+e sono dati sorgente obbligatori dell'import/export, non dati derivati.
+Questi riferimenti sostituiscono rispettivamente `gara_id`, `squadra_id` e
 `problema_id`. Al reimport vengono tradotti nei nuovi identificativi del
 database mediante una mappa interna.
+
+Le `chiave_sorteggio` sono interi positivi compresi fra `1` e
+`2147483647`, estremi inclusi. La chiave della gara non è globalmente unica;
+le chiavi delle squadre sono uniche nella gara e non vengono riutilizzate,
+anche dopo un'eliminazione logica.
 
 La gara contiene:
 
 - `riferimento`;
 - `nome`;
-- `configurazione_iniziale`, con tutti i parametri della gara;
-- `revisioni_configurazione`, ciascuna con sequenza, `creata_il`, autore,
-  sequenza della revisione sostituita e soli campi modificati.
+- `configurazione_iniziale`, con tutti i parametri effettivi della gara,
+  compreso `max_risposte_errate_per_squadra_per_incremento_punti_problema`.
 
-La configurazione non deve essere duplicata dentro ogni evento. Per gli eventi
-persistenti la configurazione effettiva si ricostruisce applicando le revisioni
-della gara fino alla sequenza dell'evento. Anche gli eventi virtuali sono
-rigenerabili dalla configurazione e non devono contenere un riferimento
-obbligatorio a una configurazione duplicata.
+Le revisioni non sono duplicate nelle sezioni delle risorse: la cronologia è
+l'unica fonte autorevole e contiene gli snapshot completi delle revisioni.
 
 Ogni squadra contiene:
 
@@ -750,8 +760,14 @@ Ogni squadra contiene:
 - `num` iniziale;
 - `nome` iniziale;
 - `ospite` iniziale;
-- `revisioni`, con sequenza, `creata_il`, autore, sequenza sostituita e soli
-  campi modificati (`num`, `nome` e `ospite`).
+- `sequenza_creazione`, cioè l'ultima sequenza persistente raggiunta prima
+  della creazione;
+- `tempo_creazione`, tempo di gara al momento della creazione, nullo se la
+  gara non era ancora iniziata;
+- le revisioni sono nella cronologia e contengono lo snapshot completo
+  risultante, mantenendo il riferimento al predecessore;
+- il numero della definizione originaria resta distinto dal numero effettivo
+  risultante dalle revisioni.
 
 Ogni problema contiene:
 
@@ -760,8 +776,10 @@ Ogni problema contiene:
 - `nome` iniziale;
 - `risposta_corretta` iniziale;
 - `valore_iniziale` iniziale;
-- `revisioni`, con sequenza, `creata_il`, autore, sequenza sostituita e soli
-  campi modificati.
+- `sequenza_creazione` e `tempo_creazione`, con la stessa semantica della
+  squadra;
+- le revisioni sono nella cronologia e contengono lo snapshot completo
+  risultante, mantenendo i predecessori tipizzati.
 
 Il campo derivato `corretta` delle consegne non è un dato sorgente da usare per
 ricostruire la gara: deve essere ricalcolato usando la risposta corretta
@@ -803,9 +821,9 @@ Non contiene `creata_il`: il modello persistente della consegna ha soltanto
 di consegna contiene invece `creata_il`, perché indica quando la revisione è
 stata registrata, e può modificare retroattivamente risposta e tempo di gara.
 
-Un jolly contiene riferimento, sequenza, `creato_il`, autore, riferimenti a
+Un jolly contiene riferimento, sequenza, `creato_il`, riferimenti a
 squadra e problema e `tempo_gara`. Un bonus manuale contiene riferimento,
-sequenza, `creato_il`, autore, riferimento alla squadra, punti e `tempo_gara`.
+sequenza, `creato_il`, riferimento alla squadra, punti e `tempo_gara`.
 Le rispettive revisioni contengono inoltre il tipo di operazione e il
 riferimento logico all'oggetto revisionato. Le eliminazioni sono eventi di
 revisione logica e non rimuovono l'evento originario dal JSON.
@@ -826,213 +844,166 @@ righe persistenti da conservare o cancellare.
 L'aggiunta di una squadra o di un problema durante una gara è ammessa soltanto
 come operazione eccezionale e non viene trasformata in un evento autonomo di
 creazione. La squadra o il problema vengono quindi aggiunti direttamente ai
-rispettivi dati iniziali persistenti, mentre le modifiche successive restano
-revisioni. Questa scelta evita di complicare il modello per un caso operativo
-straordinario, ma comporta una limitazione dell'export storico: la cronologia
-non contiene il punto esatto in cui la nuova squadra o il nuovo problema sono
-comparsi. L'export deve comunque includerli nei dati della gara; non deve però
-presentare la loro aggiunta come un evento con sequenza inventata.
+dati iniziali persistenti, mentre le modifiche successive restano revisioni.
+I metadati `sequenza_creazione` e `tempo_creazione` conservano comunque il
+punto di creazione rappresentabile, senza consumare una sequenza persistente;
+non si inventa un evento autonomo per la creazione.
 
 Le quattro viste derivate associate a ciascun elemento della cronologia sono
 complete, non differenziali. La classifica unica non viene esportata perché è
 una composizione di classifica squadre, stato problemi, contatori problemi e
 punteggi problemi e può essere ricostruita senza duplicare dati.
 
-Esempio completo, corrispondente al journal sottostante: quattro squadre,
-di cui una ospite, e cinque problemi.
+Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persistenti e virtuali, e quattro viste derivate **complete dopo ogni elemento**. I dati delle viste sono calcolati dalle funzioni pure del dominio; l’import usa i dati sorgente e verifica le viste ricalcolandole. Lo stesso scenario è serializzato nel journal mersenne esteso più avanti.
 
 ```json
 {
   "formato": "mersenne",
   "versione_formato": 1,
-  "esportato_il": "2026-10-22T17:30:00.000Z",
+  "esportato_il": "2030-01-01T00:04:30Z",
+  "modalita": "completo",
+  "punto_finale": {
+    "sequenza": 27,
+    "tempo": "00:04:00.000"
+  },
   "gara": {
-    "riferimento": "gara-1",
-    "nome": "Gara di prova",
+    "riferimento": "gara:1",
+    "chiave_sorteggio": 101,
+    "nome": "Gara canonica",
     "configurazione_iniziale": {
-      "durata_secondi": 7200,
-      "durata_crescita_secondi": 60,
-      "durata_oscuramento_secondi": 300,
-      "intervallo_incremento_punti_problema_secondi": 60,
-      "incremento_punti_problema_per_intervallo": 1,
-      "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 1,
-      "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3,
+      "durata_secondi": 300,
+      "durata_crescita_secondi": 240,
+      "durata_oscuramento_secondi": 0,
+      "intervallo_incremento_punti_problema_secondi": 30,
+      "incremento_punti_problema_per_intervallo": 2,
+      "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 2,
       "incremento_punti_problema_per_risposta_errata": 3,
+      "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 1,
+      "max_risposte_errate_per_squadra_per_incremento_punti_problema": 1,
       "penalita_punti_squadra_per_risposta_errata": 10,
-      "bonus_punti_per_ordine_risposte_corrette": [20, 15, 10],
-      "bonus_punti_per_soluzione_completa": [100, 60, 40, 20],
-      "criteri_spareggio": ["punteggio_totale", "numero_squadra"],
-      "punti_iniziali_squadra": 0,
+      "bonus_punti_per_ordine_risposte_corrette": [
+        20,
+        15,
+        10
+      ],
+      "bonus_punti_per_soluzione_completa": [
+        50,
+        40
+      ],
+      "criteri_spareggio": [
+        "punteggio_jolly",
+        "punteggi_problemi",
+        "numero_squadra"
+      ],
+      "punti_iniziali_squadra": null,
       "moltiplicatore_jolly": 2,
       "criterio_assegnazione_premi": null
-    },
-    "revisioni_configurazione": [
-      {
-        "sequenza": 12,
-        "creata_il": "2026-10-22T14:11:08.000Z",
-        "autore": {
-          "nome_utente": "admin",
-          "ruolo": "amministratore"
-        },
-        "revisione_precedente_sequenza": null,
-        "campi_modificati": {
-          "durata_secondi": 7200,
-          "durata_crescita_secondi": 60,
-          "durata_oscuramento_secondi": 300,
-          "intervallo_incremento_punti_problema_secondi": 60,
-          "incremento_punti_problema_per_intervallo": 1,
-          "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 1,
-          "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3,
-          "incremento_punti_problema_per_risposta_errata": 3,
-          "penalita_punti_squadra_per_risposta_errata": 10,
-          "criteri_spareggio": ["punteggio_totale", "numero_squadra"],
-          "punti_iniziali_squadra": 0,
-          "moltiplicatore_jolly": 2,
-          "criterio_assegnazione_premi": null
-        }
-      },
-      {
-        "sequenza": 13,
-        "creata_il": "2026-10-22T14:11:09.000Z",
-        "autore": {
-          "nome_utente": "admin",
-          "ruolo": "amministratore"
-        },
-        "revisione_precedente_sequenza": 12,
-        "campi_modificati": {
-          "bonus_punti_per_ordine_risposte_corrette": [30, 20, 10, 5]
-        }
-      },
-      {
-        "sequenza": 14,
-        "creata_il": "2026-10-22T14:11:10.000Z",
-        "autore": {
-          "nome_utente": "admin",
-          "ruolo": "amministratore"
-        },
-        "revisione_precedente_sequenza": 13,
-        "campi_modificati": {
-          "bonus_punti_per_soluzione_completa": [120, 80]
-        }
-      }
-    ]
+    }
   },
-    "squadre": [
+  "squadre": [
     {
-      "riferimento": "squadra-1",
+      "riferimento": "squadra:origine:1",
+      "chiave_sorteggio": 1,
       "num": 1,
-      "nome": "Squadra A",
+      "nome": "Squadra Alfa",
       "ospite": false,
-      "revisioni": [
-        {
-          "sequenza": 6,
-          "creata_il": "2026-10-22T14:06:00.000Z",
-          "autore": {
-            "nome_utente": "admin",
-            "ruolo": "amministratore"
-          },
-          "revisione_precedente_sequenza": null,
-          "campi_modificati": {
-            "nome": "Squadra Alfa"
-          }
-        }
-      ]
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
     },
     {
-      "riferimento": "squadra-2",
+      "riferimento": "squadra:origine:2",
+      "chiave_sorteggio": 2,
       "num": 2,
       "nome": "Squadra Beta",
       "ospite": false,
-      "revisioni": []
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
     },
     {
-      "riferimento": "squadra-3",
+      "riferimento": "squadra:origine:3",
+      "chiave_sorteggio": 3,
       "num": 3,
-      "nome": "Squadra Gamma",
-      "ospite": false,
-      "revisioni": []
-    },
-    {
-      "riferimento": "squadra-4",
-      "num": 4,
-      "nome": "Squadra Delta",
+      "nome": "Squadra Ospite",
       "ospite": true,
-      "revisioni": []
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
     }
   ],
   "problemi": [
     {
-      "riferimento": "problema-1",
+      "riferimento": "problema:origine:1",
       "num": 1,
       "nome": "Problema 1",
       "risposta_corretta": 1234,
       "valore_iniziale": 20,
-      "revisioni": [
-        {
-          "sequenza": 7,
-          "creata_il": "2026-10-22T14:07:00.000Z",
-          "autore": {
-            "nome_utente": "admin",
-            "ruolo": "amministratore"
-          },
-          "revisione_precedente_sequenza": null,
-          "campi_modificati": {
-            "valore_iniziale": 12
-          }
-        }
-      ]
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
     },
     {
-      "riferimento": "problema-2",
+      "riferimento": "problema:origine:2",
       "num": 2,
       "nome": "Problema 2",
       "risposta_corretta": 2345,
       "valore_iniziale": 20,
-      "revisioni": []
-    },
-    {
-      "riferimento": "problema-3",
-      "num": 3,
-      "nome": "Problema 3",
-      "risposta_corretta": 3456,
-      "valore_iniziale": 20,
-      "revisioni": []
-    },
-    {
-      "riferimento": "problema-4",
-      "num": 4,
-      "nome": "Problema 4",
-      "risposta_corretta": 4567,
-      "valore_iniziale": 20,
-      "revisioni": []
-    },
-    {
-      "riferimento": "problema-5",
-      "num": 5,
-      "nome": "Problema 5",
-      "risposta_corretta": 5678,
-      "valore_iniziale": 20,
-      "revisioni": []
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
     }
   ],
   "cronologia": [
     {
       "evento": {
         "tipo": "avvio",
+        "persistente": true,
         "sequenza": 1,
-        "avvenuto_il": "2026-10-22T14:00:00.000Z"
+        "punto": {
+          "sequenza": 1,
+          "tempo": "00:00:00.000"
+        },
+        "tempo_registrazione": "00:00:00.000",
+        "creato_il": "2030-01-01T00:00:00Z",
+        "stato": "avvio",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
+        "tempo_gara": "00:00:00.000"
       },
       "classifica_squadre": [
         {
           "posizione": 1,
-          "squadra": "squadra-1",
-          "punti_iniziali": 0,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
           "punti_problemi": 0,
           "penalita_punti_per_risposte_errate": 0,
           "bonus_punti_per_ordine_risposte_corrette": 0,
           "bonus_punti_per_soluzione_completa": 0,
           "bonus_manuali": 0,
-          "punteggio_totale": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
           "premio_assegnato": false,
           "premio_problema": null,
           "punteggio_premio": null
@@ -1040,41 +1011,384 @@ di cui una ospite, e cinque problemi.
       ],
       "stato_problemi": [
         {
-          "problema": "problema-1",
-          "squadra": "squadra-1",
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
           "risolto": false,
           "risposte_errate": 0,
-          "ha_jolly": false
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
         }
       ],
       "contatori_problemi": [
         {
-          "problema": "problema-1",
-          "valore_iniziale": 12,
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
           "risposte_corrette": 0,
           "risposte_errate": 0,
-          "incremento_punti_per_risposte_errate": 3,
+          "incremento_punti_per_risposte_errate": 0,
           "crescita_punti_per_tempo": 0,
-          "per_squadra": {
-            "squadra-1": {
-              "risposte_corrette": 0,
-              "risposte_errate": 0,
-              "punti_problema": 0,
-              "penalita_punti_per_risposte_errate": 0,
-              "sequenza_prima_risposta_corretta": null,
-              "bonus_punti_per_ordine_risposte_corrette": 0,
-              "ha_jolly": false,
-              "punteggio_per_premio": null
-            }
-          }
+          "per_squadra": {}
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {}
         }
       ],
       "punteggi_problemi": [
         {
-          "problema": "problema-1",
+          "problema": "problema:origine:1",
           "num": 1,
           "nome": "Problema 1",
-          "valore_problema": 12,
+          "valore_problema": 20,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 20,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "sospensione",
+        "persistente": true,
+        "sequenza": 2,
+        "punto": {
+          "sequenza": 2,
+          "tempo": "00:00:20.000"
+        },
+        "tempo_registrazione": "00:00:20.000",
+        "creato_il": "2030-01-01T00:00:20Z",
+        "stato": "sospensione",
+        "avvenuto_il": "2030-01-01T00:00:20Z",
+        "tempo_gara": "00:00:20.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {}
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {}
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 20,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 20,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "ripresa",
+        "persistente": true,
+        "sequenza": 3,
+        "punto": {
+          "sequenza": 3,
+          "tempo": "00:00:20.000"
+        },
+        "tempo_registrazione": "00:00:20.000",
+        "creato_il": "2030-01-01T00:00:50Z",
+        "stato": "ripresa",
+        "avvenuto_il": "2030-01-01T00:00:50Z",
+        "tempo_gara": "00:00:20.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {}
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 0,
+          "per_squadra": {}
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 20,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 20,
           "bonus_punti_per_ordine_risposte_corrette": 0,
           "bloccato": false
         }
@@ -1083,168 +1397,60 @@ di cui una ospite, e cinque problemi.
     {
       "evento": {
         "tipo": "consegna",
-        "riferimento": "consegna-1",
-        "sequenza": 8,
-        "consegnata_il": "2026-10-22T14:17:35.250Z",
-        "autore": {
-          "nome_utente": "inseritore-a",
-          "ruolo": "inseritore"
+        "persistente": true,
+        "sequenza": 4,
+        "punto": {
+          "sequenza": 4,
+          "tempo": "00:01:10.000"
         },
-        "squadra": "squadra-1",
-        "problema": "problema-1",
-        "risposta_consegnata": 1234,
-        "corretta": true,
-        "tempo_gara": "00:17:35.250"
+        "tempo_registrazione": "00:01:10.000",
+        "consegnata_il": "2030-01-01T00:01:40Z",
+        "riferimento": "consegna:PROT:4",
+        "squadra": "squadra:origine:1",
+        "problema": "problema:origine:1",
+        "risposta_consegnata": 9999,
+        "tempo_gara": "00:01:10.000",
+        "corretta": false
       },
       "classifica_squadre": [
         {
           "posizione": 1,
-          "squadra": "squadra-1",
-          "punti_iniziali": 0,
-          "punti_problemi": 12,
-          "penalita_punti_per_risposte_errate": 0,
-          "bonus_punti_per_ordine_risposte_corrette": 5,
-          "bonus_punti_per_soluzione_completa": 0,
-          "bonus_manuali": 0,
-          "punteggio_totale": 17,
-          "premio_assegnato": false,
-          "premio_problema": null,
-          "punteggio_premio": null
-        }
-      ],
-      "stato_problemi": [
-        {
-          "problema": "problema-1",
-          "squadra": "squadra-1",
-          "risolto": true,
-          "risposte_errate": 0,
-          "ha_jolly": false
-        }
-      ],
-      "contatori_problemi": [
-        {
-          "problema": "problema-1",
-          "valore_iniziale": 12,
-          "risposte_corrette": 1,
-          "risposte_errate": 0,
-          "incremento_punti_per_risposte_errate": 3,
-          "crescita_punti_per_tempo": 0,
-          "per_squadra": {
-            "squadra-1": {
-              "risposte_corrette": 1,
-              "risposte_errate": 0,
-              "punti_problema": 12,
-              "penalita_punti_per_risposte_errate": 0,
-              "sequenza_prima_risposta_corretta": 8,
-              "bonus_punti_per_ordine_risposte_corrette": 5,
-              "ha_jolly": false,
-              "punteggio_per_premio": null
-            }
-          }
-        }
-      ],
-      "punteggi_problemi": [
-        {
-          "problema": "problema-1",
-          "num": 1,
-          "nome": "Problema 1",
-          "valore_problema": 12,
-          "bonus_punti_per_ordine_risposte_corrette": 5,
-          "bloccato": true
-        }
-      ]
-    },
-    {
-      "evento": {
-        "tipo": "avanzamento_tempo",
-        "tempo_gara": "00:18:00.000",
-        "periodo_incremento": 1
-      },
-      "classifica_squadre": [
-        {
-          "posizione": 1,
-          "squadra": "squadra-1",
-          "punti_iniziali": 0,
-          "punti_problemi": 12,
-          "penalita_punti_per_risposte_errate": 0,
-          "bonus_punti_per_ordine_risposte_corrette": 5,
-          "bonus_punti_per_soluzione_completa": 0,
-          "bonus_manuali": 0,
-          "punteggio_totale": 17,
-          "premio_assegnato": false,
-          "premio_problema": null,
-          "punteggio_premio": null
-        }
-      ],
-      "stato_problemi": [
-        {
-          "problema": "problema-1",
-          "squadra": "squadra-1",
-          "risolto": true,
-          "risposte_errate": 0,
-          "ha_jolly": false
-        }
-      ],
-      "contatori_problemi": [
-        {
-          "problema": "problema-1",
-          "valore_iniziale": 12,
-          "risposte_corrette": 1,
-          "risposte_errate": 0,
-          "incremento_punti_per_risposte_errate": 3,
-          "crescita_punti_per_tempo": 1,
-          "per_squadra": {
-            "squadra-1": {
-              "risposte_corrette": 1,
-              "risposte_errate": 0,
-              "punti_problema": 12,
-              "penalita_punti_per_risposte_errate": 0,
-              "sequenza_prima_risposta_corretta": 8,
-              "bonus_punti_per_ordine_risposte_corrette": 5,
-              "ha_jolly": false,
-              "punteggio_per_premio": null
-            }
-          }
-        }
-      ],
-      "punteggi_problemi": [
-        {
-          "problema": "problema-1",
-          "num": 1,
-          "nome": "Problema 1",
-          "valore_problema": 12,
-          "bonus_punti_per_ordine_risposte_corrette": 5,
-          "bloccato": true
-        }
-      ]
-    },
-    {
-      "evento": {
-        "tipo": "revisione_consegna",
-        "riferimento": "revisione-consegna-1",
-        "sequenza": 9,
-        "avvenuto_il": "2026-10-22T14:20:00.000Z",
-        "riferimento_evento_originale": "consegna-1",
-        "riferimento_revisione_precedente": "consegna-1",
-        "campi_modificati": {
-          "risposta_consegnata": 1235
-        },
-        "autore": {
-          "nome_utente": "admin",
-          "ruolo": "amministratore"
-        }
-      },
-      "classifica_squadre": [
-        {
-          "posizione": 1,
-          "squadra": "squadra-1",
-          "punti_iniziali": 0,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
           "punti_problemi": 0,
           "penalita_punti_per_risposte_errate": 0,
           "bonus_punti_per_ordine_risposte_corrette": 0,
           "bonus_punti_per_soluzione_completa": 0,
           "bonus_manuali": 0,
-          "punteggio_totale": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
           "premio_assegnato": false,
           "premio_problema": null,
           "punteggio_premio": null
@@ -1252,23 +1458,64 @@ di cui una ospite, e cinque problemi.
       ],
       "stato_problemi": [
         {
-          "problema": "problema-1",
-          "squadra": "squadra-1",
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
           "risolto": false,
           "risposte_errate": 1,
-          "ha_jolly": false
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
         }
       ],
       "contatori_problemi": [
         {
-          "problema": "problema-1",
-          "valore_iniziale": 12,
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
           "risposte_corrette": 0,
           "risposte_errate": 1,
           "incremento_punti_per_risposte_errate": 3,
-          "crescita_punti_per_tempo": 0,
+          "crescita_punti_per_tempo": 4,
           "per_squadra": {
-            "squadra-1": {
+            "squadra:origine:1": {
               "risposte_corrette": 0,
               "risposte_errate": 1,
               "punti_problema": 0,
@@ -1276,6 +1523,376 @@ di cui una ospite, e cinque problemi.
               "sequenza_prima_risposta_corretta": null,
               "bonus_punti_per_ordine_risposte_corrette": 0,
               "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 4,
+          "per_squadra": {}
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 27,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 24,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "consegna",
+        "persistente": true,
+        "sequenza": 5,
+        "punto": {
+          "sequenza": 5,
+          "tempo": "00:01:20.000"
+        },
+        "tempo_registrazione": "00:01:20.000",
+        "consegnata_il": "2030-01-01T00:01:50Z",
+        "riferimento": "consegna:PROT:5",
+        "squadra": "squadra:origine:2",
+        "problema": "problema:origine:1",
+        "risposta_consegnata": 1234,
+        "tempo_gara": "00:01:20.000",
+        "corretta": true
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 27,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 67,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 20,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 4,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 27,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 4,
+          "per_squadra": {}
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 27,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 24,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "consegna",
+        "persistente": true,
+        "sequenza": 6,
+        "punto": {
+          "sequenza": 6,
+          "tempo": "00:01:30.000"
+        },
+        "tempo_registrazione": "00:01:30.000",
+        "consegnata_il": "2030-01-01T00:02:00Z",
+        "riferimento": "consegna:PROT:6",
+        "squadra": "squadra:origine:3",
+        "problema": "problema:origine:2",
+        "risposta_consegnata": 2345,
+        "tempo_gara": "00:01:30.000",
+        "corretta": true
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 29,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 69,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 26,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 66,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 6,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 29,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 6,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 26,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
               "punteggio_per_premio": null
             }
           }
@@ -1283,12 +1900,4139 @@ di cui una ospite, e cinque problemi.
       ],
       "punteggi_problemi": [
         {
-          "problema": "problema-1",
+          "problema": "problema:origine:1",
           "num": 1,
           "nome": "Problema 1",
-          "valore_problema": 12,
+          "valore_problema": 29,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 26,
           "bonus_punti_per_ordine_risposte_corrette": 0,
           "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "jolly",
+        "persistente": true,
+        "sequenza": 7,
+        "punto": {
+          "sequenza": 7,
+          "tempo": "00:01:50.000"
+        },
+        "tempo_registrazione": "00:01:50.000",
+        "creato_il": "2030-01-01T00:02:20Z",
+        "riferimento": "jolly:PROT:7",
+        "riferimento_evento_originale": "jolly:PROT:7",
+        "squadra": "squadra:origine:1",
+        "problema": "problema:origine:2",
+        "tempo_gara": "00:01:50.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 29,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 69,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 26,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 66,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 6,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 29,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 6,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 26,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 29,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 26,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "fine_inserimento_jolly",
+        "persistente": true,
+        "sequenza": 8,
+        "punto": {
+          "sequenza": 8,
+          "tempo": "00:01:55.000"
+        },
+        "tempo_registrazione": "00:01:55.000",
+        "creato_il": "2030-01-01T00:02:25Z",
+        "stato": "fine_inserimento_jolly",
+        "avvenuto_il": "2030-01-01T00:02:25Z",
+        "tempo_gara": "00:01:55.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 29,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 69,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 26,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 66,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 6,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 29,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 6,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 26,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 29,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 26,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "avanzamento_tempo",
+        "persistente": false,
+        "sequenza": null,
+        "punto": {
+          "sequenza": 8,
+          "tempo": "00:02:00.000"
+        },
+        "operazione": "avanzamento_tempo",
+        "punto_richiesto": {
+          "sequenza": 8,
+          "tempo": "00:02:00.000"
+        },
+        "tempo_gara": "00:02:00.000",
+        "periodo_incremento": 4
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 31,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 71,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 28,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 68,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 31,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 28,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 31,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 28,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "consegna",
+        "persistente": true,
+        "sequenza": 9,
+        "punto": {
+          "sequenza": 9,
+          "tempo": "00:02:10.000"
+        },
+        "tempo_registrazione": "00:02:10.000",
+        "consegnata_il": "2030-01-01T00:02:40Z",
+        "riferimento": "consegna:PROT:9",
+        "squadra": "squadra:origine:1",
+        "problema": "problema:origine:2",
+        "risposta_consegnata": 2345,
+        "tempo_gara": "00:02:10.000",
+        "corretta": true
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 56,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 40,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 106,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 31,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 71,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 28,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 68,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 31,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 28,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 56,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 40,
+              "ha_jolly": true,
+              "jolly_utilizzato": true,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 31,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 28,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "bonus_manuale",
+        "persistente": true,
+        "sequenza": 10,
+        "punto": {
+          "sequenza": 10,
+          "tempo": "00:02:15.000"
+        },
+        "tempo_registrazione": "00:02:15.000",
+        "creato_il": "2030-01-01T00:02:45Z",
+        "riferimento": "bonus-manuale:PROT:10",
+        "riferimento_evento_originale": "bonus-manuale:PROT:10",
+        "squadra": "squadra:origine:1",
+        "punti": 5,
+        "tempo_gara": "00:02:15.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 56,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 40,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 5,
+          "punteggio_totale": 111,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 31,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 71,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 28,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 68,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 31,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 28,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 56,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 40,
+              "ha_jolly": true,
+              "jolly_utilizzato": true,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 31,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 28,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_consegna",
+        "persistente": true,
+        "sequenza": 11,
+        "punto": {
+          "sequenza": 11,
+          "tempo": "00:02:30.000"
+        },
+        "tempo_registrazione": "00:02:30.000",
+        "creata_il": "2030-01-01T00:03:00Z",
+        "riferimento_revisione_precedente": "PROT:4",
+        "riferimento": "revisione-consegna:PROT:11",
+        "riferimento_evento_originale": "consegna:PROT:4",
+        "operazione": "MODIFICA",
+        "campi_modificati": {
+          "risposta_consegnata": 1234,
+          "tempo_gara": "00:01:10.000"
+        },
+        "snapshot": {
+          "riferimento": "consegna:PROT:4",
+          "squadra": "squadra:origine:1",
+          "problema": "problema:origine:1",
+          "risposta_consegnata": 1234,
+          "tempo_gara": "00:01:10.000",
+          "corretta": true,
+          "consegnata_il": "2030-01-01T00:01:40Z",
+          "attiva": true
+        },
+        "tempo_gara": "00:01:10.000",
+        "corretta": true
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 84,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 60,
+          "bonus_punti_per_soluzione_completa": 50,
+          "bonus_manuali": 5,
+          "punteggio_totale": 219,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 24,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 15,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 59,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 2,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 4,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 24,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 4,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 24,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 15,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 60,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 40,
+              "ha_jolly": true,
+              "jolly_utilizzato": true,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 24,
+          "bonus_punti_per_ordine_risposte_corrette": 15,
+          "bloccato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_consegna",
+        "persistente": true,
+        "sequenza": 12,
+        "punto": {
+          "sequenza": 12,
+          "tempo": "00:02:40.000"
+        },
+        "tempo_registrazione": "00:02:40.000",
+        "creata_il": "2030-01-01T00:03:10Z",
+        "riferimento_revisione_precedente": "PROT:11",
+        "riferimento": "revisione-consegna:PROT:12",
+        "riferimento_evento_originale": "consegna:PROT:4",
+        "operazione": "MODIFICA",
+        "campi_modificati": {
+          "risposta_consegnata": 1234,
+          "tempo_gara": "00:02:30.000"
+        },
+        "snapshot": {
+          "riferimento": "consegna:PROT:4",
+          "squadra": "squadra:origine:1",
+          "problema": "problema:origine:1",
+          "risposta_consegnata": 1234,
+          "tempo_gara": "00:02:30.000",
+          "corretta": true,
+          "consegnata_il": "2030-01-01T00:01:40Z",
+          "attiva": true
+        },
+        "tempo_gara": "00:02:30.000",
+        "corretta": true
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 90,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 55,
+          "bonus_punti_per_soluzione_completa": 50,
+          "bonus_manuali": 5,
+          "punteggio_totale": 220,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 2,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 4,
+              "bonus_punti_per_ordine_risposte_corrette": 15,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 60,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 40,
+              "ha_jolly": true,
+              "jolly_utilizzato": true,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 15,
+          "bloccato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "eliminazione_consegna",
+        "persistente": true,
+        "sequenza": 13,
+        "punto": {
+          "sequenza": 13,
+          "tempo": "00:02:45.000"
+        },
+        "tempo_registrazione": "00:02:45.000",
+        "creata_il": "2030-01-01T00:03:15Z",
+        "riferimento_revisione_precedente": "PROT:12",
+        "riferimento": "revisione-consegna:PROT:13",
+        "riferimento_evento_originale": "consegna:PROT:4",
+        "operazione": "ELIMINAZIONE",
+        "campi_modificati": {},
+        "snapshot": {
+          "riferimento": "consegna:PROT:4",
+          "squadra": "squadra:origine:1",
+          "problema": "problema:origine:1",
+          "risposta_consegnata": 1234,
+          "tempo_gara": "00:02:30.000",
+          "corretta": true,
+          "consegnata_il": "2030-01-01T00:01:40Z",
+          "attiva": false
+        },
+        "tempo_gara": "00:02:30.000",
+        "corretta": true
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 60,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 40,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 5,
+          "punteggio_totale": 125,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 60,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 40,
+              "ha_jolly": true,
+              "jolly_utilizzato": true,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_jolly",
+        "persistente": true,
+        "sequenza": 14,
+        "punto": {
+          "sequenza": 14,
+          "tempo": "00:02:50.000"
+        },
+        "tempo_registrazione": "00:02:50.000",
+        "creata_il": "2030-01-01T00:03:20Z",
+        "riferimento_revisione_precedente": "PROT:7",
+        "operazione": "MODIFICA",
+        "campi_modificati": {
+          "problema": "problema:origine:1"
+        },
+        "riferimento": "revisione-jolly:PROT:14",
+        "riferimento_evento_originale": "jolly:PROT:7",
+        "snapshot": {
+          "riferimento": "jolly:PROT:7",
+          "squadra": "squadra:origine:1",
+          "problema": "problema:origine:1",
+          "tempo_gara": "00:01:50.000",
+          "creato_il": "2030-01-01T00:02:20Z",
+          "attiva": true
+        },
+        "tempo_gara": "00:01:50.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 5,
+          "punteggio_totale": 75,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "eliminazione_jolly",
+        "persistente": true,
+        "sequenza": 15,
+        "punto": {
+          "sequenza": 15,
+          "tempo": "00:02:55.000"
+        },
+        "tempo_registrazione": "00:02:55.000",
+        "creata_il": "2030-01-01T00:03:25Z",
+        "riferimento_revisione_precedente": "PROT:14",
+        "operazione": "ELIMINAZIONE",
+        "campi_modificati": {},
+        "riferimento": "revisione-jolly:PROT:15",
+        "riferimento_evento_originale": "jolly:PROT:7",
+        "snapshot": {
+          "riferimento": "jolly:PROT:7",
+          "squadra": "squadra:origine:1",
+          "problema": "problema:origine:1",
+          "tempo_gara": "00:01:50.000",
+          "creato_il": "2030-01-01T00:02:20Z",
+          "attiva": false
+        },
+        "tempo_gara": "00:01:50.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 5,
+          "punteggio_totale": 75,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 30,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 70,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 10,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 30,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 30,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_bonus_manuale",
+        "persistente": true,
+        "sequenza": 16,
+        "punto": {
+          "sequenza": 16,
+          "tempo": "00:03:00.000"
+        },
+        "tempo_registrazione": "00:03:00.000",
+        "creata_il": "2030-01-01T00:03:30Z",
+        "riferimento_revisione_precedente": "PROT:10",
+        "operazione": "MODIFICA",
+        "campi_modificati": {
+          "punti": 7
+        },
+        "riferimento": "revisione-bonus-manuale:PROT:16",
+        "riferimento_evento_originale": "bonus-manuale:PROT:10",
+        "snapshot": {
+          "riferimento": "bonus-manuale:PROT:10",
+          "squadra": "squadra:origine:1",
+          "punti": 7,
+          "tempo_gara": "00:02:15.000",
+          "creato_il": "2030-01-01T00:02:45Z",
+          "attiva": true
+        },
+        "tempo_gara": "00:02:15.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 7,
+          "punteggio_totale": 79,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "eliminazione_bonus_manuale",
+        "persistente": true,
+        "sequenza": 17,
+        "punto": {
+          "sequenza": 17,
+          "tempo": "00:03:05.000"
+        },
+        "tempo_registrazione": "00:03:05.000",
+        "creata_il": "2030-01-01T00:03:35Z",
+        "riferimento_revisione_precedente": "PROT:16",
+        "operazione": "ELIMINAZIONE",
+        "campi_modificati": {},
+        "riferimento": "revisione-bonus-manuale:PROT:17",
+        "riferimento_evento_originale": "bonus-manuale:PROT:10",
+        "snapshot": {
+          "riferimento": "bonus-manuale:PROT:10",
+          "squadra": "squadra:origine:1",
+          "punti": 7,
+          "tempo_gara": "00:02:15.000",
+          "creato_il": "2030-01-01T00:02:45Z",
+          "attiva": false
+        },
+        "tempo_gara": "00:02:15.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_problema",
+        "persistente": true,
+        "sequenza": 18,
+        "punto": {
+          "sequenza": 18,
+          "tempo": "00:03:10.000"
+        },
+        "tempo_registrazione": "00:03:10.000",
+        "creata_il": "2030-01-01T00:03:40Z",
+        "riferimento": "revisione-problema:PROT:18",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "operazione": "MODIFICA",
+        "predecessore": "DEF:1",
+        "campi_modificati": {
+          "nome": "Problema 1 revisionato"
+        },
+        "snapshot": {
+          "riferimento": "problema:origine:1",
+          "num_originario": 1,
+          "num": 1,
+          "nome": "Problema 1 revisionato",
+          "risposta_corretta": 1234,
+          "valore_iniziale": 20
+        }
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1 revisionato",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_squadra",
+        "persistente": true,
+        "sequenza": 19,
+        "punto": {
+          "sequenza": 19,
+          "tempo": "00:03:15.000"
+        },
+        "tempo_registrazione": "00:03:15.000",
+        "creata_il": "2030-01-01T00:03:45Z",
+        "riferimento": "revisione-squadra:PROT:19",
+        "squadra": "squadra:origine:1",
+        "riferimento_evento_originale": "squadra:origine:1",
+        "operazione": "MODIFICA",
+        "predecessore": "DEF:1",
+        "campi_modificati": {
+          "nome": "Squadra Alfa revisionata"
+        },
+        "snapshot": {
+          "riferimento": "squadra:origine:1",
+          "num_originario": 1,
+          "num": 1,
+          "nome": "Squadra Alfa revisionata",
+          "ospite": false
+        }
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 72,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1 revisionato",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_gara",
+        "persistente": true,
+        "sequenza": 20,
+        "punto": {
+          "sequenza": 20,
+          "tempo": "00:03:20.000"
+        },
+        "tempo_registrazione": "00:03:20.000",
+        "creata_il": "2030-01-01T00:03:50Z",
+        "riferimento": "revisione-gara:PROT:20",
+        "operazione": "MODIFICA",
+        "campi_modificati": {
+          "bonus_punti_per_ordine_risposte_corrette": [
+            30,
+            20,
+            10
+          ],
+          "durata_crescita_secondi": 230
+        },
+        "snapshot": {
+          "durata_secondi": 300,
+          "durata_crescita_secondi": 230,
+          "durata_oscuramento_secondi": 0,
+          "intervallo_incremento_punti_problema_secondi": 30,
+          "incremento_punti_problema_per_intervallo": 2,
+          "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 2,
+          "incremento_punti_problema_per_risposta_errata": 3,
+          "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 1,
+          "max_risposte_errate_per_squadra_per_incremento_punti_problema": 1,
+          "penalita_punti_squadra_per_risposta_errata": 10,
+          "bonus_punti_per_ordine_risposte_corrette": [
+            30,
+            20,
+            10
+          ],
+          "bonus_punti_per_soluzione_completa": [
+            50,
+            40
+          ],
+          "criteri_spareggio": [
+            "punteggio_jolly",
+            "punteggi_problemi",
+            "numero_squadra"
+          ],
+          "punti_iniziali_squadra": null,
+          "moltiplicatore_jolly": 2,
+          "criterio_assegnazione_premi": null
+        },
+        "riferimento_revisione_precedente": null
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 30,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 82,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 30,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 82,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 30,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 82,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 30,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 30,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 30,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1 revisionato",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 30,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 30,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_bonus_ordine",
+        "persistente": true,
+        "sequenza": 21,
+        "punto": {
+          "sequenza": 21,
+          "tempo": "00:03:25.000"
+        },
+        "tempo_registrazione": "00:03:25.000",
+        "creata_il": "2030-01-01T00:03:55Z",
+        "riferimento": "revisione-gara:PROT:21",
+        "operazione": "MODIFICA",
+        "campi_modificati": {
+          "bonus_punti_per_ordine_risposte_corrette": [
+            25,
+            15,
+            5
+          ]
+        },
+        "snapshot": {
+          "durata_secondi": 300,
+          "durata_crescita_secondi": 230,
+          "durata_oscuramento_secondi": 0,
+          "intervallo_incremento_punti_problema_secondi": 30,
+          "incremento_punti_problema_per_intervallo": 2,
+          "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 2,
+          "incremento_punti_problema_per_risposta_errata": 3,
+          "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 1,
+          "max_risposte_errate_per_squadra_per_incremento_punti_problema": 1,
+          "penalita_punti_squadra_per_risposta_errata": 10,
+          "bonus_punti_per_ordine_risposte_corrette": [
+            25,
+            15,
+            5
+          ],
+          "bonus_punti_per_soluzione_completa": [
+            50,
+            40
+          ],
+          "criteri_spareggio": [
+            "punteggio_jolly",
+            "punteggi_problemi",
+            "numero_squadra"
+          ],
+          "punti_iniziali_squadra": null,
+          "moltiplicatore_jolly": 2,
+          "criterio_assegnazione_premi": null
+        },
+        "riferimento_revisione_precedente": "PROT:20"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 77,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 77,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 32,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 77,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 12,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 32,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1 revisionato",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 32,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_superbonus",
+        "persistente": true,
+        "sequenza": 22,
+        "punto": {
+          "sequenza": 22,
+          "tempo": "00:03:30.000"
+        },
+        "tempo_registrazione": "00:03:30.000",
+        "creata_il": "2030-01-01T00:04:00Z",
+        "riferimento": "revisione-gara:PROT:22",
+        "operazione": "MODIFICA",
+        "campi_modificati": {
+          "bonus_punti_per_soluzione_completa": [
+            60,
+            45
+          ]
+        },
+        "snapshot": {
+          "durata_secondi": 300,
+          "durata_crescita_secondi": 230,
+          "durata_oscuramento_secondi": 0,
+          "intervallo_incremento_punti_problema_secondi": 30,
+          "incremento_punti_problema_per_intervallo": 2,
+          "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 2,
+          "incremento_punti_problema_per_risposta_errata": 3,
+          "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 1,
+          "max_risposte_errate_per_squadra_per_incremento_punti_problema": 1,
+          "penalita_punti_squadra_per_risposta_errata": 10,
+          "bonus_punti_per_ordine_risposte_corrette": [
+            25,
+            15,
+            5
+          ],
+          "bonus_punti_per_soluzione_completa": [
+            60,
+            45
+          ],
+          "criteri_spareggio": [
+            "punteggio_jolly",
+            "punteggi_problemi",
+            "numero_squadra"
+          ],
+          "punti_iniziali_squadra": null,
+          "moltiplicatore_jolly": 2,
+          "criterio_assegnazione_premi": null
+        },
+        "riferimento_revisione_precedente": "PROT:21"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 79,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 79,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 79,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1 revisionato",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": true
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_multiaria_problemi",
+        "persistente": true,
+        "sequenza": 23,
+        "punto": {
+          "sequenza": 23,
+          "tempo": "00:03:35.000"
+        },
+        "tempo_registrazione": "00:03:35.000",
+        "creata_il": "2030-01-01T00:04:05Z",
+        "riferimento": "revisione-multiaria-problemi:PROT:23",
+        "operazione": "MODIFICA",
+        "elementi": [
+          {
+            "riferimento": "problema:origine:1",
+            "problema": "problema:origine:1",
+            "predecessore": "PROT:18",
+            "riferimento_evento_originale": "problema:origine:1",
+            "campi_modificati": {
+              "num": 2
+            },
+            "snapshot": {
+              "riferimento": "problema:origine:1",
+              "num_originario": 1,
+              "num": 2,
+              "nome": "Problema 1 revisionato",
+              "risposta_corretta": 1234,
+              "valore_iniziale": 20
+            }
+          },
+          {
+            "riferimento": "problema:origine:2",
+            "problema": "problema:origine:2",
+            "predecessore": "DEF:2",
+            "riferimento_evento_originale": "problema:origine:2",
+            "campi_modificati": {
+              "num": 1
+            },
+            "snapshot": {
+              "riferimento": "problema:origine:2",
+              "num_originario": 2,
+              "num": 1,
+              "nome": "Problema 2",
+              "risposta_corretta": 2345,
+              "valore_iniziale": 20
+            }
+          }
+        ]
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 79,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 79,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 79,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "num": 1,
+          "nome": "Problema 2",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": true
+        },
+        {
+          "problema": "problema:origine:1",
+          "num": 2,
+          "nome": "Problema 1 revisionato",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": true
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "eliminazione_problema",
+        "persistente": true,
+        "sequenza": 24,
+        "punto": {
+          "sequenza": 24,
+          "tempo": "00:03:40.000"
+        },
+        "tempo_registrazione": "00:03:40.000",
+        "creata_il": "2030-01-01T00:04:10Z",
+        "riferimento": "revisione-problema:PROT:24",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "operazione": "ELIMINAZIONE",
+        "predecessore": "PROT:23",
+        "campi_modificati": {},
+        "snapshot": {
+          "riferimento": "problema:origine:1",
+          "num_originario": 1,
+          "num": 2,
+          "nome": "Problema 1 revisionato",
+          "risposta_corretta": 1234,
+          "valore_iniziale": 20
+        }
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 10,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 60,
+          "bonus_manuali": 0,
+          "punteggio_totale": 129,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 10,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 60,
+          "bonus_manuali": 0,
+          "punteggio_totale": 129,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 10,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "num": 1,
+          "nome": "Problema 2",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": true
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "revisione_multiaria_squadre",
+        "persistente": true,
+        "sequenza": 25,
+        "punto": {
+          "sequenza": 25,
+          "tempo": "00:03:45.000"
+        },
+        "tempo_registrazione": "00:03:45.000",
+        "creata_il": "2030-01-01T00:04:15Z",
+        "riferimento": "revisione-multiaria-squadre:PROT:25",
+        "operazione": "MODIFICA",
+        "elementi": [
+          {
+            "riferimento": "squadra:origine:1",
+            "squadra": "squadra:origine:1",
+            "predecessore": "PROT:19",
+            "riferimento_evento_originale": "squadra:origine:1",
+            "campi_modificati": {
+              "num": 2
+            },
+            "snapshot": {
+              "riferimento": "squadra:origine:1",
+              "num_originario": 1,
+              "num": 2,
+              "nome": "Squadra Alfa revisionata",
+              "ospite": false
+            }
+          },
+          {
+            "riferimento": "squadra:origine:2",
+            "squadra": "squadra:origine:2",
+            "predecessore": "DEF:2",
+            "riferimento_evento_originale": "squadra:origine:2",
+            "campi_modificati": {
+              "num": 1
+            },
+            "snapshot": {
+              "riferimento": "squadra:origine:2",
+              "num_originario": 2,
+              "num": 1,
+              "nome": "Squadra Beta",
+              "ospite": false
+            }
+          }
+        ]
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 10,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 60,
+          "bonus_manuali": 0,
+          "punteggio_totale": 129,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 10,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 60,
+          "bonus_manuali": 0,
+          "punteggio_totale": 129,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 10,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "num": 1,
+          "nome": "Problema 2",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bloccato": true
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "eliminazione_squadra",
+        "persistente": true,
+        "sequenza": 26,
+        "punto": {
+          "sequenza": 26,
+          "tempo": "00:03:50.000"
+        },
+        "tempo_registrazione": "00:03:50.000",
+        "creata_il": "2030-01-01T00:04:20Z",
+        "riferimento": "revisione-squadra:PROT:26",
+        "squadra": "squadra:origine:1",
+        "riferimento_evento_originale": "squadra:origine:1",
+        "operazione": "ELIMINAZIONE",
+        "predecessore": "PROT:25",
+        "campi_modificati": {},
+        "snapshot": {
+          "riferimento": "squadra:origine:1",
+          "num_originario": 1,
+          "num": 2,
+          "nome": "Squadra Alfa revisionata",
+          "ospite": false
+        }
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 10,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 60,
+          "bonus_manuali": 0,
+          "punteggio_totale": 129,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 10,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "num": 1,
+          "nome": "Problema 2",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": true
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "termine",
+        "persistente": true,
+        "sequenza": 27,
+        "punto": {
+          "sequenza": 27,
+          "tempo": "00:04:00.000"
+        },
+        "tempo_registrazione": "00:04:00.000",
+        "creato_il": "2030-01-01T00:04:30Z",
+        "stato": "termine",
+        "avvenuto_il": "2030-01-01T00:04:30Z",
+        "tempo_gara": "00:04:00.000"
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 10,
+          "punti_problemi": 34,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 25,
+          "bonus_punti_per_soluzione_completa": 60,
+          "bonus_manuali": 0,
+          "punteggio_totale": 129,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 10,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 14,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 34,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 25,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:2",
+          "num": 1,
+          "nome": "Problema 2",
+          "valore_problema": 34,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": true
         }
       ]
     }
@@ -1296,15 +6040,18 @@ di cui una ospite, e cinque problemi.
 }
 ```
 
-Il futuro reimport deve:
+L'importazione completa è già disponibile e:
 
 1. creare gara, squadre e problemi usando i dati iniziali;
 2. costruire la mappa tra riferimenti logici e nuovi ID del database;
-3. ricreare le revisioni e gli eventi persistenti preservando sequenze e
-   timestamp originali;
+3. ricreare le revisioni e gli eventi persistenti preservando sequenze, tempi
+   di gara e, nel JSON nativo, i timestamp assoluti disponibili;
 4. rigenerare gli eventi virtuali dal replay;
-5. ricalcolare le quattro viste derivate;
-6. confrontare, se richiesto, i risultati ricalcolati con quelli esportati.
+5. ricalcolare sempre le quattro viste derivate;
+6. verificare obbligatoriamente, prima del commit, i dati sorgente, il punto
+   finale e le condizioni di rappresentabilità applicabili;
+7. confrontare facoltativamente le viste derivate ricalcolate con quelle
+   esportate, quando `verifica_viste=True`.
 
 Gli snapshot derivati presenti nel JSON servono quindi per verifica, audit e
 letture veloci, ma non sono la fonte primaria del reimport: la fonte primaria
@@ -1315,8 +6062,10 @@ resta la cronologia degli eventi e delle revisioni.
 Il JSON nativo deve avere anche una modalità incrementale, distinta dagli
 endpoint incrementali già esistenti per le viste applicative. La richiesta
 usa gli stessi punti degli altri endpoint incrementali: `punto_iniziale` e
-`punto_finale`. Ogni punto è parziale: può contenere `sequenza`, `tempo`,
-entrambi oppure nessuno dei due. Per esempio:
+`punto_finale`. Ogni punto della richiesta è parziale: può contenere
+`sequenza`, `tempo`, entrambi oppure nessuno dei due. Il documento esportato
+contiene invece sempre i punti risolti dalla persistenza, con `sequenza` e
+`tempo` autorevoli. Per esempio:
 
 ```json
 {
@@ -1334,9 +6083,9 @@ entrambi oppure nessuno dei due. Per esempio:
 L'assenza di `punto_iniziale` richiede l'export dall'inizio della cronologia;
 l'assenza di `punto_finale` richiede l'export fino allo stato corrente. I
 punti non sono classifiche o snapshot forniti dal client: il backend deve
-risolverli autonomamente e usare il punto finale come stato autorevole del
-calcolo. Non esistono quindi campi separati `sequenza_iniziale` e
-`sequenza_finale`.
+risolverli autonomamente e serializzare nel risultato il punto finale effettivo
+e, per l'incrementale, anche il punto iniziale effettivo. Non esistono quindi
+campi separati `sequenza_iniziale` e `sequenza_finale`.
 
 La risposta contiene gli eventi persistenti e virtuali compresi nell'intervallo
 richiesto. Non restituisce soltanto le differenze delle classifiche: dopo ogni
@@ -1353,56 +6102,544 @@ per arrivare al risultato corretto; `punto_finale` delimita l'ultimo evento
 esportato.
 
 Se nella gara esiste un'aggiunta diretta di una squadra o di un problema non
-rappresentata da un evento della cronologia, l'export incrementale deve
-restituire un errore esplicito: non può rappresentare quell'aggiunta come un
-evento e quindi non può garantire un intervallo completo e coerente. In questo
-caso il client deve usare l'export non incrementale, che ricostruisce la gara
-dall'inizio.
+rappresentata da un evento della cronologia, il JSON incrementale e il journal
+mersenne esteso devono restituire un errore esplicito: il modello non consente
+di ricostruire l'aggiunta come evento nell'intervallo. Il journal legacy deve
+anch'esso rifiutare il delta quando l'aggiunta non è rappresentabile nella sua
+grammatica. Per l'export completo storico di scambio, se una definizione
+originaria ha un punto di creazione successivo al punto finale richiesto o non
+è compatibile con la cronologia esportata, l'export viene rifiutato
+esplicitamente senza retrodatare né cancellare il metadato. Il comportamento
+delle proiezioni storiche applicative resta invariato e il limite non implica
+la ricostruzione delle definizioni realmente esistenti al punto finale. Le
+revisioni di una risorsa nata nell'intervallo restano eventi distinti nel JSON
+e nel journal esteso; soltanto il legacy completo può assorbirle nella
+definizione finale.
 
-Esempio concreto di risposta ridotta, con due eventi nell'intervallo:
+In un export incrementale, la `chiave_sorteggio` della gara e quelle delle
+squadre appartengono ai dati sorgente immutabili della gara di destinazione.
+La chiave della gara è trasmessa nell'intestazione del journal esteso e deve
+essere verificata esplicitamente rispetto alla gara di destinazione. Il journal
+esteso incrementale non trasmette necessariamente le chiavi delle squadre:
+esse appartengono alla base compatibile e non possono quindi essere verificate
+direttamente quando non sono presenti nel delta. La verifica della
+compatibilità della base e delle relative chiavi delle squadre è verificata
+nei controlli locali disponibili, senza ricostruire artificialmente la gara di
+destinazione. Non si creano eventi fittizi e le chiavi non
+si ripetono nelle revisioni. Il journal legacy non le contiene e non può quindi
+garantire la riproducibilità del sorteggio nativo.
+
+Il modello persistente conserva per `Problema` e `Squadra` il punto di
+creazione mediante `sequenza_creazione` e `tempo_creazione`; il metadato non
+consuma una sequenza, non è revisionabile e resta distinto dalle chiavi di
+sorteggio. `crea_problema()` assegna il numero successivo contando i record
+della gara; `crea_squadra()` richiede anch'essa il numero successivo. La
+validazione completa verifica che la sequenza appartenga alla cronologia
+rappresentata, che il tempo sia nullo prima dell'avvio e definito dopo
+l'avvio, che sia compatibile con il tempo raggiunto a quella sequenza e che
+la risorsa preceda gli eventi che la utilizzano. Per un incrementale con base
+`X`, una creazione strettamente precedente a `X` è dimostrabilmente nella
+base; una creazione coincidente con `X` è ambigua e viene rifiutata; una
+creazione successiva a `X` non è rappresentabile e viene rifiutata. L'assenza
+di `X` richiede invece l'export dall'inizio della cronologia e non equivale a
+un `X` esplicito `(0, null)`, che resta soggetto alla stessa verifica
+conservativa. Dopo un reset le definizioni conservate appartengono alla nuova
+base, i loro metadati vengono riportati a `(0, null)` e i punti della
+cronologia precedente non sono automaticamente compatibili.
+
+Esempio concreto di export incrementale, estratto dallo stesso scenario canonico (intervallo `(X,Y]`):
 
 ```json
 {
-  "punto_iniziale": {
-    "sequenza": 20,
-    "tempo": "00:10:00.000"
-  },
-  "punto_finale": {
-    "sequenza": 25,
-    "tempo": "00:12:30.000"
-  },
-  "eventi": [
-    {
-      "tipo": "consegna",
-      "sequenza": 24,
-      "tempo_gara": "00:11:45.000",
-      "classifica_squadre": [
-        {
-          "posizione": 1,
-          "squadra_id": "squadra-1",
-          "punteggio_totale": 18
-        }
+  "formato": "mersenne",
+  "versione_formato": 1,
+  "esportato_il": "2030-01-01T00:04:30Z",
+  "gara": {
+    "riferimento": "gara:1",
+    "chiave_sorteggio": 101,
+    "nome": "Gara canonica",
+    "configurazione_iniziale": {
+      "durata_secondi": 300,
+      "durata_crescita_secondi": 240,
+      "durata_oscuramento_secondi": 0,
+      "intervallo_incremento_punti_problema_secondi": 30,
+      "incremento_punti_problema_per_intervallo": 2,
+      "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 2,
+      "incremento_punti_problema_per_risposta_errata": 3,
+      "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 1,
+      "max_risposte_errate_per_squadra_per_incremento_punti_problema": 1,
+      "penalita_punti_squadra_per_risposta_errata": 10,
+      "bonus_punti_per_ordine_risposte_corrette": [
+        20,
+        15,
+        10
       ],
-      "stato_problemi": [],
-      "contatori_problemi": [],
-      "punteggi_problemi": []
+      "bonus_punti_per_soluzione_completa": [
+        50,
+        40
+      ],
+      "criteri_spareggio": [
+        "punteggio_jolly",
+        "punteggi_problemi",
+        "numero_squadra"
+      ],
+      "punti_iniziali_squadra": null,
+      "moltiplicatore_jolly": 2,
+      "criterio_assegnazione_premi": null
+    }
+  },
+  "squadre": [
+    {
+      "riferimento": "squadra:origine:1",
+      "chiave_sorteggio": 1,
+      "num": 1,
+      "nome": "Squadra Alfa",
+      "ospite": false,
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
     },
     {
-      "tipo": "avanzamento_tempo",
-      "tempo_gara": "00:12:30.000",
+      "riferimento": "squadra:origine:2",
+      "chiave_sorteggio": 2,
+      "num": 2,
+      "nome": "Squadra Beta",
+      "ospite": false,
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
+    },
+    {
+      "riferimento": "squadra:origine:3",
+      "chiave_sorteggio": 3,
+      "num": 3,
+      "nome": "Squadra Ospite",
+      "ospite": true,
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
+    }
+  ],
+  "problemi": [
+    {
+      "riferimento": "problema:origine:1",
+      "num": 1,
+      "nome": "Problema 1",
+      "risposta_corretta": 1234,
+      "valore_iniziale": 20,
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
+    },
+    {
+      "riferimento": "problema:origine:2",
+      "num": 2,
+      "nome": "Problema 2",
+      "risposta_corretta": 2345,
+      "valore_iniziale": 20,
+      "sequenza_creazione": 0,
+      "tempo_creazione": null
+    }
+  ],
+  "modalita": "incrementale",
+  "punto_iniziale": {
+    "sequenza": 8,
+    "tempo": "00:01:55.000"
+  },
+  "punto_finale": {
+    "sequenza": 9,
+    "tempo": "00:02:10.000"
+  },
+  "cronologia": [
+    {
+      "evento": {
+        "tipo": "avanzamento_tempo",
+        "persistente": false,
+        "sequenza": null,
+        "punto": {
+          "sequenza": 8,
+          "tempo": "00:02:00.000"
+        },
+        "operazione": "avanzamento_tempo",
+        "punto_richiesto": {
+          "sequenza": 8,
+          "tempo": "00:02:00.000"
+        },
+        "tempo_gara": "00:02:00.000",
+        "periodo_incremento": 4
+      },
       "classifica_squadre": [
         {
           "posizione": 1,
-          "squadra_id": "squadra-1",
-          "punteggio_totale": 21
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 31,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 71,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 28,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 68,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 0,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 10,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
         }
       ],
-      "stato_problemi": [],
-      "contatori_problemi": [],
-      "punteggi_problemi": []
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 31,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 0,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 28,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 31,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 28,
+          "bonus_punti_per_ordine_risposte_corrette": 0,
+          "bloccato": false
+        }
+      ]
+    },
+    {
+      "evento": {
+        "tipo": "consegna",
+        "persistente": true,
+        "sequenza": 9,
+        "punto": {
+          "sequenza": 9,
+          "tempo": "00:02:10.000"
+        },
+        "tempo_registrazione": "00:02:10.000",
+        "consegnata_il": "2030-01-01T00:02:40Z",
+        "riferimento": "consegna:PROT:9",
+        "squadra": "squadra:origine:1",
+        "problema": "problema:origine:2",
+        "risposta_consegnata": 2345,
+        "tempo_gara": "00:02:10.000",
+        "corretta": true
+      },
+      "classifica_squadre": [
+        {
+          "posizione": 1,
+          "squadra": "squadra:origine:1",
+          "punti_iniziali": 20,
+          "punti_problemi": 56,
+          "penalita_punti_per_risposte_errate": -10,
+          "bonus_punti_per_ordine_risposte_corrette": 40,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 106,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 2,
+          "squadra": "squadra:origine:2",
+          "punti_iniziali": 20,
+          "punti_problemi": 31,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 71,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        },
+        {
+          "posizione": 3,
+          "squadra": "squadra:origine:3",
+          "punti_iniziali": 20,
+          "punti_problemi": 28,
+          "penalita_punti_per_risposte_errate": 0,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bonus_punti_per_soluzione_completa": 0,
+          "bonus_manuali": 0,
+          "punteggio_totale": 68,
+          "premio_assegnato": false,
+          "premio_problema": null,
+          "punteggio_premio": null
+        }
+      ],
+      "stato_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:1",
+          "risolto": false,
+          "risposte_errate": 1,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:2",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:1",
+          "squadra": "squadra:origine:3",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:1",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": true,
+          "jolly_utilizzato": true
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:2",
+          "risolto": false,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "squadra": "squadra:origine:3",
+          "risolto": true,
+          "risposte_errate": 0,
+          "ha_jolly": false,
+          "jolly_utilizzato": false
+        }
+      ],
+      "contatori_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 1,
+          "incremento_punti_per_risposte_errate": 3,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:1": {
+              "risposte_corrette": 0,
+              "risposte_errate": 1,
+              "punti_problema": 0,
+              "penalita_punti_per_risposte_errate": -10,
+              "sequenza_prima_risposta_corretta": null,
+              "bonus_punti_per_ordine_risposte_corrette": 0,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:2": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 31,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 5,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            }
+          }
+        },
+        {
+          "problema": "problema:origine:2",
+          "valore_iniziale": 20,
+          "risposte_corrette": 1,
+          "risposte_errate": 0,
+          "incremento_punti_per_risposte_errate": 0,
+          "crescita_punti_per_tempo": 8,
+          "per_squadra": {
+            "squadra:origine:3": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 28,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 6,
+              "bonus_punti_per_ordine_risposte_corrette": 20,
+              "ha_jolly": false,
+              "jolly_utilizzato": false,
+              "punteggio_per_premio": null
+            },
+            "squadra:origine:1": {
+              "risposte_corrette": 1,
+              "risposte_errate": 0,
+              "punti_problema": 56,
+              "penalita_punti_per_risposte_errate": 0,
+              "sequenza_prima_risposta_corretta": 9,
+              "bonus_punti_per_ordine_risposte_corrette": 40,
+              "ha_jolly": true,
+              "jolly_utilizzato": true,
+              "punteggio_per_premio": null
+            }
+          }
+        }
+      ],
+      "punteggi_problemi": [
+        {
+          "problema": "problema:origine:1",
+          "num": 1,
+          "nome": "Problema 1",
+          "valore_problema": 31,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        },
+        {
+          "problema": "problema:origine:2",
+          "num": 2,
+          "nome": "Problema 2",
+          "valore_problema": 28,
+          "bonus_punti_per_ordine_risposte_corrette": 20,
+          "bloccato": false
+        }
+      ]
     }
   ]
 }
+```
+
+Il journal esteso incrementale corrispondente allo stesso intervallo è:
+
+```text
+--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:101 X=8@00:01:55.000 Y=9@00:02:10.000
+00:02:00.000 101 aggiorna punteggio esercizi
+00:02:10.000 110 1 2 2345 PROT:9
+--- 999 fine simulatore
 ```
 
 L'endpoint deve restituire le viste complete dopo ogni evento dell'intervallo,
@@ -1571,8 +6808,8 @@ un insieme di lettori, scrittori, filtri e convertitori di giornali di gara.
 |---|---|---|---|
 | Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata: mersenne userà direttamente l'ultima revisione supportata, `r25013`, senza mantenere la logica per riconoscere tutte le revisioni storiche | Nessuno |
 | Elenco delle versioni supportate | `list_journal_versions.list_journal_versions` | Non migrata: non sarà mantenuto un elenco di revisioni storiche; il formato previsto sarà `r25013` | Nessuno |
-| Lettura del journal | `journal_reader.journal_reader`, ultima revisione `JournalReaderR25013` | Non migrata: sarà mantenuta soltanto la lettura semplificata della revisione `r25013`, con estensioni mersenne per le revisioni | Nessuno |
-| Scrittura del journal | `journal_writer.journal_writer`, ultima revisione `JournalWriterR25013` | Non migrata: sarà mantenuta soltanto la scrittura della revisione `r25013`, con i nuovi codici evento definiti sotto | Nessuno |
+| Lettura del journal | `journal_reader.journal_reader`, ultima revisione `JournalReaderR25013` | Implementata nel backend per la grammatica `r25013`, con estensioni mersenne separate per i journal estesi; le altre revisioni storiche non sono migrate | Nessuno |
+| Scrittura del journal | `journal_writer.journal_writer`, ultima revisione `JournalWriterR25013` | Implementata nel backend per l'emissione `r25013` e per il journal esteso mersenne; non conserva la grammatica JSON storica di Turing né le altre revisioni | Nessuno |
 | Conversione tra versioni del journal | `journal_version_converter` | Non prevista: non verrà mantenuta una catena di conversione tra revisioni storiche | Nessuno |
 | Conversione journal live verso formato Turing live | `live_journal_to_live_turing.live_journal_to_live_turing` | Non prevista: non interessa mantenere il formato JSON o live storico di turing | Nessuno |
 | Conversione formato Turing live verso journal | `live_turing_to_live_journal.live_turing_to_live_journal` | Non prevista: non interessa mantenere il formato JSON o live storico di turing | Nessuno |
@@ -1590,64 +6827,258 @@ revisioni storiche.
 
 ### Specifica tecnica del journal mersenne
 
-Il journal di mersenne sarà un file di testo composto da righe nel formato
-storico `r25013`, più ulteriori estensioni per le revisioni.
+mersenne supporta due formati journal (`r25013` legacy e mersenne esteso) e
+due modalità (completa e incrementale). Ogni evento occupa una sola riga
+fisica. `modalita` vale `completo` oppure `incrementale`. `punto_finale`
+identifica `Y`; nella modalità incrementale è richiesto anche
+`punto_iniziale`, che identifica `X`, e l'intervallo è `(X,Y]` secondo le
+convenzioni di `PuntoGara`. Nel JSON nativo i punti risolti sono oggetti con
+`sequenza` e `tempo`; nel journal esteso sono metadati posizionali della riga
+`001`, mentre il legacy non contiene metadati di punto aggiuntivi.
+Un export completo senza `Y` usa il punto corrente risolto; un export
+incrementale contiene entrambi i punti risolti `X` e `Y`.
+Un documento completo risolto contiene sempre la sequenza del punto finale;
+una cronologia vuota usa `(0, null)`. I delimitatori parziali senza sequenza
+restano ammessi nei documenti incrementali e nelle richieste di delimitazione;
+non vengono normalizzati silenziosamente nel documento completo risolto.
 
-Il journal contiene la fonte necessaria al reimport, non gli snapshot completi
-delle classifiche a ogni evento: rispetto al JSON nativo, le quattro viste
-derivate non vengono duplicate nel file. Contiene quindi definizioni, eventi
-persistenti, revisioni e stati della gara, con riferimenti logici locali e
-timestamp originali.
+Il journal legacy `r25013` conserva la grammatica emessa da mersenne compatibile
+con `r25013`: `004` usa il placeholder `0000`, `110` conserva l'esito `0/1`
+e non esistono revisioni o
+eliminazioni rappresentate come nuovi eventi. Il completo legacy esporta lo
+stato proiettato a `Y`, assorbendo le revisioni; il relativo incrementale
+esporta soltanto una transizione rappresentabile e fallisce se dovrebbe
+modificare retroattivamente dati già rappresentati a `X`. Prima di costruire
+il delta, l'exporter verifica inoltre che `Y` non preceda `X`, riutilizza il
+controllo F.4.C delle coordinate di creazione per una base `X` esplicita e
+richiede che ogni elemento nuovo abbia tempo effettivo successivo a `X` (o,
+quando coincide, un ordinamento successivo rappresentabile). L'assenza di `X`
+resta invece la modalità distinta di export dall'inizio della cronologia.
+
+Nel journal esteso una revisione operativa può riferirsi a un evento originario
+precedente a `X`: il predecessore e lo snapshot della revisione sono sufficienti
+per la riga del delta e non si richiede che l'evento originario sia ripetuto
+nell'intervallo. Il legacy assorbe invece le revisioni soltanto quando il
+risultato può essere rappresentato come una nuova riga compatibile con la base.
+
+Il formato è identificato dalla riga `001`: il legacy usa
+`--- 001 inizializzazione simulatore`, mentre l'esteso usa la riga `001` con
+modalità e punti risolti. Nel JSON nativo i punti sono oggetti strutturati;
+nel journal esteso sono metadati posizionali della riga `001`; il journal
+legacy non contiene metadati di punto fuori dalla propria grammatica storica.
+Il reader deve determinare la grammatica dalla riga `001` prima di
+interpretare `004`, `005`, `110` e `121`.
+Il journal esteso conserva definizioni originarie, eventi persistenti,
+revisioni, eliminazioni e predecessori. Il completo contiene la cronologia
+fino a `Y`; l'incrementale contiene gli eventi in `(X,Y]` e si applica soltanto
+a una gara già coerente al punto `X`. Anche quando il tempo avanza senza nuovi
+eventi persistenti, l'incrementale può contenere aggiornamenti virtuali. Il
+journal non contiene le quattro viste derivate: esse sono presenti nel JSON e
+vengono ricalcolate dopo l'import del journal.
+
+Completo e incrementale condividono la validazione dello stato legacy: la
+configurazione compatta, i parametri nullable, le liste bonus, le numerazioni
+contigue e i nomi devono essere rappresentabili sia al punto di proiezione
+richiesto sia, per un delta, alla base e al punto finale. Le configurazioni
+effettive rappresentate dal legacy determinano anche il calendario degli
+aggiornamenti virtuali: il calendario viene generato nuovamente con le funzioni
+temporali autorevoli per l'intervallo, la durata di crescita, il punto finale,
+l'avvio e l'eventuale `TERMINE` rappresentati; non viene ottenuto filtrando il
+calendario amministrativo nativo e non contiene aggiornamenti successivi a
+`TERMINE`.
+
+Il legacy non emette timestamp nulli per gli eventi: una gara pre-avvio
+costituita soltanto da configurazione e definizioni può essere esportata come
+setup, ma un singolo evento con tempo nullo non rappresentabile viene rifiutato,
+anziché trasformato silenziosamente in zero o nella stringa `NULL`. La
+compatibilità con il reader storico va distinta in modo esplicito: la modalità
+rigorosa può rifiutare consegne o chiusure anteriori al primo `101`, mentre la
+modalità non rigorosa può accettare le consegne anteriori al primo `101` e altre
+famiglie compatibili, con offset nullo prima dell'inizializzazione e con perdita
+o arrotondamento temporale. Il primo `101`, quando presente, deve essere
+coerente con il calendario storico rappresentato, normalmente a 60 secondi;
+l'assenza di `101` non è da sola un errore. Questi sono limiti verificabili del
+reader disponibile e non costituiscono una garanzia di riproduzione integrale
+delle classifiche native, che il legacy non può offrire anche per l'assenza delle
+chiavi di sorteggio.
+
+Le definizioni originarie del journal mersenne esteso devono inoltre
+identificare senza ambiguità la `chiave_sorteggio` persistente della gara e di
+ogni squadra. Le chiavi sono dati funzionali immutabili, non ID ORM, numeri di
+squadra o riferimenti logici; restano uguali dopo revisioni, eliminazioni,
+reset e importazione. Il journal legacy conserva invece soltanto la propria
+grammatica storica e non garantisce la riproducibilità del sorteggio nativo
+mersenne. Nel journal esteso la chiave della gara è nell'intestazione `001`,
+mentre le chiavi delle squadre sono nelle definizioni `005`; non sono aggiunte
+a `002`, `031`, `035` o `036`. La compatibilità applicativa è limitata a
+`r25013`; il reader originale disponibile richiede ancora `quesito` nelle
+definizioni `004`, mentre mersenne ne omette intenzionalmente il delimitatore
+nella propria emissione. Il JSON storico di Turing e le altre revisioni non
+sono migrati.
+
+Il journal esteso conserva inoltre i metadati di creazione delle definizioni
+originarie mediante un campo posizionale prima del nome:
+`CREAZIONE:<sequenza>@<tempo>`. Il tempo nullo è rappresentato da `NULL` e
+resta distinto da `00:00:00.000`; per esempio `CREAZIONE:0@NULL` identifica
+una definizione presente nella base pre-avvio. Il campo compare soltanto nelle
+definizioni estese `004` e `005`, non nelle revisioni strutturali e non nel
+journal legacy.
+
+Nel formato esteso `NULL` resta distinto da `00:00:00.000` anche nei punti e
+nei timestamp degli eventi: prima dell'avvio il tempo di gara e il tempo di
+registrazione possono essere nulli; dopo l'avvio un evento che richiede un
+tempo definito non può tornare a `NULL`. Le coordinate `X` e `Y` omesse nelle
+richieste sono risolte dal backend e non equivalgono a coordinate esplicite
+`0@NULL`.
+
+Tutti i journal usano il tempo di gara come timestamp della riga e `PROT` per
+l'ordine globale del formato esteso. Non vengono esportati ID ORM né autori
+originali: l'importatore diventa autore di tutti gli eventi.
+
+I punti risolti `X` e `Y` sono metadati del JSON nativo e dell'API di
+import/export, non campi della grammatica legacy. Il legacy conserva soltanto
+la grammatica storica e non riceve una riga di metadati aggiuntiva. Nel journal
+esteso sono rappresentati posizionalmente sulla riga `001`, mantenendo il
+marcatore concordato:
+
+```text
+--- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:<chiave-gara> Y=<sequenza>@<tempo>
+--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:<chiave-gara> X=<sequenza>@<tempo> Y=<sequenza>@<tempo>
+```
+
+La grammatica permette di distinguere modalità, punti con la stessa sequenza e
+un punto finale successivo all'ultimo evento persistente, senza introdurre JSON
+nel journal. Il timestamp usa `HH:MM:SS.mmm`.
+Nel JSON la serializzazione di `tempo` deve rimanere quella usata da
+`api.punto_gara.PuntoCorrenteRisposta` e dai punti risolti degli endpoint
+incrementali.
 
 I codici di `r25013` già esistenti sono questi, nell'ordine tipico dei file.
 `002` è la definizione corrente, introdotta da `r17548`, più permissiva perché
 rappresenta in una sola riga anche gare con squadre ospiti e le soglie
 compatte degli incrementi.
 `003` è la definizione legacy e viene mantenuta soltanto per documentare i
-file storici: mersenne non la deve emettere. Nelle definizioni `002` e `003`,
-le durate e le soglie temporali sono espresse in minuti, non in secondi.
+file storici: mersenne non la deve emettere. Nella grammatica legacy di `002`
+e in `003`, le durate e le soglie temporali sono espresse in minuti; nella
+grammatica estesa di `002` sono espresse in secondi.
 
 | Codice | Significato in mersenne | Dati e sintassi del journal | Campi JSON non mappati nel journal | Dati del journal non mappati nel JSON |
 |---|---|---|---|---|
-| `001` | Inizio file | Riga esatta `--- 001 inizializzazione simulatore`; nessun dato di gara. | — | — |
-| `002` | Configurazione compatta della gara | `numero_squadre[+numero_squadre_ospiti][:punti_iniziali_squadra] numero_problemi[:valore_iniziale_predefinito] blocco_incremento_punti_problema_dopo_soluzioni_corrette[.max_risposte_errate_per_squadra_per_incremento_punti_problema][;blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette] durata_in_minuti[-riduzione_soglia_in_minuti]`. Il valore prima del punto e virgola arresta la crescita temporale dopo la soglia di soluzioni corrette; il valore dopo il punto limita, per squadra, gli errori che possono aumentare il valore; quello dopo il punto e virgola arresta gli incrementi per errore dopo la soglia di soluzioni corrette. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e il dettaglio delle liste bonus/superbonus. | Il formato compatto delle squadre ospiti e `riduzione_soglia_in_minuti`; la cardinalità delle liste è rappresentata da `011` e `012`. |
+| `001` | Inizio file e identificazione del formato | Legacy: `--- 001 inizializzazione simulatore`; esteso completo: `--- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:<chiave-gara> Y=<sequenza>@<tempo>`; esteso incrementale: `--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:<chiave-gara> X=<sequenza>@<tempo> Y=<sequenza>@<tempo>`. `<tempo>` usa `HH:MM:SS.mmm`; `X` e `Y` sono i punti risolti. La grammatica legacy resta invariata. | — | — |
+| `002` | Configurazione compatta della gara | Legacy: `numero_squadre[+numero_squadre_ospiti][:punti_iniziali_squadra] numero_problemi[:valore_iniziale_predefinito] n[.limite_errori][;k] durata_in_minuti[-riduzione_soglia_in_minuti]`. Esteso: gli stessi campi e posizioni, ma `durata_secondi[-riduzione_soglia_secondi]`, seguiti in ordine da `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `incremento_punti_problema_per_risposta_errata`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi`. `n` è il blocco delle soluzioni corrette per la crescita; `.limite_errori` è il limite degli errori incrementanti per squadra; `;k` è il blocco degli incrementi per errore. Il prefisso rappresenta squadre ospiti, punti iniziali, valore iniziale predefinito, durata e riduzione della soglia. `031` usa esattamente la forma estesa completa, seguita dalle liste bonus e superbonus. Nel legacy i campi aggiuntivi non sono rappresentabili. | Nel legacy: oscuramento, intervallo e valori degli incrementi, penalità, moltiplicatore jolly, spareggi e premi. Nell'esteso questi campi sono nel blocco aggiuntivo. | Cardinalità e forma compatta storica. |
 | `003` | Configurazione legacy della gara, esclusa dall'export | Dopo i dati di squadre e problemi: `punti_iniziali_squadra`, cardinalità storiche delle liste bonus e superbonus, `blocco_incremento_punti_problema_dopo_soluzioni_corrette`, `max_risposte_errate_per_squadra_per_incremento_punti_problema`, `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette`, tipo di gara storico, `durata_in_minuti` e soglia temporale in minuti. Il codice è in blacklist. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e i valori completi delle liste bonus/superbonus. | Il tipo di gara storico, le cardinalità duplicate e i tempi espressi in minuti. |
+| `004` | Definizione di un problema | Legacy: `--- 004 numero valore 0000 nome`; esteso: `--- 004 numero valore risposta CREAZIONE:<sequenza>@<tempo> nome`. Nel legacy `0000` è il placeholder della risposta ufficiale; nel formato esteso il campo di creazione precede il nome effettivo del problema. `NULL` indica un tempo nullo. | Metadati JSON ulteriori del problema non previsti da questa riga. | La forma numerica compatta legacy, il placeholder `0000` e il metadato di creazione esteso. |
+| `005` | Definizione di una squadra | Legacy: `--- 005 numero ospite nome`; esteso: `--- 005 numero chiave_sorteggio ospite CREAZIONE:<sequenza>@<tempo> nome`. `ospite` vale `0` o `1`; la chiave e il metadato di creazione appartengono esclusivamente alla definizione originaria estesa. | Metadati JSON ulteriori della squadra non previsti da questa riga. | La codifica numerica legacy di `ospite`, la chiave e il metadato di creazione estesi. |
 | `011` | Lista dei bonus dopo le risposte corrette | `--- 011 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
 | `012` | Lista del superbonus dopo la soluzione completa | `--- 012 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
-| `004` | Definizione di un problema | `--- 004 numero valore risposta`; la risposta è concreta nell'export mersenne. | Metadati JSON ulteriori del problema non previsti da questa riga. | La forma numerica compatta e il testo `quesito`. |
-| `006` | Revisione dei parametri di un problema | Timestamp, `PROT` del problema, `PROT` della revisione precedente (oppure il `PROT` del problema per la prima revisione), tutti i parametri effettivi e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `005` | Definizione di una squadra | `--- 005 numero ospite nome`, con `ospite` uguale a `0` o `1`. | Metadati JSON ulteriori della squadra non previsti da questa riga. | La codifica numerica di `ospite`. |
-| `008` | Revisione dei parametri di una squadra | Timestamp, `PROT` della squadra, `PROT` della revisione precedente (oppure il `PROT` della squadra per la prima revisione), tutti i parametri effettivi e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `200` | Avvio gara | Timestamp relativo e testo `inizio gara`, con `PROT` mersenne. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `031` | Revisione generale configurazione gara | `<tempo> 031 <configurazione-estesa-002> <N> <bonus-1> ... <bonus-N> <M> <superbonus-1> ... <superbonus-M> PROT:<sequenza>`. La riga rappresenta una sola revisione persistente e contiene entrambe le liste complete. Non contiene un predecessore esplicito: la catena è determinata dall'ordine delle revisioni. I campi relativi a squadre e problemi della configurazione descrivono cardinalità e parametri, non creano né eliminano risorse. | Viste derivate. | — |
+| `032` | Revisione unaria problema | `<tempo> 032 <predecessore> <numero-originale> <numero-effettivo> <valore> <risposta> <nome-problema> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`. Il payload segue la forma estesa di `004`, senza chiave di sorteggio né delimitatore aggiuntivo; il primo numero identifica la risorsa originaria e il secondo quello effettivo risultante. | Viste derivate. | — |
+| `033` | Revisione multiaria problemi | Una sola riga con cardinalità `N` e `N` coppie predecessore/snapshot separate da `\|`, incluso il delimitatore iniziale e quello prima del `PROT` finale. | Viste derivate. | — |
+| `034` | Eliminazione problema | `<tempo> 034 <predecessore> <numero-originale> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`; non produce uno snapshot né riattiva la risorsa. | Viste derivate. | — |
+| `035` | Revisione unaria squadra | `<tempo> 035 <predecessore> <numero-originale> <numero-effettivo> <ospite> <nome-squadra> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`. Il payload contiene soltanto i dati revisionabili della squadra e non ripete la chiave di sorteggio immutabile di `005`; il primo numero identifica la risorsa originaria e il secondo quello effettivo risultante. | Viste derivate. | — |
+| `036` | Revisione multiaria squadre | Una sola riga con cardinalità `N` e `N` coppie predecessore/snapshot separate da `\|`, incluso il delimitatore iniziale e quello prima del `PROT` finale. Ogni snapshot contiene soltanto i dati revisionabili e non la chiave di sorteggio immutabile. | Viste derivate. | — |
+| `037` | Eliminazione squadra | `<tempo> 037 <predecessore> <numero-originale> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`; non produce uno snapshot né riattiva la risorsa. | Viste derivate. | — |
+| `041` | Revisione esclusiva bonus ordine | `<tempo> 041 <N> <bonus-1> ... <bonus-N> PROT:<sequenza>`. È una rappresentazione specializzata della stessa catena `RevisioneGara` e modifica esclusivamente la lista dei bonus d'ordine. | Viste derivate. | — |
+| `042` | Revisione esclusiva superbonus | `<tempo> 042 <M> <superbonus-1> ... <superbonus-M> PROT:<sequenza>`. È una rappresentazione specializzata della stessa catena `RevisioneGara` e modifica esclusivamente la lista dei superbonus. | Viste derivate. | — |
+| `200` | Avvio gara | Timestamp relativo e testo `inizio gara`, con `PROT` nell’esteso. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `101` | Avanzamento temporale virtuale | Timestamp relativo e testo dell'aggiornamento. | Dati derivati delle viste. | Testo del timer storico. |
 | `901` | Aggiornamento del secondo timer | Timestamp relativo e dati del secondo timer; viene ignorato dal reader principale. | Non esiste un secondo timer nel JSON nativo. | Il secondo timer storico. |
-| `110` | Consegna | Timestamp, squadra, problema, esito `0`/`1`, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `111` | Modifica di una consegna | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente (uguale al primo per la prima revisione), tutti i campi della consegna e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `112` | Eliminazione di una consegna | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente e `PROT` della revisione di eliminazione; non contiene i campi dell'evento eliminato. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `110` | Consegna | Legacy: timestamp, squadra, problema, esito `0`/`1`, `PROT`. Esteso: timestamp, squadra, problema, risposta numerica, `PROT`; la correttezza viene ricalcolata. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `111` | Revisione consegna | `<tempo-revisione> 111 <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>`. Il tempo effettivo è sempre presente, anche quando invariato. | Dati derivati delle viste. | — |
+| `112` | Eliminazione consegna | Timestamp, `PROT` del predecessore e `PROT` della revisione eliminativa. | Dati derivati delle viste. | — |
 | `120` | Selezione del jolly | Timestamp, squadra, problema, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `121` | Scadenza del jolly | Timestamp e testo `timeout jolly`. | Dati derivati delle viste. | Testo storico della scadenza. |
-| `122` | Modifica di un jolly | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente, tutti i campi del jolly e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `123` | Eliminazione di un jolly | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente e `PROT` della revisione di eliminazione. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `121` | Fine inserimento jolly | Timestamp e `PROT`; nel formato legacy conserva la semantica storica di chiusura/timeout degli inserimenti. | Dati derivati delle viste. | — |
+| `122` | Revisione jolly | `<tempo-revisione> 122 <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>`. Il payload segue l'ordine di `120`. | Dati derivati delle viste. | — |
+| `123` | Eliminazione jolly | Timestamp, `PROT` del predecessore e `PROT` della revisione eliminativa. | Dati derivati delle viste. | — |
 | `130` | Bonus manuale | Timestamp, squadra, punti, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `131` | Modifica di un bonus manuale | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente, tutti i campi del bonus e `PROT` della nuova revisione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `132` | Eliminazione di un bonus manuale | Timestamp, `PROT` dell'evento originario, `PROT` della revisione precedente e `PROT` della revisione di eliminazione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `201` | Sospensione gara | Timestamp relativo e testo di sospensione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `202` | Ripresa gara | Timestamp relativo e testo di ripresa. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `210` | Termine gara | Timestamp relativo e testo `termine gara`. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `131` | Revisione bonus manuale | `<tempo-revisione> 131 <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>`. Il payload segue l'ordine di `130`. | Dati derivati delle viste. | — |
+| `132` | Eliminazione bonus manuale | Timestamp, `PROT` del predecessore e `PROT` della revisione eliminativa. | Dati derivati delle viste. | — |
+| `201` | Sospensione gara | Timestamp relativo, `PROT` nell’esteso e testo di sospensione. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `202` | Ripresa gara | Timestamp relativo, `PROT` nell’esteso e testo di ripresa. | Dati derivati delle viste. | Testo descrittivo storico. |
+| `210` | Fine gara | Timestamp relativo, `PROT` nell’esteso e testo storico `fine gara`. | Dati derivati delle viste. | Testo descrittivo storico. |
 | `999` | Fine file | Riga esatta `--- 999 fine simulatore`; nessun dato di gara. | Tutti i dati JSON della gara. | Testo fisso di chiusura. |
 
-Il confronto con la configurazione JSON di mersenne non è uno a uno. Il
-campo `moltiplicatore_jolly` non ha un corrispondente nella riga `002` (né
-nella legacy `003`) e deve quindi essere documentato come dato non esportabile
-nel journal storico, oppure codificato in una futura estensione mersenne.
-Al contrario, i tre valori compatti della configurazione corrispondono ai tre
-parametri espliciti di mersenne: il valore principale è la soglia che arresta
-la crescita temporale, quello dopo il punto è il limite individuale degli
-errori incrementanti e quello dopo il punto e virgola è la soglia che arresta
-gli incrementi dovuti agli errori. Anche le durate JSON espresse in
-secondi devono essere convertite in minuti quando vengono scritte nei campi
-temporali di `002` o `003`; se la conversione non è esatta, l'export deve
-segnalare la perdita di precisione invece di arrotondare silenziosamente.
+Il confronto con la configurazione JSON di mersenne non è uno a uno. I tre
+valori compatti di `002` corrispondono a:
+
+- `n`: blocco dell'incremento temporale dopo le soluzioni corrette;
+- il valore dopo il punto: limite individuale degli errori incrementanti;
+- il valore dopo il punto e virgola: blocco degli incrementi per errore.
+
+Nel prefisso compatto un componente omesso mantiene il default previsto dal
+reader e non equivale a zero; `0` è invece un valore esplicito quando ammesso
+dal modello. Il formato esteso usa `NULL` soltanto per i parametri nullable
+che risultano effettivamente nulli; non usa `NULL` per sostituire un campo
+omesso dalla grammatica legacy. `criteri_spareggio` vuota è rappresentata con
+il token riservato `[]`; le liste bonus vuote sono rappresentate con
+cardinalità `0` nelle righe `011`, `012`, `041` e `042`, senza campi
+posizionali aggiuntivi. Le liste non nullable devono rispettare i vincoli del
+modello `Gara`.
+
+Poiché `002` contiene un solo valore iniziale ausiliario mentre il JSON può
+conservare valori diversi per i singoli problemi, il journal esteso usa `0`
+quando non esistono problemi e il valore del problema col numero più basso
+negli altri casi. I valori effettivi restano nelle definizioni `004`, `032` e
+`033`; il valore compatto non costituisce un nuovo vincolo di uniformità.
+
+Le liste complete dei bonus e dei superbonus della configurazione originaria
+sono rappresentate esclusivamente da `011` e `012`; non sono duplicate in
+`002`. Restano realmente mancanti in `002` il moltiplicatore jolly, la
+penalità per risposta errata, gli incrementi numerici completi, l'intervallo
+di incremento, l'oscuramento, i criteri di spareggio e il criterio premi.
+L'estensione `002` condivide il prefisso storico con `002` legacy e aggiunge
+in coda le posizioni necessarie per i parametri mancanti. `031` usa esattamente
+lo stesso blocco completo, preceduto dal tempo di gara della revisione e
+seguito da `PROT`. L'ordine aggiuntivo è:
+
+```text
+durata_oscuramento_secondi
+intervallo_incremento_punti_problema_secondi
+incremento_punti_problema_per_intervallo
+incremento_punti_problema_per_risposta_errata
+penalita_punti_squadra_per_risposta_errata
+moltiplicatore_jolly
+criteri_spareggio
+criterio_assegnazione_premi
+```
+
+Nel blocco esteso i valori interi sono decimali senza arrotondamento; `NULL`
+è il valore posizionale per un parametro nullable. `criteri_spareggio` è una
+lista ordinata separata da `|`, oppure `[]` quando vuota, mentre
+`criterio_assegnazione_premi` è una
+stringa singola o `NULL`; i valori devono appartenere all'insieme accettato
+dal modello `Gara`. I valori omessi dalla grammatica legacy restano distinti
+da `NULL`: nell'esteso devono essere serializzati esplicitamente quando fanno
+parte della configurazione risultante.
+
+I valori `bonus_punti_per_ordine_risposte_corrette` e
+`bonus_punti_per_soluzione_completa` restano nelle righe `011` e `012` nella
+definizione originaria. Nelle revisioni `031` la configurazione risultante
+contiene entrambe le liste, precedute dalle rispettive cardinalità, mentre non
+si creano eventi separati se una sola revisione persistente modifica più parti
+della configurazione. Le durate del prefisso legacy sono
+in minuti; nel formato esteso le stesse posizioni sono in secondi e conservano
+anche valori non divisibili per 60. La posizione `riduzione_soglia` vale
+`durata_totale - durata_crescita`. Il formato legacy continua invece a
+rifiutare una durata non rappresentabile esattamente in minuti.
+
+Il legacy rifiuta inoltre configurazioni con parametri aggiuntivi diversi dai
+default storici, un blocco per risposta errata diverso da `1` o numerazioni
+attive non contigue. Nel completo, gli eventi operativi riferiti a risorse
+assenti al punto esportato sono esclusi dalla proiezione legacy, senza
+rifiutare necessariamente l'intero export; nell'incrementale, invece, la
+rappresentazione effettiva alla base e quella finale devono avere le stesse
+definizioni e la base deve essere un prefisso invariato della rappresentazione
+finale. Una transizione che modifichi una definizione, una configurazione o un
+evento già rappresentato viene rifiutata, mentre il delta è il solo suffisso
+nuovo rappresentabile. I tempi delle righe operative legacy sono i tempi
+effettivi risultanti dalla proiezione, non i timestamp amministrativi delle
+revisioni; gli eventi con tempo effettivo uguale sono ordinati con la
+sequenza persistente, anteponendo gli aggiornamenti virtuali privi di
+sequenza. Le operazioni effettive che resterebbero dopo `TERMINE`, e quindi
+verrebbero ignorate dal reader storico, rendono l'export non rappresentabile;
+le revisioni amministrative assorbibili nello stato precedente e gli
+aggiornamenti virtuali successivi a `TERMINE` non vengono emessi.
 
 Il numero dopo il codice dell'evento non è un ID database: quando compare
 `PROT:<sequenza>` è il numero di protocollo, cioè la stessa `sequenza` globale
@@ -1656,47 +7087,64 @@ di protocollo e non a un identificativo locale nuovo. Se un codice storico non
 contiene già un numero di protocollo, l'estensione mersenne deve aggiungerlo
 senza cambiare il significato dei campi storici.
 
-Una riga di modifica contiene tre riferimenti `PROT`: il primo identifica
-l'evento originario, il secondo identifica la revisione precedente e il terzo
-identifica la nuova revisione. Per la prima revisione il secondo riferimento
-coincide con il primo, perché `revisione_precedente_id` è `None`. Una riga di
-eliminazione usa la stessa convenzione, ma non contiene i campi dell'evento
-eliminato.
+Una riga di revisione contiene il `PROT` del predecessore, lo snapshot
+completo risultante e il nuovo `PROT`. Per `111`, `122` e `131` il timestamp
+iniziale è il tempo di gara di registrazione della revisione e il campo subito
+dopo il predecessore è il tempo effettivo risultante dell'evento; entrambi
+usano `HH:MM:SS.mmm`. Le eliminazioni `112`, `123` e `132` non contengono il
+secondo tempo perché non producono uno snapshot effettivo dell'evento.
+Una definizione `004` o `005` non ha
+sequenza globale: per la prima revisione il predecessore è quindi `DEF:<numero>`.
+
+La grammatica operativa completa è:
+
+```text
+<tempo-revisione> <codice> <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>
+```
+
+Il `<tempo-revisione>` iniziale è il tempo di gara in cui viene registrata la
+revisione; `<tempo-effettivo>` è il tempo risultante dell'evento revisionato.
+Entrambi sono obbligatori e usano `HH:MM:SS.mmm`. Per `112`, `123` e `132`
+resta invece la forma breve con solo predecessore e nuovo `PROT`, perché
+l'eliminazione non produce uno snapshot effettivo.
+`DEF:n` identifica il numero originario immutabile della definizione e resta
+invariato dopo revisioni, scambi di numerazione ed eliminazioni. `PROT:n`
+identifica invece un evento persistente o una revisione. Le revisioni successive
+usano il `PROT` dell'ultima revisione. Una revisione multiaria ha grammatica `<tempo> <codice> <N> | <predecessore-1> <snapshot-1> | ... | <predecessore-N> <snapshot-N> | PROT:<sequenza>`, con `N >= 2` e un solo evento atomico. I delimitatori `|` sono obbligatori anche prima del primo elemento e prima del `PROT` finale. Ogni coppia identifica una risorsa distinta; i predecessori possono essere misti fra `DEF` e `PROT`. Nei nomi testuali un `|` letterale si rappresenta come `\|`, e una barra inversa letterale come `\\`; il parser deve riconoscere soltanto i separatori non sottoposti a escaping. Una riga
+di eliminazione contiene il `PROT` del predecessore e
+il nuovo `PROT`, senza riattivare l'evento.
 
 Per revisioni ed eliminazioni non esiste ancora un codice in `r25013`. La
-specifica mersenne userà, quando possibile, il codice originale seguito dai
-due codici consecutivi per modifica ed eliminazione. I codici già occupati
-impediscono la consecutività in alcuni casi; i numeri seguenti sono stati
-verificati contro il lettore e i journal disponibili:
+specifica mersenne usa i codici aggiuntivi seguenti esclusivamente nel journal
+esteso; il journal legacy non li emette:
 
 | Evento originale | Modifica | Eliminazione | Significato |
 |---|---|---|---|
-| `110` consegna | `111` | `112` | modifica o eliminazione di una consegna |
-| `120` jolly | `122` | `123` | modifica o eliminazione di un jolly; `121` è già la scadenza del jolly |
-| `130` bonus manuale | `131` | `132` | modifica o eliminazione di un bonus manuale |
-| `002` configurazione gara | `013` | — | revisione dei parametri della gara; non esiste eliminazione della configurazione |
-| `011` bonus configurabili | `014` | — | revisione dei livelli di bonus della gara; non esiste eliminazione |
-| `012` superbonus configurabili | `015` | — | revisione dei livelli di superbonus della gara; non esiste eliminazione |
-| `004` problema | `006` | — | revisione dei parametri del problema; l'aggiunta in coda non è un evento e non esiste eliminazione del problema |
-| `005` squadra | `008` | — | revisione dei parametri della squadra; l'aggiunta in coda non è un evento e non esiste eliminazione della squadra |
+| `110` consegna | `111` | `112` | revisione o eliminazione di una consegna |
+| `120` jolly | `122` | `123` | revisione o eliminazione di un jolly; `121` chiude gli inserimenti |
+| `130` bonus manuale | `131` | `132` | revisione o eliminazione di un bonus manuale |
+| `002` configurazione gara | `031` | — | revisione completa della configurazione |
+| `011` bonus configurabili | `041` | — | revisione completa dei bonus |
+| `012` superbonus configurabili | `042` | — | revisione completa dei superbonus |
+| `004` problema | `032`/`033` | `034` | revisione unaria/multiaria o eliminazione |
+| `005` squadra | `035`/`036` | `037` | revisione unaria/multiaria o eliminazione |
 
 Per le revisioni di gara, problema e squadra il codice identifica già il tipo
 concreto dell'oggetto e la riga contiene tutti i suoi campi effettivi; non si
 introduce un codice generico che perda questa distinzione. La configurazione
-gara è quindi riscritta integralmente da `013`, senza un riferimento separato
+gara è quindi riscritta integralmente da `031`, senza un riferimento separato
 alla configurazione originale.
 
-Per gara, consegna, jolly e bonus manuale la revisione indica il predecessore
-tramite l'ID della revisione; per problemi e squadre il predecessore è invece
-tipizzato e distingue la revisione unaria da quella multiaria. La prima
-revisione ha predecessore nullo; ogni revisione successiva deve indicare
-esattamente l'ultima revisione della stessa catena. Il replay rifiuta con
-`ValueError` i predecessori non collegabili, le biforcazioni e le revisioni
-dopo un'eliminazione terminale. L'unicità globale delle sequenze non è
-verificata da questi quattro replay: è garantita proceduralmente dal contatore
-condiviso e dai lock della gara. Un'eliminazione chiude la catena e non produce
-un oggetto effettivo; via API le revisioni successive restituiscono `404`,
-mentre una seconda eliminazione di jolly o bonus manuale restituisce `409`.
+Per consegna, jolly e bonus manuale la revisione indica il predecessore tramite
+`PROT`; per problemi e squadre il predecessore è tipizzato e distingue la
+revisione unaria da quella multiaria. Le revisioni `031`, `041` e `042` della
+gara appartengono alla stessa catena lineare e non contengono un predecessore
+esplicito. Le revisioni sono snapshot completi e
+le revisioni multiarie sono atomiche. `041` e `042` appartengono alla stessa
+catena lineare di `031` e sono ammesse soltanto quando modificano esclusivamente
+la rispettiva lista; se una revisione modifica entrambe le liste o qualsiasi
+altro parametro, usa `031`. Una singola revisione persistente non viene mai
+suddivisa in più righe journal. L'eliminazione chiude la catena.
 
 Le revisioni valide restano proiettabili ai punti storici precedenti agli eventi
 successivi. Le letture autonome di consegne, jolly e bonus manuali escludono gli
@@ -1706,67 +7154,248 @@ Il reset conserva le revisioni strutturali e le rinumera globalmente in modo
 consecutivo, invalidando semanticamente i vecchi punti storici basati sulle
 sequenze precedenti.
 
-Questi codici sono una proposta di estensione, non una modifica retroattiva
-dei codici `r25013`. Prima di implementarli bisogna mantenere il controllo
-automatico che impedisce collisioni con nuovi codici storici.
-Le revisioni non sovrascrivono mai la riga originaria; il lettore conserva
-l'evento iniziale e applica la revisione nel replay. Il tempo di gara usa
-millisecondi nel testo (`HH:MM:SS.mmm`), come previsto dal writer `r25013`;
-i timestamp assoluti restano in formato ISO 8601. Non si esportano gli ID del
-database.
+Nel JSON nativo, le revisioni compaiono esclusivamente nella cronologia e
+conservano sia `campi_modificati`, cioè la modifica amministrativa registrata,
+sia lo snapshot risultante, che deve essere ottenuto applicando la modifica e
+verificato dal replay. Le definizioni originarie restano nelle sezioni
+`gara`, `squadre` e `problemi`; gli autori originali sono omessi e l'importatore
+diventa autore degli eventi. Le quattro viste derivate complete, comprese le
+strutture annidate `per_squadra`, sono presenti dopo ogni elemento della
+cronologia ma non sono fonti autoritative.
+
+Il journal non è una codifica completa del JSON nativo: restano intenzionalmente
+fuori dal journal, salvo i campi esplicitamente previsti dalle sue righe, il
+nome della gara, i timestamp assoluti, gli autori, i riferimenti logici opachi,
+la distinzione fra `campi_modificati` e snapshot completi e tutte le viste
+derivate. Queste differenze non autorizzano a ricostruire tali dati con testo
+descrittivo o con ID ORM; il JSON resta il formato di scambio completo.
+
+I codici `031`, `041` e `042`, come gli altri codici di revisione ed
+eliminazione aggiunti da mersenne, appartengono esclusivamente al journal
+esteso: il legacy non li emette. Una variazione effettiva della configurazione
+fra la base e il punto finale rende il delta legacy non rappresentabile e deve
+essere rifiutata. Questi codici estesi non modificano retroattivamente i
+codici `r25013`. Il controllo automatico delle collisioni deve essere eseguito
+prima di congelare la tabella. Il tempo di gara usa millisecondi nel testo
+(`HH:MM:SS.mmm`); non si esportano timestamp assoluti, ID del database o
+autori originali.
+
+Gli esempi completi JSON e journal presenti in questa versione sono generati
+dallo stesso scenario documentale costruito con le funzionalità esistenti del
+backend. Il parser del journal esteso completo valida la grammatica e
+l'importazione F.6.1--F.6.2 riutilizza la persistenza JSON transazionale,
+ricalcola le proiezioni e verifica il round-trip delle righe effettivamente
+rappresentate. Gli aggiornamenti virtuali sono dati derivati: quelli presenti
+nel documento vengono verificati, mentre quelli illustrativamente omessi
+possono essere rigenerati al riesportare. L'importazione del journal esteso
+incrementale è riconosciuta ma resta rifiutata dall'importatore completo fino
+all'applicazione dei delta. F.6.3 implementa il parsing e l'importazione
+transazionale del journal legacy completo. Nel legacy l'esito `1` significa
+corretta e `0` errata; l'importazione lo converte rispettivamente nelle
+risposte sintetiche native `0` e `1`, senza ricostruire risposte numeriche
+originarie. Le definizioni 004 usano il placeholder `0000`, i protocolli non
+diventano sequenze native e le nuove sequenze persistenti sono consecutive
+nell'ordine rappresentato; le chiavi di sorteggio sono nuove e i metadati di
+creazione iniziali sono `(0,null)`. La modalità temporale è esplicita: quella
+mersenne conserva i timestamp `HH:MM:SS.mmm`, quella storica accetta anche i
+secondi interi, applica l'offset dal primo 101 nell'ordine di lettura e
+distingue strict e non-strict secondo le famiglie effettivamente controllate
+dal reader. Nella modalità storica la disambiguazione al millisecondo è
+applicata alle consegne, ai jolly e ai bonus manuali, cioè alle famiglie che
+il reader tratta come eventi temporali; il tempo disambiguato è conservato
+coerentemente in `tempo_gara`, `tempo_registrazione`, timestamp assoluto,
+cronologia e punto finale. Una cronologia che non può essere rappresentata
+coerentemente dal modello nativo viene rifiutata. Per uno stato amministrativo
+(`121`, `200`, `201`, `202` o `210`) collocato nello stesso secondo storico
+dell'ultima operazione disambiguata, il parser può riusare l'ultimo istante
+disambiguato per mantenere l'ordine nativo; non applica questa normalizzazione
+agli stati appartenenti a un secondo precedente. Il primo evento disambiguato
+allo stesso istante dell'avvio segue l'origine iniziale del reader e diventa
+`00:00:00.001`. La modalità storica accetta le varianti r25013 verificate nelle
+tre fixture reali disponibili: commenti, il commento finale di `002`, il
+placeholder testuale `quesito` nelle definizioni `004`, le descrizioni storiche
+di `110`, `120` e `130`, il testo `timeout jolly` di `121`, il testo `termine
+gara` di `210` e il suffisso `orologio` degli aggiornamenti `101`. Accetta
+inoltre `901` come annotazione del secondo timer, che il reader r25013 ignora e
+che non ha una rappresentazione persistente nativa; la riga originale resta
+comunque conservata nel contenitore sorgente. Questa estensione riguarda
+soltanto la lettura storica: l'emissione mersenne non cambia grammatica e non
+reintroduce `quesito`.
+
+Il reader r25013 disponibile al momento del controllo è quello del repository
+esterno alla revisione `fa170a5b7d6514af39bc6f2a5e47fc0db14897b4`. Esso
+richiede ancora il token `quesito` in `004`, mentre il journal emesso da
+mersenne lo omette per decisione approvata. I tre journal storici reali vengono
+letti direttamente dal reader, ma un journal emesso da mersenne non può quindi
+essere dichiarato compatibile end-to-end con questa copia non aggiornata; non è
+stata trovata una versione aggiornata senza tale requisito. La modalità storica
+del parser mersenne è perciò verificata separatamente dalla compatibilità
+diretta di emissione.
+
+Gli aggiornamenti storici `101` usati per il primo offset e quelli entro la
+durata di crescita possono essere rappresentati come virtuali nativi. Gli
+aggiornamenti successivi alla crescita sono invece marcatori dell'orologio
+storico: vengono verificati nell'ordine temporale, ma non diventano eventi
+virtuali di scoring e non alterano il calendario nativo. Il codice `901` segue
+la stessa regola di perdita intenzionale e non determina il punto finale nativo;
+la sua riga resta soltanto nel contenitore sorgente storico. La verifica della
+perdita del punto finale confronta comunque integralmente configurazione,
+definizioni ed eventi persistenti: una consegna successiva alla crescita resta
+obbligatoriamente rappresentata e non rende il round-trip non valido. Quando
+il punto storico eccede quello riesportabile, il callback usa il documento JSON
+autorevole già costruito dal core e richiede che il journal legacy termini
+esattamente all'ultimo evento persistente o virtuale nativo rappresentabile.
+Non sono quindi ammesse riduzioni arbitrarie del punto finale: la sola coda
+temporale storica non rappresentabile oltre la crescita può essere perduta.
+Due o più marker `101` identici oltre la crescita sono ammessi come annotazioni storiche
+ridondanti, senza virtuali nativi duplicati. Più chiusure storiche `121` non
+vengono cancellate o sostituite automaticamente: sono conservate come eventi
+amministrativi rappresentabili, mentre il reader storico espone soltanto
+l'ultima chiusura nel proprio campo ausiliario.
+
+La Disfida 2024 è stata importata transazionalmente con entrambe le righe
+`121`. Le proiezioni prima della prima chiusura, fra le due chiusure e dopo la
+seconda sono state confrontate nella stessa gara: la prima chiusura attiva i
+jolly, la seconda non produce una nuova attivazione e le API native successive
+mantengono una sola transizione di stato. La riesportazione legacy ed estesa
+conserva entrambe le registrazioni. Il reader storico continua invece a
+esporre soltanto l'ultimo timestamp ausiliario; questa è una differenza
+intenzionale di rappresentazione, non una seconda operazione nativa.
+
+L'archivio permanente dei test contiene le tre fixture r25013 originali di
+`mathrace_interaction` in `backend/tests/data/2023/disfida.journal`,
+`backend/tests/data/2024/disfida.journal` e
+`backend/tests/data/2024/february_9_short_run.journal`, copiate senza
+modifiche salvo la conversione manuale autorizzata dei terminatori CRLF in LF
+dello short run. Contiene inoltre l'ultimo snapshot numerico di ciascuna
+manifestazione r25013 individuata in `turing-live-logs`: `DMFsfida` 2024
+(548), `DreaMsfida` 2025 (593) e 2026 (585), `disfida` 2025 (712) e 2026
+(676), `disfida-femminile` 2025 (653), `smartematica` 2025 (574) e 2026
+(707). Lo snapshot `disfida` 2024 (686) non è duplicato perché coincide
+byte per byte con la fixture originale 2024. Le copie sono verificate nel
+test di archivio per cronologia, sequenze e punto finale; la compatibilità
+con il reader storico è una verifica separata e non viene inferita dalla
+sola presenza del file.
+
+La scansione ha classificato tutti i nove snapshot di `turing-live-logs`
+come `r25013`. Tutte le 11 fixture dell'archivio sono analizzabili in
+modalità storica non-strict; i tre journal originari sono inoltre compatibili
+con strict secondo le regole del reader. Sono state autorizzate due modifiche
+manuali dopo l'acquisizione: in `DMFsfida` 2024 il timestamp di `TERMINE` è
+stato corretto da `01:30:00.000` a `01:30:25.487`, dopo l'ultima operazione, e
+nei terminatori di `february_9_short_run.journal` CRLF è stato convertito in LF.
+Le altre righe sono rimaste inalterate. Il parser non corregge automaticamente
+inversioni temporali: un TERMINE precedente a un'operazione continua a
+essere rifiutato.
+
+Il confronto indipendente con il reader r25013 disponibile alla revisione
+`fa170a5b7d6514af39bc6f2a5e47fc0db14897b4` coincide per famiglia, squadra,
+problema, esito, punti, tempo normalizzato e ordine in tutte le 11 fixture:
+704, 134, 698, 7, 165, 740, 352, 678, 84, 800 e 372 operazioni,
+rispettivamente secondo l'ordine dell'archivio. I digest congelati nel test
+di regressione sono aspettative indipendenti dal parser di mersenne; le
+differenze intenzionali dei nomi e delle annotazioni restano documentate.
+
+Un test separato confronta inoltre, per tutte le 11 fixture, durata, crescita,
+cardinalità ufficiali e ospiti, numerazioni, liste bonus e superbonus, valori
+iniziali individuali e risposta sintetica `0000`. Le aspettative sono fissate
+indipendentemente dal parser attraverso i dati sorgente delle fixture.
+
+Nei journal privi di eventi `121`, il reader può comunque restituire scelte
+jolly, ma il journal non consente di stabilire se e quando il motore storico
+abbia attivato i jolly. L'equivalenza delle operazioni lette non implica quindi
+equivalenza dei punteggi storici; non vengono inventate chiusure `121`.
+
+La compatibilità semantica in emissione è stata verificata su una gara
+sintetica reale del backend: l'output dell'exporter mersenne è stato letto dal
+reader r25013 `fa170a5b7d6514af39bc6f2a5e47fc0db14897b4` dopo avere aggiunto,
+soltanto in una copia temporanea, il token `quesito` richiesto dalle sue
+definizioni `004`. Configurazione, durata, crescita, squadre ufficiali e
+ospiti, valori iniziali, liste bonus e superbonus, consegne corrette ed errate,
+jolly, bonus manuale, tempi normalizzati e ordine sono coincidenti. I
+protocolli sono stati verificati nel journal emesso e composto dal parser; il
+reader disponibile non li espone come dato semantico confrontabile. Lo stesso
+scenario verifica inoltre il consumo di un journal completo ricostruito da un
+incrementale legacy, con uguaglianza della firma persistente. Questo è un
+confronto semantico con adattamento della fixture, non una compatibilità
+end-to-end diretta dell'emissione, perché il reader disponibile continua a
+richiedere `quesito`.
+
+Le importazioni transazionali diagnostiche delle 11 fixture sono terminate
+con commit riuscito. I tempi osservati in SQLite isolato sono: short run
+`2.0 s`, DreaMsfida 2026 `18.7 s`, DreaMsfida 2025 `32.8 s`, DMFsfida 2024
+`22.6 s`, Disfida femminile 2025 `96.8 s`, Smartematica 2026 `114.1 s`,
+Disfida 2023 `351.5 s`, Smartematica 2025 `348.6 s`, Disfida 2025
+`402.3 s`, Disfida 2024 `532.5 s` e Disfida 2026 `578.9 s`. Ogni
+importazione completa ha eseguito due esportazioni JSON, ha completato tutte
+le chiamate `_viste()` osservate e ha raggiunto il callback legacy e il
+commit. La diagnosi mostra quindi un costo generale e progressivo delle
+proiezioni ripetute, non un blocco specifico della Disfida 2024; caching,
+riduzione dei ricalcoli e ottimizzazione delle query restano rinviati ad A10.
+
+Una verifica separata ha cancellato un'importazione durante la costruzione
+delle viste dopo `0.520 s`: i record preesistenti di tutte le 16 tabelle sono
+rimasti identici e non è rimasta alcuna gara parziale. Questa verifica del
+rollback per cancellazione è distinta dalle verifiche dei rifiuti applicativi.
+
+Sono rappresentabili anche sospensioni aperte e TERMINE durante una
+sospensione; gli aggiornamenti virtuali presenti sono verificati come
+sottosequenza ordinata del calendario autorevole e quelli legittimamente
+mancanti possono essere rigenerati al riesportare. Il round-trip garantisce
+l'equivalenza semantica dei dati rappresentabili, non l'identità testuale,
+delle risposte numeriche originarie, delle chiavi di sorteggio o dei campi
+storici che il reader non propaga.
 
 Esempio completo, corrispondente alla gara dell'esempio JSON nativo:
 
 ```text
---- 001 inizializzazione simulatore
---- 002 3+1:0 5:20 2.1;3 120-5 -- squadre: 4 quesiti: 5
---- 011 3 20 15 10 definizione dei 3 livelli di bonus
---- 012 4 100 60 40 20 definizione dei 4 livelli di superbonus
---- 004 1 20 1234 quesito Problema 1
---- 004 2 20 2345 quesito Problema 2
---- 004 3 20 3456 quesito Problema 3
---- 004 4 20 4567 quesito Problema 4
---- 004 5 20 5678 quesito Problema 5
---- 005 1 0 Squadra 1
---- 005 2 0 Squadra 2
---- 005 3 0 Squadra 3
---- 005 4 1 Squadra 4 ospite
-00:00:00.000 200 inizio gara
-00:00:05.000 201 sospensione gara
-00:00:06.000 202 ripresa gara
-00:00:30.000 110 1 1 1 PROT:1 squadra 1, quesito 1: corretta
-00:10:00.000 120 1 1 PROT:2 squadra 1 sceglie 1 come jolly
-00:10:01.000 121 timeout jolly
-00:10:30.000 101 aggiorna punteggio esercizi
-00:10:31.000 901 aggiorna il secondo timer
-00:10:40.000 130 1 5 PROT:3 squadra 1 bonus 5
-00:11:00.000 111 PROT:1 PROT:1 1 1 0 PROT:4 revisione consegna 1: risposta errata, nuova sequenza 4
-00:11:00.500 111 PROT:1 PROT:4 1 1 1 PROT:15 seconda revisione consegna 1: risposta corretta, nuova sequenza 15
-00:11:01.000 112 PROT:1 PROT:6
-00:11:02.000 122 PROT:2 1 1 PROT:5 revisione jolly 1: problema 1, nuova sequenza 5
-00:11:03.000 123 PROT:2 PROT:7
-00:11:04.000 131 PROT:3 1 7 PROT:8 revisione bonus 1: 7 punti, nuova sequenza 8
-00:11:05.000 132 PROT:3 PROT:9
-00:11:06.000 006 1 Problema aggiornato 1235 20 PROT:10
-00:11:07.000 008 1 Squadra aggiornata 0 PROT:11
-00:11:08.000 013 3+1:0 5:20 2.1;3 120-5 PROT:12
-00:11:09.000 014 4 30 20 10 5 PROT:13
-00:11:10.000 015 2 120 80 PROT:14
-00:12:00.000 210 fine gara
+--- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:101 Y=27@00:04:00.000
+--- 002 2+1:NULL 2:20 2.1;1 300-60 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL
+--- 011 3 20 15 10
+--- 012 2 50 40
+--- 004 1 20 1234 CREAZIONE:0@NULL Problema 1
+--- 004 2 20 2345 CREAZIONE:0@NULL Problema 2
+--- 005 1 1 0 CREAZIONE:0@NULL Squadra Alfa (--)
+--- 005 2 2 0 CREAZIONE:0@NULL Squadra Beta (--)
+--- 005 3 3 1 CREAZIONE:0@NULL Squadra Ospite (--)
+00:00:00.000 200 inizio gara PROT:1
+00:00:20.000 201 sospensione gara PROT:2
+00:00:20.000 202 ripresa gara PROT:3
+00:01:10.000 110 1 1 9999 PROT:4
+00:01:20.000 110 2 1 1234 PROT:5
+00:01:30.000 110 3 2 2345 PROT:6
+00:01:50.000 120 1 2 PROT:7
+00:01:55.000 121 fine inserimenti jolly PROT:8
+00:02:00.000 101 aggiorna punteggio esercizi
+00:02:10.000 110 1 2 2345 PROT:9
+00:02:15.000 130 1 5 PROT:10
+00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:11
+00:02:40.000 111 PROT:11 00:02:30.000 1 1 1234 PROT:12
+00:02:45.000 112 PROT:12 PROT:13
+00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:14
+00:02:55.000 123 PROT:14 PROT:15
+00:03:00.000 131 PROT:10 00:02:15.000 1 7 PROT:16
+00:03:05.000 132 PROT:16 PROT:17
+00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:18
+00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:19
+00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 2 50 40 PROT:20
+00:03:25.000 041 3 25 15 5 PROT:21
+00:03:30.000 042 2 60 45 PROT:22
+00:03:35.000 033 2 | PROT:18 1 2 20 1234 Problema 1 revisionato | DEF:2 2 1 20 2345 Problema 2 | PROT:23
+00:03:40.000 034 PROT:23 1 PROT:24
+00:03:45.000 036 2 | PROT:19 1 2 0 Squadra Alfa revisionata (--) | DEF:2 2 1 0 Squadra Beta (--) | PROT:25
+00:03:50.000 037 PROT:25 1 PROT:26
+00:04:00.000 210 fine gara PROT:27
 --- 999 fine simulatore
 ```
 
-L'esempio è parallelo al JSON nativo: i riferimenti logici vengono risolti
-durante il reimport. Ogni revisione contiene il `PROT` dell'evento originale,
-il `PROT` della revisione precedente (uguale al primo per la prima revisione),
-tutti i campi dell'evento e il nuovo `PROT` della revisione. Le due righe `111`
-mostrano una catena: la seconda conserva la modifica della prima e aggiunge la
-propria. In questo esempio la risposta passa da corretta a errata e poi di
-nuovo a corretta, quindi le viste derivate cambiano. Le righe `112`, `123` e `132` sono
-eliminazioni: contengono il `PROT` dell'evento originale e il nuovo `PROT`
-della revisione di eliminazione, ma non contengono autore né i campi
-dell'evento eliminato. Gli snapshot delle classifiche non compaiono nel journal;
-il reimport li ricalcola dalla cronologia e dalla configurazione effettiva.
+Il journal rappresenta **gli stessi 27 eventi persistenti** del JSON (con `PROT:1`–`PROT:27`) e un aggiornamento virtuale `101` privo di protocollo. Lo scenario contiene tre squadre, di cui una ospite, e due problemi. Le definizioni originarie `004`/`005` precedono la cronologia e non consumano sequenze. Le revisioni `111`, `122` e `131` usano il protocollo del predecessore; `033` e `036` rappresentano una singola revisione multiaria con `N = 2` e con `|` obbligatorio prima di ciascuna coppia e prima del protocollo finale. Le eliminazioni sono terminali. Nel JSON, diversamente dal journal, rimangono anche timestamp assoluti, riferimenti leggibili, dettagli delle revisioni e tutte le quattro viste derivate dopo ogni evento. Il journal non include tali viste e il reimport deve ricalcolarle.
+
+L'esempio documentale conserva tutti i 27 eventi persistenti ma mostra, per
+brevità, un solo aggiornamento virtuale rappresentativo. Un export reale deve
+generare gli aggiornamenti virtuali a ogni periodo di incremento previsto dalla
+configurazione effettiva, anche negli intervalli che non contengono nuovi
+eventi persistenti.
 
 ## 10. Logica di dominio attualmente nel frontend Turing
 

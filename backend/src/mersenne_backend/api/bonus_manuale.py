@@ -170,7 +170,8 @@ async def crea_bonus_manuale(
                 inseritore_id=amministratore.id,
                 punti=dati.punti,
                 sequenza=sequenza,
-                tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
+                tempo_gara_millisecondi=tempo_gara
+                // dt.timedelta(milliseconds=1),
                 creato_il=creato_il,
             )
         )
@@ -396,15 +397,17 @@ async def revisiona_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Bonus manuale già eliminato"
             )
-        tempo_gara_millisecondi = (
-            dati.tempo_gara_millisecondi
-            if dati.tempo_gara_millisecondi is not None
-            else (
-                bonus.tempo_gara_millisecondi
-                if precedente is None
-                else precedente.tempo_gara_millisecondi
+        if dati.tempo_gara_millisecondi is not None:
+            tempo_gara_millisecondi = dati.tempo_gara_millisecondi
+        else:
+            bonus_effettivi = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
+                gara_id, punto_proiezione, connessione=connessione
             )
-        )
+            tempo_gara_millisecondi = next(
+                elemento.tempo_gara // dt.timedelta(milliseconds=1)
+                for elemento in bonus_effettivi
+                if elemento.id == bonus.id
+            )
         tempo_gara_attuale = (
             mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
                 await mersenne_backend.persistenza.tempo.cronologia_dominio(
@@ -413,8 +416,8 @@ async def revisiona_bonus_manuale(
                 dt.datetime.now(dt.UTC),
             )
         )
-        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
-            tempo_gara_attuale.total_seconds() * 1000
+        if tempo_gara_attuale is None or tempo_gara_millisecondi > (
+            tempo_gara_attuale // dt.timedelta(milliseconds=1)
         ):
             raise fastapi.HTTPException(
                 status_code=422,
@@ -436,6 +439,7 @@ async def revisiona_bonus_manuale(
             punti=dati.punti,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
             sequenza=sequenza,
+            revisione_precedente=precedente,
         )
     return RevisioneBonusManualeRisposta(
         id=revisione.id,

@@ -283,7 +283,7 @@ async def crea_jolly(
             squadra_id=squadra_id,
             problema_id=dati.problema_id,
             inseritore_id=utente.id,
-            tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
+            tempo_gara_millisecondi=tempo_gara // dt.timedelta(milliseconds=1),
             sequenza=sequenza,
             creato_il=creato_il,
         )
@@ -693,8 +693,8 @@ async def revisiona_jolly(
                 dt.datetime.now(dt.UTC),
             )
         )
-        if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
-            tempo_gara_attuale.total_seconds() * 1000
+        if tempo_gara_attuale is None or tempo_gara_millisecondi > (
+            tempo_gara_attuale // dt.timedelta(milliseconds=1)
         ):
             raise fastapi.HTTPException(
                 status_code=422,

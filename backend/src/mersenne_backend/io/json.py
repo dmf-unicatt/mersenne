@@ -1,0 +1,2014 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Schema logico e validazioni locali del JSON nativo di mersenne."""
+
+import datetime as dt
+import itertools
+import re
+import typing
+
+import pydantic
+
+import mersenne_backend.dominio.gara
+
+_FORMATO_TEMPO = re.compile(
+    r"\A(?P<ore>\d{2}):(?P<minuti>\d{2}):(?P<secondi>\d{2})\.(?P<millisecondi>\d{3})\Z"
+)
+_FORMATO_PROTOCOLLO = re.compile(r"\A(?:DEF|PROT):(?P<numero>[1-9]\d*)\Z")
+_CHIAVE_SORTEGGIO_MASSIMA = 2_147_483_647
+
+
+def _parse_tempo(valore: object) -> dt.timedelta:
+    if isinstance(valore, dt.timedelta):
+        tempo = valore
+    elif isinstance(valore, str):
+        corrispondenza = _FORMATO_TEMPO.fullmatch(valore)
+        if corrispondenza is None:
+            raise ValueError("Il tempo deve avere formato HH:MM:SS.mmm")
+        minuti = int(corrispondenza["minuti"])
+        secondi = int(corrispondenza["secondi"])
+        if minuti > 59 or secondi > 59:
+            raise ValueError("Minuti e secondi devono essere inferiori a 60")
+        tempo = dt.timedelta(
+            hours=int(corrispondenza["ore"]),
+            minutes=minuti,
+            seconds=secondi,
+            milliseconds=int(corrispondenza["millisecondi"]),
+        )
+    else:
+        raise ValueError("Il tempo deve avere formato HH:MM:SS.mmm")
+    if tempo < dt.timedelta() or tempo >= dt.timedelta(hours=100):
+        raise ValueError(
+            "Il tempo deve essere non negativo e avere due cifre per le ore"
+        )
+    if tempo.microseconds % 1000 != 0:
+        raise ValueError("Il tempo deve avere precisione al millisecondo")
+    return tempo
+
+
+def _serializza_tempo(valore: dt.timedelta) -> str:
+    valore = _parse_tempo(valore)
+    millisecondi = valore // dt.timedelta(milliseconds=1)
+    ore, resto = divmod(millisecondi, 3_600_000)
+    minuti, resto = divmod(resto, 60_000)
+    secondi, millisecondi = divmod(resto, 1_000)
+    return f"{ore:02d}:{minuti:02d}:{secondi:02d}.{millisecondi:03d}"
+
+
+TempoGara = typing.Annotated[
+    dt.timedelta,
+    pydantic.BeforeValidator(_parse_tempo),
+    pydantic.PlainSerializer(_serializza_tempo, return_type=str),
+]
+TempoGaraOpzionale = typing.Annotated[
+    dt.timedelta | None,
+    pydantic.BeforeValidator(
+        lambda valore: None if valore is None else _parse_tempo(valore)
+    ),
+    pydantic.PlainSerializer(
+        lambda valore: None if valore is None else _serializza_tempo(valore),
+        return_type=str | None,
+    ),
+]
+
+
+def _parse_timestamp(valore: object) -> dt.datetime:
+    if isinstance(valore, dt.datetime):
+        timestamp = valore
+    elif isinstance(valore, str):
+        try:
+            timestamp = dt.datetime.fromisoformat(valore.replace("Z", "+00:00"))
+        except (TypeError, ValueError) as errore:
+            raise ValueError("Timestamp assoluto non valido") from errore
+    else:
+        raise ValueError("Timestamp assoluto non valido")
+    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+        raise ValueError("Il timestamp assoluto deve contenere il fuso orario")
+    return timestamp
+
+
+def _serializza_timestamp(valore: dt.datetime) -> str:
+    valore = _parse_timestamp(valore)
+    return valore.isoformat().replace("+00:00", "Z")
+
+
+Timestamp = typing.Annotated[
+    dt.datetime,
+    pydantic.BeforeValidator(_parse_timestamp),
+    pydantic.PlainSerializer(_serializza_timestamp, return_type=str),
+]
+
+
+def _verifica_dati_senza_identificativi_fisici(valore: object) -> None:
+    """Rifiuta identificativi ORM e credenziali nei dizionari liberi."""
+    if isinstance(valore, dict):
+        for chiave, contenuto in valore.items():
+            if (
+                chiave == "id"
+                or chiave.endswith("_id")
+                or chiave in {"autore", "password", "token"}
+            ):
+                raise ValueError(
+                    "Il documento non può contenere identificativi fisici "
+                    "o credenziali"
+                )
+            _verifica_dati_senza_identificativi_fisici(contenuto)
+    elif isinstance(valore, list):
+        for contenuto in valore:
+            _verifica_dati_senza_identificativi_fisici(contenuto)
+
+
+class ModelloJson(pydantic.BaseModel):
+    """Base comune: il documento non accetta campi non specificati."""
+
+    model_config = pydantic.ConfigDict(extra="forbid", strict=True)
+
+
+class PuntoRisposta(ModelloJson):
+    """Punto risolto o delimitatore parziale di un incrementale."""
+
+    sequenza: int | None
+    tempo: TempoGaraOpzionale
+
+    @pydantic.model_validator(mode="after")
+    def verifica_sequenza(self) -> typing.Self:
+        """Verifica che il punto non abbia una sequenza negativa."""
+        if self.sequenza is not None and self.sequenza < 0:
+            raise ValueError("La sequenza del punto non può essere negativa")
+        return self
+
+
+def _verifica_booleano_stretto(valore: object) -> object:
+    """Rifiuta interi e stringhe nei campi booleani letterali."""
+    if type(valore) is not bool:
+        raise ValueError("Il valore deve essere booleano")
+    return valore
+
+
+def _verifica_versione_stretta(valore: object) -> object:
+    """Accetta esclusivamente la versione di formato supportata."""
+    if type(valore) is not int or valore != 1:
+        raise ValueError("Versione del formato non supportata")
+    return valore
+
+
+class ConfigurazioneGara(ModelloJson):
+    """Configurazione completa, iniziale o risultante, della gara."""
+
+    durata_secondi: int = pydantic.Field(ge=0)
+    durata_crescita_secondi: int = pydantic.Field(ge=0)
+    durata_oscuramento_secondi: int = pydantic.Field(ge=0)
+    intervallo_incremento_punti_problema_secondi: int = pydantic.Field(gt=0)
+    incremento_punti_problema_per_intervallo: int = pydantic.Field(ge=0)
+    blocco_incremento_punti_problema_dopo_soluzioni_corrette: int | None = (
+        pydantic.Field(ge=1)
+    )
+    incremento_punti_problema_per_risposta_errata: int = pydantic.Field(ge=0)
+    blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette: (  # noqa: E501
+        int | None
+    ) = pydantic.Field(ge=0)
+    max_risposte_errate_per_squadra_per_incremento_punti_problema: (
+        int | None
+    ) = pydantic.Field(ge=0)
+    penalita_punti_squadra_per_risposta_errata: int = pydantic.Field(ge=0)
+    bonus_punti_per_ordine_risposte_corrette: list[int]
+    bonus_punti_per_soluzione_completa: list[int]
+    criteri_spareggio: list[str]
+    punti_iniziali_squadra: int | None = pydantic.Field(ge=0)
+    moltiplicatore_jolly: int = pydantic.Field(ge=1)
+    criterio_assegnazione_premi: str | None
+
+    @pydantic.model_validator(mode="after")
+    def verifica_durata(self) -> typing.Self:
+        """Verifica la relazione fra durata totale e crescita."""
+        try:
+            mersenne_backend_gara = mersenne_backend.dominio.gara.Gara(
+                durata_secondi=self.durata_secondi,
+                durata_crescita_secondi=self.durata_crescita_secondi,
+                durata_oscuramento_secondi=self.durata_oscuramento_secondi,
+                intervallo_incremento_punti_problema_secondi=(
+                    self.intervallo_incremento_punti_problema_secondi
+                ),
+                incremento_punti_problema_per_intervallo=(
+                    self.incremento_punti_problema_per_intervallo
+                ),
+                blocco_incremento_punti_problema_dopo_soluzioni_corrette=(
+                    self.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+                ),
+                incremento_punti_problema_per_risposta_errata=(
+                    self.incremento_punti_problema_per_risposta_errata
+                ),
+                blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+                    self.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+                ),
+                max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+                    self.max_risposte_errate_per_squadra_per_incremento_punti_problema
+                ),
+                penalita_punti_squadra_per_risposta_errata=(
+                    self.penalita_punti_squadra_per_risposta_errata
+                ),
+                bonus_punti_per_ordine_risposte_corrette=(
+                    tuple(self.bonus_punti_per_ordine_risposte_corrette)
+                ),
+                bonus_punti_per_soluzione_completa=(
+                    tuple(self.bonus_punti_per_soluzione_completa)
+                ),
+                criteri_spareggio=tuple(self.criteri_spareggio),
+                punti_iniziali_squadra=self.punti_iniziali_squadra,
+                moltiplicatore_jolly=self.moltiplicatore_jolly,
+                criterio_assegnazione_premi=self.criterio_assegnazione_premi,
+            )
+        except ValueError as errore:
+            raise ValueError(str(errore)) from errore
+        del mersenne_backend_gara
+        return self
+
+
+class GaraIniziale(ModelloJson):
+    """Configurazione iniziale e riferimento logico della gara."""
+
+    riferimento: str = pydantic.Field(min_length=1)
+    nome: str = pydantic.Field(min_length=1)
+    chiave_sorteggio: int = pydantic.Field(gt=0, le=_CHIAVE_SORTEGGIO_MASSIMA)
+    configurazione_iniziale: ConfigurazioneGara
+
+
+class SquadraIniziale(ModelloJson):
+    """Definizione originaria di una squadra."""
+
+    riferimento: str = pydantic.Field(min_length=1)
+    chiave_sorteggio: int = pydantic.Field(gt=0, le=_CHIAVE_SORTEGGIO_MASSIMA)
+    num: int = pydantic.Field(ge=1)
+    nome: str = pydantic.Field(min_length=1)
+    ospite: bool
+    sequenza_creazione: int = pydantic.Field(ge=0)
+    tempo_creazione: TempoGaraOpzionale
+
+
+class ProblemaIniziale(ModelloJson):
+    """Definizione originaria di un problema."""
+
+    riferimento: str = pydantic.Field(min_length=1)
+    num: int = pydantic.Field(ge=1)
+    nome: str = pydantic.Field(min_length=1)
+    risposta_corretta: int = pydantic.Field(ge=0, le=9999)
+    valore_iniziale: int = pydantic.Field(ge=0)
+    sequenza_creazione: int = pydantic.Field(ge=0)
+    tempo_creazione: TempoGaraOpzionale
+
+
+class SnapshotConsegna(ModelloJson):
+    """Snapshot completo di una consegna."""
+
+    riferimento: str
+    squadra: str
+    problema: str
+    risposta_consegnata: int | None = pydantic.Field(ge=0, le=9999)
+    tempo_gara: TempoGara
+    corretta: bool
+    consegnata_il: Timestamp
+    attiva: bool
+
+
+class SnapshotJolly(ModelloJson):
+    """Snapshot completo di un jolly."""
+
+    riferimento: str
+    squadra: str
+    problema: str
+    tempo_gara: TempoGara
+    creato_il: Timestamp
+    attiva: bool
+
+
+class SnapshotBonusManuale(ModelloJson):
+    """Snapshot completo di un bonus manuale."""
+
+    riferimento: str
+    squadra: str
+    punti: int
+    tempo_gara: TempoGara
+    creato_il: Timestamp
+    attiva: bool
+
+
+class SnapshotProblema(ModelloJson):
+    """Snapshot completo di un problema."""
+
+    riferimento: str
+    num_originario: int = pydantic.Field(ge=1)
+    num: int = pydantic.Field(ge=1)
+    nome: str = pydantic.Field(min_length=1)
+    risposta_corretta: int = pydantic.Field(ge=0, le=9999)
+    valore_iniziale: int = pydantic.Field(ge=0)
+
+
+class SnapshotSquadra(ModelloJson):
+    """Snapshot completo di una squadra."""
+
+    riferimento: str
+    num_originario: int = pydantic.Field(ge=1)
+    num: int = pydantic.Field(ge=1)
+    nome: str = pydantic.Field(min_length=1)
+    ospite: bool
+
+
+class EventoBase(ModelloJson):
+    """Campi comuni agli eventi persistenti."""
+
+    persistente: typing.Literal[True] = True
+    sequenza: int = pydantic.Field(ge=1)
+    punto: PuntoRisposta
+    tempo_registrazione: TempoGaraOpzionale
+
+    _persistente_stretto = pydantic.field_validator(
+        "persistente", mode="before"
+    )(_verifica_booleano_stretto)
+
+
+class EventoStato(EventoBase):
+    """Evento persistente di stato della gara."""
+
+    tipo: typing.Literal[
+        "avvio", "sospensione", "ripresa", "termine", "fine_inserimento_jolly"
+    ]
+    stato: str
+    avvenuto_il: Timestamp
+    creato_il: Timestamp
+    tempo_gara: TempoGaraOpzionale
+
+
+class EventoAvanzamentoTempo(ModelloJson):
+    """Aggiornamento virtuale non persistente della crescita temporale."""
+
+    tipo: typing.Literal["avanzamento_tempo"]
+    persistente: typing.Literal[False] = False
+    sequenza: None = None
+    punto: PuntoRisposta
+    punto_richiesto: PuntoRisposta
+    operazione: typing.Literal["avanzamento_tempo"]
+    tempo_gara: TempoGara
+    periodo_incremento: int = pydantic.Field(ge=1)
+
+    _persistente_stretto = pydantic.field_validator(
+        "persistente", mode="before"
+    )(_verifica_booleano_stretto)
+
+
+class EventoConsegna(EventoBase):
+    """Evento originario di consegna."""
+
+    tipo: typing.Literal["consegna"]
+    riferimento: str
+    squadra: str
+    problema: str
+    risposta_consegnata: int | None = pydantic.Field(ge=0, le=9999)
+    tempo_gara: TempoGara
+    corretta: bool
+    consegnata_il: Timestamp
+
+
+class EventoJolly(EventoBase):
+    """Evento originario di scelta di un jolly."""
+
+    tipo: typing.Literal["jolly"]
+    riferimento: str
+    riferimento_evento_originale: str
+    squadra: str
+    problema: str
+    tempo_gara: TempoGara
+    creato_il: Timestamp
+
+
+class EventoBonusManuale(EventoBase):
+    """Evento originario di bonus manuale."""
+
+    tipo: typing.Literal["bonus_manuale"]
+    riferimento: str
+    riferimento_evento_originale: str
+    squadra: str
+    punti: int
+    tempo_gara: TempoGara
+    creato_il: Timestamp
+
+
+class EventoRevisioneOperativa(EventoBase):
+    """Campi comuni alle revisioni operative e alle eliminazioni."""
+
+    riferimento: str
+    riferimento_evento_originale: str
+    riferimento_revisione_precedente: str | None
+    creata_il: Timestamp
+    operazione: typing.Literal["MODIFICA", "ELIMINAZIONE"]
+    campi_modificati: dict[str, object]
+
+
+class EventoRevisioneConsegna(EventoRevisioneOperativa):
+    """Revisione o eliminazione di una consegna."""
+
+    tipo: typing.Literal["revisione_consegna", "eliminazione_consegna"]
+    snapshot: SnapshotConsegna
+    tempo_gara: TempoGara
+    corretta: bool
+
+
+class EventoRevisioneJolly(EventoRevisioneOperativa):
+    """Revisione o eliminazione di un jolly."""
+
+    tipo: typing.Literal["revisione_jolly", "eliminazione_jolly"]
+    snapshot: SnapshotJolly
+    tempo_gara: TempoGara
+
+
+class EventoRevisioneBonusManuale(EventoRevisioneOperativa):
+    """Revisione o eliminazione di un bonus manuale."""
+
+    tipo: typing.Literal[
+        "revisione_bonus_manuale", "eliminazione_bonus_manuale"
+    ]
+    snapshot: SnapshotBonusManuale
+    tempo_gara: TempoGara
+
+
+class EventoRevisioneGara(EventoBase):
+    """Revisione della configurazione della gara."""
+
+    tipo: typing.Literal[
+        "revisione_gara", "revisione_bonus_ordine", "revisione_superbonus"
+    ]
+    riferimento: str
+    riferimento_revisione_precedente: str | None
+    creata_il: Timestamp
+    operazione: typing.Literal["MODIFICA"]
+    campi_modificati: dict[str, object]
+    snapshot: ConfigurazioneGara
+
+
+class EventoRevisioneProblema(EventoBase):
+    """Revisione o eliminazione unaria di un problema."""
+
+    tipo: typing.Literal["revisione_problema", "eliminazione_problema"]
+    riferimento: str
+    problema: str
+    riferimento_evento_originale: str
+    predecessore: str
+    creata_il: Timestamp
+    operazione: typing.Literal["MODIFICA", "ELIMINAZIONE"]
+    campi_modificati: dict[str, object]
+    snapshot: SnapshotProblema
+
+
+class EventoRevisioneSquadra(EventoBase):
+    """Revisione o eliminazione unaria di una squadra."""
+
+    tipo: typing.Literal["revisione_squadra", "eliminazione_squadra"]
+    riferimento: str
+    squadra: str
+    riferimento_evento_originale: str
+    predecessore: str
+    creata_il: Timestamp
+    operazione: typing.Literal["MODIFICA", "ELIMINAZIONE"]
+    campi_modificati: dict[str, object]
+    snapshot: SnapshotSquadra
+
+
+class ElementoRevisioneProblema(ModelloJson):
+    """Elemento di una revisione multiaria di problemi."""
+
+    riferimento: str
+    problema: str
+    predecessore: str
+    riferimento_evento_originale: str
+    campi_modificati: dict[str, object]
+    snapshot: SnapshotProblema
+
+
+class EventoRevisioneMultiariaProblemi(EventoBase):
+    """Revisione atomica di più problemi."""
+
+    tipo: typing.Literal["revisione_multiaria_problemi"]
+    riferimento: str
+    creata_il: Timestamp
+    operazione: typing.Literal["MODIFICA"]
+    elementi: list[ElementoRevisioneProblema] = pydantic.Field(min_length=2)
+
+    @pydantic.field_validator("elementi")
+    @classmethod
+    def verifica_risorse_distinte(
+        cls, valore: list[ElementoRevisioneProblema]
+    ) -> list[ElementoRevisioneProblema]:
+        """Rifiuta due elementi riferiti allo stesso problema."""
+        if len({elemento.problema for elemento in valore}) != len(valore):
+            raise ValueError("Una revisione multiaria ripete un problema")
+        return valore
+
+
+class ElementoRevisioneSquadra(ModelloJson):
+    """Elemento di una revisione multiaria di squadre."""
+
+    riferimento: str
+    squadra: str
+    predecessore: str
+    riferimento_evento_originale: str
+    campi_modificati: dict[str, object]
+    snapshot: SnapshotSquadra
+
+
+class EventoRevisioneMultiariaSquadre(EventoBase):
+    """Revisione atomica di più squadre."""
+
+    tipo: typing.Literal["revisione_multiaria_squadre"]
+    riferimento: str
+    creata_il: Timestamp
+    operazione: typing.Literal["MODIFICA"]
+    elementi: list[ElementoRevisioneSquadra] = pydantic.Field(min_length=2)
+
+    @pydantic.field_validator("elementi")
+    @classmethod
+    def verifica_risorse_distinte(
+        cls, valore: list[ElementoRevisioneSquadra]
+    ) -> list[ElementoRevisioneSquadra]:
+        """Rifiuta due elementi riferiti alla stessa squadra."""
+        if len({elemento.squadra for elemento in valore}) != len(valore):
+            raise ValueError("Una revisione multiaria ripete una squadra")
+        return valore
+
+
+Evento = typing.Annotated[
+    EventoAvanzamentoTempo
+    | EventoStato
+    | EventoConsegna
+    | EventoJolly
+    | EventoBonusManuale
+    | EventoRevisioneConsegna
+    | EventoRevisioneJolly
+    | EventoRevisioneBonusManuale
+    | EventoRevisioneGara
+    | EventoRevisioneProblema
+    | EventoRevisioneSquadra
+    | EventoRevisioneMultiariaProblemi
+    | EventoRevisioneMultiariaSquadre,
+    pydantic.Field(discriminator="tipo"),
+]
+
+
+def _numero_predecessore(predecessore: str) -> int | None:
+    """Estrae il numero soltanto dalla grammatica del predecessore."""
+    corrispondenza = _FORMATO_PROTOCOLLO.fullmatch(predecessore)
+    if corrispondenza is None:
+        raise ValueError("Predecessore non valido")
+    if predecessore.startswith("DEF:"):
+        return None
+    return int(corrispondenza["numero"])
+
+
+def _valore_serializzato(valore: object) -> object:
+    """Confronta i valori di campi modificati nella forma JSON approvata."""
+    if isinstance(valore, dt.timedelta):
+        return _serializza_tempo(valore)
+    if isinstance(valore, dt.datetime):
+        return _serializza_timestamp(valore)
+    return valore
+
+
+def _verifica_campi_modificati(
+    campi: dict[str, object],
+    snapshot: dict[str, object],
+    tipi: dict[str, str],
+    operazione: str,
+) -> None:
+    """Verifica nomi, tipi e valori dei campi modificati dichiarati."""
+    if operazione == "ELIMINAZIONE":
+        if campi:
+            raise ValueError(
+                "Un'eliminazione non può dichiarare campi modificati"
+            )
+        return
+    for campo, valore in campi.items():
+        tipo = tipi.get(campo)
+        if tipo is None:
+            raise ValueError(f"Campo non modificabile: {campo}")
+        if tipo == "tempo":
+            valore_normalizzato = _parse_tempo(valore)
+        elif tipo == "int":
+            if type(valore) is not int:
+                raise ValueError(f"Il campo {campo} deve essere un intero")
+            valore_normalizzato = valore
+        elif tipo == "int_nullable":
+            if valore is not None and type(valore) is not int:
+                raise ValueError(
+                    f"Il campo {campo} deve essere un intero o null"
+                )
+            valore_normalizzato = valore
+        elif tipo == "bool":
+            if type(valore) is not bool:
+                raise ValueError(f"Il campo {campo} deve essere booleano")
+            valore_normalizzato = valore
+        elif tipo == "str":
+            if type(valore) is not str:
+                raise ValueError(f"Il campo {campo} deve essere una stringa")
+            valore_normalizzato = valore
+        elif tipo == "str_nullable":
+            if valore is not None and type(valore) is not str:
+                raise ValueError(
+                    f"Il campo {campo} deve essere una stringa o null"
+                )
+            valore_normalizzato = valore
+        elif tipo == "lista_int":
+            if not isinstance(valore, list) or any(
+                type(elemento) is not int for elemento in valore
+            ):
+                raise ValueError(
+                    f"Il campo {campo} deve essere una lista di interi"
+                )
+            valore_normalizzato = valore
+        elif tipo == "lista_str":
+            if not isinstance(valore, list) or any(
+                type(elemento) is not str for elemento in valore
+            ):
+                raise ValueError(
+                    f"Il campo {campo} deve essere una lista di stringhe"
+                )
+            valore_normalizzato = valore
+        else:
+            raise ValueError(f"Tipo di campo non supportato: {campo}")
+        previsto = snapshot.get(campo)
+        if _valore_serializzato(valore_normalizzato) != _valore_serializzato(
+            previsto
+        ):
+            raise ValueError(
+                f"Il campo modificato {campo} non coincide con lo snapshot"
+            )
+
+
+_TIPI_CONFIGURAZIONE = {
+    "durata_secondi": "int",
+    "durata_crescita_secondi": "int",
+    "durata_oscuramento_secondi": "int",
+    "intervallo_incremento_punti_problema_secondi": "int",
+    "incremento_punti_problema_per_intervallo": "int",
+    "blocco_incremento_punti_problema_dopo_soluzioni_corrette": "int_nullable",
+    "incremento_punti_problema_per_risposta_errata": "int",
+    (
+        "blocco_incremento_punti_problema_per_risposta_errata_"
+        "dopo_soluzioni_corrette"
+    ): "int_nullable",
+    (
+        "max_risposte_errate_per_squadra_per_incremento_punti_problema"
+    ): "int_nullable",
+    "penalita_punti_squadra_per_risposta_errata": "int",
+    "bonus_punti_per_ordine_risposte_corrette": "lista_int",
+    "bonus_punti_per_soluzione_completa": "lista_int",
+    "criteri_spareggio": "lista_str",
+    "punti_iniziali_squadra": "int_nullable",
+    "moltiplicatore_jolly": "int",
+    "criterio_assegnazione_premi": "str_nullable",
+}
+_TIPI_PROBLEMA = {
+    "num": "int",
+    "nome": "str",
+    "risposta_corretta": "int",
+    "valore_iniziale": "int",
+}
+_TIPI_SQUADRA = {"num": "int", "nome": "str", "ospite": "bool"}
+_TIPI_CONSEGNA = {"risposta_consegnata": "int_nullable", "tempo_gara": "tempo"}
+_TIPI_JOLLY = {"problema": "str", "tempo_gara": "tempo"}
+_TIPI_BONUS = {"punti": "int", "tempo_gara": "tempo"}
+
+
+def _verifica_evento_locale(evento: object) -> None:
+    """Verifica le regole locali di tipo, operazione e snapshot."""
+    if isinstance(evento, EventoStato):
+        stati_attesi = {
+            "avvio": "avvio",
+            "sospensione": "sospensione",
+            "ripresa": "ripresa",
+            "termine": "termine",
+            "fine_inserimento_jolly": "fine_inserimento_jolly",
+        }
+        if evento.stato != stati_attesi[evento.tipo]:
+            raise ValueError("Lo stato non corrisponde al tipo dell'evento")
+        if evento.tipo == "avvio" and (
+            evento.punto.tempo != dt.timedelta()
+            or evento.tempo_registrazione != dt.timedelta()
+            or evento.tempo_gara != dt.timedelta()
+        ):
+            raise ValueError("L'avvio deve definire il tempo di gara zero")
+    elif isinstance(evento, EventoAvanzamentoTempo):
+        if evento.punto.tempo != evento.tempo_gara:
+            raise ValueError(
+                "Il punto dell'aggiornamento non coincide col tempo"
+            )
+    elif isinstance(evento, EventoRevisioneConsegna):
+        eliminazione = evento.tipo == "eliminazione_consegna"
+        if evento.operazione != (
+            "ELIMINAZIONE" if eliminazione else "MODIFICA"
+        ):
+            raise ValueError(
+                "Operazione incompatibile con la revisione di consegna"
+            )
+        if evento.snapshot.attiva is not (not eliminazione):
+            raise ValueError(
+                "Lo stato dello snapshot non coincide con l'operazione"
+            )
+        _verifica_campi_modificati(
+            evento.campi_modificati,
+            evento.snapshot.model_dump(mode="python"),
+            _TIPI_CONSEGNA,
+            evento.operazione,
+        )
+    elif isinstance(evento, EventoRevisioneJolly):
+        eliminazione = evento.tipo == "eliminazione_jolly"
+        if evento.operazione != (
+            "ELIMINAZIONE" if eliminazione else "MODIFICA"
+        ):
+            raise ValueError(
+                "Operazione incompatibile con la revisione di jolly"
+            )
+        if evento.snapshot.attiva is not (not eliminazione):
+            raise ValueError(
+                "Lo stato dello snapshot non coincide con l'operazione"
+            )
+        _verifica_campi_modificati(
+            evento.campi_modificati,
+            evento.snapshot.model_dump(mode="python"),
+            _TIPI_JOLLY,
+            evento.operazione,
+        )
+    elif isinstance(evento, EventoRevisioneBonusManuale):
+        eliminazione = evento.tipo == "eliminazione_bonus_manuale"
+        if evento.operazione != (
+            "ELIMINAZIONE" if eliminazione else "MODIFICA"
+        ):
+            raise ValueError(
+                "Operazione incompatibile con la revisione di bonus manuale"
+            )
+        if evento.snapshot.attiva is not (not eliminazione):
+            raise ValueError(
+                "Lo stato dello snapshot non coincide con l'operazione"
+            )
+        _verifica_campi_modificati(
+            evento.campi_modificati,
+            evento.snapshot.model_dump(mode="python"),
+            _TIPI_BONUS,
+            evento.operazione,
+        )
+    elif isinstance(evento, EventoRevisioneGara):
+        if evento.operazione != "MODIFICA":
+            raise ValueError("La revisione della gara deve essere una modifica")
+        if evento.tipo == "revisione_bonus_ordine" and set(
+            evento.campi_modificati
+        ) != {"bonus_punti_per_ordine_risposte_corrette"}:
+            raise ValueError("La revisione dei bonus d'ordine è specializzata")
+        if evento.tipo == "revisione_superbonus" and set(
+            evento.campi_modificati
+        ) != {"bonus_punti_per_soluzione_completa"}:
+            raise ValueError("La revisione del superbonus è specializzata")
+        _verifica_campi_modificati(
+            evento.campi_modificati,
+            evento.snapshot.model_dump(mode="python"),
+            _TIPI_CONFIGURAZIONE,
+            evento.operazione,
+        )
+    elif isinstance(evento, EventoRevisioneProblema):
+        eliminazione = evento.tipo == "eliminazione_problema"
+        if evento.operazione != (
+            "ELIMINAZIONE" if eliminazione else "MODIFICA"
+        ):
+            raise ValueError(
+                "Operazione incompatibile con la revisione di problema"
+            )
+        _verifica_campi_modificati(
+            evento.campi_modificati,
+            evento.snapshot.model_dump(mode="python"),
+            _TIPI_PROBLEMA,
+            evento.operazione,
+        )
+    elif isinstance(evento, EventoRevisioneSquadra):
+        eliminazione = evento.tipo == "eliminazione_squadra"
+        if evento.operazione != (
+            "ELIMINAZIONE" if eliminazione else "MODIFICA"
+        ):
+            raise ValueError(
+                "Operazione incompatibile con la revisione di squadra"
+            )
+        _verifica_campi_modificati(
+            evento.campi_modificati,
+            evento.snapshot.model_dump(mode="python"),
+            _TIPI_SQUADRA,
+            evento.operazione,
+        )
+    elif isinstance(evento, EventoRevisioneMultiariaProblemi):
+        if evento.operazione != "MODIFICA":
+            raise ValueError(
+                "Una revisione multiaria di problemi deve modificare"
+            )
+        for elemento in evento.elementi:
+            _verifica_campi_modificati(
+                elemento.campi_modificati,
+                elemento.snapshot.model_dump(mode="python"),
+                _TIPI_PROBLEMA,
+                evento.operazione,
+            )
+    elif isinstance(evento, EventoRevisioneMultiariaSquadre):
+        if evento.operazione != "MODIFICA":
+            raise ValueError(
+                "Una revisione multiaria di squadre deve modificare"
+            )
+        for elemento in evento.elementi:
+            _verifica_campi_modificati(
+                elemento.campi_modificati,
+                elemento.snapshot.model_dump(mode="python"),
+                _TIPI_SQUADRA,
+                evento.operazione,
+            )
+
+
+def _confronta_punti(primo: PuntoRisposta, secondo: PuntoRisposta) -> int:
+    """Confronta punti risolti con le coordinate disponibili."""
+    if primo.sequenza is not None and secondo.sequenza is not None:
+        if primo.sequenza != secondo.sequenza:
+            return -1 if primo.sequenza < secondo.sequenza else 1
+    if primo.tempo is None or secondo.tempo is None:
+        return 0
+    if primo.tempo == secondo.tempo:
+        return 0
+    return -1 if primo.tempo < secondo.tempo else 1
+
+
+def _verifica_predecessore_locale(
+    predecessore: str,
+    sequenza: int,
+    sequenze_precedenti: set[int],
+    punto_iniziale: PuntoRisposta | None,
+    consenti_definizione: bool,
+    risorsa: object | None = None,
+    sequenze_per_risorsa: dict[int, set[object]] | None = None,
+) -> None:
+    """Verifica forma, ordine e base locale di un predecessore."""
+    numero = _numero_predecessore(predecessore)
+    if numero is None:
+        if not consenti_definizione:
+            raise ValueError("Una definizione non può essere predecessore qui")
+        return
+    if numero >= sequenza:
+        raise ValueError("Il predecessore deve precedere la revisione")
+    if numero in sequenze_precedenti:
+        if risorsa is not None and sequenze_per_risorsa is not None:
+            _verifica_predecessore_risorsa(
+                predecessore, risorsa, sequenze_per_risorsa
+            )
+        return
+    if (
+        punto_iniziale is None
+        or punto_iniziale.sequenza is None
+        or numero > punto_iniziale.sequenza
+    ):
+        raise ValueError("Il predecessore non è presente nel documento")
+
+
+def _verifica_predecessore_risorsa(
+    predecessore: str,
+    risorsa: object,
+    sequenze_per_risorsa: dict[int, set[object]],
+) -> None:
+    """Verifica che una sequenza nota appartenga alla stessa risorsa."""
+    numero = _numero_predecessore(predecessore)
+    if numero is not None and numero in sequenze_per_risorsa:
+        if risorsa not in sequenze_per_risorsa[numero]:
+            raise ValueError("Il predecessore appartiene a un'altra risorsa")
+
+
+class ContatoriSquadra(ModelloJson):
+    """Contributi aggregati di una squadra in un problema."""
+
+    risposte_corrette: int
+    risposte_errate: int
+    punti_problema: int
+    penalita_punti_per_risposte_errate: int
+    sequenza_prima_risposta_corretta: int | None
+    bonus_punti_per_ordine_risposte_corrette: int
+    ha_jolly: bool | None
+    jolly_utilizzato: bool
+    punteggio_per_premio: int | None
+
+
+class ClassificaSquadra(ModelloJson):
+    """Riga completa della classifica delle squadre."""
+
+    posizione: int = pydantic.Field(ge=1)
+    squadra: str
+    punti_iniziali: int
+    punti_problemi: int
+    penalita_punti_per_risposte_errate: int
+    bonus_punti_per_ordine_risposte_corrette: int
+    bonus_punti_per_soluzione_completa: int
+    bonus_manuali: int
+    punteggio_totale: int
+    premio_assegnato: bool
+    premio_problema: str | None
+    punteggio_premio: int | None
+
+
+class StatoProblema(ModelloJson):
+    """Stato corrente di un problema in una vista."""
+
+    problema: str
+    squadra: str
+    risolto: bool
+    risposte_errate: int
+    ha_jolly: bool | None
+    jolly_utilizzato: bool
+
+
+class ContatoriProblema(ModelloJson):
+    """Contatori completi di un problema e delle squadre."""
+
+    problema: str
+    valore_iniziale: int
+    risposte_corrette: int
+    risposte_errate: int
+    incremento_punti_per_risposte_errate: int
+    crescita_punti_per_tempo: int
+    per_squadra: dict[str, ContatoriSquadra]
+
+
+class PunteggioProblema(ModelloJson):
+    """Valore e stato di punteggio di un problema."""
+
+    problema: str
+    num: int
+    nome: str
+    valore_problema: int
+    bonus_punti_per_ordine_risposte_corrette: int
+    bloccato: bool
+
+
+class Cronologia(ModelloJson):
+    """Evento con le quattro viste derivate complete."""
+
+    evento: Evento
+    classifica_squadre: list[ClassificaSquadra]
+    stato_problemi: list[StatoProblema]
+    contatori_problemi: list[ContatoriProblema]
+    punteggi_problemi: list[PunteggioProblema]
+
+
+def _verifica_riferimenti_viste(
+    cronologia: Cronologia,
+    riferimenti_squadre: set[str],
+    riferimenti_problemi: set[str],
+) -> None:
+    """Verifica i riferimenti locali delle quattro viste derivate."""
+    for riga in cronologia.classifica_squadre:
+        if riga.squadra not in riferimenti_squadre:
+            raise ValueError("La classifica indica una squadra inesistente")
+        if (
+            riga.premio_problema is not None
+            and riga.premio_problema not in riferimenti_problemi
+        ):
+            raise ValueError("La classifica indica un problema inesistente")
+    for riga in cronologia.stato_problemi:
+        if (
+            riga.problema not in riferimenti_problemi
+            or riga.squadra not in riferimenti_squadre
+        ):
+            raise ValueError(
+                "Lo stato dei problemi indica riferimenti inesistenti"
+            )
+    for riga in cronologia.contatori_problemi:
+        if riga.problema not in riferimenti_problemi:
+            raise ValueError("I contatori indicano un problema inesistente")
+        if any(
+            squadra not in riferimenti_squadre for squadra in riga.per_squadra
+        ):
+            raise ValueError("I contatori indicano una squadra inesistente")
+    for riga in cronologia.punteggi_problemi:
+        if riga.problema not in riferimenti_problemi:
+            raise ValueError("I punteggi indicano un problema inesistente")
+
+
+def _riferimenti_usati_da_evento(evento: object) -> set[str]:
+    """Restituisce le risorse usate direttamente da un evento persistente."""
+    if isinstance(evento, (EventoConsegna, EventoJolly)):
+        return {evento.squadra, evento.problema}
+    if isinstance(evento, EventoBonusManuale):
+        return {evento.squadra}
+    if isinstance(evento, (EventoRevisioneConsegna, EventoRevisioneJolly)):
+        return {evento.snapshot.squadra, evento.snapshot.problema}
+    if isinstance(evento, EventoRevisioneBonusManuale):
+        return {evento.snapshot.squadra}
+    if isinstance(evento, EventoRevisioneProblema):
+        return {evento.problema}
+    if isinstance(evento, EventoRevisioneSquadra):
+        return {evento.squadra}
+    if isinstance(evento, EventoRevisioneMultiariaProblemi):
+        return {elemento.problema for elemento in evento.elementi}
+    if isinstance(evento, EventoRevisioneMultiariaSquadre):
+        return {elemento.squadra for elemento in evento.elementi}
+    return set()
+
+
+def _tempo_sospensione_aperta(
+    persistenti: typing.Sequence[Evento], sequenza: int
+) -> dt.timedelta | None:
+    """Restituisce il tempo congelato da una sospensione aperta."""
+    tempo_congelato: dt.timedelta | None = None
+    sospensione_aperta = False
+    for evento in persistenti:
+        if (
+            evento.sequenza is None
+            or evento.sequenza > sequenza
+            or not isinstance(evento, EventoStato)
+        ):
+            continue
+        if evento.tipo == "sospensione":
+            tempo_congelato = evento.tempo_gara
+            sospensione_aperta = True
+        elif evento.tipo == "ripresa":
+            sospensione_aperta = False
+            tempo_congelato = None
+    return tempo_congelato if sospensione_aperta else None
+
+
+def _verifica_tempo_sospensione(
+    persistenti: typing.Sequence[Evento],
+    sequenza: int,
+    tempo: dt.timedelta | None,
+    descrizione: str,
+) -> None:
+    """Verifica il tempo di un punto durante una sospensione aperta."""
+    tempo_congelato = _tempo_sospensione_aperta(persistenti, sequenza)
+    if tempo_congelato is not None and tempo != tempo_congelato:
+        raise ValueError(
+            f"Il tempo di {descrizione} non coincide con la sospensione aperta"
+        )
+
+
+def _verifica_metadati_creazione_completi(
+    documento: object, persistenti: typing.Sequence[Evento]
+) -> None:
+    """Verifica la coerenza locale dei punti di creazione originari."""
+    documento = typing.cast("DocumentoJsonNativo", documento)
+    per_sequenza = {
+        evento.sequenza: evento
+        for evento in persistenti
+        if evento.sequenza is not None
+    }
+    ultima_sequenza = max(per_sequenza, default=0)
+    avvii = [
+        evento.sequenza
+        for evento in persistenti
+        if isinstance(evento, EventoStato) and evento.tipo == "avvio"
+    ]
+    usi: dict[str, list[int]] = {}
+    for evento in persistenti:
+        sequenza_evento = typing.cast("int", evento.sequenza)
+        for riferimento in _riferimenti_usati_da_evento(evento):
+            usi.setdefault(riferimento, []).append(sequenza_evento)
+    tempo_finale = documento.punto_finale.tempo
+    for definizione in [*documento.squadre, *documento.problemi]:
+        sequenza = definizione.sequenza_creazione
+        tempo = definizione.tempo_creazione
+        if sequenza > ultima_sequenza:
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "supera la cronologia rappresentata"
+            )
+        evento_creazione = per_sequenza.get(sequenza)
+        if sequenza == 0:
+            if tempo is not None:
+                raise ValueError(
+                    f"La creazione di {definizione.riferimento} "
+                    "non può avere un tempo prima dell'avvio"
+                )
+        elif evento_creazione is None:
+            raise ValueError(
+                f"La sequenza di creazione di {definizione.riferimento} "
+                "non appartiene alla cronologia"
+            )
+        elif tempo is None:
+            if any(sequenza_avvio <= sequenza for sequenza_avvio in avvii):
+                raise ValueError(
+                    f"La creazione di {definizione.riferimento} "
+                    "deve avere un tempo dopo l'avvio"
+                )
+        else:
+            if not any(sequenza_avvio <= sequenza for sequenza_avvio in avvii):
+                raise ValueError(
+                    f"La creazione di {definizione.riferimento} "
+                    "ha un tempo definito prima dell'avvio"
+                )
+            tempo_registrazione = typing.cast(
+                "EventoBase", evento_creazione
+            ).tempo_registrazione
+            if tempo_registrazione is not None and tempo < tempo_registrazione:
+                raise ValueError(
+                    f"Il tempo di creazione di {definizione.riferimento} "
+                    "precede la cronologia"
+                )
+            tempi_successivi = [
+                evento.tempo_registrazione
+                for evento in persistenti
+                if isinstance(evento, EventoBase)
+                and evento.sequenza is not None
+                and evento.sequenza > sequenza
+                and evento.tempo_registrazione is not None
+            ]
+            tempo_successivo = min(tempi_successivi, default=None)
+            if tempo_successivo is not None and tempo > tempo_successivo:
+                raise ValueError(
+                    f"Il tempo di creazione di {definizione.riferimento} "
+                    "supera la cronologia successiva"
+                )
+            _verifica_tempo_sospensione(
+                persistenti,
+                sequenza,
+                tempo,
+                f"creazione di {definizione.riferimento}",
+            )
+        if documento.punto_finale.sequenza is not None:
+            if (
+                tempo is not None
+                and tempo_finale is not None
+                and tempo > tempo_finale
+            ):
+                raise ValueError(
+                    f"La creazione di {definizione.riferimento} "
+                    "segue il punto finale"
+                )
+        if any(
+            sequenza_evento <= sequenza
+            for sequenza_evento in usi.get(definizione.riferimento, [])
+        ):
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "è successiva a un evento che la utilizza"
+            )
+
+
+def _verifica_metadati_creazione_incrementali(documento: object) -> None:
+    """Verifica i limiti dei metadati disponibili nel delta."""
+    documento = typing.cast("DocumentoJsonNativo", documento)
+    punto_iniziale = typing.cast("PuntoRisposta", documento.punto_iniziale)
+    sequenza_x = punto_iniziale.sequenza
+    tempo_x = punto_iniziale.tempo
+    sequenza_y = documento.punto_finale.sequenza
+    tempo_y = documento.punto_finale.tempo
+    for definizione in [*documento.squadre, *documento.problemi]:
+        sequenza = definizione.sequenza_creazione
+        tempo = definizione.tempo_creazione
+        if sequenza == 0 and tempo is not None:
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "con sequenza zero deve avere tempo nullo"
+            )
+        if sequenza_y is not None and sequenza > sequenza_y:
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "supera il punto finale dell'incrementale"
+            )
+        if tempo is not None and tempo_y is not None and tempo > tempo_y:
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "supera il tempo finale dell'incrementale"
+            )
+        if sequenza_x is None:
+            continue
+        if sequenza > sequenza_x:
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "è successiva al punto X"
+            )
+        if sequenza < sequenza_x:
+            if tempo is not None and tempo_x is not None and tempo > tempo_x:
+                raise ValueError(
+                    f"La creazione di {definizione.riferimento} "
+                    "è temporalmente successiva al punto X"
+                )
+            continue
+        if (
+            sequenza_x == 0
+            and tempo is None
+            and tempo_x in {None, dt.timedelta()}
+        ):
+            continue
+        if tempo is None or tempo_x is None or tempo >= tempo_x:
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "è ambigua rispetto al punto X"
+            )
+
+
+class DocumentoJsonNativo(ModelloJson):
+    """Documento JSON completo o incrementale, senza dati ORM."""
+
+    formato: typing.Literal["mersenne"]
+    versione_formato: typing.Literal[1]
+    esportato_il: Timestamp
+    modalita: typing.Literal["completo", "incrementale"]
+    punto_iniziale: PuntoRisposta | None = None
+    punto_finale: PuntoRisposta
+    gara: GaraIniziale
+    squadre: list[SquadraIniziale]
+    problemi: list[ProblemaIniziale]
+    cronologia: list[Cronologia]
+
+    _versione_stretta = pydantic.field_validator(
+        "versione_formato", mode="before"
+    )(_verifica_versione_stretta)
+
+    @pydantic.model_validator(mode="after")
+    def verifica_documento(self) -> typing.Self:
+        """Verifica le invarianti strutturali del documento."""
+        _verifica_dati_senza_identificativi_fisici(self.model_dump())
+        if self.modalita == "incrementale" and self.punto_iniziale is None:
+            raise ValueError(
+                "Un documento incrementale deve contenere punto_iniziale"
+            )
+        if self.modalita == "completo" and self.punto_iniziale is not None:
+            raise ValueError(
+                "Un documento completo non deve contenere punto_iniziale"
+            )
+        if self.modalita == "completo" and self.punto_finale.sequenza is None:
+            raise ValueError(
+                "Un documento completo deve contenere la sequenza del "
+                "punto finale risolto"
+            )
+        riferimenti_squadre = {risorsa.riferimento for risorsa in self.squadre}
+        riferimenti_problemi = {
+            risorsa.riferimento for risorsa in self.problemi
+        }
+        if len(riferimenti_squadre) != len(self.squadre):
+            raise ValueError(
+                "I riferimenti logici delle squadre non sono unici"
+            )
+        if len(riferimenti_problemi) != len(self.problemi):
+            raise ValueError("I riferimenti logici dei problemi non sono unici")
+        numeri_squadre = [risorsa.num for risorsa in self.squadre]
+        numeri_problemi = [risorsa.num for risorsa in self.problemi]
+        chiavi_squadre = [risorsa.chiave_sorteggio for risorsa in self.squadre]
+        if len(chiavi_squadre) != len(set(chiavi_squadre)):
+            raise ValueError(
+                "Le chiavi di sorteggio delle squadre non sono uniche"
+            )
+        if len(numeri_squadre) != len(set(numeri_squadre)):
+            raise ValueError("I numeri originari delle squadre non sono unici")
+        if len(numeri_problemi) != len(set(numeri_problemi)):
+            raise ValueError("I numeri originari dei problemi non sono unici")
+        riferimenti = [*riferimenti_squadre, *riferimenti_problemi]
+        if len(riferimenti) != len(set(riferimenti)):
+            raise ValueError(
+                "I riferimenti logici delle risorse non sono unici"
+            )
+
+        persistenti = [
+            elemento.evento
+            for elemento in self.cronologia
+            if elemento.evento.persistente
+        ]
+        riferimenti_eventi_originari = {
+            evento.riferimento
+            for evento in persistenti
+            if isinstance(
+                evento, (EventoConsegna, EventoJolly, EventoBonusManuale)
+            )
+        }
+        sequenze = [evento.sequenza for evento in persistenti]
+        if len(sequenze) != len(set(sequenze)):
+            raise ValueError("Le sequenze persistenti non sono uniche")
+        if sequenze != sorted(sequenze):
+            raise ValueError("Le sequenze persistenti non sono ordinate")
+        if persistenti and self.punto_finale.sequenza != sequenze[-1]:
+            raise ValueError(
+                "Il punto finale non coincide con l'ultima sequenza persistente"
+            )
+        if not persistenti and self.modalita == "completo":
+            if self.punto_finale.sequenza not in (None, 0):
+                raise ValueError(
+                    "Un documento completo senza eventi persistenti non "
+                    "può raggiungere una sequenza positiva"
+                )
+            if (
+                self.punto_finale.sequenza == 0
+                and self.punto_finale.tempo is not None
+            ):
+                raise ValueError(
+                    "Il tempo zero richiede un evento di avvio persistito"
+                )
+        if self.modalita == "completo":
+            _verifica_metadati_creazione_completi(self, persistenti)
+        else:
+            _verifica_metadati_creazione_incrementali(self)
+        if (
+            self.punto_iniziale is not None
+            and _confronta_punti(self.punto_iniziale, self.punto_finale) > 0
+        ):
+            raise ValueError("Il punto iniziale non può seguire quello finale")
+        ultimo_punto: PuntoRisposta | None = None
+        sequenze_precedenti: set[int] = set()
+        sequenze_per_risorsa: dict[int, set[object]] = {}
+        catena_gara = object()
+        for elemento in self.cronologia:
+            evento = elemento.evento
+            _verifica_evento_locale(evento)
+            if isinstance(evento, EventoConsegna):
+                if (
+                    evento.squadra not in riferimenti_squadre
+                    or evento.problema not in riferimenti_problemi
+                ):
+                    raise ValueError(
+                        "La consegna indica una squadra o un problema "
+                        "inesistente"
+                    )
+            elif isinstance(evento, EventoJolly):
+                if (
+                    evento.squadra not in riferimenti_squadre
+                    or evento.problema not in riferimenti_problemi
+                    or evento.riferimento_evento_originale != evento.riferimento
+                ):
+                    raise ValueError("Il jolly indica riferimenti incoerenti")
+            elif isinstance(evento, EventoBonusManuale):
+                if (
+                    evento.squadra not in riferimenti_squadre
+                    or evento.riferimento_evento_originale != evento.riferimento
+                ):
+                    raise ValueError(
+                        "Il bonus manuale indica riferimenti incoerenti"
+                    )
+            elif isinstance(evento, EventoRevisioneConsegna):
+                if (
+                    (
+                        self.modalita == "completo"
+                        and evento.riferimento_evento_originale
+                        not in riferimenti_eventi_originari
+                    )
+                    or evento.snapshot.riferimento
+                    != evento.riferimento_evento_originale
+                    or evento.snapshot.squadra not in riferimenti_squadre
+                    or evento.snapshot.problema not in riferimenti_problemi
+                ):
+                    raise ValueError("La revisione di consegna è incoerente")
+            elif isinstance(evento, EventoRevisioneJolly):
+                if (
+                    (
+                        self.modalita == "completo"
+                        and evento.riferimento_evento_originale
+                        not in riferimenti_eventi_originari
+                    )
+                    or evento.snapshot.riferimento
+                    != evento.riferimento_evento_originale
+                    or evento.snapshot.squadra not in riferimenti_squadre
+                    or evento.snapshot.problema not in riferimenti_problemi
+                ):
+                    raise ValueError("La revisione di jolly è incoerente")
+            elif isinstance(evento, EventoRevisioneBonusManuale):
+                if (
+                    (
+                        self.modalita == "completo"
+                        and evento.riferimento_evento_originale
+                        not in riferimenti_eventi_originari
+                    )
+                    or evento.snapshot.riferimento
+                    != evento.riferimento_evento_originale
+                    or evento.snapshot.squadra not in riferimenti_squadre
+                ):
+                    raise ValueError(
+                        "La revisione di bonus manuale è incoerente"
+                    )
+            if (
+                ultimo_punto is not None
+                and _confronta_punti(ultimo_punto, evento.punto) > 0
+            ):
+                raise ValueError(
+                    "Gli elementi della cronologia non sono ordinati"
+                )
+            ultimo_punto = evento.punto
+            if evento.persistente:
+                if evento.punto.tempo != evento.tempo_registrazione:
+                    raise ValueError(
+                        "Il punto non coincide col tempo di registrazione"
+                    )
+                if isinstance(evento, EventoStato) and (
+                    evento.tempo_gara != evento.punto.tempo
+                ):
+                    raise ValueError(
+                        "Lo stato non coincide col punto di registrazione"
+                    )
+            else:
+                if evento.sequenza is not None:
+                    raise ValueError(
+                        "Un evento virtuale non può consumare sequenza"
+                    )
+                if evento.punto.sequenza is not None and (
+                    (self.modalita == "completo" and not persistenti)
+                    or (persistenti and evento.punto.sequenza > max(sequenze))
+                    or (
+                        not persistenti
+                        and self.punto_finale.sequenza is not None
+                        and evento.punto.sequenza > self.punto_finale.sequenza
+                    )
+                ):
+                    raise ValueError(
+                        "Un aggiornamento virtuale supera il punto persistente"
+                    )
+                if (
+                    self.punto_iniziale is not None
+                    and _confronta_punti(evento.punto, self.punto_iniziale) <= 0
+                ):
+                    raise ValueError(
+                        "L'evento virtuale è fuori dall'intervallo"
+                    )
+            if self.modalita == "incrementale":
+                if _confronta_punti(evento.punto, self.punto_finale) > 0:
+                    raise ValueError("L'evento è oltre il punto finale")
+                if (
+                    self.punto_iniziale is not None
+                    and _confronta_punti(evento.punto, self.punto_iniziale) <= 0
+                ):
+                    raise ValueError(
+                        "L'evento è fuori dall'intervallo incrementale"
+                    )
+            if isinstance(evento, EventoRevisioneProblema):
+                _verifica_predecessore_locale(
+                    evento.predecessore,
+                    evento.sequenza,
+                    sequenze_precedenti,
+                    self.punto_iniziale,
+                    True,
+                    evento.problema,
+                    sequenze_per_risorsa,
+                )
+                if evento.problema not in riferimenti_problemi:
+                    raise ValueError(
+                        "La revisione indica un problema inesistente"
+                    )
+                problema = next(
+                    risorsa
+                    for risorsa in self.problemi
+                    if risorsa.riferimento == evento.problema
+                )
+                if (
+                    evento.riferimento_evento_originale != evento.problema
+                    or evento.snapshot.riferimento != evento.problema
+                    or evento.snapshot.num_originario != problema.num
+                ):
+                    raise ValueError("Lo snapshot non corrisponde al problema")
+                if (
+                    evento.predecessore.startswith("DEF:")
+                    and int(evento.predecessore[4:]) != problema.num
+                ):
+                    raise ValueError(
+                        "La definizione non corrisponde al problema"
+                    )
+            elif isinstance(evento, EventoRevisioneSquadra):
+                _verifica_predecessore_locale(
+                    evento.predecessore,
+                    evento.sequenza,
+                    sequenze_precedenti,
+                    self.punto_iniziale,
+                    True,
+                    evento.squadra,
+                    sequenze_per_risorsa,
+                )
+                if evento.squadra not in riferimenti_squadre:
+                    raise ValueError(
+                        "La revisione indica una squadra inesistente"
+                    )
+                squadra = next(
+                    risorsa
+                    for risorsa in self.squadre
+                    if risorsa.riferimento == evento.squadra
+                )
+                if (
+                    evento.riferimento_evento_originale != evento.squadra
+                    or evento.snapshot.riferimento != evento.squadra
+                    or evento.snapshot.num_originario != squadra.num
+                ):
+                    raise ValueError("Lo snapshot non corrisponde alla squadra")
+                if (
+                    evento.predecessore.startswith("DEF:")
+                    and int(evento.predecessore[4:]) != squadra.num
+                ):
+                    raise ValueError(
+                        "La definizione non corrisponde alla squadra"
+                    )
+            elif isinstance(evento, EventoRevisioneMultiariaProblemi):
+                for elemento_multiario in evento.elementi:
+                    _verifica_predecessore_locale(
+                        elemento_multiario.predecessore,
+                        evento.sequenza,
+                        sequenze_precedenti,
+                        self.punto_iniziale,
+                        True,
+                        elemento_multiario.problema,
+                        sequenze_per_risorsa,
+                    )
+                    if elemento_multiario.problema not in riferimenti_problemi:
+                        raise ValueError(
+                            "La revisione indica un problema inesistente"
+                        )
+                    problema = next(
+                        risorsa
+                        for risorsa in self.problemi
+                        if risorsa.riferimento == elemento_multiario.problema
+                    )
+                    if (
+                        elemento_multiario.riferimento_evento_originale
+                        != elemento_multiario.problema
+                        or elemento_multiario.snapshot.riferimento
+                        != elemento_multiario.problema
+                        or elemento_multiario.snapshot.num_originario
+                        != problema.num
+                    ):
+                        raise ValueError(
+                            "Lo snapshot multiario non corrisponde"
+                        )
+                    if (
+                        elemento_multiario.predecessore.startswith("DEF:")
+                        and int(elemento_multiario.predecessore[4:])
+                        != problema.num
+                    ):
+                        raise ValueError(
+                            "La definizione non corrisponde al problema"
+                        )
+            elif isinstance(evento, EventoRevisioneMultiariaSquadre):
+                for elemento_multiario in evento.elementi:
+                    _verifica_predecessore_locale(
+                        elemento_multiario.predecessore,
+                        evento.sequenza,
+                        sequenze_precedenti,
+                        self.punto_iniziale,
+                        True,
+                        elemento_multiario.squadra,
+                        sequenze_per_risorsa,
+                    )
+                    if elemento_multiario.squadra not in riferimenti_squadre:
+                        raise ValueError(
+                            "La revisione indica una squadra inesistente"
+                        )
+                    squadra = next(
+                        risorsa
+                        for risorsa in self.squadre
+                        if risorsa.riferimento == elemento_multiario.squadra
+                    )
+                    if (
+                        elemento_multiario.riferimento_evento_originale
+                        != elemento_multiario.squadra
+                        or elemento_multiario.snapshot.riferimento
+                        != elemento_multiario.squadra
+                        or elemento_multiario.snapshot.num_originario
+                        != squadra.num
+                    ):
+                        raise ValueError(
+                            "Lo snapshot multiario non corrisponde"
+                        )
+                    if (
+                        elemento_multiario.predecessore.startswith("DEF:")
+                        and int(elemento_multiario.predecessore[4:])
+                        != squadra.num
+                    ):
+                        raise ValueError(
+                            "La definizione non corrisponde alla squadra"
+                        )
+            elif isinstance(evento, EventoRevisioneOperativa):
+                if evento.riferimento_evento_originale == "":
+                    raise ValueError(
+                        "Il riferimento dell'evento originario è vuoto"
+                    )
+                if evento.riferimento_revisione_precedente is not None:
+                    _verifica_predecessore_locale(
+                        evento.riferimento_revisione_precedente,
+                        evento.sequenza,
+                        sequenze_precedenti,
+                        self.punto_iniziale,
+                        False,
+                        evento.riferimento_evento_originale,
+                        sequenze_per_risorsa,
+                    )
+            elif isinstance(evento, EventoRevisioneGara):
+                if evento.riferimento_revisione_precedente is not None:
+                    _verifica_predecessore_locale(
+                        evento.riferimento_revisione_precedente,
+                        evento.sequenza,
+                        sequenze_precedenti,
+                        self.punto_iniziale,
+                        False,
+                        catena_gara,
+                        sequenze_per_risorsa,
+                    )
+            if evento.persistente:
+                sequenze_precedenti.add(evento.sequenza)
+                risorse: set[object]
+                if isinstance(
+                    evento, (EventoConsegna, EventoJolly, EventoBonusManuale)
+                ):
+                    risorse = {evento.riferimento}
+                elif isinstance(evento, EventoRevisioneOperativa):
+                    risorse = {evento.riferimento_evento_originale}
+                elif isinstance(evento, EventoRevisioneProblema):
+                    risorse = {evento.problema}
+                elif isinstance(evento, EventoRevisioneSquadra):
+                    risorse = {evento.squadra}
+                elif isinstance(evento, EventoRevisioneMultiariaProblemi):
+                    risorse = {
+                        elemento.problema for elemento in evento.elementi
+                    }
+                elif isinstance(evento, EventoRevisioneMultiariaSquadre):
+                    risorse = {elemento.squadra for elemento in evento.elementi}
+                elif isinstance(evento, EventoRevisioneGara):
+                    risorse = {catena_gara}
+                else:
+                    risorse = set()
+                sequenze_per_risorsa[evento.sequenza] = risorse
+            if evento.persistente and evento.punto.sequenza != evento.sequenza:
+                raise ValueError(
+                    "Il punto dell'evento non coincide con la sua sequenza"
+                )
+
+        riferimenti_eventi = [
+            evento.riferimento
+            for evento in persistenti
+            if hasattr(evento, "riferimento")
+        ]
+        if len(riferimenti_eventi) != len(set(riferimenti_eventi)):
+            raise ValueError("I riferimenti logici degli eventi non sono unici")
+
+        if (
+            persistenti
+            and ultimo_punto is not None
+            and ultimo_punto.tempo is not None
+            and self.punto_finale.tempo is None
+        ):
+            raise ValueError("Il punto finale deve contenere il tempo risolto")
+        if (
+            self.modalita == "incrementale"
+            and self.punto_iniziale is not None
+            and self.punto_iniziale.tempo is not None
+            and self.punto_finale.tempo is None
+        ):
+            raise ValueError("Il punto finale deve contenere il tempo risolto")
+        if (
+            persistenti
+            and ultimo_punto is not None
+            and _confronta_punti(ultimo_punto, self.punto_finale) > 0
+        ):
+            raise ValueError("Il punto finale precede la cronologia")
+        if (
+            self.modalita == "completo"
+            and self.punto_finale.tempo is not None
+            and not any(
+                isinstance(evento, EventoStato) and evento.tipo == "avvio"
+                for evento in persistenti
+            )
+        ):
+            raise ValueError(
+                "Il punto finale non può avere un tempo prima dell'avvio"
+            )
+        return self
+
+    @pydantic.model_validator(mode="after")
+    def verifica_linearita_e_completezza(self) -> typing.Self:
+        """Verifica teste, terminalità e coordinate locali delle catene."""
+        punto_iniziale = self.punto_iniziale
+        persistenti = [
+            elemento.evento
+            for elemento in self.cronologia
+            if elemento.evento.persistente
+        ]
+        sequenze = [evento.sequenza for evento in persistenti]
+        if self.modalita == "completo" and persistenti:
+            if sequenze[0] != 1 or any(
+                secondo != primo + 1
+                for primo, secondo in itertools.pairwise(sequenze)
+            ):
+                raise ValueError("Le sequenze persistenti non sono consecutive")
+        if self.modalita == "incrementale":
+            punto_iniziale_risolto = typing.cast(
+                "PuntoRisposta", punto_iniziale
+            )
+            iniziale = punto_iniziale_risolto.sequenza
+            finale = self.punto_finale.sequenza
+            if iniziale is not None and finale is not None:
+                differenza = finale - iniziale
+                consecutivo = (
+                    differenza >= 0
+                    and len(sequenze) == differenza
+                    and (
+                        not sequenze
+                        or (
+                            sequenze[0] == iniziale + 1
+                            and sequenze[-1] == finale
+                            and all(
+                                secondo == primo + 1
+                                for primo, secondo in itertools.pairwise(
+                                    sequenze
+                                )
+                            )
+                        )
+                    )
+                )
+                if not consecutivo:
+                    raise ValueError(
+                        "Le sequenze persistenti non coprono l'intervallo"
+                    )
+
+        origini: dict[str, tuple[str, int]] = {}
+        for evento in persistenti:
+            if isinstance(evento, EventoConsegna):
+                origini[evento.riferimento] = ("consegna", evento.sequenza)
+            elif isinstance(evento, EventoJolly):
+                origini[evento.riferimento] = ("jolly", evento.sequenza)
+            elif isinstance(evento, EventoBonusManuale):
+                origini[evento.riferimento] = ("bonus_manuale", evento.sequenza)
+
+        catena_gara = object()
+        teste: dict[object, str | None] = {
+            risorsa.riferimento: f"DEF:{risorsa.num}"
+            for risorsa in [*self.problemi, *self.squadre]
+        }
+        teste[catena_gara] = None
+        viste: set[object] = set()
+        terminali: set[object] = set()
+        sequenze_precedenti: set[int] = set()
+        risorse_per_sequenza: dict[int, set[object]] = {}
+        ultima_registrazione: dt.timedelta | None = None
+        tempo_definito = (
+            punto_iniziale is not None and punto_iniziale.tempo is not None
+        )
+        ultimo_tempo_punto: dt.timedelta | None = (
+            punto_iniziale.tempo if punto_iniziale is not None else None
+        )
+        ultima_sequenza_persistente = (
+            punto_iniziale.sequenza if punto_iniziale is not None else None
+        )
+
+        def verifica_testa(risorsa: object, predecessore: str | None) -> None:
+            def rifiuta_testa() -> typing.NoReturn:
+                raise ValueError(
+                    "Il predecessore iniziale non è la testa valida"
+                )
+
+            if risorsa in terminali:
+                raise ValueError("La catena ha già una eliminazione terminale")
+            prima_revisione_locale = risorsa not in viste
+            testa = teste.get(risorsa)
+            if not prima_revisione_locale:
+                if predecessore != testa:
+                    rifiuta_testa()
+                return
+            if testa is None and predecessore is None:
+                return
+            if predecessore == testa:
+                return
+            if self.modalita == "incrementale" and predecessore is not None:
+                numero = _numero_predecessore(predecessore)
+                if (
+                    numero is not None
+                    and punto_iniziale is not None
+                    and punto_iniziale.sequenza is not None
+                    and numero <= punto_iniziale.sequenza
+                ):
+                    return
+            rifiuta_testa()  # pragma: no cover
+
+        def registra(sequenza: int, risorse: set[object]) -> None:
+            sequenze_precedenti.add(sequenza)
+            risorse_per_sequenza[sequenza] = set(risorse)
+            for risorsa in risorse:
+                teste[risorsa] = f"PROT:{sequenza}"
+                viste.add(risorsa)
+
+        for elemento in self.cronologia:
+            evento = elemento.evento
+            _verifica_riferimenti_viste(
+                elemento,
+                {risorsa.riferimento for risorsa in self.squadre},
+                {risorsa.riferimento for risorsa in self.problemi},
+            )
+            if evento.persistente:
+                if evento.tempo_registrazione is not None:
+                    if (
+                        ultima_registrazione is not None
+                        and evento.tempo_registrazione < ultima_registrazione
+                    ):
+                        raise ValueError(
+                            "I tempi di registrazione non sono ordinati"
+                        )
+                    ultima_registrazione = evento.tempo_registrazione
+                ultima_sequenza_persistente = evento.sequenza
+
+            if (
+                evento.punto.tempo is not None
+                and ultimo_tempo_punto is not None
+                and evento.punto.tempo < ultimo_tempo_punto
+            ):
+                raise ValueError("I tempi dei punti non sono ordinati")
+            if evento.punto.tempo is None and tempo_definito:
+                raise ValueError(
+                    "Un tempo di gara definito non può tornare nullo"
+                )
+            if evento.punto.tempo is not None:
+                ultimo_tempo_punto = evento.punto.tempo
+                tempo_definito = True
+
+            if not evento.persistente:
+                if evento.punto.sequenza != ultima_sequenza_persistente:
+                    raise ValueError(
+                        "L'aggiornamento virtuale non coincide con l'ultima "
+                        "sequenza persistente"
+                    )
+                continue
+
+            risorse_evento: set[object] = set()
+            if isinstance(
+                evento, (EventoConsegna, EventoJolly, EventoBonusManuale)
+            ):
+                risorse_evento = {evento.riferimento}
+            elif isinstance(evento, EventoRevisioneOperativa):
+                origine = origini.get(evento.riferimento_evento_originale)
+                if origine is not None:
+                    famiglia, _sequenza_origine = origine
+                    if isinstance(evento, EventoRevisioneConsegna):
+                        famiglia_attesa = "consegna"
+                    elif isinstance(evento, EventoRevisioneJolly):
+                        famiglia_attesa = "jolly"
+                    else:
+                        famiglia_attesa = "bonus_manuale"
+                    if famiglia != famiglia_attesa:
+                        raise ValueError(
+                            "L'evento originario non appartiene alla revisione"
+                        )
+                if isinstance(evento, EventoRevisioneConsegna) and (
+                    evento.tempo_gara != evento.snapshot.tempo_gara
+                    or evento.corretta != evento.snapshot.corretta
+                ):
+                    raise ValueError(
+                        "La revisione di consegna non coincide con lo snapshot"
+                    )
+                if (
+                    isinstance(
+                        evento,
+                        (EventoRevisioneJolly, EventoRevisioneBonusManuale),
+                    )
+                    and evento.tempo_gara != evento.snapshot.tempo_gara
+                ):
+                    raise ValueError(
+                        "La revisione operativa non coincide con lo snapshot"
+                    )
+                predecessore = evento.riferimento_revisione_precedente
+                if predecessore is None:
+                    raise ValueError(
+                        "Una revisione operativa deve avere predecessore"
+                    )
+                _verifica_predecessore_locale(
+                    predecessore,
+                    evento.sequenza,
+                    sequenze_precedenti,
+                    punto_iniziale,
+                    False,
+                    evento.riferimento_evento_originale,
+                    risorse_per_sequenza,
+                )
+                verifica_testa(
+                    evento.riferimento_evento_originale, predecessore
+                )
+                risorse_evento = {evento.riferimento_evento_originale}
+                if evento.operazione == "ELIMINAZIONE":
+                    terminali.update(risorse_evento)
+            elif isinstance(evento, EventoRevisioneGara):
+                predecessore = evento.riferimento_revisione_precedente
+                if predecessore is not None:
+                    _verifica_predecessore_locale(
+                        predecessore,
+                        evento.sequenza,
+                        sequenze_precedenti,
+                        punto_iniziale,
+                        False,
+                        catena_gara,
+                        risorse_per_sequenza,
+                    )
+                verifica_testa(catena_gara, predecessore)
+                risorse_evento = {catena_gara}
+            elif isinstance(evento, EventoRevisioneProblema):
+                _verifica_predecessore_locale(
+                    evento.predecessore,
+                    evento.sequenza,
+                    sequenze_precedenti,
+                    punto_iniziale,
+                    True,
+                    evento.problema,
+                    risorse_per_sequenza,
+                )
+                verifica_testa(evento.problema, evento.predecessore)
+                risorse_evento = {evento.problema}
+                if evento.operazione == "ELIMINAZIONE":
+                    terminali.update(risorse_evento)
+            elif isinstance(evento, EventoRevisioneSquadra):
+                _verifica_predecessore_locale(
+                    evento.predecessore,
+                    evento.sequenza,
+                    sequenze_precedenti,
+                    punto_iniziale,
+                    True,
+                    evento.squadra,
+                    risorse_per_sequenza,
+                )
+                verifica_testa(evento.squadra, evento.predecessore)
+                risorse_evento = {evento.squadra}
+                if evento.operazione == "ELIMINAZIONE":
+                    terminali.update(risorse_evento)
+            elif isinstance(evento, EventoRevisioneMultiariaProblemi):
+                risorse_evento = {
+                    elemento_multiario.problema
+                    for elemento_multiario in evento.elementi
+                }
+                for elemento_multiario in evento.elementi:
+                    _verifica_predecessore_locale(
+                        elemento_multiario.predecessore,
+                        evento.sequenza,
+                        sequenze_precedenti,
+                        punto_iniziale,
+                        True,
+                        elemento_multiario.problema,
+                        risorse_per_sequenza,
+                    )
+                for elemento_multiario in evento.elementi:
+                    verifica_testa(
+                        elemento_multiario.problema,
+                        elemento_multiario.predecessore,
+                    )
+            elif isinstance(evento, EventoRevisioneMultiariaSquadre):
+                risorse_evento = {
+                    elemento_multiario.squadra
+                    for elemento_multiario in evento.elementi
+                }
+                for elemento_multiario in evento.elementi:
+                    _verifica_predecessore_locale(
+                        elemento_multiario.predecessore,
+                        evento.sequenza,
+                        sequenze_precedenti,
+                        punto_iniziale,
+                        True,
+                        elemento_multiario.squadra,
+                        risorse_per_sequenza,
+                    )
+                for elemento_multiario in evento.elementi:
+                    verifica_testa(
+                        elemento_multiario.squadra,
+                        elemento_multiario.predecessore,
+                    )
+            if isinstance(
+                evento, (EventoConsegna, EventoJolly, EventoBonusManuale)
+            ):
+                registra(evento.sequenza, risorse_evento)
+            elif isinstance(evento, EventoStato):
+                registra(evento.sequenza, set())
+            else:
+                registra(evento.sequenza, risorse_evento)
+        if self.punto_finale.sequenza is not None:
+            _verifica_tempo_sospensione(
+                persistenti,
+                self.punto_finale.sequenza,
+                self.punto_finale.tempo,
+                "punto finale",
+            )
+        return self
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza_documento(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Omette il punto iniziale nullo nei documenti completi."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        if self.modalita == "completo":
+            risultato.pop("punto_iniziale", None)
+        return risultato
+
+
+def valida_documento_json(valore: str | bytes) -> DocumentoJsonNativo:
+    """Valida e restituisce un documento JSON nativo."""
+    return DocumentoJsonNativo.model_validate_json(valore)
+
+
+class DocumentoJsonSorgente:
+    """Contenitore interno di dati sorgente già validati.
+
+    Il journal non trasporta le viste. L'importatore condiviso riceve quindi
+    una rappresentazione completa dei dati sorgente, valida con lo stesso
+    modello del JSON pubblico, e ricalcola le proiezioni dal backend.
+    """
+
+    def __init__(
+        self,
+        documento: DocumentoJsonNativo,
+        righe_journal: tuple[str, ...] = (),
+        virtuali_journal: tuple[object, ...] = (),
+    ) -> None:
+        """Conserva il documento sorgente e i dati testuali del journal."""
+        self.documento = documento
+        self.righe_journal = righe_journal
+        self.virtuali_journal = virtuali_journal

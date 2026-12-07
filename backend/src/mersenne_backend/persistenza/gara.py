@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: MIT
 """Modello persistente di una gara."""
 
+import secrets
+
 import tortoise.fields
 import tortoise.models
 
@@ -17,6 +19,9 @@ class Gara(tortoise.models.Model):
     """Configurazione di una gara."""
 
     id = tortoise.fields.IntField(primary_key=True)
+    chiave_sorteggio = tortoise.fields.IntField(
+        default=lambda: secrets.randbelow(2_147_483_647) + 1
+    )
     nome = tortoise.fields.CharField(max_length=200)
     durata_secondi = tortoise.fields.IntField(default=120 * 60)
     durata_crescita_secondi = tortoise.fields.IntField(default=100 * 60)
@@ -49,11 +54,7 @@ class Gara(tortoise.models.Model):
         default=lambda: [50, 40, 30, 20, 10]
     )
     criteri_spareggio = tortoise.fields.JSONField(
-        default=lambda: [
-            "punteggio_jolly",
-            "punteggi_problemi",
-            "numero_squadra",
-        ]
+        default=lambda: ["punteggio_jolly", "punteggi_problemi"]
     )
     punti_iniziali_squadra = tortoise.fields.IntField(null=True)
     moltiplicatore_jolly = tortoise.fields.IntField(default=2)

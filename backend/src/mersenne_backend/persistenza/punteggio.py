@@ -39,6 +39,8 @@ class DatiContributiProiettati:
     consegne: tuple[mersenne_backend.dominio.consegna.Consegna, ...]
     jolly: tuple[mersenne_backend.dominio.jolly.Jolly, ...]
     tempo_gara: dt.timedelta
+    chiave_sorteggio_gara: int
+    chiavi_sorteggio_squadre: dict[int, int]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -70,6 +72,13 @@ async def proietta_dati_contributi(
             gara_id, punto_proiezione
         )
     )
+    query_squadre = mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id
+    )
+    squadre_persistenti = await query_squadre
+    chiavi_sorteggio_squadre = {
+        squadra.id: squadra.chiave_sorteggio for squadra in squadre_persistenti
+    }
     squadre_id = {squadra.id for squadra in squadre}
     consegne_proiettate = (
         await mersenne_backend.persistenza.consegna.proietta_consegne(
@@ -111,6 +120,8 @@ async def proietta_dati_contributi(
         consegne=consegne,
         jolly=jolly,
         tempo_gara=punto_proiezione.tempo or dt.timedelta(),
+        chiave_sorteggio_gara=gara.chiave_sorteggio,
+        chiavi_sorteggio_squadre=chiavi_sorteggio_squadre,
     )
 
 
@@ -480,6 +491,7 @@ async def calcola_dati_classifica_squadre_gara(
                 ),
                 punteggi_problemi=punteggi_problemi,
                 numero_squadra=numeri[squadra.id],
+                chiave_sorteggio=dati.chiavi_sorteggio_squadre[squadra.id],
                 numero_problemi_risolti=sum(
                     contributo.contatori.risposte_corrette > 0
                     for contributo in contributi_presenti_squadra
@@ -495,7 +507,10 @@ async def calcola_dati_classifica_squadre_gara(
         criteri_spareggio = ("punteggio_jolly", "punteggi_problemi")
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
-            gara_id, contributi_squadre, dati_spareggio, criteri_spareggio
+            dati.chiave_sorteggio_gara,
+            contributi_squadre,
+            dati_spareggio,
+            criteri_spareggio,
         )
     )
     return RisultatoClassificaSquadre(

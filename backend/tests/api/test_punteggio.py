@@ -6,6 +6,7 @@
 """Verifica gli endpoint minimi di gestione delle gare."""
 
 import datetime as dt
+import hashlib
 import importlib.util
 import pathlib
 import typing
@@ -22,6 +23,9 @@ import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
+import mersenne_backend.io.esportazione_json
+import mersenne_backend.io.importazione_json
+import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -725,6 +729,356 @@ async def test_classifica_visualizza_zero_ma_ordina_i_punteggi_algebrici(
         riga["punteggio_totale"]
         for riga in classifica_incrementale.json()["dati"]
     ] == [0, 0, 0]
+
+
+@pytest.mark.anyio
+async def test_default_criteri_spareggio_api_e_orm_coincidono(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """API e modello persistente usano gli stessi criteri predefiniti."""
+    risposta = await client_amministratore.post(
+        "/api/gare", json={"nome": "Default sorteggio"}
+    )
+    assert risposta.status_code == 201
+    gara = await mersenne_backend.persistenza.gara.Gara.get(
+        id=risposta.json()["id"]
+    )
+    assert risposta.json()["criteri_spareggio"] == [
+        "punteggio_jolly",
+        "punteggi_problemi",
+    ]
+    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None)
+    )
+    assert configurazione.criteri_spareggio == (
+        "punteggio_jolly",
+        "punteggi_problemi",
+    )
+    gara_orm = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Default sorteggio ORM"
+    )
+    configurazione_orm = await mersenne_backend.persistenza.gara.proietta_gara(
+        gara_orm, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None)
+    )
+    assert configurazione_orm.criteri_spareggio == (
+        "punteggio_jolly",
+        "punteggi_problemi",
+    )
+
+
+def _ordine_sorteggio_atteso(
+    chiave_gara: int, chiavi_squadre: list[int]
+) -> list[int]:
+    """Calcola indipendentemente l'ordine del sorteggio per un gruppo."""
+    identificativi = ",".join(str(chiave) for chiave in sorted(chiavi_squadre))
+    seme = hashlib.sha256(
+        f"{chiave_gara}:{identificativi}".encode("ascii")
+    ).hexdigest()
+    return sorted(
+        chiavi_squadre,
+        key=lambda chiave: hashlib.sha256(
+            f"{seme}:{chiave}".encode("ascii")
+        ).digest(),
+    )
+
+
+@pytest.mark.anyio
+async def test_scenario_integrato_sorteggio_con_gruppi_variabili(
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Il sorteggio reale usa le chiavi e segue i gruppi di parità."""
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.gara.secrets,
+        "randbelow",
+        lambda _limite: 100,
+    )
+    gara = (
+        await client_amministratore.post(
+            "/api/gare",
+            json={
+                "nome": "Sorteggio integrato",
+                "bonus_punti_per_ordine_risposte_corrette": [0, 0, 0, 0],
+                "bonus_punti_per_soluzione_completa": [0, 0, 0, 0],
+            },
+        )
+    ).json()
+    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(
+        id=gara["id"]
+    )
+    squadre = [
+        (
+            await client_amministratore.post(
+                f"/api/gare/{gara['id']}/squadre",
+                json={"num": numero, "nome": f"S{numero}"},
+            )
+        ).json()
+        for numero in (1, 2, 3, 4)
+    ]
+    # La creazione API impone numeri consecutivi; qui lasciamo libero il 5
+    # per esercitare una revisione unaria reale della quinta squadra.
+    squadra_con_numero_libero = await (
+        mersenne_backend.persistenza.squadra.Squadra.create(
+            gara_id=gara["id"],
+            chiave_sorteggio=5,
+            num=6,
+            nome="S6",
+            ospite=False,
+        )
+    )
+    squadre.append(
+        {
+            "id": squadra_con_numero_libero.id,
+            "num": squadra_con_numero_libero.num,
+            "nome": squadra_con_numero_libero.nome,
+            "ospite": squadra_con_numero_libero.ospite,
+        }
+    )
+    squadre_persistite = await (
+        mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=gara["id"]
+        ).order_by("id")
+    )
+    chiavi = {
+        squadra.id: squadra.chiave_sorteggio for squadra in squadre_persistite
+    }
+    classifica_iniziale = await client_amministratore.get(
+        f"/api/gare/{gara['id']}/classifica-squadre"
+    )
+    assert classifica_iniziale.status_code == 200
+    ordine_iniziale = [
+        riga["squadra_id"] for riga in classifica_iniziale.json()["dati"]
+    ]
+    assert [chiavi[squadra_id] for squadra_id in ordine_iniziale] == (
+        _ordine_sorteggio_atteso(
+            gara_persistita.chiave_sorteggio, list(chiavi.values())
+        )
+    )
+
+    revisione_multiaria = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/revisioni-parametri",
+        json={"num": 2},
+    )
+    assert revisione_multiaria.status_code == 201
+    chiavi_dopo_revisione = await (
+        mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara["id"])
+    )
+    assert {
+        squadra.id: squadra.chiave_sorteggio
+        for squadra in chiavi_dopo_revisione
+    } == chiavi
+
+    revisione_unaria = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[4]['id']}/revisioni-parametri",
+        json={"num": 5},
+    )
+    assert revisione_unaria.status_code == 201, revisione_unaria.text
+
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    for squadra in squadre[:2]:
+        consegna = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+            json={"problema_id": problema["id"], "risposta_consegnata": 42},
+        )
+        assert consegna.status_code == 201
+    classifica_variata = await client_amministratore.get(
+        f"/api/gare/{gara['id']}/classifica-squadre"
+    )
+    assert classifica_variata.status_code == 200
+    ordine_variato = [
+        riga["squadra_id"] for riga in classifica_variata.json()["dati"]
+    ]
+    dati_variati = classifica_variata.json()["dati"]
+    assert (
+        dati_variati[0]["punteggio_totale"]
+        == dati_variati[1]["punteggio_totale"]
+    )
+    assert (
+        dati_variati[2]["punteggio_totale"]
+        == dati_variati[3]["punteggio_totale"]
+    )
+    assert (
+        dati_variati[0]["punteggio_totale"]
+        > dati_variati[2]["punteggio_totale"]
+    )
+    assert [chiavi[squadra_id] for squadra_id in ordine_variato[:2]] == (
+        _ordine_sorteggio_atteso(
+            gara_persistita.chiave_sorteggio,
+            [chiavi[squadre[0]["id"]], chiavi[squadre[1]["id"]]],
+        )
+    )
+    assert [chiavi[squadra_id] for squadra_id in ordine_variato[2:]] == (
+        _ordine_sorteggio_atteso(
+            gara_persistita.chiave_sorteggio,
+            [
+                chiavi[squadre[2]["id"]],
+                chiavi[squadre[3]["id"]],
+                chiavi[squadre[4]["id"]],
+            ],
+        )
+    )
+
+    consegna_terza = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[2]['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+    assert consegna_terza.status_code == 201
+    classifica_storica = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/classifica-squadre/incrementale",
+        json={
+            "punto_finale": {"sequenza": consegna_terza.json()["sequenza"] - 1}
+        },
+    )
+    assert classifica_storica.status_code == 200
+    ordine_storico = [
+        riga["squadra_id"] for riga in classifica_storica.json()["dati"]
+    ]
+    assert ordine_storico == ordine_variato
+
+    eliminazione_pre_reset = await client_amministratore.delete(
+        f"/api/gare/{gara['id']}/squadre/{squadre[3]['id']}"
+    )
+    assert eliminazione_pre_reset.status_code == 201
+
+    eliminazione_seconda = await client_amministratore.delete(
+        f"/api/gare/{gara['id']}/squadre/{squadre[1]['id']}"
+    )
+    assert eliminazione_seconda.status_code == 201
+    squadre_dopo_unaria = await (
+        mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara["id"])
+    )
+    chiavi_dopo_unaria = {
+        squadra.id: squadra.chiave_sorteggio for squadra in squadre_dopo_unaria
+    }
+    assert chiavi_dopo_unaria == chiavi
+
+    sequenza_prima_reset = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    ).ultima
+    documento_prima_reset = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara["id"],
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=sequenza_prima_reset, tempo=None
+            ),
+        )
+    )
+    documento_prima_reset_validato = (
+        mersenne_backend.io.json.valida_documento_json(
+            documento_prima_reset.model_dump_json()
+        )
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    gara_importata = await (
+        mersenne_backend.io.importazione_json.importa_json_completo(
+            documento_prima_reset_validato.model_dump_json(),
+            amministratore.id,
+            verifica_viste=True,
+        )
+    )
+    documento_riesportato = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara_importata.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=sequenza_prima_reset, tempo=None
+            ),
+        )
+    )
+    atteso_prima_reset = documento_prima_reset.model_dump(mode="json")
+    ottenuto_prima_reset = documento_riesportato.model_dump(mode="json")
+    atteso_prima_reset.pop("esportato_il", None)
+    ottenuto_prima_reset.pop("esportato_il", None)
+    assert ottenuto_prima_reset == atteso_prima_reset
+    assert gara_importata.id != gara["id"]
+    squadre_importate = await (
+        mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=gara_importata.id
+        )
+    )
+    assert {squadra.id for squadra in squadre_importate}.isdisjoint(
+        {squadra["id"] for squadra in squadre}
+    )
+    gara_importata_persistita = await (
+        mersenne_backend.persistenza.gara.Gara.get(id=gara_importata.id)
+    )
+    assert gara_importata_persistita.chiave_sorteggio == (
+        gara_persistita.chiave_sorteggio
+    )
+    cronologia_prima_reset = {
+        elemento.evento.sequenza: elemento
+        for elemento in documento_prima_reset.cronologia
+    }
+    cronologia_riesportata = {
+        elemento.evento.sequenza: elemento
+        for elemento in documento_riesportato.cronologia
+    }
+    assert (
+        cronologia_riesportata[5].classifica_squadre
+        == cronologia_prima_reset[5].classifica_squadre
+    )
+
+    reset = await client_amministratore.post(f"/api/gare/{gara['id']}/reset")
+    assert reset.status_code == 204
+    squadre_dopo_reset = await (
+        mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara["id"])
+    )
+    chiavi_dopo_reset = {
+        squadra.id: squadra.chiave_sorteggio for squadra in squadre_dopo_reset
+    }
+    assert chiavi_dopo_reset == chiavi
+
+
+@pytest.mark.anyio
+async def test_creazione_squadra_dopo_reset_non_riutilizza_chiave(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Una squadra nuova dopo reset non riusa chiavi appartenute ad altre."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Chiavi dopo reset"}
+        )
+    ).json()
+    squadre = []
+    for numero in (1, 2):
+        squadre.append(
+            (
+                await client_amministratore.post(
+                    f"/api/gare/{gara['id']}/squadre",
+                    json={"num": numero, "nome": f"S{numero}"},
+                )
+            ).json()
+        )
+    chiave_eliminata = (
+        await mersenne_backend.persistenza.squadra.Squadra.get(
+            id=squadre[1]["id"]
+        )
+    ).chiave_sorteggio
+    eliminata = await client_amministratore.delete(
+        f"/api/gare/{gara['id']}/squadre/{squadre[1]['id']}"
+    )
+    assert eliminata.status_code == 201
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/reset")
+    ).status_code == 204
+    nuova = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre", json={"num": 3, "nome": "S3"}
+    )
+    assert nuova.status_code == 201
+    nuova_persistita = await mersenne_backend.persistenza.squadra.Squadra.get(
+        id=nuova.json()["id"]
+    )
+    assert nuova_persistita.chiave_sorteggio != chiave_eliminata
 
 
 @pytest.mark.anyio

@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Modello persistente e proiezione delle squadre."""
 
+import secrets
 import typing
 
 import tortoise.backends.base.client
@@ -12,13 +13,21 @@ import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.squadra
+import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.punto_gara
+
+CHIAVE_SORTEGGIO_MASSIMA = 2_147_483_647
 
 
 class Squadra(tortoise.models.Model):
     """Squadra partecipante a una gara."""
 
     id = tortoise.fields.IntField(primary_key=True)
+    chiave_sorteggio = tortoise.fields.IntField(
+        default=lambda: secrets.randbelow(2_147_483_647) + 1
+    )
+    sequenza_creazione = tortoise.fields.IntField(default=0)
+    tempo_creazione_millisecondi = tortoise.fields.BigIntField(null=True)
     gara = tortoise.fields.ForeignKeyField(
         "modelli.Gara",
         related_name="squadre",
@@ -34,7 +43,35 @@ class Squadra(tortoise.models.Model):
     class Meta:
         """Vincoli della squadra nella singola gara."""
 
-        unique_together = (("gara", "num"),)
+        unique_together = (("gara", "num"), ("gara", "chiave_sorteggio"))
+
+
+async def assegna_chiave_sorteggio(
+    gara_id: int, connessione: tortoise.backends.base.client.BaseDBAsyncClient
+) -> int:
+    """Assegna una chiave nuova, senza riutilizzare chiavi della gara."""
+    await (
+        mersenne_backend.persistenza.gara.Gara.select_for_update()
+        .using_db(connessione)
+        .get(id=gara_id)
+    )
+    chiavi = typing.cast(
+        "list[int]",
+        await Squadra.filter(gara_id=gara_id)
+        .using_db(connessione)
+        .order_by("chiave_sorteggio")
+        .values_list("chiave_sorteggio", flat=True),
+    )
+    candidata = 1
+    for chiave in chiavi:
+        if chiave < 1 or chiave > CHIAVE_SORTEGGIO_MASSIMA:
+            raise ValueError("Chiave di sorteggio persistita fuori intervallo")
+        if chiave != candidata:
+            break
+        candidata += 1
+    if candidata > CHIAVE_SORTEGGIO_MASSIMA:
+        raise ValueError("Non esistono chiavi di sorteggio disponibili")
+    return candidata
 
 
 class RevisioneUnariaSquadra(tortoise.models.Model):

@@ -6,6 +6,7 @@
 """Test delle regole pure per il valore dei problemi."""
 
 import datetime as dt
+import hashlib
 
 import pytest
 
@@ -781,12 +782,14 @@ def test_classifica_con_spareggi_usa_il_punteggio_jolly() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=1,
+            chiave_sorteggio=1,
         ),
         2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
             punteggio_jolly=20,
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=2,
+            chiave_sorteggio=2,
         ),
     }
 
@@ -818,12 +821,14 @@ def test_classifica_con_spareggi_usa_i_punteggi_delle_risposte() -> None:
             punteggi_risposte_corrette=(45, 30),
             punteggi_problemi=(),
             numero_squadra=1,
+            chiave_sorteggio=1,
         ),
         2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
             punteggio_jolly=20,
             punteggi_risposte_corrette=(40, 35),
             punteggi_problemi=(),
             numero_squadra=2,
+            chiave_sorteggio=2,
         ),
     }
 
@@ -858,12 +863,14 @@ def test_classifica_con_spareggi_usa_numero_squadra_revisionato() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=2,
+            chiave_sorteggio=101,
         ),
         2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
             punteggio_jolly=0,
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=1,
+            chiave_sorteggio=102,
         ),
     }
 
@@ -895,6 +902,7 @@ def test_classifica_con_spareggio_sorteggio_deterministico_per_gruppo() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=squadra_id,
+            chiave_sorteggio=squadra_id,
         )
         for squadra_id in contributi
     }
@@ -933,6 +941,7 @@ def test_classifica_con_sorteggio_dipende_dalla_gara_e_dalle_squadre() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=squadra_id,
+            chiave_sorteggio=squadra_id,
         )
         for squadra_id in contributi
     }
@@ -960,11 +969,70 @@ def test_classifica_con_sorteggio_dipende_dalla_gara_e_dalle_squadre() -> None:
     assert [squadra_id for squadra_id, _ in classifica_gara_1] == [3, 1, 2]
     assert [squadra_id for squadra_id, _ in classifica_gara_2] == [2, 1, 3]
     assert [squadra_id for squadra_id, _ in classifica_con_quattro] == [
-        3,
         1,
         4,
+        3,
         2,
     ]
+
+
+def test_sorteggio_usa_le_chiavi_e_non_gli_id_orm() -> None:
+    """La formula usa chiavi persistenti e produce un risultato noto."""
+    contributi = {
+        identificativo: (
+            mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+                punti_iniziali=0,
+                punti_problemi=100,
+                penalita_punti_per_risposte_errate=0,
+                bonus_punti_per_ordine_risposte_corrette=0,
+                bonus_punti_per_soluzione_completa=0,
+                bonus_manuali=0,
+            )
+        )
+        for identificativo in (101, 202, 303)
+    }
+    chiavi = {101: 11, 202: 22, 303: 33}
+    dati = {
+        identificativo: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
+            punteggio_jolly=0,
+            punteggi_risposte_corrette=(),
+            punteggi_problemi=(),
+            numero_squadra=numero,
+            chiave_sorteggio=chiavi[identificativo],
+        )
+        for numero, identificativo in enumerate(contributi, start=1)
+    }
+    seed = hashlib.sha256(b"77:11,22,33").hexdigest()
+    atteso_chiavi = sorted(
+        chiavi.values(),
+        key=lambda chiave: hashlib.sha256(
+            f"{seed}:{chiave}".encode("ascii")
+        ).digest(),
+    )
+    risultato = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            77, contributi, dati, ()
+        )
+    )
+    assert [chiavi[identificativo] for identificativo, _ in risultato] == (
+        atteso_chiavi
+    )
+
+    contributi_rinumerati = {
+        1001: contributi[101],
+        2002: contributi[202],
+        3003: contributi[303],
+    }
+    dati_rinumerati = {1001: dati[101], 2002: dati[202], 3003: dati[303]}
+    risultato_rinumerato = (
+        mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
+            77, contributi_rinumerati, dati_rinumerati, ()
+        )
+    )
+    assert [
+        chiavi[{1001: 101, 2002: 202, 3003: 303}[identificativo]]
+        for identificativo, _ in risultato_rinumerato
+    ] == atteso_chiavi
 
 
 def test_sorteggio_conserva_distinzioni_del_criterio_precedente() -> None:
@@ -986,18 +1054,21 @@ def test_sorteggio_conserva_distinzioni_del_criterio_precedente() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=1,
+            chiave_sorteggio=1,
         ),
         2: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
             punteggio_jolly=20,
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=2,
+            chiave_sorteggio=2,
         ),
         3: mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
             punteggio_jolly=10,
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=3,
+            chiave_sorteggio=3,
         ),
     }
 
@@ -1036,6 +1107,7 @@ def test_classifica_supporta_problemi_risolti_ed_errori() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=1,
+            chiave_sorteggio=1,
             numero_problemi_risolti=3,
             numero_risposte_errate=2,
         ),
@@ -1044,6 +1116,7 @@ def test_classifica_supporta_problemi_risolti_ed_errori() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=2,
+            chiave_sorteggio=2,
             numero_problemi_risolti=3,
             numero_risposte_errate=4,
         ),
@@ -1080,6 +1153,7 @@ def test_sorteggio_riordina_soltanto_il_sottogruppo_pari() -> None:
             punteggi_risposte_corrette=(),
             punteggi_problemi=(),
             numero_squadra=squadra_id,
+            chiave_sorteggio=squadra_id,
         )
         for squadra_id in contributi
     }
@@ -1330,6 +1404,7 @@ def test_rami_di_validazione_del_calcolo_punteggio() -> None:
         punteggi_risposte_corrette=(),
         punteggi_problemi=(),
         numero_squadra=1,
+        chiave_sorteggio=1,
     )
     with pytest.raises(ValueError, match="non supportato"):
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(

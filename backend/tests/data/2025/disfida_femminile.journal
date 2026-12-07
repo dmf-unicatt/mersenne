@@ -1,0 +1,399 @@
+--- 001 inizializzazione simulatore
+--- 002 19+0:210 21:20 3.1;1 120-20 -- squadre: 19 quesiti: 21
+--- 011 10 20 15 10 8 6 5 4 3 2 1 definizione dei 10 livelli di bonus
+--- 012 6 100 60 40 30 20 10 definizione dei 6 livelli di superbonus
+--- 004 1 20 0000 quesito 1
+--- 004 2 20 0000 quesito 2
+--- 004 3 20 0000 quesito 3
+--- 004 4 20 0000 quesito 4
+--- 004 5 20 0000 quesito 5
+--- 004 6 20 0000 quesito 6
+--- 004 7 20 0000 quesito 7
+--- 004 8 20 0000 quesito 8
+--- 004 9 20 0000 quesito 9
+--- 004 10 20 0000 quesito 10
+--- 004 11 20 0000 quesito 11
+--- 004 12 20 0000 quesito 12
+--- 004 13 20 0000 quesito 13
+--- 004 14 20 0000 quesito 14
+--- 004 15 20 0000 quesito 15
+--- 004 16 20 0000 quesito 16
+--- 004 17 20 0000 quesito 17
+--- 004 18 20 0000 quesito 18
+--- 004 19 20 0000 quesito 19
+--- 004 20 20 0000 quesito 20
+--- 004 21 20 0000 quesito 21
+--- 005 1 0 Agnesi
+--- 005 2 0 Antonietti
+--- 005 3 0 Bagatta
+--- 005 4 0 Banfi
+--- 005 5 0 Cairoli
+--- 005 6 0 Calini
+--- 005 7 0 Copernico
+--- 005 8 0 Don Milani
+--- 005 9 0 Fantoni
+--- 005 10 0 Fermi
+--- 005 11 0 Gadda
+--- 005 12 0 Galilei Caravaggio
+--- 005 13 0 Galilei Crema
+--- 005 14 0 Galilei Erba
+--- 005 15 0 Golgi
+--- 005 16 0 Leonardo
+--- 005 17 0 Lussana
+--- 005 18 0 Marzoli
+--- 005 19 0 Moretti
+00:00:00.000 200 inizio gara
+00:03:12.147 110 6 14 0 PROT:1 squadra 6, quesito 14: sbagliato
+00:04:50.398 120 1 9 PROT:2 squadra 1 sceglie 9 come jolly
+00:04:52.540 120 2 12 PROT:3 squadra 2 sceglie 12 come jolly
+00:05:08.640 120 9 5 PROT:4 squadra 9 sceglie 5 come jolly
+00:05:09.778 120 17 5 PROT:5 squadra 17 sceglie 5 come jolly
+00:05:24.824 110 6 2 1 PROT:6 squadra 6, quesito 2: giusto
+00:05:52.729 120 4 15 PROT:7 squadra 4 sceglie 15 come jolly
+00:06:06.277 120 13 2 PROT:8 squadra 13 sceglie 2 come jolly
+00:06:08.078 120 12 21 PROT:9 squadra 12 sceglie 21 come jolly
+00:06:12.415 110 1 10 0 PROT:10 squadra 1, quesito 10: sbagliato
+00:06:23.867 110 14 1 1 PROT:11 squadra 14, quesito 1: giusto
+00:06:25.024 120 11 12 PROT:12 squadra 11 sceglie 12 come jolly
+00:06:34.061 120 6 20 PROT:13 squadra 6 sceglie 20 come jolly
+00:06:43.481 120 15 12 PROT:14 squadra 15 sceglie 12 come jolly
+00:06:47.293 120 7 18 PROT:15 squadra 7 sceglie 18 come jolly
+00:06:47.583 120 16 14 PROT:16 squadra 16 sceglie 14 come jolly
+00:06:59.459 120 3 16 PROT:17 squadra 3 sceglie 16 come jolly
+00:07:04.757 110 2 2 1 PROT:18 squadra 2, quesito 2: giusto
+00:07:10.104 120 14 9 PROT:19 squadra 14 sceglie 9 come jolly
+00:07:11.618 120 18 13 PROT:20 squadra 18 sceglie 13 come jolly
+00:07:32.977 110 15 2 1 PROT:21 squadra 15, quesito 2: giusto
+00:07:39.268 110 1 2 1 PROT:22 squadra 1, quesito 2: giusto
+00:07:45.114 110 14 2 1 PROT:23 squadra 14, quesito 2: giusto
+00:07:52.123 110 15 13 1 PROT:24 squadra 15, quesito 13: giusto
+00:07:58.825 110 3 2 1 PROT:25 squadra 3, quesito 2: giusto
+00:08:09.247 120 10 13 PROT:26 squadra 10 sceglie 13 come jolly
+00:08:16.353 120 19 10 PROT:27 squadra 19 sceglie 10 come jolly
+00:08:24.987 120 8 10 PROT:28 squadra 8 sceglie 10 come jolly
+00:08:42.594 120 5 10 PROT:29 squadra 5 sceglie 10 come jolly
+00:08:45.923 110 13 2 1 PROT:30 squadra 13, quesito 2: giusto
+00:09:12.891 110 15 3 1 PROT:31 squadra 15, quesito 3: giusto
+00:09:14.411 110 1 1 0 PROT:32 squadra 1, quesito 1: sbagliato
+00:09:19.247 110 12 3 0 PROT:33 squadra 12, quesito 3: sbagliato
+00:11:01.617 110 14 3 0 PROT:34 squadra 14, quesito 3: sbagliato
+00:11:03.719 110 18 13 1 PROT:35 squadra 18, quesito 13: giusto
+00:11:15.121 110 4 2 1 PROT:36 squadra 4, quesito 2: giusto
+00:11:32.118 110 19 2 1 PROT:37 squadra 19, quesito 2: giusto
+00:12:07.387 110 7 12 0 PROT:38 squadra 7, quesito 12: sbagliato
+00:12:12.813 110 2 15 0 PROT:39 squadra 2, quesito 15: sbagliato
+00:13:01.095 110 6 11 0 PROT:40 squadra 6, quesito 11: sbagliato
+00:13:03.479 110 14 3 0 PROT:41 squadra 14, quesito 3: sbagliato
+00:13:45.696 110 16 2 1 PROT:42 squadra 16, quesito 2: giusto
+00:13:47.208 110 8 4 1 PROT:43 squadra 8, quesito 4: giusto
+00:14:08.669 110 18 3 1 PROT:44 squadra 18, quesito 3: giusto
+00:14:16.967 110 11 10 1 PROT:45 squadra 11, quesito 10: giusto
+00:14:30.572 110 6 3 1 PROT:46 squadra 6, quesito 3: giusto
+00:14:59.602 110 13 1 0 PROT:47 squadra 13, quesito 1: sbagliato
+00:15:19.172 110 6 14 1 PROT:48 squadra 6, quesito 14: giusto
+00:15:25.803 110 17 13 1 PROT:49 squadra 17, quesito 13: giusto
+00:16:16.809 110 9 4 1 PROT:50 squadra 9, quesito 4: giusto
+00:16:20.075 110 10 17 0 PROT:51 squadra 10, quesito 17: sbagliato
+00:16:37.016 110 10 13 1 PROT:52 squadra 10, quesito 13: giusto
+00:16:50.456 110 3 1 0 PROT:53 squadra 3, quesito 1: sbagliato
+00:16:58.005 110 10 10 0 PROT:54 squadra 10, quesito 10: sbagliato
+00:17:07.248 110 7 2 1 PROT:55 squadra 7, quesito 2: giusto
+00:17:33.825 110 5 7 1 PROT:56 squadra 5, quesito 7: giusto
+00:18:12.437 110 11 3 1 PROT:57 squadra 11, quesito 3: giusto
+00:18:47.757 110 1 3 1 PROT:58 squadra 1, quesito 3: giusto
+00:18:53.648 110 11 2 1 PROT:59 squadra 11, quesito 2: giusto
+00:19:04.631 110 1 9 1 PROT:60 squadra 1, quesito 9: giusto
+00:19:12.721 110 2 16 0 PROT:61 squadra 2, quesito 16: sbagliato
+00:19:33.431 110 15 1 0 PROT:62 squadra 15, quesito 1: sbagliato
+00:19:34.330 110 12 10 0 PROT:63 squadra 12, quesito 10: sbagliato
+00:19:51.589 110 17 3 1 PROT:64 squadra 17, quesito 3: giusto
+00:19:55.461 110 3 3 1 PROT:65 squadra 3, quesito 3: giusto
+00:20:12.314 110 8 2 1 PROT:66 squadra 8, quesito 2: giusto
+00:20:20.678 110 16 3 1 PROT:67 squadra 16, quesito 3: giusto
+00:20:29.674 110 4 15 1 PROT:68 squadra 4, quesito 15: giusto
+00:20:43.335 110 17 5 0 PROT:69 squadra 17, quesito 5: sbagliato
+00:20:44.910 110 12 2 1 PROT:70 squadra 12, quesito 2: giusto
+00:21:24.347 110 5 10 1 PROT:71 squadra 5, quesito 10: giusto
+00:22:14.255 110 13 3 1 PROT:72 squadra 13, quesito 3: giusto
+00:22:44.918 110 6 7 1 PROT:73 squadra 6, quesito 7: giusto
+00:23:11.937 110 6 13 1 PROT:74 squadra 6, quesito 13: giusto
+00:23:43.209 110 12 3 0 PROT:75 squadra 12, quesito 3: sbagliato
+00:23:55.453 110 16 14 1 PROT:76 squadra 16, quesito 14: giusto
+00:24:09.081 110 7 18 1 PROT:77 squadra 7, quesito 18: giusto
+00:24:26.016 110 15 7 1 PROT:78 squadra 15, quesito 7: giusto
+00:24:47.835 110 6 20 0 PROT:79 squadra 6, quesito 20: sbagliato
+00:24:57.658 110 7 12 1 PROT:80 squadra 7, quesito 12: giusto
+00:24:58.369 110 17 2 1 PROT:81 squadra 17, quesito 2: giusto
+00:25:47.138 110 19 3 0 PROT:82 squadra 19, quesito 3: sbagliato
+00:25:52.408 110 4 10 1 PROT:83 squadra 4, quesito 10: giusto
+00:26:41.892 110 15 8 1 PROT:84 squadra 15, quesito 8: giusto
+00:26:59.778 110 8 3 1 PROT:85 squadra 8, quesito 3: giusto
+00:28:13.711 110 5 18 0 PROT:86 squadra 5, quesito 18: sbagliato
+00:28:23.687 110 13 7 1 PROT:87 squadra 13, quesito 7: giusto
+00:28:34.746 110 19 4 1 PROT:88 squadra 19, quesito 4: giusto
+00:28:37.792 110 18 4 0 PROT:89 squadra 18, quesito 4: sbagliato
+00:29:05.263 110 18 1 0 PROT:90 squadra 18, quesito 1: sbagliato
+00:29:24.279 110 6 16 1 PROT:91 squadra 6, quesito 16: giusto
+00:29:37.937 110 2 7 1 PROT:92 squadra 2, quesito 7: giusto
+00:30:17.575 110 1 10 1 PROT:93 squadra 1, quesito 10: giusto
+00:30:39.887 110 7 7 1 PROT:94 squadra 7, quesito 7: giusto
+00:31:03.618 110 19 15 0 PROT:95 squadra 19, quesito 15: sbagliato
+00:31:38.487 110 14 18 0 PROT:96 squadra 14, quesito 18: sbagliato
+00:32:23.151 110 2 14 0 PROT:97 squadra 2, quesito 14: sbagliato
+00:32:23.193 110 3 4 0 PROT:98 squadra 3, quesito 4: sbagliato
+00:32:38.907 110 15 6 1 PROT:99 squadra 15, quesito 6: giusto
+00:32:49.832 110 6 11 0 PROT:100 squadra 6, quesito 11: sbagliato
+00:33:23.766 110 18 16 0 PROT:101 squadra 18, quesito 16: sbagliato
+00:33:44.229 110 12 7 1 PROT:102 squadra 12, quesito 7: giusto
+00:34:26.367 110 19 15 1 PROT:103 squadra 19, quesito 15: giusto
+00:34:34.751 110 12 21 0 PROT:104 squadra 12, quesito 21: sbagliato
+00:35:13.208 110 10 2 1 PROT:105 squadra 10, quesito 2: giusto
+00:35:37.856 110 17 7 1 PROT:106 squadra 17, quesito 7: giusto
+00:36:25.319 110 9 21 0 PROT:107 squadra 9, quesito 21: sbagliato
+00:37:11.492 110 2 14 1 PROT:108 squadra 2, quesito 14: giusto
+00:37:28.200 110 11 5 0 PROT:109 squadra 11, quesito 5: sbagliato
+00:37:31.138 110 7 3 0 PROT:110 squadra 7, quesito 3: sbagliato
+00:37:45.274 110 14 18 1 PROT:111 squadra 14, quesito 18: giusto
+00:38:02.028 110 16 13 1 PROT:112 squadra 16, quesito 13: giusto
+00:38:02.117 110 16 13 1 PROT:113 squadra 16, quesito 13: giusto
+00:38:35.423 110 10 10 1 PROT:114 squadra 10, quesito 10: giusto
+00:38:37.600 110 6 17 0 PROT:115 squadra 6, quesito 17: sbagliato
+00:38:54.313 110 8 1 0 PROT:116 squadra 8, quesito 1: sbagliato
+00:39:02.134 110 19 10 1 PROT:117 squadra 19, quesito 10: giusto
+00:39:05.953 110 1 7 1 PROT:118 squadra 1, quesito 7: giusto
+00:39:11.033 110 17 10 0 PROT:119 squadra 17, quesito 10: sbagliato
+00:39:27.938 110 5 2 1 PROT:120 squadra 5, quesito 2: giusto
+00:39:29.510 110 15 12 1 PROT:121 squadra 15, quesito 12: giusto
+00:39:30.201 110 7 14 1 PROT:122 squadra 7, quesito 14: giusto
+00:39:47.856 110 14 9 1 PROT:123 squadra 14, quesito 9: giusto
+00:39:54.082 110 18 4 1 PROT:124 squadra 18, quesito 4: giusto
+00:40:04.586 110 7 3 1 PROT:125 squadra 7, quesito 3: giusto
+00:40:20.630 110 9 9 1 PROT:126 squadra 9, quesito 9: giusto
+00:41:01.637 110 8 15 1 PROT:127 squadra 8, quesito 15: giusto
+00:41:18.651 110 12 10 1 PROT:128 squadra 12, quesito 10: giusto
+00:41:19.275 110 11 13 0 PROT:129 squadra 11, quesito 13: sbagliato
+00:41:50.236 110 3 16 1 PROT:130 squadra 3, quesito 16: giusto
+00:41:51.651 110 11 15 1 PROT:131 squadra 11, quesito 15: giusto
+00:42:17.241 110 6 10 1 PROT:132 squadra 6, quesito 10: giusto
+00:42:31.450 110 15 16 0 PROT:133 squadra 15, quesito 16: sbagliato
+00:43:09.461 110 9 21 0 PROT:134 squadra 9, quesito 21: sbagliato
+00:43:17.978 110 15 4 1 PROT:135 squadra 15, quesito 4: giusto
+00:43:36.058 110 1 13 1 PROT:136 squadra 1, quesito 13: giusto
+00:43:48.701 110 13 5 1 PROT:137 squadra 13, quesito 5: giusto
+00:44:08.260 110 14 15 1 PROT:138 squadra 14, quesito 15: giusto
+00:44:13.249 110 17 5 1 PROT:139 squadra 17, quesito 5: giusto
+00:44:25.049 110 3 4 1 PROT:140 squadra 3, quesito 4: giusto
+00:44:32.204 110 2 15 1 PROT:141 squadra 2, quesito 15: giusto
+00:44:47.596 110 17 14 1 PROT:142 squadra 17, quesito 14: giusto
+00:45:09.072 110 19 3 0 PROT:143 squadra 19, quesito 3: sbagliato
+00:45:09.860 110 8 10 0 PROT:144 squadra 8, quesito 10: sbagliato
+00:45:25.336 110 10 3 1 PROT:145 squadra 10, quesito 3: giusto
+00:45:40.743 110 13 13 1 PROT:146 squadra 13, quesito 13: giusto
+00:47:03.384 110 5 15 1 PROT:147 squadra 5, quesito 15: giusto
+00:47:11.330 110 11 13 0 PROT:148 squadra 11, quesito 13: sbagliato
+00:47:44.761 110 4 3 0 PROT:149 squadra 4, quesito 3: sbagliato
+00:47:48.974 110 2 10 0 PROT:150 squadra 2, quesito 10: sbagliato
+00:47:54.578 110 14 3 0 PROT:151 squadra 14, quesito 3: sbagliato
+00:49:00.012 110 6 17 1 PROT:152 squadra 6, quesito 17: giusto
+00:49:49.650 110 12 9 1 PROT:153 squadra 12, quesito 9: giusto
+00:50:08.042 110 16 1 0 PROT:154 squadra 16, quesito 1: sbagliato
+00:50:36.043 110 10 7 1 PROT:155 squadra 10, quesito 7: giusto
+00:50:49.620 110 11 7 1 PROT:156 squadra 11, quesito 7: giusto
+00:50:56.046 110 9 2 1 PROT:157 squadra 9, quesito 2: giusto
+00:51:20.595 110 7 15 1 PROT:158 squadra 7, quesito 15: giusto
+00:51:37.857 110 3 7 1 PROT:159 squadra 3, quesito 7: giusto
+00:52:19.057 110 15 18 1 PROT:160 squadra 15, quesito 18: giusto
+00:52:36.364 110 18 20 0 PROT:161 squadra 18, quesito 20: sbagliato
+00:53:04.309 110 12 21 0 PROT:162 squadra 12, quesito 21: sbagliato
+00:53:33.800 110 6 1 1 PROT:163 squadra 6, quesito 1: giusto
+00:53:35.068 110 13 14 1 PROT:164 squadra 13, quesito 14: giusto
+00:54:00.550 110 6 15 1 PROT:165 squadra 6, quesito 15: giusto
+00:55:02.407 110 19 9 1 PROT:166 squadra 19, quesito 9: giusto
+00:56:18.338 110 15 16 1 PROT:167 squadra 15, quesito 16: giusto
+00:56:23.734 110 12 1 0 PROT:168 squadra 12, quesito 1: sbagliato
+00:56:49.732 110 17 16 0 PROT:169 squadra 17, quesito 16: sbagliato
+00:57:03.157 110 8 7 1 PROT:170 squadra 8, quesito 7: giusto
+00:57:17.919 110 4 1 0 PROT:171 squadra 4, quesito 1: sbagliato
+00:57:25.485 110 7 13 1 PROT:172 squadra 7, quesito 13: giusto
+00:58:03.535 110 9 10 1 PROT:173 squadra 9, quesito 10: giusto
+00:58:25.421 110 9 5 0 PROT:174 squadra 9, quesito 5: sbagliato
+00:58:25.933 110 3 5 1 PROT:175 squadra 3, quesito 5: giusto
+00:58:34.163 110 10 4 0 PROT:176 squadra 10, quesito 4: sbagliato
+00:59:52.076 110 2 11 0 PROT:177 squadra 2, quesito 11: sbagliato
+01:00:01.019 110 12 3 1 PROT:178 squadra 12, quesito 3: giusto
+01:00:26.907 110 8 14 1 PROT:179 squadra 8, quesito 14: giusto
+01:00:37.609 110 16 10 1 PROT:180 squadra 16, quesito 10: giusto
+01:01:17.994 110 18 2 1 PROT:181 squadra 18, quesito 2: giusto
+01:01:31.684 110 11 1 0 PROT:182 squadra 11, quesito 1: sbagliato
+01:02:01.340 110 5 11 0 PROT:183 squadra 5, quesito 11: sbagliato
+01:02:08.302 110 4 3 0 PROT:184 squadra 4, quesito 3: sbagliato
+01:02:21.760 110 13 17 0 PROT:185 squadra 13, quesito 17: sbagliato
+01:02:24.364 110 5 1 1 PROT:186 squadra 5, quesito 1: giusto
+01:02:52.409 110 17 11 0 PROT:187 squadra 17, quesito 11: sbagliato
+01:03:14.932 110 14 4 1 PROT:188 squadra 14, quesito 4: giusto
+01:03:47.089 110 10 14 1 PROT:189 squadra 10, quesito 14: giusto
+01:04:52.975 110 19 18 0 PROT:190 squadra 19, quesito 18: sbagliato
+01:05:12.037 110 9 7 1 PROT:191 squadra 9, quesito 7: giusto
+01:05:20.890 110 6 9 0 PROT:192 squadra 6, quesito 9: sbagliato
+01:05:30.877 110 14 16 0 PROT:193 squadra 14, quesito 16: sbagliato
+01:05:40.438 110 3 11 1 PROT:194 squadra 3, quesito 11: giusto
+01:05:59.330 110 4 1 0 PROT:195 squadra 4, quesito 1: sbagliato
+01:06:58.502 110 16 5 1 PROT:196 squadra 16, quesito 5: giusto
+01:07:19.476 110 18 9 1 PROT:197 squadra 18, quesito 9: giusto
+01:07:36.361 110 1 14 1 PROT:198 squadra 1, quesito 14: giusto
+01:07:42.669 110 7 10 1 PROT:199 squadra 7, quesito 10: giusto
+01:07:54.457 110 19 3 0 PROT:200 squadra 19, quesito 3: sbagliato
+01:08:13.214 110 15 1 1 PROT:201 squadra 15, quesito 1: giusto
+01:08:35.000 110 15 10 0 PROT:202 squadra 15, quesito 10: sbagliato
+01:08:49.366 110 6 5 1 PROT:203 squadra 6, quesito 5: giusto
+01:08:53.743 110 10 4 1 PROT:204 squadra 10, quesito 4: giusto
+01:09:11.576 110 12 8 0 PROT:205 squadra 12, quesito 8: sbagliato
+01:09:17.716 110 1 11 0 PROT:206 squadra 1, quesito 11: sbagliato
+01:09:31.821 110 17 9 1 PROT:207 squadra 17, quesito 9: giusto
+01:09:50.406 110 9 14 1 PROT:208 squadra 9, quesito 14: giusto
+01:10:01.188 110 14 7 0 PROT:209 squadra 14, quesito 7: sbagliato
+01:10:16.194 110 2 13 0 PROT:210 squadra 2, quesito 13: sbagliato
+01:10:24.320 110 4 18 0 PROT:211 squadra 4, quesito 18: sbagliato
+01:10:31.302 110 19 3 1 PROT:212 squadra 19, quesito 3: giusto
+01:10:40.913 110 6 11 1 PROT:213 squadra 6, quesito 11: giusto
+01:10:51.351 110 5 16 0 PROT:214 squadra 5, quesito 16: sbagliato
+01:11:13.744 110 6 4 1 PROT:215 squadra 6, quesito 4: giusto
+01:11:49.746 110 3 14 1 PROT:216 squadra 3, quesito 14: giusto
+01:11:49.766 110 2 10 0 PROT:217 squadra 2, quesito 10: sbagliato
+01:12:40.295 110 7 6 1 PROT:218 squadra 7, quesito 6: giusto
+01:12:57.415 110 14 7 1 PROT:219 squadra 14, quesito 7: giusto
+01:13:13.155 110 18 7 1 PROT:220 squadra 18, quesito 7: giusto
+01:13:21.789 110 7 5 0 PROT:221 squadra 7, quesito 5: sbagliato
+01:13:29.783 110 10 17 0 PROT:222 squadra 10, quesito 17: sbagliato
+01:13:38.200 110 19 18 1 PROT:223 squadra 19, quesito 18: giusto
+01:13:56.036 110 19 7 1 PROT:224 squadra 19, quesito 7: giusto
+01:14:23.513 110 14 13 1 PROT:225 squadra 14, quesito 13: giusto
+01:14:28.883 110 6 9 1 PROT:226 squadra 6, quesito 9: giusto
+01:14:50.341 110 1 15 1 PROT:227 squadra 1, quesito 15: giusto
+01:14:50.910 110 10 17 0 PROT:228 squadra 10, quesito 17: sbagliato
+01:15:14.254 110 1 12 1 PROT:229 squadra 1, quesito 12: giusto
+01:15:40.500 110 12 1 0 PROT:230 squadra 12, quesito 1: sbagliato
+01:15:46.205 110 6 12 0 PROT:231 squadra 6, quesito 12: sbagliato
+01:16:08.869 110 1 17 0 PROT:232 squadra 1, quesito 17: sbagliato
+01:16:13.716 110 12 4 1 PROT:233 squadra 12, quesito 4: giusto
+01:16:20.626 110 6 12 1 PROT:234 squadra 6, quesito 12: giusto
+01:17:41.464 110 9 3 0 PROT:235 squadra 9, quesito 3: sbagliato
+01:18:08.904 110 6 6 1 PROT:236 squadra 6, quesito 6: giusto
+01:19:01.739 110 1 17 0 PROT:237 squadra 1, quesito 17: sbagliato
+01:19:05.545 110 12 8 1 PROT:238 squadra 12, quesito 8: giusto
+01:19:19.532 110 4 3 1 PROT:239 squadra 4, quesito 3: giusto
+01:19:22.550 110 14 14 1 PROT:240 squadra 14, quesito 14: giusto
+01:19:45.952 110 9 3 1 PROT:241 squadra 9, quesito 3: giusto
+01:20:29.984 110 16 4 0 PROT:242 squadra 16, quesito 4: sbagliato
+01:22:02.394 110 5 9 0 PROT:243 squadra 5, quesito 9: sbagliato
+01:22:24.908 110 6 20 0 PROT:244 squadra 6, quesito 20: sbagliato
+01:22:36.937 110 18 14 1 PROT:245 squadra 18, quesito 14: giusto
+01:22:42.770 110 15 14 1 PROT:246 squadra 15, quesito 14: giusto
+01:23:07.069 110 15 15 1 PROT:247 squadra 15, quesito 15: giusto
+01:23:08.590 110 16 1 0 PROT:248 squadra 16, quesito 1: sbagliato
+01:23:29.025 110 2 3 1 PROT:249 squadra 2, quesito 3: giusto
+01:24:27.513 110 7 5 0 PROT:250 squadra 7, quesito 5: sbagliato
+01:24:30.414 110 6 19 1 PROT:251 squadra 6, quesito 19: giusto
+01:25:16.240 110 18 10 0 PROT:252 squadra 18, quesito 10: sbagliato
+01:25:49.431 110 2 13 0 PROT:253 squadra 2, quesito 13: sbagliato
+01:25:49.900 110 14 11 1 PROT:254 squadra 14, quesito 11: giusto
+01:26:10.892 110 13 10 1 PROT:255 squadra 13, quesito 10: giusto
+01:26:51.715 110 11 6 0 PROT:256 squadra 11, quesito 6: sbagliato
+01:27:07.655 110 10 11 1 PROT:257 squadra 10, quesito 11: giusto
+01:28:28.388 110 5 4 0 PROT:258 squadra 5, quesito 4: sbagliato
+01:28:46.755 110 3 9 1 PROT:259 squadra 3, quesito 9: giusto
+01:28:49.062 110 16 4 1 PROT:260 squadra 16, quesito 4: giusto
+01:28:50.038 110 19 14 1 PROT:261 squadra 19, quesito 14: giusto
+01:29:24.401 110 17 20 0 PROT:262 squadra 17, quesito 20: sbagliato
+01:29:37.899 110 6 20 0 PROT:263 squadra 6, quesito 20: sbagliato
+01:30:09.604 110 17 20 0 PROT:264 squadra 17, quesito 20: sbagliato
+01:30:17.330 110 4 7 1 PROT:265 squadra 4, quesito 7: giusto
+01:31:23.387 110 8 16 0 PROT:266 squadra 8, quesito 16: sbagliato
+01:31:41.794 110 8 10 1 PROT:267 squadra 8, quesito 10: giusto
+01:31:55.398 110 10 15 1 PROT:268 squadra 10, quesito 15: giusto
+01:32:14.593 110 17 1 0 PROT:269 squadra 17, quesito 1: sbagliato
+01:32:31.549 110 17 15 0 PROT:270 squadra 17, quesito 15: sbagliato
+01:32:56.491 110 3 21 0 PROT:271 squadra 3, quesito 21: sbagliato
+01:33:12.466 110 14 3 1 PROT:272 squadra 14, quesito 3: giusto
+01:33:39.065 110 11 11 0 PROT:273 squadra 11, quesito 11: sbagliato
+01:34:06.008 110 12 13 1 PROT:274 squadra 12, quesito 13: giusto
+01:34:12.305 110 17 18 0 PROT:275 squadra 17, quesito 18: sbagliato
+01:34:33.597 110 13 8 1 PROT:276 squadra 13, quesito 8: giusto
+01:34:38.376 110 16 1 0 PROT:277 squadra 16, quesito 1: sbagliato
+01:34:49.797 110 15 10 0 PROT:278 squadra 15, quesito 10: sbagliato
+01:35:02.750 110 6 8 1 PROT:279 squadra 6, quesito 8: giusto
+01:35:05.113 110 7 8 1 PROT:280 squadra 7, quesito 8: giusto
+01:35:22.602 110 2 12 0 PROT:281 squadra 2, quesito 12: sbagliato
+01:35:37.582 110 18 11 0 PROT:282 squadra 18, quesito 11: sbagliato
+01:36:27.275 110 1 17 0 PROT:283 squadra 1, quesito 17: sbagliato
+01:38:15.031 110 5 14 0 PROT:284 squadra 5, quesito 14: sbagliato
+01:38:40.310 110 5 4 1 PROT:285 squadra 5, quesito 4: giusto
+01:38:59.028 110 3 15 1 PROT:286 squadra 3, quesito 15: giusto
+01:39:00.247 110 10 9 1 PROT:287 squadra 10, quesito 9: giusto
+01:39:16.710 110 16 17 0 PROT:288 squadra 16, quesito 17: sbagliato
+01:40:08.199 110 14 6 0 PROT:289 squadra 14, quesito 6: sbagliato
+01:40:09.257 110 2 12 1 PROT:290 squadra 2, quesito 12: giusto
+01:40:28.164 110 2 21 0 PROT:291 squadra 2, quesito 21: sbagliato
+01:40:35.803 110 3 6 0 PROT:292 squadra 3, quesito 6: sbagliato
+01:41:47.918 110 7 16 0 PROT:293 squadra 7, quesito 16: sbagliato
+01:42:11.296 110 18 10 0 PROT:294 squadra 18, quesito 10: sbagliato
+01:42:20.480 110 15 17 0 PROT:295 squadra 15, quesito 17: sbagliato
+01:42:48.532 110 8 18 1 PROT:296 squadra 8, quesito 18: giusto
+01:44:13.256 110 17 17 0 PROT:297 squadra 17, quesito 17: sbagliato
+01:44:23.897 110 5 14 1 PROT:298 squadra 5, quesito 14: giusto
+01:44:32.197 110 1 4 1 PROT:299 squadra 1, quesito 4: giusto
+01:44:37.753 110 14 17 0 PROT:300 squadra 14, quesito 17: sbagliato
+01:44:41.979 110 16 9 1 PROT:301 squadra 16, quesito 9: giusto
+01:44:56.579 110 13 11 0 PROT:302 squadra 13, quesito 11: sbagliato
+01:45:42.957 110 14 6 1 PROT:303 squadra 14, quesito 6: giusto
+01:45:58.042 110 2 4 1 PROT:304 squadra 2, quesito 4: giusto
+01:46:15.325 110 15 5 1 PROT:305 squadra 15, quesito 5: giusto
+01:47:02.747 110 8 13 1 PROT:306 squadra 8, quesito 13: giusto
+01:48:16.174 110 12 16 0 PROT:307 squadra 12, quesito 16: sbagliato
+01:48:19.927 110 6 20 1 PROT:308 squadra 6, quesito 20: giusto
+01:48:31.081 110 17 11 0 PROT:309 squadra 17, quesito 11: sbagliato
+01:48:31.657 110 7 11 0 PROT:310 squadra 7, quesito 11: sbagliato
+01:49:04.884 110 17 20 0 PROT:311 squadra 17, quesito 20: sbagliato
+01:49:21.114 110 11 16 0 PROT:312 squadra 11, quesito 16: sbagliato
+01:49:21.428 110 3 21 0 PROT:313 squadra 3, quesito 21: sbagliato
+01:49:40.154 110 4 16 0 PROT:314 squadra 4, quesito 16: sbagliato
+01:49:58.695 110 18 11 1 PROT:315 squadra 18, quesito 11: giusto
+01:50:07.131 110 17 20 0 PROT:316 squadra 17, quesito 20: sbagliato
+01:50:20.499 110 16 7 1 PROT:317 squadra 16, quesito 7: giusto
+01:50:37.557 110 13 6 1 PROT:318 squadra 13, quesito 6: giusto
+01:50:56.237 110 8 11 0 PROT:319 squadra 8, quesito 11: sbagliato
+01:51:46.081 110 6 18 1 PROT:320 squadra 6, quesito 18: giusto
+01:51:50.971 110 13 16 1 PROT:321 squadra 13, quesito 16: giusto
+01:52:03.793 110 18 15 1 PROT:322 squadra 18, quesito 15: giusto
+01:52:24.008 110 3 10 1 PROT:323 squadra 3, quesito 10: giusto
+01:52:32.399 110 9 18 1 PROT:324 squadra 9, quesito 18: giusto
+01:53:11.648 110 5 3 0 PROT:325 squadra 5, quesito 3: sbagliato
+01:54:11.602 110 17 20 0 PROT:326 squadra 17, quesito 20: sbagliato
+01:54:25.572 110 2 9 1 PROT:327 squadra 2, quesito 9: giusto
+01:54:35.361 110 7 17 0 PROT:328 squadra 7, quesito 17: sbagliato
+01:54:44.403 110 11 9 1 PROT:329 squadra 11, quesito 9: giusto
+01:54:50.904 110 4 13 1 PROT:330 squadra 4, quesito 13: giusto
+01:55:14.833 110 19 11 0 PROT:331 squadra 19, quesito 11: sbagliato
+01:55:34.862 110 7 1 0 PROT:332 squadra 7, quesito 1: sbagliato
+01:55:41.128 110 18 17 0 PROT:333 squadra 18, quesito 17: sbagliato
+01:55:49.026 110 15 10 1 PROT:334 squadra 15, quesito 10: giusto
+01:56:09.009 110 7 1 0 PROT:335 squadra 7, quesito 1: sbagliato
+01:56:19.258 110 5 16 0 PROT:336 squadra 5, quesito 16: sbagliato
+01:56:27.404 110 17 16 0 PROT:337 squadra 17, quesito 16: sbagliato
+01:56:33.521 110 3 19 0 PROT:338 squadra 3, quesito 19: sbagliato
+01:56:54.418 110 4 9 1 PROT:339 squadra 4, quesito 9: giusto
+01:56:59.524 110 7 5 0 PROT:340 squadra 7, quesito 5: sbagliato
+01:57:07.811 110 6 21 0 PROT:341 squadra 6, quesito 21: sbagliato
+01:57:21.027 110 1 1 0 PROT:342 squadra 1, quesito 1: sbagliato
+01:57:50.087 110 16 15 1 PROT:343 squadra 16, quesito 15: giusto
+01:57:55.493 110 8 1 0 PROT:344 squadra 8, quesito 1: sbagliato
+01:57:58.644 110 4 6 0 PROT:345 squadra 4, quesito 6: sbagliato
+01:58:15.547 110 4 6 0 PROT:346 squadra 4, quesito 6: sbagliato
+01:58:29.027 110 19 14 0 PROT:347 squadra 19, quesito 14: sbagliato
+01:58:31.543 110 13 9 1 PROT:348 squadra 13, quesito 9: giusto
+01:58:52.577 110 19 11 0 PROT:349 squadra 19, quesito 11: sbagliato
+01:59:00.068 110 12 1 0 PROT:350 squadra 12, quesito 1: sbagliato
+01:59:31.313 110 18 12 0 PROT:351 squadra 18, quesito 12: sbagliato
+01:59:51.569 110 16 16 0 PROT:352 squadra 16, quesito 16: sbagliato
+02:00:00.000 210 termine gara
+--- 999 fine simulatore

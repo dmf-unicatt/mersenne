@@ -15,7 +15,10 @@ import pytest
 import tortoise.backends.base.client
 import tortoise.exceptions
 
+import mersenne_backend.api.bonus_manuale
 import mersenne_backend.api.consegna
+import mersenne_backend.api.gara
+import mersenne_backend.api.jolly
 import mersenne_backend.api.punteggio
 import mersenne_backend.api.utente
 import mersenne_backend.config.impostazioni
@@ -42,6 +45,118 @@ if spec is None or spec.loader is None:
     raise ImportError("Impossibile caricare il modulo principale")
 main = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(main)
+
+
+@pytest.mark.anyio
+async def test_eventi_operativi_conservano_1001_millisecondi(
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Consegne, jolly e bonus usano la precisione temporale esatta."""
+
+    class Orologio(dt.datetime):
+        corrente = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
+
+        @classmethod
+        def now(cls, tz: dt.tzinfo | None = None) -> typing.Self:
+            if tz is None:
+                return typing.cast(
+                    "typing.Self", cls.corrente.replace(tzinfo=None)
+                )
+            return typing.cast("typing.Self", cls.corrente.astimezone(tz))
+
+    class OrologioModulo:
+        datetime = Orologio
+
+        def __getattr__(self, nome: str) -> object:
+            return getattr(dt, nome)
+
+    for modulo in (
+        mersenne_backend.api.bonus_manuale,
+        mersenne_backend.api.consegna,
+        mersenne_backend.api.gara,
+        mersenne_backend.api.jolly,
+        mersenne_backend.persistenza.tempo,
+    ):
+        monkeypatch.setattr(modulo, "dt", OrologioModulo())
+
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Precisione operativa"}
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    Orologio.corrente += dt.timedelta(milliseconds=1001)
+
+    jolly = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    bonus = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/bonus-manuali",
+        json={"punti": 3},
+    )
+    consegna = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+    assert jolly.status_code == bonus.status_code == consegna.status_code == 201
+    assert jolly.json()["tempo_gara"] == bonus.json()["tempo_gara"]
+    assert consegna.json()["tempo_gara"] == jolly.json()["tempo_gara"]
+    assert (
+        await mersenne_backend.persistenza.jolly.Jolly.get(
+            id=jolly.json()["id"]
+        )
+    ).tempo_gara_millisecondi == 1001
+    assert (
+        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.get(
+            id=bonus.json()["id"]
+        )
+    ).tempo_gara_millisecondi == 1001
+    assert (
+        await mersenne_backend.persistenza.consegna.Consegna.get(
+            id=consegna.json()["id"]
+        )
+    ).tempo_gara_millisecondi == 1001
+
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/consegne/{consegna.json()['id']}/revisioni",
+            json={
+                "tipo": "modifica",
+                "risposta_consegnata": 42,
+                "tempo_gara_millisecondi": 1002,
+            },
+        )
+    ).status_code == 422
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni",
+            json={
+                "problema_id": problema["id"],
+                "tempo_gara_millisecondi": 1002,
+            },
+        )
+    ).status_code == 422
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/bonus-manuali/{bonus.json()['id']}/revisioni",
+            json={"punti": 4, "tempo_gara_millisecondi": 1002},
+        )
+    ).status_code == 422
 
 
 @pytest.mark.anyio

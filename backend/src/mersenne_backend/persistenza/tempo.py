@@ -61,6 +61,42 @@ class StatoGara(tortoise.models.Model):
         unique_together = (("gara", "sequenza"),)
 
 
+# Unica sorgente delle famiglie persistenti che partecipano alla cronologia
+# temporale.  Deve essere condivisa da tutte le risoluzioni dei punti.
+_MODELLI_TIMESTAMP = (
+    (mersenne_backend.persistenza.bonus_manuale.BonusManuale, "creato_il"),
+    (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
+        "creata_il",
+    ),
+    (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
+    (mersenne_backend.persistenza.consegna.RevisioneConsegna, "creata_il"),
+    (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
+    (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
+    (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
+    (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+        "creata_il",
+    ),
+    (
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+        "creata_il",
+    ),
+    (mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra, "creata_il"),
+    (
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+        "creata_il",
+    ),
+    (StatoGara, "avvenuto_il"),
+)
+
+
+def _verifica_sequenza_non_negativa(sequenza: int) -> None:
+    """Rifiuta coordinate di cronologia impossibili."""
+    if sequenza < 0:
+        raise ValueError("La sequenza del punto non può essere negativa")
+
+
 async def cronologia_dominio(
     gara_id: int,
     limite_sequenza: int | None = None,
@@ -106,35 +142,7 @@ async def istante_a_sequenza(
 ) -> dt.datetime | None:
     """Restituisce l'istante dell'ultimo evento entro una sequenza."""
     record_timestamp: list[dt.datetime] = []
-    modelli_timestamp = (
-        (mersenne_backend.persistenza.bonus_manuale.BonusManuale, "creato_il"),
-        (
-            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
-            "creata_il",
-        ),
-        (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
-        (mersenne_backend.persistenza.consegna.RevisioneConsegna, "creata_il"),
-        (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
-        (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
-        (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
-        (
-            mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
-            "creata_il",
-        ),
-        (
-            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
-            "creata_il",
-        ),
-        (
-            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
-            "creata_il",
-        ),
-        (
-            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
-            "creata_il",
-        ),
-    )
-    for modello, campo_timestamp in modelli_timestamp:
+    for modello, campo_timestamp in _MODELLI_TIMESTAMP:
         query = modello.filter(
             gara_id=gara_id, sequenza__lte=limite_sequenza
         ).order_by(f"-{campo_timestamp}")
@@ -143,14 +151,6 @@ async def istante_a_sequenza(
         record = await query.first()
         if record is not None:
             record_timestamp.append(record.__dict__[campo_timestamp])
-    query_stato = StatoGara.filter(
-        gara_id=gara_id, sequenza__lte=limite_sequenza
-    ).order_by("-avvenuto_il")
-    if connessione is not None:
-        query_stato = query_stato.using_db(connessione)
-    stato = await query_stato.first()
-    if stato is not None:
-        record_timestamp.append(stato.avvenuto_il)
     return max(record_timestamp) if record_timestamp else None
 
 
@@ -172,6 +172,35 @@ async def risolvi_punto_gara(
             ),
         )
     if punto_gara.sequenza is not None:
+        _verifica_sequenza_non_negativa(punto_gara.sequenza)
+        sequenza = await (
+            mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get_or_none(
+                gara_id=gara_id
+            )
+        )
+        if connessione is not None:
+            sequenza = await (
+                mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+                    gara_id=gara_id
+                )
+                .using_db(connessione)
+                .first()
+            )
+        ultima = 0 if sequenza is None else sequenza.ultima
+        if sequenza is None:
+            ultime_sequenze: list[int] = []
+            for modello, _campo_timestamp in _MODELLI_TIMESTAMP:
+                query = modello.filter(gara_id=gara_id)
+                if connessione is not None:
+                    query = query.using_db(connessione)
+                valori = await query.order_by("-sequenza").values_list(
+                    "sequenza", flat=True
+                )
+                if valori:
+                    ultime_sequenze.append(typing.cast("int", valori[0]))
+            ultima = max(ultime_sequenze, default=0)
+        if punto_gara.sequenza > ultima:
+            raise ValueError("La sequenza del punto non è stata raggiunta")
         istante = await istante_a_sequenza(
             gara_id, punto_gara.sequenza, connessione=connessione
         )
@@ -188,10 +217,38 @@ async def risolvi_punto_gara(
             )
         )
         if punto_gara.tempo is not None:
-            if tempo_calcolato != punto_gara.tempo:
+            tempo_richiesto = punto_gara.tempo
+            if (
+                tempo_calcolato is not None
+                and tempo_richiesto < tempo_calcolato
+            ):
                 raise ValueError(
                     "Sequenza e tempo del punto di gara non sono coerenti"
                 )
+            if tempo_calcolato is None:
+                raise ValueError("Una gara non iniziata non ha tempo di gara")
+            else:
+                istante_richiesto = mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(  # noqa: E501
+                    cronologia, tempo_richiesto
+                )
+                timestamp_successivo = await _timestamp_successivo(
+                    gara_id, punto_gara.sequenza, istante_richiesto, connessione
+                )
+                if timestamp_successivo:
+                    raise ValueError(
+                        "Il tempo del punto raggiunge una sequenza successiva"
+                    )
+                tempo_risolto = (
+                    mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                        cronologia, istante_richiesto
+                    )
+                )
+                if tempo_risolto != tempo_richiesto:
+                    raise ValueError(
+                        "Il tempo del punto non è rappresentabile "
+                        "dalla cronologia"
+                    )
+                tempo_calcolato = tempo_richiesto
         return mersenne_backend.persistenza.punto_gara.PuntoGara(
             sequenza=punto_gara.sequenza, tempo=tempo_calcolato
         )
@@ -204,37 +261,15 @@ async def risolvi_punto_gara(
     istante = mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
         cronologia, tempo
     )
-    sequenze: list[int] = []
-    modelli_timestamp = (
-        (mersenne_backend.persistenza.bonus_manuale.BonusManuale, "creato_il"),
-        (
-            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
-            "creata_il",
-        ),
-        (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
-        (mersenne_backend.persistenza.consegna.RevisioneConsegna, "creata_il"),
-        (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
-        (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
-        (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
-        (
-            mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
-            "creata_il",
-        ),
-        (
-            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
-            "creata_il",
-        ),
-        (
-            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
-            "creata_il",
-        ),
-        (
-            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
-            "creata_il",
-        ),
-        (StatoGara, "avvenuto_il"),
+    tempo_autorevole = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, istante
     )
-    for modello, campo_timestamp in modelli_timestamp:
+    if tempo_autorevole != tempo:
+        raise ValueError(
+            "Il tempo del punto non è rappresentabile dalla cronologia"
+        )
+    sequenze: list[int] = []
+    for modello, campo_timestamp in _MODELLI_TIMESTAMP:
         query = modello.filter(
             gara_id=gara_id, **{f"{campo_timestamp}__lte": istante}
         ).order_by("-sequenza")
@@ -249,7 +284,95 @@ async def risolvi_punto_gara(
         if sequenza is not None:
             sequenze.append(sequenza)
     return mersenne_backend.persistenza.punto_gara.PuntoGara(
-        sequenza=max(sequenze) if sequenze else 0, tempo=tempo
+        sequenza=max(sequenze) if sequenze else 0, tempo=tempo_autorevole
+    )
+
+
+async def punto_creazione(
+    gara_id: int, connessione: tortoise.backends.base.client.BaseDBAsyncClient
+) -> tuple[int, dt.timedelta | None]:
+    """Restituisce il punto autorevole prima di una creazione strutturale."""
+    sequenza = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+            gara_id=gara_id
+        )
+        .using_db(connessione)
+        .first()
+    )
+    cronologia = await cronologia_dominio(gara_id, connessione=connessione)
+    tempo = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+        cronologia, dt.datetime.now(dt.UTC)
+    )
+    return (
+        0 if sequenza is None else sequenza.ultima,
+        _normalizza_tempo_scambio(tempo),
+    )
+
+
+async def _timestamp_successivo(
+    gara_id: int,
+    sequenza: int,
+    istante: dt.datetime,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None,
+) -> bool:
+    """Indica se un punto temporale raggiunge un evento successivo."""
+    for modello, campo_timestamp in _MODELLI_TIMESTAMP:
+        query = modello.filter(
+            gara_id=gara_id,
+            sequenza__gt=sequenza,
+            **{f"{campo_timestamp}__lt": istante},
+        )
+        if connessione is not None:
+            query = query.using_db(connessione)
+        if await query.exists():
+            return True
+    return False
+
+
+def _normalizza_tempo_scambio(
+    valore: dt.timedelta | None,
+) -> dt.timedelta | None:
+    """Riduce un tempo al millisecondo senza passare da float."""
+    if valore is None:
+        return None
+    return dt.timedelta(milliseconds=valore // dt.timedelta(milliseconds=1))
+
+
+async def risolvi_punto_scambio(
+    gara_id: int,
+    punto_gara: mersenne_backend.dominio.punto_gara.PuntoGara,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+) -> mersenne_backend.persistenza.punto_gara.PuntoGara:
+    """Risolve un punto nella precisione del formato JSON.
+
+    Il resolver generale conserva la precisione del dominio. Questa facciata
+    condivisa consente invece di riutilizzare i punti serializzati al
+    millisecondo senza introdurre fallback distinti nell'I/O.
+    """
+    tempo = _normalizza_tempo_scambio(punto_gara.tempo)
+    punto_normalizzato = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=punto_gara.sequenza, tempo=tempo
+    )
+    try:
+        risolto = await risolvi_punto_gara(
+            gara_id, punto_normalizzato, connessione=connessione
+        )
+    except ValueError as errore:
+        if punto_normalizzato.sequenza is None or tempo is None:
+            raise
+        per_sequenza = await risolvi_punto_gara(
+            gara_id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=punto_normalizzato.sequenza, tempo=None
+            ),
+            connessione=connessione,
+        )
+        if _normalizza_tempo_scambio(per_sequenza.tempo) != tempo:
+            raise errore
+        risolto = per_sequenza
+    return mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=risolto.sequenza,
+        tempo=_normalizza_tempo_scambio(risolto.tempo),
     )
 
 

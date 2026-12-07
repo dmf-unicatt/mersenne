@@ -132,10 +132,10 @@ async def test_cronologia_e_istante_rispettano_il_limite_di_sequenza(
 
 
 @pytest.mark.anyio
-async def test_punto_gara_rifiuta_sequenza_e_tempo_incoerenti(
+async def test_punto_gara_accetta_tempo_successivo_alla_sequenza(
     database: None,
 ) -> None:
-    """Un punto con due coordinate deve descrivere lo stesso stato."""
+    """Un punto può avanzare nel tempo senza consumare una sequenza."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
@@ -146,13 +146,135 @@ async def test_punto_gara_rifiuta_sequenza_e_tempo_incoerenti(
         sequenza=1,
     )
 
-    with pytest.raises(ValueError, match="non sono coerenti"):
+    punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=1, tempo=dt.timedelta(seconds=1)
+        ),
+    )
+    assert punto.sequenza == 1
+    assert punto.tempo == dt.timedelta(seconds=1)
+
+
+@pytest.mark.anyio
+async def test_punto_gara_rifiuta_sequenza_negativa() -> None:
+    """Una sequenza negativa viene rifiutata prima di interrogare il DB."""
+    with pytest.raises(ValueError, match="negativa"):
+        mersenne_backend.persistenza.tempo._verifica_sequenza_non_negativa(-1)
+    with pytest.raises(ValueError, match="negativa"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            1,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=-1, tempo=None
+            ),
+        )
+
+
+@pytest.mark.anyio
+async def test_punto_gara_rifiuta_tempo_pre_avvio_o_sequenza_successiva(
+    database: None,
+) -> None:
+    """Rifiuta tempi non rappresentabili o già oltre un record successivo."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+        avvenuto_il=inizio + dt.timedelta(seconds=5),
+        sequenza=2,
+    )
+    with pytest.raises(ValueError, match="negativa"):
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=-1, tempo=None
+            ),
+        )
+    with pytest.raises(ValueError, match="successiva"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=1, tempo=dt.timedelta(seconds=6)
+            ),
+        )
+    with pytest.raises(ValueError, match="rappresentabile"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=2, tempo=dt.timedelta(seconds=6)
+            ),
+        )
+
+    gara_pre_avvio = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Pre-avvio"
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin-temporale",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    revisione = await mersenne_backend.persistenza.gara.RevisioneGara.create(
+        gara=gara_pre_avvio,
+        inseritore=amministratore,
+        campi_modificati=[],
+        sequenza=1,
+    )
+    revisione.creata_il = inizio + dt.timedelta(seconds=10)
+    await revisione.save(update_fields=["creata_il"])
+    with pytest.raises(ValueError, match="non iniziata"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara_pre_avvio.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(
                 sequenza=1, tempo=dt.timedelta(seconds=1)
             ),
         )
+    with pytest.raises(ValueError, match="non iniziata"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_scambio(
+            gara_pre_avvio.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=1, tempo=dt.timedelta()
+            ),
+        )
+
+
+@pytest.mark.anyio
+async def test_punto_gara_con_tempo_usa_connessione_transazionale(
+    database: None,
+) -> None:
+    """La verifica di un record successivo usa la transazione corrente."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    async with tortoise.transactions.in_transaction() as connessione:
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
+            using_db=connessione,
+            gara=gara,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+            avvenuto_il=inizio,
+            sequenza=1,
+        )
+        await mersenne_backend.persistenza.tempo.StatoGara.create(
+            using_db=connessione,
+            gara=gara,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+            avvenuto_il=inizio + dt.timedelta(seconds=5),
+            sequenza=2,
+        )
+        with pytest.raises(ValueError, match="successiva"):
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara.id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(
+                    sequenza=1, tempo=dt.timedelta(seconds=6)
+                ),
+                connessione=connessione,
+            )
 
 
 @pytest.mark.anyio
@@ -332,6 +454,35 @@ async def test_punto_gara_per_tempo_durante_sospensione_aperta(
 
     assert punto_ripresa.sequenza == 4
     assert punto_ripresa.tempo == dt.timedelta(minutes=10)
+
+
+@pytest.mark.anyio
+async def test_punto_gara_rifiuta_tempo_non_raggiunto_in_sospensione_aperta(
+    database: None,
+) -> None:
+    """Non si materializza crescita temporale durante una sospensione aperta."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+        avvenuto_il=inizio + dt.timedelta(seconds=30),
+        sequenza=2,
+    )
+    with pytest.raises(ValueError, match="non è rappresentabile"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                tempo=dt.timedelta(seconds=60)
+            ),
+        )
 
 
 @pytest.mark.anyio

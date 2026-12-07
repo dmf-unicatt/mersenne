@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Endpoint e modelli API delle squadre."""
 
+import datetime as dt
 import typing
 
 import fastapi
@@ -238,25 +239,57 @@ async def crea_squadra(
 ) -> SquadraRisposta:
     """Crea una squadra in una gara, solo per amministratori."""
     del amministratore
-    if not await mersenne_backend.persistenza.gara.Gara.exists(id=gara_id):
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    numero_successivo = (
-        await mersenne_backend.persistenza.squadra.Squadra.filter(
-            gara_id=gara_id
-        ).count()
-        + 1
-    )
-    if dati.num != numero_successivo:
-        raise fastapi.HTTPException(
-            status_code=422,
-            detail=(
-                "Una nuova squadra deve avere il numero "
-                f"successivo, cioè {numero_successivo}"
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        numero_successivo = (
+            await mersenne_backend.persistenza.squadra.Squadra.filter(
+                gara_id=gara_id
+            )
+            .using_db(connessione)
+            .count()
+            + 1
+        )
+        if dati.num != numero_successivo:
+            raise fastapi.HTTPException(
+                status_code=422,
+                detail=(
+                    "Una nuova squadra deve avere il numero "
+                    f"successivo, cioè {numero_successivo}"
+                ),
+            )
+        chiave_sorteggio = (
+            await mersenne_backend.persistenza.squadra.assegna_chiave_sorteggio(
+                gara_id, connessione
+            )
+        )
+        (
+            sequenza_creazione,
+            tempo_creazione,
+        ) = await mersenne_backend.persistenza.tempo.punto_creazione(
+            gara_id, connessione
+        )
+        squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+            using_db=connessione,
+            gara_id=gara_id,
+            num=dati.num,
+            nome=dati.nome,
+            ospite=dati.ospite,
+            chiave_sorteggio=chiave_sorteggio,
+            sequenza_creazione=sequenza_creazione,
+            tempo_creazione_millisecondi=(
+                None
+                if tempo_creazione is None
+                else tempo_creazione // dt.timedelta(milliseconds=1)
             ),
         )
-    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
-        gara_id=gara_id, num=dati.num, nome=dati.nome, ospite=dati.ospite
-    )
     return SquadraRisposta.model_validate(squadra)
 
 

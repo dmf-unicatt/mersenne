@@ -27,6 +27,8 @@ import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
+import mersenne_backend.io.esportazione_json
+import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -158,6 +160,12 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
     )
     assert revisione_problema.status_code == 201
     assert revisione_squadra.status_code == 201
+    chiave_gara = (
+        await mersenne_backend.persistenza.gara.Gara.get(id=gara["id"])
+    ).chiave_sorteggio
+    chiave_squadra = (
+        await mersenne_backend.persistenza.squadra.Squadra.get(id=squadra["id"])
+    ).chiave_sorteggio
 
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
@@ -171,6 +179,12 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
     reset = await client_amministratore.post(f"/api/gare/{gara['id']}/reset")
 
     assert reset.status_code == 204
+    assert (
+        await mersenne_backend.persistenza.gara.Gara.get(id=gara["id"])
+    ).chiave_sorteggio == chiave_gara
+    assert (
+        await mersenne_backend.persistenza.squadra.Squadra.get(id=squadra["id"])
+    ).chiave_sorteggio == chiave_squadra
     assert not await mersenne_backend.persistenza.consegna.Consegna.filter(
         gara_id=gara["id"]
     ).exists()
@@ -382,6 +396,126 @@ async def test_reset_gara_ripristina_la_transazione_se_scrive_fallisce(
 
 
 @pytest.mark.anyio
+async def test_reset_rende_base_i_metadati_di_creazione_non_banali(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Il reset riporta alla nuova base le risorse create durante la gara."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Reset con creazioni"}
+        )
+    ).json()
+    gara_id = gara["id"]
+    await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema iniziale", "risposta_corretta": 1},
+    )
+    squadra_iniziale = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": 1, "nome": "Squadra iniziale"},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    problema_durante = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/problemi",
+            json={"nome": "Problema durante", "risposta_corretta": 2},
+        )
+    ).json()
+    squadra_durante = (
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": 2, "nome": "Squadra durante"},
+        )
+    ).json()
+    squadra_persistente = await (
+        mersenne_backend.persistenza.squadra.Squadra.get(
+            id=squadra_durante["id"]
+        )
+    )
+    problema_persistente = await (
+        mersenne_backend.persistenza.problema.Problema.get(
+            id=problema_durante["id"]
+        )
+    )
+    assert squadra_persistente.sequenza_creazione > 0
+    assert problema_persistente.sequenza_creazione > 0
+    assert squadra_persistente.tempo_creazione_millisecondi is not None
+    assert problema_persistente.tempo_creazione_millisecondi is not None
+    chiavi = {
+        "squadra_iniziale": (
+            await mersenne_backend.persistenza.squadra.Squadra.get(
+                id=squadra_iniziale["id"]
+            )
+        ).chiave_sorteggio,
+        "squadra_durante": squadra_persistente.chiave_sorteggio,
+    }
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara_id}/squadre/{squadra_durante['id']}"
+        )
+    ).status_code == 201
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara_id}/problemi/{problema_durante['id']}"
+        )
+    ).status_code == 201
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/reset")
+    ).status_code == 204
+    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id
+    )
+    problemi = await mersenne_backend.persistenza.problema.Problema.filter(
+        gara_id=gara_id
+    )
+    assert all(
+        squadra.sequenza_creazione == 0
+        and squadra.tempo_creazione_millisecondi is None
+        for squadra in squadre
+    )
+    assert all(
+        problema.sequenza_creazione == 0
+        and problema.tempo_creazione_millisecondi is None
+        for problema in problemi
+    )
+    assert {
+        "squadra_iniziale": next(
+            squadra.chiave_sorteggio
+            for squadra in squadre
+            if squadra.id == squadra_iniziale["id"]
+        ),
+        "squadra_durante": next(
+            squadra.chiave_sorteggio
+            for squadra in squadre
+            if squadra.id == squadra_durante["id"]
+        ),
+    } == chiavi
+    assert await mersenne_backend.persistenza.squadra.Squadra.filter(
+        id=squadra_durante["id"]
+    ).exists()
+    assert await mersenne_backend.persistenza.problema.Problema.filter(
+        id=problema_durante["id"]
+    ).exists()
+    documento = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara_id
+        )
+    )
+    mersenne_backend.io.json.valida_documento_json(documento.model_dump_json())
+    incrementale = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara_id
+        )
+    )
+    assert incrementale.punto_iniziale is not None
+    assert incrementale.punto_iniziale.sequenza == 0
+
+
+@pytest.mark.anyio
 async def test_reset_gara_rinumera_tutte_le_revisioni_strutturali(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
@@ -490,6 +624,22 @@ async def test_reset_gara_rinumera_tutte_le_revisioni_strutturali(
     }
     reset = await client_amministratore.post(f"/api/gare/{gara_id}/reset")
     assert reset.status_code == 204
+    squadre_dopo_reset = await (
+        mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara_id)
+    )
+    problemi_dopo_reset = await (
+        mersenne_backend.persistenza.problema.Problema.filter(gara_id=gara_id)
+    )
+    assert all(
+        squadra.sequenza_creazione == 0
+        and squadra.tempo_creazione_millisecondi is None
+        for squadra in squadre_dopo_reset
+    )
+    assert all(
+        problema.sequenza_creazione == 0
+        and problema.tempo_creazione_millisecondi is None
+        for problema in problemi_dopo_reset
+    )
     revisioni_dopo = []
     for modello_revisione in (
         mersenne_backend.persistenza.gara.RevisioneGara,

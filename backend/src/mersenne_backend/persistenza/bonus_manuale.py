@@ -9,6 +9,7 @@ import datetime as dt
 import enum
 import typing
 
+import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
 
@@ -94,11 +95,17 @@ class RevisioneBonusManuale(tortoise.models.Model):
 async def proietta_bonus_manuali(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
 ) -> list[mersenne_backend.dominio.bonus_manuale.BonusManuale]:
     """Proietta i bonus manuali persistiti applicando le revisioni."""
     limite_sequenza = punto_proiezione.sequenza
-    bonus = await BonusManuale.filter(gara_id=gara_id)
-    revisioni = await RevisioneBonusManuale.filter(gara_id=gara_id)
+    query_bonus = BonusManuale.filter(gara_id=gara_id)
+    query_revisioni = RevisioneBonusManuale.filter(gara_id=gara_id)
+    if connessione is not None:
+        query_bonus = query_bonus.using_db(connessione)
+        query_revisioni = query_revisioni.using_db(connessione)
+    bonus = await query_bonus
+    revisioni = await query_revisioni
     if limite_sequenza is not None:
         bonus = [
             bonus_manuale

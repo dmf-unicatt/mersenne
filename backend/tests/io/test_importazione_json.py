@@ -1,0 +1,1734 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Test dell'importazione completa del JSON nativo."""
+
+import copy
+import datetime as dt
+import json
+import pathlib
+import typing
+import unittest.mock
+
+import pytest
+
+import mersenne_backend.dominio.punto_gara
+import mersenne_backend.io.esportazione_json
+import mersenne_backend.io.importazione_json
+import mersenne_backend.io.json
+import mersenne_backend.persistenza.bonus_manuale
+import mersenne_backend.persistenza.consegna
+import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.jolly
+import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.sequenza_gara
+import mersenne_backend.persistenza.squadra
+import mersenne_backend.persistenza.tempo
+import mersenne_backend.persistenza.utente
+
+
+def documento_canonico() -> dict[str, object]:
+    """Estrae il documento completo approvato dall'inventario."""
+    percorso = (
+        pathlib.Path(__file__).parents[3]
+        / "docs"
+        / "inventario-funzionalita-migrazione.md"
+    )
+    testo = percorso.read_text(encoding="utf-8")
+    marcatore = "Esempio canonico completo:"
+    inizio = testo.index("```json", testo.index(marcatore)) + len("```json")
+    fine = testo.index("```", inizio)
+    return typing.cast("dict[str, object]", json.loads(testo[inizio:fine]))
+
+
+def persistenti(documento: dict[str, object]) -> list[dict[str, object]]:
+    """Restituisce gli elementi persistenti della cronologia."""
+    cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
+    return [
+        elemento
+        for elemento in cronologia
+        if typing.cast("dict[str, object]", elemento["evento"])["persistente"]
+    ]
+
+
+def senza_metadati(documento: dict[str, object]) -> dict[str, object]:
+    """Rimuove soltanto il timestamp non sorgente dell'esportazione."""
+    risultato = copy.deepcopy(documento)
+    risultato.pop("esportato_il", None)
+    typing.cast("dict[str, object]", risultato["gara"])["riferimento"] = (
+        "gara:origine"
+    )
+    risultato["cronologia"] = persistenti(risultato)
+    return risultato
+
+
+async def verifica_assenza_record_gara(nome: str) -> None:
+    """Verifica che un'importazione fallita non lasci record della gara."""
+    assert not await mersenne_backend.persistenza.gara.Gara.filter(
+        nome=nome
+    ).exists()
+    modelli = (
+        mersenne_backend.persistenza.squadra.Squadra,
+        mersenne_backend.persistenza.problema.Problema,
+        mersenne_backend.persistenza.tempo.StatoGara,
+        mersenne_backend.persistenza.consegna.Consegna,
+        mersenne_backend.persistenza.consegna.RevisioneConsegna,
+        mersenne_backend.persistenza.jolly.Jolly,
+        mersenne_backend.persistenza.jolly.RevisioneJolly,
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale,
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
+        mersenne_backend.persistenza.gara.RevisioneGara,
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara,
+    )
+    for modello in modelli:
+        assert await modello.all().count() == 0
+
+
+def evento_per_sequenza(
+    documento: dict[str, object], sequenza: int
+) -> dict[str, object]:
+    """Restituisce l'evento persistente indicato dalla sequenza."""
+    for elemento in typing.cast(
+        "list[dict[str, object]]", documento["cronologia"]
+    ):
+        evento = typing.cast("dict[str, object]", elemento["evento"])
+        if evento.get("sequenza") == sequenza:
+            return evento
+    raise AssertionError(f"Evento {sequenza} non trovato")
+
+
+def rinomina_riferimenti(
+    valore: object, sostituzioni: dict[str, str]
+) -> object:
+    """Rinomina ricorsivamente soltanto i riferimenti logici del documento."""
+    if isinstance(valore, dict):
+        return {
+            sostituzioni.get(str(chiave), str(chiave)): rinomina_riferimenti(
+                elemento, sostituzioni
+            )
+            for chiave, elemento in valore.items()
+        }
+    if isinstance(valore, list):
+        return [
+            rinomina_riferimenti(elemento, sostituzioni) for elemento in valore
+        ]
+    if isinstance(valore, str):
+        return sostituzioni.get(valore, valore)
+    return valore
+
+
+def test_utilita_importazione_rifiutano_tempi_e_protocolli_non_validi() -> None:
+    """Le utilità interne mantengono errori espliciti sui dati non validi."""
+    with pytest.raises(ValueError, match="precisione al millisecondo"):
+        mersenne_backend.io.importazione_json._millisecondi(
+            dt.timedelta(microseconds=1001)
+        )
+    assert (
+        mersenne_backend.io.importazione_json._millisecondi(
+            dt.timedelta(milliseconds=1001)
+        )
+        == 1001
+    )
+    with pytest.raises(ValueError, match="protocollo PROT"):
+        mersenne_backend.io.importazione_json._protocollo("DEF:1")
+    with pytest.raises(ValueError, match="non è numerico"):
+        mersenne_backend.io.importazione_json._protocollo("PROT:abc")
+
+
+def test_utilita_importazione_normalizzano_premio_problema_nelle_viste() -> (
+    None
+):
+    """La normalizzazione copre anche il problema eventualmente premiato."""
+    vista = typing.cast(
+        "dict[str, object]",
+        {
+            "classifica_squadre": [
+                {
+                    "squadra": "squadra:origine:1",
+                    "premio_problema": "problema:origine:1",
+                }
+            ],
+            "stato_problemi": [
+                {
+                    "problema": "problema:origine:1",
+                    "squadra": "squadra:origine:1",
+                }
+            ],
+            "contatori_problemi": [
+                {
+                    "problema": "problema:origine:1",
+                    "per_squadra": {"squadra:origine:1": {}},
+                }
+            ],
+            "punteggi_problemi": [{"problema": "problema:origine:1"}],
+        },
+    )
+    risultato = mersenne_backend.io.importazione_json._normalizza_vista(
+        vista,
+        {"squadra:origine:1": "squadra-opaca"},
+        {"problema:origine:1": "problema-opaco"},
+    )
+    classifica = typing.cast(
+        "list[dict[str, object]]", risultato["classifica_squadre"]
+    )
+    contatori = typing.cast(
+        "list[dict[str, object]]", risultato["contatori_problemi"]
+    )
+    assert classifica[0]["premio_problema"] == ("problema-opaco")
+    assert contatori[0]["per_squadra"] == {"squadra-opaca": {}}
+
+
+def test_utilita_importazione_rifiuta_cronologia_esportata_incompleta() -> None:
+    """La verifica delle consegne rifiuta una sequenza persistente mancante."""
+    importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    esportato = importato.model_copy(
+        update={"cronologia": list(importato.cronologia[1:])}
+    )
+    with pytest.raises(ValueError, match="cronologia esportata"):
+        mersenne_backend.io.importazione_json._verifica_correttezza_consegne(
+            importato, esportato
+        )
+
+
+def test_utilita_importazione_rifiuta_snapshot_di_consegna_incoerente() -> None:
+    """La verifica separata controlla anche lo snapshot della revisione."""
+    importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    elemento = next(
+        elemento
+        for elemento in importato.cronologia
+        if elemento.evento.sequenza == 11
+    )
+    evento = typing.cast(
+        "mersenne_backend.io.json.EventoRevisioneConsegna", elemento.evento
+    )
+    evento_alterato = evento.model_copy(
+        update={
+            "snapshot": evento.snapshot.model_copy(
+                update={"corretta": not evento.snapshot.corretta}
+            )
+        }
+    )
+    cronologia = list(importato.cronologia)
+    cronologia[cronologia.index(elemento)] = elemento.model_copy(
+        update={"evento": evento_alterato}
+    )
+    esportato = importato.model_copy(update={"cronologia": cronologia})
+    with pytest.raises(ValueError, match="snapshot"):
+        mersenne_backend.io.importazione_json._verifica_correttezza_consegne(
+            importato, esportato
+        )
+
+
+@pytest.mark.parametrize(
+    "differenza", ["gara", "configurazione", "definizione"]
+)
+def test_utilita_importazione_verifica_dati_sorgente(differenza: str) -> None:
+    """La verifica distingue nome, configurazione e definizioni originarie."""
+    documento = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    if differenza == "gara":
+        gara = documento.gara.model_copy(update={"nome": "Gara diversa"})
+        alterato = documento.model_copy(update={"gara": gara})
+    elif differenza == "configurazione":
+        configurazione = documento.gara.configurazione_iniziale.model_copy(
+            update={"durata_secondi": 301}
+        )
+        gara = documento.gara.model_copy(
+            update={"configurazione_iniziale": configurazione}
+        )
+        alterato = documento.model_copy(update={"gara": gara})
+    else:
+        squadre = list(documento.squadre)
+        squadre[0] = squadre[0].model_copy(update={"nome": "Squadra diversa"})
+        alterato = documento.model_copy(update={"squadre": squadre})
+    with pytest.raises(ValueError):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            documento, alterato
+        )
+
+
+def test_utilita_importazione_verifica_dati_sorgente_ignora_virtuali() -> None:
+    """Gli aggiornamenti virtuali non fanno parte dei dati sorgente."""
+    documento = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+        documento, documento
+    )
+
+
+def test_utilita_importazione_verifica_punto_finale() -> None:
+    """Il punto finale riesportato deve conservare entrambe le coordinate."""
+    documento = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    punto = documento.punto_finale.model_copy(update={"tempo": "00:04:01.000"})
+    alterato = documento.model_copy(update={"punto_finale": punto})
+    with pytest.raises(ValueError, match="punto finale"):
+        mersenne_backend.io.importazione_json._verifica_punto_finale(
+            documento, alterato
+        )
+
+
+def test_utilita_importazione_bonus_preserva_assegnazione_invariante() -> None:
+    """Un'assegnazione esplicita dei punti non equivale a ometterla."""
+    documento = documento_canonico()
+    evento = evento_per_sequenza(documento, 16)
+    evento["campi_modificati"] = {"tempo_gara": "00:02:16.000"}
+    evento["tempo_gara"] = "00:02:16.000"
+    typing.cast("dict[str, object]", evento["snapshot"])["punti"] = 5
+    typing.cast("dict[str, object]", evento["snapshot"])["tempo_gara"] = (
+        "00:02:16.000"
+    )
+    evento_successivo = evento_per_sequenza(documento, 17)
+    typing.cast("dict[str, object]", evento_successivo["snapshot"])["punti"] = 5
+    typing.cast("dict[str, object]", evento_successivo["snapshot"])[
+        "tempo_gara"
+    ] = "00:02:16.000"
+    evento_successivo["tempo_gara"] = "00:02:16.000"
+    senza_assegnazione = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento)
+    )
+    documento_con_assegnazione = copy.deepcopy(documento)
+    evento_con_assegnazione = evento_per_sequenza(
+        documento_con_assegnazione, 16
+    )
+    evento_con_assegnazione["campi_modificati"] = {
+        "tempo_gara": "00:02:16.000",
+        "punti": 5,
+    }
+    con_assegnazione = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_con_assegnazione)
+    )
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            senza_assegnazione, con_assegnazione
+        )
+
+
+def test_utilita_importazione_normalizza_solo_riferimenti_logici() -> None:
+    """Una stringa uguale a un riferimento resta un nome ordinario."""
+    importato = documento_canonico()
+    importato = typing.cast(
+        "dict[str, object]",
+        rinomina_riferimenti(
+            importato,
+            {
+                "squadra:origine:1": "opaco",
+                "squadra:origine:2": "squadra:origine:1",
+                "opaco": "squadra:origine:2",
+            },
+        ),
+    )
+    evento_importato = evento_per_sequenza(importato, 18)
+    typing.cast("dict[str, object]", evento_importato["campi_modificati"])[
+        "nome"
+    ] = "squadra:origine:1"
+    typing.cast("dict[str, object]", evento_importato["snapshot"])["nome"] = (
+        "squadra:origine:1"
+    )
+    esportato = documento_canonico()
+    evento_esportato = evento_per_sequenza(esportato, 18)
+    typing.cast("dict[str, object]", evento_esportato["campi_modificati"])[
+        "nome"
+    ] = "squadra:origine:1"
+    typing.cast("dict[str, object]", evento_esportato["snapshot"])["nome"] = (
+        "squadra:origine:1"
+    )
+    modello_importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(importato)
+    )
+    modello_esportato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(esportato)
+    )
+    mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+        modello_importato, modello_esportato
+    )
+
+
+def test_utilita_importazione_normalizza_riferimenti_scambiati_e_ordine() -> (
+    None
+):
+    """Riferimenti e ordine delle definizioni possono cambiare localmente."""
+    importato = documento_canonico()
+    squadre = typing.cast("list[dict[str, object]]", importato["squadre"])
+    problemi = typing.cast("list[dict[str, object]]", importato["problemi"])
+    importato["squadre"] = list(reversed(squadre))
+    importato["problemi"] = list(reversed(problemi))
+    importato = typing.cast(
+        "dict[str, object]",
+        rinomina_riferimenti(
+            importato,
+            {
+                "squadra:origine:1": "squadra:origine:2",
+                "squadra:origine:2": "squadra:origine:1",
+                "problema:origine:1": "problema:origine:2",
+                "problema:origine:2": "problema:origine:1",
+            },
+        ),
+    )
+    modello_importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(importato)
+    )
+    modello_esportato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+        modello_importato, modello_esportato
+    )
+
+
+def test_utilita_importazione_normalizza_riferimenti_elementi_multiarî() -> (
+    None
+):
+    """Gli elementi multiarî usano una mappa locale non invasiva."""
+    importato = documento_canonico()
+    evento = evento_per_sequenza(importato, 23)
+    elementi = typing.cast("list[dict[str, object]]", evento["elementi"])
+    elementi[0]["riferimento"] = "elemento-problema-opaco"
+    modello_importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(importato)
+    )
+    modello_esportato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+        modello_importato, modello_esportato
+    )
+
+
+def test_utilita_importazione_confronta_revisioni_semanticamente() -> None:
+    """Un'assegnazione al valore precedente non è una differenza sorgente."""
+    importato = documento_canonico()
+    evento = evento_per_sequenza(importato, 14)
+    typing.cast("dict[str, object]", evento["campi_modificati"])[
+        "tempo_gara"
+    ] = "00:01:50.000"
+    modello_importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(importato)
+    )
+    modello_esportato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+        modello_importato, modello_esportato
+    )
+
+
+def test_utilita_importazione_conserva_tempo_consegna() -> None:
+    """Una modifica esplicita invariata della consegna resta significativa."""
+    importato = documento_canonico()
+    evento = evento_per_sequenza(importato, 11)
+    campi = typing.cast("dict[str, object]", evento["campi_modificati"])
+    campi.pop("tempo_gara")
+    modello_importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(importato)
+    )
+    modello_esportato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            modello_importato, modello_esportato
+        )
+
+
+@pytest.mark.anyio
+async def test_importa_snapshot_con_timestamp_equivalente_in_utc(
+    database: None,
+) -> None:
+    """Un timestamp equivalente con fuso diverso non altera il reimport."""
+    del database
+    documento = documento_canonico()
+    evento = evento_per_sequenza(documento, 11)
+    snapshot = typing.cast("dict[str, object]", evento["snapshot"])
+    snapshot["consegnata_il"] = "2030-01-01T01:01:40+01:00"
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-timestamp-equivalente",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento, amministratore.id
+    )
+
+
+def test_utilita_importazione_normalizza_riferimenti_multiarî_squadre() -> None:
+    """Gli elementi multiarî delle squadre hanno una mappa locale."""
+    importato = documento_canonico()
+    evento = evento_per_sequenza(importato, 25)
+    elementi = typing.cast("list[dict[str, object]]", evento["elementi"])
+    elementi[0]["riferimento"] = "elemento-squadra-opaco"
+    modello_importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(importato)
+    )
+    modello_esportato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+        modello_importato, modello_esportato
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_riferimento_opaque_elemento_multiaria_squadre(
+    database: None,
+) -> None:
+    """Un riferimento opaco di elemento non altera la risorsa della squadra."""
+    del database
+    documento = documento_canonico()
+    evento = evento_per_sequenza(documento, 25)
+    elementi = typing.cast("list[dict[str, object]]", evento["elementi"])
+    elementi[0]["riferimento"] = "elemento-squadra-opaco"
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-elemento-squadra-opaco",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara = await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento, amministratore.id, verifica_viste=True
+    )
+    assert (
+        await mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=gara.id
+        ).count()
+        == 3
+    )
+
+
+def test_utilita_importazione_copre_rami_difensivi_dei_predecessori() -> None:
+    """Gestisce elementi non strutturati e predecessori non risolvibili."""
+    documento = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    risultato = (
+        mersenne_backend.io.importazione_json._normalizza_evento_riferimenti(
+            {"elementi": [1]}, {}
+        )
+    )
+    assert risultato == {"elementi": [1]}
+
+    evento_originario = evento_per_sequenza(documento_canonico(), 4)
+    riferimento = typing.cast("str", evento_originario["riferimento"])
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento, {"riferimento_evento_originale": riferimento}
+        )
+        is not None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento, {"riferimento_evento_originale": "evento-inesistente"}
+        )
+        is None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento, {"predecessore": "PROT:999"}
+        )
+        is None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento, {"predecessore": "DEF:abc"}
+        )
+        is None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento,
+            {"predecessore": "DEF:1", "problema": "problema:origine:1"},
+        )
+        is not None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento,
+            {"predecessore": "DEF:999", "problema": "problema:origine:1"},
+        )
+        is None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento,
+            {"predecessore": "PROT:23", "problema": "problema:origine:1"},
+        )
+        is not None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento, {"predecessore": "PROT:1", "problema": "ignoto"}
+        )
+        is not None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento, {"tipo": "revisione_gara"}
+        )
+        is not None
+    )
+    assert (
+        mersenne_backend.io.importazione_json._snapshot_precedente(
+            documento, {"tipo": "evento_ignoto"}
+        )
+        is None
+    )
+    evento = typing.cast(
+        "dict[str, object]",
+        {"predecessore": "DEF:abc", "campi_modificati": {"nome": "x"}},
+    )
+    mersenne_backend.io.importazione_json._rimuovi_modifiche_invarianti(
+        evento, documento
+    )
+    assert evento["campi_modificati"] == {"nome": "x"}
+    evento["tipo"] = "revisione_jolly"
+    evento["campi_modificati"] = None
+    mersenne_backend.io.importazione_json._rimuovi_modifiche_invarianti(
+        evento, documento
+    )
+    evento["campi_modificati"] = {"tempo_gara": "00:00:00.000"}
+    mersenne_backend.io.importazione_json._rimuovi_modifiche_invarianti(
+        evento, documento
+    )
+
+
+def test_utilita_importazione_rifiuta_lunghezza_eventi_differente() -> None:
+    """Rifiuta una cronologia persistente con lunghezza diversa."""
+    documento = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    cronologia = list(documento.cronologia[:-1])
+    esportato = documento.model_copy(update={"cronologia": cronologia})
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            documento, esportato
+        )
+
+
+@pytest.mark.parametrize(
+    "timestamp", ["2030-01-01T01:00:20+01:00", "2030-01-01T00:00:21Z"]
+)
+def test_utilita_importazione_normalizza_timestamp_assoluti(
+    timestamp: str,
+) -> None:
+    """Normalizza in UTC solo timestamp uguali o rifiuta quelli diversi."""
+    importato = documento_canonico()
+    evento = evento_per_sequenza(importato, 2)
+    evento["avvenuto_il"] = timestamp
+    modello_importato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(importato)
+    )
+    modello_esportato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    if timestamp.endswith("+01:00"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            modello_importato, modello_esportato
+        )
+    else:
+        with pytest.raises(ValueError, match="eventi persistenti"):
+            mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+                modello_importato, modello_esportato
+            )
+
+
+@pytest.mark.anyio
+async def test_importa_accetta_stringa_e_modello_e_rifiuta_precondizioni(
+    database: None,
+) -> None:
+    """L'ingresso supporta entrambe le forme serializzate e il modello."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-formati",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    serializzato = json.dumps(documento)
+    gara_da_stringa = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            serializzato, amministratore.id
+        )
+    )
+    modello = mersenne_backend.io.json.valida_documento_json(serializzato)
+    gara_da_modello = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            modello, amministratore.id
+        )
+    )
+    assert gara_da_stringa.id != gara_da_modello.id
+    with pytest.raises(ValueError, match="incrementale"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            modello.model_copy(update={"modalita": "incrementale"}),
+            amministratore.id,
+        )
+    documento_incrementale = documento_canonico()
+    documento_incrementale["modalita"] = "incrementale"
+    documento_incrementale["punto_iniziale"] = {"sequenza": 0, "tempo": None}
+    with pytest.raises(ValueError, match="documento completo"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento_incrementale, amministratore.id
+        )
+    with pytest.raises(ValueError, match="utente importatore"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            modello, -1
+        )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("sequenza", "modifiche", "messaggio"),
+    (
+        (2, {"tipo": "ripresa", "stato": "ripresa"}, "ripresa non corrisponde"),
+        (
+            3,
+            {"avvenuto_il": "2030-01-01T00:00:20Z"},
+            "sospensione deve iniziare",
+        ),
+    ),
+)
+async def test_importa_rifiuta_cronologia_incompatibile_con_il_dominio(
+    database: None, sequenza: int, modifiche: dict[str, object], messaggio: str
+) -> None:
+    """Rifiuta cronologie formalmente valide ma non proiettabili."""
+    del database
+    documento = documento_canonico()
+    evento = evento_per_sequenza(documento, sequenza)
+    evento.update(modifiche)
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente=f"importatore-cronologia-{sequenza}",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    with pytest.raises(ValueError, match=messaggio):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=False
+        )
+    await verifica_assenza_record_gara("Gara canonica")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("sequenza", "campo", "valore"),
+    (
+        (14, "tempo_gara", "00:01:51.000"),
+        (16, "punti", 8),
+        (18, "risposta_corretta", 9999),
+        (11, "consegnata_il", "2030-01-01T01:01:41+01:00"),
+    ),
+)
+async def test_importa_rifiuta_snapshot_incompatibile_con_la_catena(
+    database: None, sequenza: int, campo: str, valore: object
+) -> None:
+    """Non usa snapshot modificati come dati sorgente impliciti."""
+    del database
+    documento = documento_canonico()
+    evento = evento_per_sequenza(documento, sequenza)
+    snapshot = typing.cast("dict[str, object]", evento["snapshot"])
+    snapshot[campo] = valore
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente=f"importatore-snapshot-{sequenza}",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    with pytest.raises(ValueError, match="snapshot"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id
+        )
+    await verifica_assenza_record_gara("Gara canonica")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("verifica_viste", [False, True])
+@pytest.mark.parametrize("caso", ["consegna", "stati"])
+async def test_importa_rifiuta_tempi_sorgente_alterati(
+    database: None, verifica_viste: bool, caso: str
+) -> None:
+    """Rifiuta tempi dichiarati diversi da quelli ricostruiti."""
+    del database
+    documento = documento_canonico()
+    if caso == "consegna":
+        evento = evento_per_sequenza(documento, 4)
+        punto = typing.cast("dict[str, object]", evento["punto"])
+        punto["tempo"] = "00:01:11.000"
+        evento["tempo_registrazione"] = "00:01:11.000"
+    else:
+        for sequenza in (2, 3):
+            evento = evento_per_sequenza(documento, sequenza)
+            punto = typing.cast("dict[str, object]", evento["punto"])
+            punto["tempo"] = "00:00:21.000"
+            evento["tempo_registrazione"] = "00:00:21.000"
+            evento["tempo_gara"] = "00:00:21.000"
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente=f"importatore-tempi-{caso}-{verifica_viste}",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=verifica_viste
+        )
+    await verifica_assenza_record_gara("Gara canonica")
+
+
+@pytest.mark.anyio
+async def test_importa_non_usa_la_correttezza_dichiarata_per_il_replay(
+    database: None,
+) -> None:
+    """La correttezza esportata viene verificata, non usata come sorgente."""
+    del database
+    documento = documento_canonico()
+    evento = evento_per_sequenza(documento, 4)
+    evento["corretta"] = not bool(evento["corretta"])
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-correttezza",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara = await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento, amministratore.id, verifica_viste=False
+    )
+    esportato = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=27, tempo=None
+            ),
+        )
+    ).model_dump(mode="json")
+    assert evento_per_sequenza(esportato, 4)["corretta"] != evento["corretta"]
+    with pytest.raises(ValueError, match="correttezza"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=True
+        )
+
+
+@pytest.mark.anyio
+async def test_importa_riferimenti_logici_opachi_e_verifica_viste(
+    database: None,
+) -> None:
+    """I riferimenti opachi restano equivalenti nelle viste ricalcolate."""
+    del database
+    documento = documento_canonico()
+    sostituzioni = {
+        "squadra:origine:1": "squadra-alfa-opaca",
+        "squadra:origine:2": "squadra-beta-opaca",
+        "squadra:origine:3": "squadra-ospite-opaca",
+        "problema:origine:1": "problema-uno-opaco",
+        "problema:origine:2": "problema-due-opaco",
+    }
+    documento = typing.cast(
+        "dict[str, object]", rinomina_riferimenti(documento, sostituzioni)
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-riferimenti-opachi",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara = await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento, amministratore.id, verifica_viste=True
+    )
+    assert (
+        await mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=gara.id
+        ).count()
+        == 3
+    )
+    assert (
+        await mersenne_backend.persistenza.problema.Problema.filter(
+            gara_id=gara.id
+        ).count()
+        == 2
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_rivalida_un_modello_pydantic_modificato(
+    database: None,
+) -> None:
+    """Non accetta un modello alterato dopo la validazione iniziale."""
+    del database
+    modello = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento_canonico())
+    )
+    alterato = modello.model_copy(
+        update={
+            "punto_finale": modello.punto_finale.model_copy(
+                update={"sequenza": 1}
+            )
+        }
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-modello-alterato",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    with pytest.raises(ValueError):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            alterato, amministratore.id
+        )
+    assert not await mersenne_backend.persistenza.gara.Gara.exists(
+        nome="Gara canonica"
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_documento_canonico_e_riesporta(database: None) -> None:
+    """Ricostruisce il documento canonico senza usare le viste come sorgente."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-canonico",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+
+    gara = await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento, amministratore.id, verifica_viste=True
+    )
+    esportato = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=typing.cast(
+                    "int | None",
+                    typing.cast("dict[str, object]", documento["punto_finale"])[
+                        "sequenza"
+                    ],
+                ),
+                tempo=None,
+            ),
+        )
+    )
+    canonico = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(documento)
+    ).model_dump(mode="json")
+    ottenuto = esportato.model_dump(mode="json")
+
+    assert senza_metadati(ottenuto) == senza_metadati(canonico)
+    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(
+        id=gara.id
+    )
+    assert (
+        gara_persistita.chiave_sorteggio == canonico["gara"]["chiave_sorteggio"]
+    )
+    squadre_persistite = await (
+        mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=gara.id
+        ).order_by("num")
+    )
+    assert [squadra.chiave_sorteggio for squadra in squadre_persistite] == [
+        definizione["chiave_sorteggio"]
+        for definizione in sorted(
+            typing.cast("list[dict[str, object]]", documento["squadre"]),
+            key=lambda elemento: typing.cast("int", elemento["num"]),
+        )
+    ]
+    assert len(persistenti(canonico)) == 27
+    assert any(
+        not elemento.evento.persistente for elemento in esportato.cronologia
+    )
+    tipi_stato = await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara.id
+    ).values_list("tipo", flat=True)
+    assert "avanzamento_tempo" not in tipi_stato
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.id
+        ).values_list("ultima", flat=True)
+        == 27
+    )
+    assert (
+        await mersenne_backend.persistenza.tempo.StatoGara.filter(
+            gara_id=gara.id
+        ).count()
+        == 5
+    )
+    assert (
+        await mersenne_backend.persistenza.consegna.Consegna.filter(
+            gara_id=gara.id
+        ).count()
+        == 4
+    )
+    assert (
+        await mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara.id
+        ).count()
+        == 3
+    )
+    assert (
+        await mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+            gara_id=gara.id
+        ).count()
+        == 2
+    )
+    assert (
+        await (mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale)
+        .filter(gara_id=gara.id)
+        .count()
+        == 2
+    )
+    assert (
+        await (mersenne_backend.persistenza.problema.RevisioneMultiariaProblema)
+        .filter(gara_id=gara.id)
+        .count()
+        == 1
+    )
+    assert (
+        await (mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra)
+        .filter(gara_id=gara.id)
+        .count()
+        == 1
+    )
+
+    autore = await mersenne_backend.persistenza.consegna.Consegna.filter(
+        gara_id=gara.id
+    ).first()
+    assert autore is not None
+    assert autore.__dict__["inseritore_id"] == amministratore.id
+    assert (
+        await mersenne_backend.persistenza.tempo.StatoGara.filter(
+            gara_id=gara.id, amministratore_id=amministratore.id
+        ).count()
+        == 5
+    )
+    assert set(
+        await mersenne_backend.persistenza.consegna.Consegna.filter(
+            gara_id=gara.id
+        ).values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
+            gara_id=gara.id
+        ).values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await mersenne_backend.persistenza.jolly.Jolly.filter(
+            gara_id=gara.id
+        ).values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+            gara_id=gara.id
+        ).values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
+            gara_id=gara.id
+        ).values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await (mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale)
+        .filter(gara_id=gara.id)
+        .values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await mersenne_backend.persistenza.gara.RevisioneGara.filter(
+            gara_id=gara.id
+        ).values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await (mersenne_backend.persistenza.problema.RevisioneUnariaProblema)
+        .filter(gara_id=gara.id)
+        .values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await (mersenne_backend.persistenza.problema.RevisioneMultiariaProblema)
+        .filter(gara_id=gara.id)
+        .values_list("inseritore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await (mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra)
+        .filter(gara_id=gara.id)
+        .values_list("amministratore_id", flat=True)
+    ) == {amministratore.id}
+    assert set(
+        await (mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra)
+        .filter(gara_id=gara.id)
+        .values_list("amministratore_id", flat=True)
+    ) == {amministratore.id}
+
+
+@pytest.mark.anyio
+async def test_importa_e_riesporta_riferimento_logico_gara(
+    database: None,
+) -> None:
+    """Un riferimento di risorsa uguale a ``gara`` attraversa il round-trip."""
+    del database
+    documento = documento_canonico()
+
+    def rinomina(valore: object) -> object:
+        if isinstance(valore, str):
+            return "gara" if valore == "squadra:origine:1" else valore
+        if isinstance(valore, list):
+            return [rinomina(elemento) for elemento in valore]
+        if isinstance(valore, dict):
+            return {
+                ("gara" if chiave == "squadra:origine:1" else chiave): rinomina(
+                    elemento
+                )
+                for chiave, elemento in valore.items()
+            }
+        return valore
+
+    documento = typing.cast("dict[str, object]", rinomina(documento))
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-riferimento-gara",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara = await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento, amministratore.id, verifica_viste=False
+    )
+    punto_finale = typing.cast("dict[str, object]", documento["punto_finale"])
+    esportato = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=typing.cast("int", punto_finale["sequenza"]),
+                tempo=None,
+            ),
+        )
+    )
+    assert len(esportato.squadre) == len(
+        typing.cast("list[object]", documento["squadre"])
+    )
+    assert len(esportato.problemi) == len(
+        typing.cast("list[object]", documento["problemi"])
+    )
+    cronologia_sorgente = typing.cast(
+        "list[dict[str, object]]", documento["cronologia"]
+    )
+    persistenti_sorgente = [
+        elemento
+        for elemento in cronologia_sorgente
+        if typing.cast("dict[str, object]", elemento["evento"])["persistente"]
+    ]
+    assert len(persistenti_sorgente) == sum(
+        elemento.evento.persistente for elemento in esportato.cronologia
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_bonus_con_solo_tempo_non_assegna_punti_dallo_snapshot(
+    database: None,
+) -> None:
+    """Un campo assente resta nullo anche se lo snapshot contiene il valore."""
+    del database
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-bonus-parziale",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    documento = documento_canonico()
+    evento_16 = evento_per_sequenza(documento, 16)
+    evento_17 = evento_per_sequenza(documento, 17)
+    evento_16["campi_modificati"] = {"tempo_gara": "00:02:16.000"}
+    evento_16["tempo_gara"] = "00:02:16.000"
+    evento_16_snapshot = typing.cast("dict[str, object]", evento_16["snapshot"])
+    evento_16_snapshot["punti"] = 5
+    evento_16_snapshot["tempo_gara"] = "00:02:16.000"
+    evento_17_snapshot = typing.cast("dict[str, object]", evento_17["snapshot"])
+    evento_17_snapshot["punti"] = 5
+    evento_17_snapshot["tempo_gara"] = "00:02:16.000"
+    evento_17["tempo_gara"] = "00:02:16.000"
+
+    importata = await (
+        mersenne_backend.io.importazione_json.importa_json_completo(
+            json.dumps(documento), amministratore.id, verifica_viste=False
+        )
+    )
+    revisione = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.get(
+            gara_id=importata.id, sequenza=16
+        )
+    )
+    assert revisione.punti is None
+    assert revisione.tempo_gara_millisecondi == 136_000
+    riesportata = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            importata.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=17, tempo=None
+            ),
+        )
+    ).model_dump(mode="json")
+    evento_riesportato = evento_per_sequenza(riesportata, 16)
+    assert evento_riesportato["campi_modificati"] == {
+        "tempo_gara": "00:02:16.000"
+    }
+    assert (
+        typing.cast("dict[str, object]", evento_riesportato["snapshot"])[
+            "punti"
+        ]
+        == 5
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_e_riesporta_tempo_non_multiplo_del_secondo(
+    database: None,
+) -> None:
+    """Conserva esattamente tempi di gara con millisecondi non nulli."""
+    del database
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-millisecondi",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    istante = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara millisecondi"
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara_id=gara.id,
+        num=1,
+        nome="Problema millisecondi",
+        risposta_corretta=42,
+    )
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara_id=gara.id, num=1, nome="Squadra millisecondi"
+    )
+    stato = await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara_id=gara.id,
+        amministratore_id=amministratore.id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=istante,
+        sequenza=1,
+    )
+    stato.creato_il = istante
+    await stato.save(update_fields=["creato_il"])
+    consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara_id=gara.id,
+        squadra_id=squadra.id,
+        problema_id=problema.id,
+        inseritore_id=amministratore.id,
+        risposta_consegnata=42,
+        sequenza=2,
+        tempo_gara_millisecondi=1001,
+        consegnata_il=istante + dt.timedelta(milliseconds=1001),
+    )
+    consegna.consegnata_il = istante + dt.timedelta(milliseconds=1001)
+    await consegna.save(update_fields=["consegnata_il"])
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
+        gara_id=gara.id, ultima=2
+    )
+    documento = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=2, tempo=None
+            ),
+        )
+    )
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento.model_dump_json(), amministratore.id, verifica_viste=True
+        )
+    )
+    riesportata = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            importata.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=2, tempo=None
+            ),
+        )
+    ).model_dump(mode="json")
+    evento = evento_per_sequenza(riesportata, 2)
+    assert evento["tempo_gara"] == "00:00:01.001"
+    assert (
+        await mersenne_backend.persistenza.consegna.Consegna.get(
+            gara_id=importata.id
+        ).values_list("tempo_gara_millisecondi", flat=True)
+        == 1001
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_e_riesporta_gara_vuota_con_id_fisici_differenti(
+    database: None,
+) -> None:
+    """Una gara vuota mantiene le definizioni e non i suoi ID fisici."""
+    del database
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-vuoto",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara_originaria = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara vuota"
+    )
+    problema_originario = (
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara_id=gara_originaria.id,
+            num=1,
+            nome="Problema vuoto",
+            risposta_corretta=42,
+        )
+    )
+    squadra_originaria = (
+        await mersenne_backend.persistenza.squadra.Squadra.create(
+            gara_id=gara_originaria.id, num=1, nome="Squadra vuota"
+        )
+    )
+    esportato = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara_originaria.id
+        )
+    )
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            esportato.model_dump(mode="json"),
+            amministratore.id,
+            verifica_viste=True,
+        )
+    )
+    assert importata.id != gara_originaria.id
+    squadra_importata = await mersenne_backend.persistenza.squadra.Squadra.get(
+        gara_id=importata.id
+    )
+    problema_importato = (
+        await mersenne_backend.persistenza.problema.Problema.get(
+            gara_id=importata.id
+        )
+    )
+    assert squadra_importata.id != squadra_originaria.id
+    assert problema_importato.id != problema_originario.id
+    assert not await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=importata.id
+    ).exists()
+    riesportata = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            importata.id
+        )
+    ).model_dump(mode="json")
+    assert senza_metadati(riesportata) == senza_metadati(
+        esportato.model_dump(mode="json")
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_gara_non_avviata_con_revisione_strutturale(
+    database: None,
+) -> None:
+    """Importa una revisione strutturale registrata prima dell'avvio."""
+    del database
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-pre-avvio",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara pre-avvio"
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara_id=gara.id, num=1, nome="Problema originario", risposta_corretta=42
+    )
+    await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara_id=gara.id, num=1, nome="Squadra"
+    )
+    istante = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+        gara_id=gara.id,
+        problema_id=problema.id,
+        inseritore_id=amministratore.id,
+        nome="Problema revisionato",
+        sequenza=1,
+        revisione_precedente_tipo=None,
+        revisione_precedente_id=None,
+        creata_il=istante,
+    )
+    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
+        gara_id=gara.id, ultima=1
+    )
+    documento = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=1, tempo=None
+            ),
+        )
+    )
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento.model_dump(mode="json"),
+            amministratore.id,
+            verifica_viste=True,
+        )
+    )
+    assert importata.id != gara.id
+    revisione = await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(
+            gara_id=importata.id
+        ).get()
+    )
+    assert revisione.nome == "Problema revisionato"
+    assert revisione.creata_il == istante
+    riesportato = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            importata.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=1, tempo=None
+            ),
+        )
+    ).model_dump(mode="json")
+    assert senza_metadati(riesportato) == senza_metadati(
+        documento.model_dump(mode="json")
+    )
+
+
+@pytest.mark.anyio
+async def test_importazione_fallita_annulla_i_record_creati(
+    database: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un errore finale annulla anche la gara già creata nella transazione."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-rollback",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+
+    async def fallisci(*args: object, **kwargs: object) -> typing.NoReturn:
+        del args, kwargs
+        raise ValueError("errore di verifica simulato")
+
+    with monkeypatch.context() as contesto:
+        contesto.setattr(
+            mersenne_backend.persistenza.sequenza_gara.SequenzaGara,
+            "create",
+            fallisci,
+        )
+        with pytest.raises(ValueError, match="verifica simulato"):
+            await mersenne_backend.io.importazione_json.importa_json_completo(
+                documento, amministratore.id
+            )
+    await verifica_assenza_record_gara("Gara canonica")
+
+
+@pytest.mark.anyio
+async def test_importazione_rifiuta_vista_incoerente_e_annulla(
+    database: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una discrepanza derivata annulla l'importazione già avviata."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-viste",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    mock = unittest.mock.AsyncMock(
+        wraps=mersenne_backend.io.esportazione_json.esporta_json_completo
+    )
+
+    async def esporta_incoerente(
+        gara_id: int,
+        punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara
+        | None = None,
+    ) -> mersenne_backend.io.json.DocumentoJsonNativo:
+        risultato = await mock._mock_wraps(gara_id, punto_finale)
+        elemento = risultato.cronologia[0]
+        classifica = list(elemento.classifica_squadre)
+        classifica[0] = classifica[0].model_copy(
+            update={"punteggio_totale": classifica[0].punteggio_totale + 1}
+        )
+        cronologia = list(risultato.cronologia)
+        cronologia[0] = elemento.model_copy(
+            update={"classifica_squadre": classifica}
+        )
+        return risultato.model_copy(update={"cronologia": cronologia})
+
+    mock.side_effect = esporta_incoerente
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_json, "esporta_json_completo", mock
+    )
+    with pytest.raises(ValueError, match="vista importata"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=True
+        )
+    await verifica_assenza_record_gara("Gara canonica")
+
+
+@pytest.mark.anyio
+async def test_importazione_rifiuta_vista_documentale_alterata(
+    database: None,
+) -> None:
+    """Le viste alterate sono rifiutate senza diventare dati sorgente."""
+    del database
+    documento = documento_canonico()
+    elemento = next(
+        elemento
+        for elemento in typing.cast(
+            "list[dict[str, object]]", documento["cronologia"]
+        )
+        if typing.cast("dict[str, object]", elemento["evento"])["sequenza"] == 4
+    )
+    classifica = typing.cast(
+        "list[dict[str, object]]", elemento["classifica_squadre"]
+    )
+    classifica[0]["punteggio_totale"] = (
+        typing.cast("int", classifica[0]["punteggio_totale"]) + 1
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-vista-documentale",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=False
+        )
+    )
+    esportata = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            importata.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=4, tempo=None
+            ),
+        )
+    )
+    voce_esportata = esportata.model_dump(mode="json")["cronologia"][3]
+    assert (
+        voce_esportata["classifica_squadre"][0]["punteggio_totale"]
+        != (classifica[0]["punteggio_totale"])
+    )
+    modelli = (
+        mersenne_backend.persistenza.gara.Gara,
+        mersenne_backend.persistenza.squadra.Squadra,
+        mersenne_backend.persistenza.problema.Problema,
+        mersenne_backend.persistenza.consegna.Consegna,
+        mersenne_backend.persistenza.jolly.Jolly,
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale,
+    )
+    conteggi_prima = {
+        modello: await modello.all().count() for modello in modelli
+    }
+    with pytest.raises(ValueError, match="vista importata"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=True
+        )
+    conteggi_dopo = {
+        modello: await modello.all().count() for modello in modelli
+    }
+    assert conteggi_dopo == conteggi_prima
+    assert (
+        await mersenne_backend.persistenza.gara.Gara.filter(
+            nome="Gara canonica"
+        ).count()
+        == 1
+    )
+    gara_preservata = await mersenne_backend.persistenza.gara.Gara.filter(
+        nome="Gara canonica"
+    ).first()
+    assert gara_preservata is not None
+    assert gara_preservata.id == importata.id
+
+
+@pytest.mark.anyio
+async def test_importazione_rifiuta_cronologia_esportata_incompleta(
+    database: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una cronologia derivata incompleta annulla l'importazione."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-cronologia",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    mock = unittest.mock.AsyncMock(
+        wraps=mersenne_backend.io.esportazione_json.esporta_json_completo
+    )
+
+    async def esporta_incompleta(
+        gara_id: int,
+        punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara
+        | None = None,
+    ) -> mersenne_backend.io.json.DocumentoJsonNativo:
+        risultato = await mock._mock_wraps(gara_id, punto_finale)
+        return risultato.model_copy(
+            update={"cronologia": list(risultato.cronologia[1:])}
+        )
+
+    mock.side_effect = esporta_incompleta
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_json, "esporta_json_completo", mock
+    )
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=True
+        )
+    assert not await mersenne_backend.persistenza.gara.Gara.exists(
+        nome="Gara canonica"
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "alterazione", ("periodo", "campo", "vista", "duplicato")
+)
+async def test_importazione_verifica_virtuali_presenti(
+    database: None, alterazione: str
+) -> None:
+    """I virtuali presenti devono coincidere con quelli rigenerabili."""
+    del database
+    documento = documento_canonico()
+    documento_valido = copy.deepcopy(documento)
+    cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
+    indice = next(
+        indice
+        for indice, elemento in enumerate(cronologia)
+        if not typing.cast("dict[str, object]", elemento["evento"])[
+            "persistente"
+        ]
+    )
+    virtuale = cronologia[indice]
+    evento = typing.cast("dict[str, object]", virtuale["evento"])
+    if alterazione == "periodo":
+        evento["periodo_incremento"] = 999
+    elif alterazione == "campo":
+        punto_richiesto = typing.cast(
+            "dict[str, object]", evento["punto_richiesto"]
+        )
+        punto_richiesto["tempo"] = "00:02:01.000"
+    elif alterazione == "vista":
+        classifica = typing.cast(
+            "list[dict[str, object]]", virtuale["classifica_squadre"]
+        )
+        classifica[0]["punteggio_totale"] = (
+            typing.cast("int", classifica[0]["punteggio_totale"]) + 1
+        )
+    else:
+        cronologia.insert(indice + 1, copy.deepcopy(virtuale))
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente=f"importatore-virtuale-{alterazione}",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento_valido, amministratore.id, verifica_viste=True
+        )
+    )
+    modelli = (
+        mersenne_backend.persistenza.gara.Gara,
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara,
+        mersenne_backend.persistenza.squadra.Squadra,
+        mersenne_backend.persistenza.problema.Problema,
+        mersenne_backend.persistenza.tempo.StatoGara,
+        mersenne_backend.persistenza.consegna.Consegna,
+        mersenne_backend.persistenza.consegna.RevisioneConsegna,
+        mersenne_backend.persistenza.jolly.Jolly,
+        mersenne_backend.persistenza.jolly.RevisioneJolly,
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale,
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
+        mersenne_backend.persistenza.gara.RevisioneGara,
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
+        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
+        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
+    )
+    conteggi_prima = {
+        modello: await modello.all().count() for modello in modelli
+    }
+    with pytest.raises(
+        ValueError, match=r"aggiornamento virtuale|vista virtuale"
+    ):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=True
+        )
+    assert {
+        modello: await modello.all().count() for modello in modelli
+    } == conteggi_prima
+    assert await mersenne_backend.persistenza.gara.Gara.exists(id=importata.id)
+
+
+@pytest.mark.anyio
+async def test_reimport_virtuale_alterato_senza_verifica_non_influenza_replay(
+    database: None,
+) -> None:
+    """Un virtuale alterato non diventa sorgente senza verifica viste."""
+    del database
+    documento_originale = documento_canonico()
+    documento = copy.deepcopy(documento_originale)
+    cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
+    virtuale = next(
+        elemento
+        for elemento in cronologia
+        if not typing.cast("dict[str, object]", elemento["evento"])[
+            "persistente"
+        ]
+    )
+    evento = typing.cast("dict[str, object]", virtuale["evento"])
+    evento["periodo_incremento"] = 999
+    classifica_virtuale = typing.cast(
+        "list[dict[str, object]]", virtuale["classifica_squadre"]
+    )
+    classifica_virtuale[0]["punteggio_totale"] = (
+        typing.cast("int", classifica_virtuale[0]["punteggio_totale"]) + 1
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-virtuale-senza-verifica",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    importata_originale = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento_originale, amministratore.id, verifica_viste=False
+        )
+    )
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=False
+        )
+    )
+    riesportata = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            importata.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=27, tempo=dt.timedelta(minutes=4)
+            ),
+        )
+    ).model_dump(mode="json")
+    virtuali = [
+        elemento
+        for elemento in riesportata["cronologia"]
+        if not typing.cast("dict[str, object]", elemento["evento"])[
+            "persistente"
+        ]
+    ]
+    assert all(
+        typing.cast("dict[str, object]", elemento["evento"])[
+            "periodo_incremento"
+        ]
+        != 999
+        for elemento in virtuali
+    )
+    riesportata_originale = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            importata_originale.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=27, tempo=dt.timedelta(minutes=4)
+            ),
+        )
+    ).model_dump(mode="json")
+    riesportata["esportato_il"] = riesportata_originale["esportato_il"]
+    assert riesportata == riesportata_originale
+    assert [
+        elemento
+        for elemento in riesportata["cronologia"]
+        if typing.cast("dict[str, object]", elemento["evento"])["persistente"]
+    ] == persistenti(documento_originale)

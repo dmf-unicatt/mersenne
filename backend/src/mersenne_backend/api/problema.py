@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Endpoint e modelli API dei problemi."""
 
+import datetime as dt
 import typing
 
 import fastapi
@@ -254,6 +255,12 @@ async def crea_problema(
             .count()
             + 1
         )
+        (
+            sequenza_creazione,
+            tempo_creazione,
+        ) = await mersenne_backend.persistenza.tempo.punto_creazione(
+            gara_id, connessione
+        )
         problema = await mersenne_backend.persistenza.problema.Problema.create(
             using_db=connessione,
             gara_id=gara_id,
@@ -261,6 +268,12 @@ async def crea_problema(
             nome=dati.nome,
             risposta_corretta=dati.risposta_corretta,
             valore_iniziale=dati.valore_iniziale,
+            sequenza_creazione=sequenza_creazione,
+            tempo_creazione_millisecondi=(
+                None
+                if tempo_creazione is None
+                else tempo_creazione // dt.timedelta(milliseconds=1)
+            ),
         )
     return ProblemaRisposta.model_validate(problema)
 

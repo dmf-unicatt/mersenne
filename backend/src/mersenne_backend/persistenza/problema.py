@@ -28,6 +28,8 @@ class Problema(tortoise.models.Model):
     nome = tortoise.fields.CharField(max_length=200)
     risposta_corretta = tortoise.fields.IntField()
     valore_iniziale = tortoise.fields.IntField(default=20)
+    sequenza_creazione = tortoise.fields.IntField(default=0)
+    tempo_creazione_millisecondi = tortoise.fields.BigIntField(null=True)
 
     class Meta:
         """Vincoli del problema nella singola gara."""

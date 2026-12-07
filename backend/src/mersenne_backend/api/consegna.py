@@ -220,7 +220,7 @@ async def crea_consegna(
             inseritore_id=utente.id,
             risposta_consegnata=dati.risposta_consegnata,
             sequenza=sequenza,
-            tempo_gara_millisecondi=int(tempo_gara.total_seconds() * 1000),
+            tempo_gara_millisecondi=tempo_gara // dt.timedelta(milliseconds=1),
             consegnata_il=consegnata_il,
         )
     consegna_effettiva = next(
@@ -570,8 +570,8 @@ async def revisiona_consegna(
                     dt.datetime.now(dt.UTC),
                 )
             )
-            if tempo_gara_attuale is None or tempo_gara_millisecondi > int(
-                tempo_gara_attuale.total_seconds() * 1000
+            if tempo_gara_attuale is None or tempo_gara_millisecondi > (
+                tempo_gara_attuale // dt.timedelta(milliseconds=1)
             ):
                 raise fastapi.HTTPException(
                     status_code=422,
