@@ -217,8 +217,8 @@ def _normalizza_vista(
 
 
 def _verifica_correttezza_consegne(
-    documento_importato: mersenne_backend.io.json.DocumentoJsonNativo,
-    documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento_importato: mersenne_backend.io.json.DocumentoJsonBase,
+    documento_esportato: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> None:
     """Confronta gli esiti ricalcolati delle consegne e delle revisioni."""
     eventi_importati = {
@@ -268,8 +268,8 @@ def _verifica_correttezza_consegne(
 
 
 def _mappa_riferimenti_eventi(
-    documento_importato: mersenne_backend.io.json.DocumentoJsonNativo,
-    documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento_importato: mersenne_backend.io.json.DocumentoJsonBase,
+    documento_esportato: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> tuple[dict[str, str], dict[int, dict[str, str]]]:
     """Collega i riferimenti opachi agli eventi con la stessa sequenza."""
     mappa: dict[str, str] = {}
@@ -328,8 +328,7 @@ def _mappa_riferimenti_eventi(
 
 
 def _mappa_elementi_documento(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
-    mappa: dict[str, str],
+    documento: mersenne_backend.io.json.DocumentoJsonBase, mappa: dict[str, str]
 ) -> dict[int, dict[str, str]]:
     """Collega i riferimenti locali degli elementi alla risorsa originaria."""
     risultato: dict[int, dict[str, str]] = {}
@@ -446,8 +445,7 @@ def _normalizza_evento_riferimenti(
 
 
 def _definizioni_normalizzate(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
-    mappa: dict[str, str],
+    documento: mersenne_backend.io.json.DocumentoJsonBase, mappa: dict[str, str]
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Restituisce definizioni ordinate per famiglia e numero originario."""
     squadre = sorted(documento.squadre, key=lambda definizione: definizione.num)
@@ -471,7 +469,7 @@ def _definizioni_normalizzate(
 
 
 def _evento_con_riferimento(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo, riferimento: str
+    documento: mersenne_backend.io.json.DocumentoJsonBase, riferimento: str
 ) -> dict[str, object] | None:
     """Restituisce l'evento persistente associato al riferimento."""
     for elemento in documento.cronologia:
@@ -485,7 +483,7 @@ def _evento_con_riferimento(
 
 
 def _snapshot_precedente(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento: mersenne_backend.io.json.DocumentoJsonBase,
     evento: dict[str, object],
 ) -> dict[str, object] | None:
     """Ricostruisce il precedente locale utile alle modifiche dichiarate."""
@@ -578,7 +576,7 @@ def _snapshot_precedente(
 
 def _rimuovi_modifiche_invarianti(
     evento: dict[str, object],
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> None:
     """Ignora assegnazioni a valori che la persistenza non distingue."""
     if evento.get("tipo") not in {"revisione_jolly", "revisione_bonus_manuale"}:
@@ -609,8 +607,8 @@ def _rimuovi_modifiche_invarianti(
 
 
 def _verifica_dati_sorgente(
-    documento_importato: mersenne_backend.io.json.DocumentoJsonNativo,
-    documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento_importato: mersenne_backend.io.json.DocumentoJsonBase,
+    documento_esportato: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> None:
     """Verifica che la persistenza ricostruita conservi i dati sorgente."""
     mappa, mappa_elementi = _mappa_riferimenti_eventi(
@@ -690,8 +688,8 @@ def _punto_da_documento(
 
 
 def _verifica_punto_finale(
-    documento_importato: mersenne_backend.io.json.DocumentoJsonNativo,
-    documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento_importato: mersenne_backend.io.json.DocumentoJsonBase,
+    documento_esportato: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> None:
     """Verifica il punto finale, distinguendo tempo nullo e tempo zero."""
     importato = documento_importato.punto_finale
@@ -807,6 +805,14 @@ async def importa_json_completo(
         typing.Awaitable[None],
     ]
     | None = None,
+    verifica_in_transazione_sorgente: typing.Callable[
+        [
+            mersenne_backend.persistenza.gara.Gara,
+            mersenne_backend.io.json.DocumentoJsonSorgenteModello,
+        ],
+        typing.Awaitable[None],
+    ]
+    | None = None,
 ) -> mersenne_backend.persistenza.gara.Gara:
     """Importa un documento completo in una nuova gara atomica.
 
@@ -817,11 +823,13 @@ async def importa_json_completo(
     sorgente_interno = isinstance(
         documento, mersenne_backend.io.json.DocumentoJsonSorgente
     )
+    if sorgente_interno and verifica_viste:
+        raise ValueError(
+            "Un documento sorgente non può essere usato per verificare le viste"
+        )
     if sorgente_interno:
-        documento_validato = (
-            mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
-                documento.documento.model_dump(mode="python")
-            )
+        documento_validato = mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(  # noqa: E501
+            documento.documento.model_dump(mode="python")
         )
     elif isinstance(documento, (str, bytes)):
         documento_validato = mersenne_backend.io.json.valida_documento_json(
@@ -1686,53 +1694,95 @@ async def importa_json_completo(
             using_db=connessione, gara_id=gara.id, ultima=ultima
         )
         punto_verifica = _punto_da_documento(documento_validato.punto_finale)
-        documento_esportato = (
-            await mersenne_backend.io.esportazione_json.esporta_json_completo(
-                gara.id, punto_verifica
-            )
-        )
-        _verifica_dati_sorgente(documento_validato, documento_esportato)
-        _verifica_punto_finale(documento_validato, documento_esportato)
-        if verifica_viste:
-            _verifica_correttezza_consegne(
-                documento_validato, documento_esportato
-            )
-            riferimenti_squadre_export = {
-                f"squadra:origine:{definizione.num}": definizione.riferimento
-                for definizione in documento_validato.squadre
-            }
-            riferimenti_problemi_export = {
-                f"problema:origine:{definizione.num}": definizione.riferimento
-                for definizione in documento_validato.problemi
-            }
-            viste_importate = [
-                elemento.model_dump(mode="python")
-                for elemento in documento_validato.cronologia
-                if elemento.evento.persistente
-            ]
-            viste_esportate = [
-                _normalizza_vista(
-                    elemento.model_dump(mode="python"),
-                    riferimenti_squadre_export,
-                    riferimenti_problemi_export,
-                )
-                for elemento in documento_esportato.cronologia
-                if elemento.evento.persistente
-            ]
-            for importato, nuovo in zip(
-                viste_importate, viste_esportate, strict=True
-            ):
-                for nome in (
-                    "classifica_squadre",
-                    "stato_problemi",
-                    "contatori_problemi",
-                    "punteggi_problemi",
+        documento_esportato_sorgente = None
+        documento_esportato = None
+        if verifica_viste or verifica_in_transazione is not None:
+            documento_esportato = await (
+                mersenne_backend.io.esportazione_json.esporta_json_completo
+            )(gara.id, punto_verifica)
+            _verifica_dati_sorgente(documento_validato, documento_esportato)
+            _verifica_punto_finale(documento_validato, documento_esportato)
+            if verifica_viste:
+                if not isinstance(  # pragma: no cover - rifiutato al confine
+                    documento_validato,
+                    mersenne_backend.io.json.DocumentoJsonNativo,
                 ):
-                    if importato[nome] != nuovo[nome]:
-                        raise ValueError(
-                            f"La vista importata non coincide: {nome}"
-                        )
-            _verifica_eventi_virtuali(documento_validato, documento_esportato)
+                    raise ValueError(
+                        "La verifica delle viste richiede un documento "
+                        "arricchito"
+                    )
+                _verifica_correttezza_consegne(
+                    documento_validato, documento_esportato
+                )
+                riferimenti_squadre_export = {
+                    f"squadra:origine:{definizione.num}": (
+                        definizione.riferimento
+                    )
+                    for definizione in documento_validato.squadre
+                }
+                riferimenti_problemi_export = {
+                    f"problema:origine:{definizione.num}": (
+                        definizione.riferimento
+                    )
+                    for definizione in documento_validato.problemi
+                }
+                viste_importate = [
+                    elemento.model_dump(mode="python")
+                    for elemento in documento_validato.cronologia
+                    if elemento.evento.persistente
+                ]
+                viste_esportate = [
+                    _normalizza_vista(
+                        elemento.model_dump(mode="python"),
+                        riferimenti_squadre_export,
+                        riferimenti_problemi_export,
+                    )
+                    for elemento in documento_esportato.cronologia
+                    if elemento.evento.persistente
+                ]
+                for importato, nuovo in zip(
+                    viste_importate, viste_esportate, strict=True
+                ):
+                    for nome in (
+                        "classifica_squadre",
+                        "stato_problemi",
+                        "contatori_problemi",
+                        "punteggi_problemi",
+                    ):
+                        if importato[nome] != nuovo[nome]:
+                            raise ValueError(
+                                f"La vista importata non coincide: {nome}"
+                            )
+                _verifica_eventi_virtuali(
+                    documento_validato, documento_esportato
+                )
+        else:
+            documento_esportato_sorgente = await (
+                mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
+            )(gara.id, punto_verifica)
+            _verifica_dati_sorgente(
+                documento_validato, documento_esportato_sorgente
+            )
+            _verifica_punto_finale(
+                documento_validato, documento_esportato_sorgente
+            )
+        if verifica_in_transazione_sorgente is not None:
+            if documento_esportato_sorgente is None:
+                if documento_esportato is None:  # pragma: no cover
+                    documento_esportato_sorgente = await (
+                        mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
+                    )(gara.id, punto_verifica)
+                else:
+                    documento_esportato_sorgente = mersenne_backend.io.json._documento_sorgente_da_arricchito(  # noqa: E501
+                        documento_esportato
+                    )
+            await verifica_in_transazione_sorgente(
+                gara, documento_esportato_sorgente
+            )
         if verifica_in_transazione is not None:
+            if documento_esportato is None:  # pragma: no cover - invariabile
+                raise ValueError(
+                    "Il callback arricchito richiede un documento arricchito"
+                )
             await verifica_in_transazione(gara, documento_esportato)
         return gara

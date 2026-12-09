@@ -957,6 +957,12 @@ class Cronologia(ModelloJson):
     punteggi_problemi: list[PunteggioProblema]
 
 
+class CronologiaSorgente(ModelloJson):
+    """Evento del livello sorgente, privo delle viste derivate."""
+
+    evento: Evento
+
+
 def _verifica_riferimenti_viste(
     cronologia: Cronologia,
     riferimenti_squadre: set[str],
@@ -1052,7 +1058,7 @@ def _verifica_metadati_creazione_completi(
     documento: object, persistenti: typing.Sequence[Evento]
 ) -> None:
     """Verifica la coerenza locale dei punti di creazione originari."""
-    documento = typing.cast("DocumentoJsonNativo", documento)
+    documento = typing.cast("DocumentoJsonBase", documento)
     per_sequenza = {
         evento.sequenza: evento
         for evento in persistenti
@@ -1152,7 +1158,7 @@ def _verifica_metadati_creazione_completi(
 
 def _verifica_metadati_creazione_incrementali(documento: object) -> None:
     """Verifica i limiti dei metadati disponibili nel delta."""
-    documento = typing.cast("DocumentoJsonNativo", documento)
+    documento = typing.cast("DocumentoJsonBase", documento)
     punto_iniziale = typing.cast("PuntoRisposta", documento.punto_iniziale)
     sequenza_x = punto_iniziale.sequenza
     tempo_x = punto_iniziale.tempo
@@ -1203,8 +1209,8 @@ def _verifica_metadati_creazione_incrementali(documento: object) -> None:
             )
 
 
-class DocumentoJsonNativo(ModelloJson):
-    """Documento JSON completo o incrementale, senza dati ORM."""
+class DocumentoJsonBase(ModelloJson):
+    """Campi e invarianti condivisi dai due livelli JSON interni."""
 
     formato: typing.Literal["mersenne"]
     versione_formato: typing.Literal[1]
@@ -1215,7 +1221,7 @@ class DocumentoJsonNativo(ModelloJson):
     gara: GaraIniziale
     squadre: list[SquadraIniziale]
     problemi: list[ProblemaIniziale]
-    cronologia: list[Cronologia]
+    cronologia: list[Cronologia | CronologiaSorgente]
 
     _versione_stretta = pydantic.field_validator(
         "versione_formato", mode="before"
@@ -1784,11 +1790,12 @@ class DocumentoJsonNativo(ModelloJson):
 
         for elemento in self.cronologia:
             evento = elemento.evento
-            _verifica_riferimenti_viste(
-                elemento,
-                {risorsa.riferimento for risorsa in self.squadre},
-                {risorsa.riferimento for risorsa in self.problemi},
-            )
+            if isinstance(elemento, Cronologia):
+                _verifica_riferimenti_viste(
+                    elemento,
+                    {risorsa.riferimento for risorsa in self.squadre},
+                    {risorsa.riferimento for risorsa in self.problemi},
+                )
             if evento.persistente:
                 if evento.tempo_registrazione is not None:
                     if (
@@ -1989,26 +1996,55 @@ class DocumentoJsonNativo(ModelloJson):
         return risultato
 
 
-def valida_documento_json(valore: str | bytes) -> DocumentoJsonNativo:
-    """Valida e restituisce un documento JSON nativo."""
-    return DocumentoJsonNativo.model_validate_json(valore)
+class DocumentoJsonNativo(DocumentoJsonBase):
+    """Documento JSON arricchito completo o incrementale, senza dati ORM."""
+
+    cronologia: list[Cronologia]
+
+
+class DocumentoJsonSorgenteModello(DocumentoJsonBase):
+    """Documento interno con dati sorgente e cronologia senza viste."""
+
+    cronologia: list[CronologiaSorgente]
+
+
+def _documento_sorgente_da_arricchito(
+    documento: DocumentoJsonNativo,
+) -> DocumentoJsonSorgenteModello:
+    """Rimuove le viste da un documento già ricostruito e lo rivalida."""
+    dati = documento.model_dump(mode="python")
+    dati["cronologia"] = [
+        {"evento": elemento.evento.model_dump(mode="python")}
+        for elemento in documento.cronologia
+    ]
+    return DocumentoJsonSorgenteModello.model_validate(dati)
 
 
 class DocumentoJsonSorgente:
     """Contenitore interno di dati sorgente già validati.
 
     Il journal non trasporta le viste. L'importatore condiviso riceve quindi
-    una rappresentazione completa dei dati sorgente, valida con lo stesso
-    modello del JSON pubblico, e ricalcola le proiezioni dal backend.
+    una rappresentazione tipizzata priva delle viste derivate e ricalcola le
+    proiezioni dal backend.
     """
 
     def __init__(
         self,
-        documento: DocumentoJsonNativo,
+        documento: DocumentoJsonNativo | DocumentoJsonSorgenteModello,
         righe_journal: tuple[str, ...] = (),
         virtuali_journal: tuple[object, ...] = (),
     ) -> None:
         """Conserva il documento sorgente e i dati testuali del journal."""
-        self.documento = documento
+        if isinstance(documento, DocumentoJsonSorgenteModello):
+            self.documento = DocumentoJsonSorgenteModello.model_validate(
+                documento.model_dump(mode="python")
+            )
+        else:
+            self.documento = _documento_sorgente_da_arricchito(documento)
         self.righe_journal = righe_journal
         self.virtuali_journal = virtuali_journal
+
+
+def valida_documento_json(valore: str | bytes) -> DocumentoJsonNativo:
+    """Valida e restituisce un documento JSON nativo."""
+    return DocumentoJsonNativo.model_validate_json(valore)

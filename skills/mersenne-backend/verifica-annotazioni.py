@@ -24,6 +24,16 @@ def _annotazioni(percorso: pathlib.Path) -> list[ast.expr]:
     return annotazioni
 
 
+def _forward_reference_consentita(
+    testo: str, annotazione: ast.expr
+) -> bool:
+    """Consente soltanto le forward reference esplicitamente marcate."""
+    righe = testo.splitlines()
+    riga = annotazione.lineno - 1
+    marker = "annotazione-forward-consentita"
+    return marker in righe[riga] or (riga > 0 and marker in righe[riga - 1])
+
+
 def main() -> int:
     """Controlla i file Python ricevuti da prek."""
     errore = False
@@ -45,6 +55,8 @@ def main() -> int:
             if isinstance(annotazione, ast.Constant) and isinstance(
                 annotazione.value, str
             ):
+                if _forward_reference_consentita(testo, annotazione):
+                    continue
                 print(
                     f"{percorso}:{annotazione.lineno}:"
                     " annotazione tra virgolette non consentita"

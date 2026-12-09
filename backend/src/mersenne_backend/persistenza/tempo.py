@@ -109,6 +109,13 @@ async def cronologia_dominio(
     stati = await query_stati
     if limite_sequenza is not None:
         stati = [stato for stato in stati if stato.sequenza <= limite_sequenza]
+    return cronologia_dominio_da_stati(stati)
+
+
+def cronologia_dominio_da_stati(
+    stati: typing.Iterable[StatoGara],
+) -> mersenne_backend.dominio.tempo.CronologiaGara:
+    """Costruisce la cronologia a partire da stati già acquisiti."""
     inizio = None
     sospensioni: list[mersenne_backend.dominio.tempo.SospensioneGara] = []
     terminata = False

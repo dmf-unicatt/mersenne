@@ -12,6 +12,7 @@ import pathlib
 import re
 import types
 import typing
+import unittest.mock
 
 import httpx
 import pytest
@@ -99,13 +100,10 @@ def _json_canonico() -> dict[str, typing.Any]:
 
 @pytest.fixture
 async def client_amministratore_import_journal(
-    database: None,
+    amministratore_preparato: None,
 ) -> typing.AsyncGenerator[httpx.AsyncClient]:
     """Client amministratore per i test del journal."""
-    del database
-    await mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
-    )
+    del amministratore_preparato
     token = mersenne_backend.persistenza.utente.crea_token(
         "admin",
         mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
@@ -123,6 +121,7 @@ async def client_amministratore_import_journal(
 @pytest.mark.anyio
 async def test_importa_journal_esteso_completo_riesporta_la_gara(
     client_amministratore_import_journal: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Una gara semplice conserva la sorgente nel round-trip del journal."""
     client = client_amministratore_import_journal
@@ -156,9 +155,26 @@ async def test_importa_journal_esteso_completo_riesporta_la_gara(
         mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
     )(gara["id"])
 
-    importata = await (
-        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
-    )(testo, 1, "Import journal riesportato")
+    cattura_callback = unittest.mock.Mock(
+        wraps=mersenne_backend.io.esportazione_journal._esporta_journal_esteso_da_documento
+    )
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_esporta_journal_esteso_da_documento",
+        cattura_callback,
+    )
+
+    with unittest.mock.patch.object(
+        mersenne_backend.io.esportazione_json,
+        "_viste",
+        new=unittest.mock.AsyncMock(
+            wraps=mersenne_backend.io.esportazione_json._viste
+        ),
+    ) as cattura_viste:
+        importata = await (
+            mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
+        )(testo, 1, "Import journal riesportato")
+        assert cattura_viste.call_count == 0
     punto_finale = (
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             testo
@@ -182,6 +198,114 @@ async def test_importa_journal_esteso_completo_riesporta_la_gara(
 
     assert riesportato.splitlines() == testo.splitlines()
     assert righe_persistenti(riesportato) == righe_persistenti(testo)
+    assert cattura_callback.call_count == 2
+    assert (
+        cattura_callback._mock_wraps(cattura_callback.call_args_list[0].args[0])
+        == riesportato
+    )
+
+
+@pytest.mark.anyio
+async def test_importazioni_complete_usano_una_sola_esportazione_autorevole(
+    client_amministratore_import_journal: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """I callback journal riusano il documento JSON autorevole."""
+    del client_amministratore_import_journal
+    chiamate_json: list[int] = []
+    cattura_viste = unittest.mock.AsyncMock()
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_json, "_viste", cattura_viste
+    )
+
+    def conta_json_con(
+        operazione: typing.Callable[
+            [int, mersenne_backend.dominio.punto_gara.PuntoGara | None],
+            typing.Awaitable[
+                mersenne_backend.io.json.DocumentoJsonSorgenteModello
+            ],
+        ],
+    ) -> typing.Callable[
+        [int, mersenne_backend.dominio.punto_gara.PuntoGara | None],
+        typing.Awaitable[mersenne_backend.io.json.DocumentoJsonSorgenteModello],
+    ]:
+        async def conta_json(
+            gara_id: int,
+            punto_finale: (
+                mersenne_backend.dominio.punto_gara.PuntoGara | None
+            ) = None,
+        ) -> mersenne_backend.io.json.DocumentoJsonSorgenteModello:
+            chiamate_json.append(gara_id)
+            return await operazione(gara_id, punto_finale)
+
+        return conta_json
+
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_json,
+        "_esporta_json_sorgente_completo",
+        conta_json_con(
+            mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
+        ),
+    )
+    await mersenne_backend.io.importazione_json.importa_json_completo(
+        _json_canonico(), 1
+    )
+    assert len(chiamate_json) == 1
+
+    chiamate_json.clear()
+    chiamate_legacy: list[int] = []
+
+    def conta_legacy_con(
+        operazione: typing.Callable[
+            [int, dict[str, object]], typing.Awaitable[str]
+        ],
+    ) -> typing.Callable[[int, dict[str, object]], typing.Awaitable[str]]:
+        async def conta_legacy(
+            gara_id: int, documento: dict[str, object]
+        ) -> str:
+            chiamate_legacy.append(gara_id)
+            return await operazione(gara_id, documento)
+
+        return conta_legacy
+
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_esporta_journal_legacy_da_documento",
+        conta_legacy_con(
+            mersenne_backend.io.esportazione_journal._esporta_journal_legacy_da_documento
+        ),
+    )
+    await (
+        mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
+    )(_journal_legacy_minimo(), 1, "Import legacy singolo export")
+    assert len(chiamate_json) == 1
+    assert len(chiamate_legacy) == 1
+
+    chiamate_json.clear()
+    chiamate_esteso: list[dict[str, object]] = []
+
+    def conta_esteso_con(
+        operazione: typing.Callable[[dict[str, object]], str],
+    ) -> typing.Callable[[dict[str, object]], str]:
+        def conta_esteso(documento: dict[str, object]) -> str:
+            chiamate_esteso.append(documento)
+            return operazione(documento)
+
+        return conta_esteso
+
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_esporta_journal_esteso_da_documento",
+        conta_esteso_con(
+            mersenne_backend.io.esportazione_journal._esporta_journal_esteso_da_documento
+        ),
+    )
+    await (
+        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
+    )(_journal_canonico(), 1, "Import esteso singolo export")
+    assert len(chiamate_json) == 1
+    assert len(chiamate_esteso) == 1
+    assert cattura_viste.call_count == 0
 
 
 def test_parser_valida_token_e_payload_incrementali() -> None:
@@ -1369,7 +1493,7 @@ async def test_importatore_rivalida_il_documento_sorgente_del_journal() -> None:
 
     def documento_con_evento(
         indice: int, aggiornamenti: dict[str, object]
-    ) -> mersenne_backend.io.json.DocumentoJsonNativo:
+    ) -> mersenne_backend.io.json.DocumentoJsonSorgenteModello:
         cronologia = list(documento.cronologia)
         evento = cronologia[indice].evento.model_copy(update=aggiornamenti)
         cronologia[indice] = cronologia[indice].model_copy(
@@ -1405,8 +1529,8 @@ async def test_importatore_rivalida_il_documento_sorgente_del_journal() -> None:
         documento_con_evento(indice_revisione, {"predecessore": "DEF:1"}),
     ]
     for caso in casi:
-        sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(caso)
         with pytest.raises(ValueError):
+            sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(caso)
             await mersenne_backend.io.importazione_json.importa_json_completo(
                 sorgente, 1
             )
@@ -2180,8 +2304,10 @@ def test_parser_journal_esteso_canonico_valida_tutte_le_famiglie() -> None:
         "eliminazione_problema",
         "eliminazione_squadra",
     }
-    validato = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
-        documento.model_dump(mode="python")
+    validato = (
+        mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(
+            documento.model_dump(mode="python")
+        )
     )
     assert len(validato.cronologia) == 27
 
@@ -3425,16 +3551,14 @@ async def test_importa_legacy_rifiuta_riesportazione_con_coda_troncata(
     )
 
     async def esporta_incompleta(
-        gara_id: int,
-        punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara
-        | None = None,
+        gara_id: int, documento: dict[str, object]
     ) -> str:
-        del gara_id, punto_finale
+        del gara_id, documento
         return riesportazione_incompleta
 
     monkeypatch.setattr(
         mersenne_backend.io.esportazione_journal,
-        "esporta_journal_legacy_completo",
+        "_esporta_journal_legacy_da_documento",
         esporta_incompleta,
     )
     prima = await mersenne_backend.persistenza.gara.Gara.all().count()
@@ -4153,11 +4277,9 @@ async def test_importa_journal_legacy_rollbacka_se_il_round_trip_diverge(
     }
 
     async def esporta_divergente(
-        gara_id: int,
-        punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara
-        | None = None,
+        gara_id: int, documento: dict[str, object]
     ) -> str:
-        del gara_id, punto_finale
+        del gara_id, documento
         return testo.replace(
             "110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
             "110 1 1 0 PROT:5 squadra 1, Problema 1: errata",
@@ -4165,7 +4287,7 @@ async def test_importa_journal_legacy_rollbacka_se_il_round_trip_diverge(
 
     monkeypatch.setattr(
         mersenne_backend.io.esportazione_journal,
-        "esporta_journal_legacy_completo",
+        "_esporta_journal_legacy_da_documento",
         esporta_divergente,
     )
     with pytest.raises(ValueError, match="round-trip"):
@@ -4191,18 +4313,16 @@ async def test_importa_journal_legacy_rifiuta_virtuale_sorgente_scomparso(
     testo = _journal_legacy_minimo()
 
     async def esporta_senza_virtuale(
-        gara_id: int,
-        punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara
-        | None = None,
+        gara_id: int, documento: dict[str, object]
     ) -> str:
-        del gara_id, punto_finale
+        del gara_id, documento
         return testo.replace(
             "00:01:00.000 101 aggiorna punteggio esercizi\n", ""
         )
 
     monkeypatch.setattr(
         mersenne_backend.io.esportazione_journal,
-        "esporta_journal_legacy_completo",
+        "_esporta_journal_legacy_da_documento",
         esporta_senza_virtuale,
     )
     with pytest.raises(ValueError, match="perde o sposta un virtuale"):
@@ -4246,16 +4366,14 @@ async def test_importa_journal_legacy_rifiuta_calendario_virtuale_incompleto(
     }
 
     async def esporta_incompleto(
-        gara_id: int,
-        punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara
-        | None = None,
+        gara_id: int, documento: dict[str, object]
     ) -> str:
-        del gara_id, punto_finale
+        del gara_id, documento
         return testo
 
     monkeypatch.setattr(
         mersenne_backend.io.esportazione_journal,
-        "esporta_journal_legacy_completo",
+        "_esporta_journal_legacy_da_documento",
         esporta_incompleto,
     )
     with pytest.raises(ValueError, match="calendario virtuale completo"):

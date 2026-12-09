@@ -26,13 +26,10 @@ spec.loader.exec_module(main)
 
 @pytest.fixture
 async def client_amministratore(
-    database: None,
+    amministratore_preparato: None,
 ) -> typing.AsyncGenerator[httpx.AsyncClient]:
     """Restituisce un client HTTP autenticato come amministratore."""
-    del database
-    await mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
-    )
+    del amministratore_preparato
     transport = httpx.ASGITransport(app=main.app)
     token = mersenne_backend.persistenza.utente.crea_token(
         "admin",

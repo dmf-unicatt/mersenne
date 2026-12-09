@@ -18,6 +18,9 @@ import mersenne_backend.api.consegna
 import mersenne_backend.api.punteggio
 import mersenne_backend.api.utente
 import mersenne_backend.config.impostazioni
+import mersenne_backend.dominio.consegna
+import mersenne_backend.dominio.gara
+import mersenne_backend.dominio.jolly
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
@@ -258,21 +261,30 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     chiamate = 0
     # alias-riferimento-qualificato-consentito
     funzione_originale = (
-        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+        mersenne_backend.persistenza.punteggio.proietta_dati_contributi
     )
 
     async def conta_chiamate(
         gara_id: int,
         problemi: list[mersenne_backend.dominio.problema.Problema],
         punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
-    ) -> dict[int, mersenne_backend.dominio.punteggio.DatiContatoriProblema]:
+        *,
+        includi_jolly_registrati: bool = True,
+        includi_chiavi_sorteggio_squadre: bool = True,
+    ) -> mersenne_backend.persistenza.punteggio.DatiContributiProiettati:
         nonlocal chiamate
         chiamate += 1
-        return await funzione_originale(gara_id, problemi, punto_proiezione)
+        return await funzione_originale(
+            gara_id,
+            problemi,
+            punto_proiezione,
+            includi_jolly_registrati=includi_jolly_registrati,
+            includi_chiavi_sorteggio_squadre=includi_chiavi_sorteggio_squadre,
+        )
 
     monkeypatch.setattr(
         mersenne_backend.persistenza.punteggio,
-        "calcola_dati_contatori_problemi",
+        "proietta_dati_contributi",
         conta_chiamate,
     )
     assert (
@@ -292,11 +304,44 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
     ).status_code == 200
     assert chiamate == 3
     chiamate = 0
+    calcoli = 0
+    # alias-riferimento-qualificato-consentito
+    calcolo_originale = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadre
+    )
+
+    def conta_calcoli(
+        configurazione: mersenne_backend.dominio.gara.Gara,
+        consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+        squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
+        valore_problema: int,
+        jolly_per_squadra: (
+            dict[int, mersenne_backend.dominio.jolly.Jolly] | None
+        ) = None,
+    ) -> dict[
+        int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema
+    ]:
+        nonlocal calcoli
+        calcoli += 1
+        return calcolo_originale(
+            configurazione,
+            consegne,
+            squadre,
+            valore_problema,
+            jolly_per_squadra,
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_contributi_squadre",
+        conta_calcoli,
+    )
 
     risposta = await client_amministratore.get(
         f"/api/gare/{gara['id']}/classifica-unica"
     )
     assert chiamate == 1
+    assert calcoli == 1
     risposta_proiezione = await client_amministratore.post(
         f"/api/gare/{gara['id']}/classifica-unica/incrementale",
         json={"punto_finale": {"sequenza": 2}},
@@ -389,17 +434,29 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
     )
     assert consegna.status_code == 201
     # alias-riferimento-qualificato-consentito
-    classifica_originale = (
-        mersenne_backend.api.punteggio._elenca_classifica_squadre_gara
+    proietta_originale = (
+        mersenne_backend.persistenza.punteggio.proietta_dati_punteggio
     )
     inserita = False
 
-    async def inserisci_consegna_dopo_la_classifica(
+    async def inserisci_consegna_dopo_la_proiezione(
         gara_id: int,
         punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
-    ) -> list[mersenne_backend.api.punteggio.ClassificaSquadraRisposta]:
+        problemi: (
+            list[mersenne_backend.dominio.problema.Problema] | None
+        ) = None,
+        *,
+        includi_jolly_registrati: bool = True,
+        includi_chiavi_sorteggio_squadre: bool = True,
+    ) -> mersenne_backend.persistenza.punteggio.DatiPunteggioProiettati:
         nonlocal inserita
-        risultato = await classifica_originale(gara_id, punto_proiezione)
+        risultato = await proietta_originale(
+            gara_id,
+            punto_proiezione,
+            problemi,
+            includi_jolly_registrati=includi_jolly_registrati,
+            includi_chiavi_sorteggio_squadre=includi_chiavi_sorteggio_squadre,
+        )
         if not inserita:
             inserita = True
             amministratore = (
@@ -408,7 +465,7 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
                 )
             )
             await mersenne_backend.api.consegna.crea_consegna(
-                gara_id,
+                gara["id"],
                 squadra["id"],
                 mersenne_backend.api.consegna.ConsegnaCreazione(
                     problema_id=problema["id"], risposta_consegnata=0
@@ -418,9 +475,9 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
         return risultato
 
     monkeypatch.setattr(
-        mersenne_backend.api.punteggio,
-        "_elenca_classifica_squadre_gara",
-        inserisci_consegna_dopo_la_classifica,
+        mersenne_backend.persistenza.punteggio,
+        "proietta_dati_punteggio",
+        inserisci_consegna_dopo_la_proiezione,
     )
 
     risposta = await client_amministratore.get(

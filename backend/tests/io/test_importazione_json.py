@@ -12,6 +12,7 @@ import pathlib
 import typing
 import unittest.mock
 
+import pydantic
 import pytest
 
 import mersenne_backend.dominio.punto_gara
@@ -812,6 +813,128 @@ async def test_importa_non_usa_la_correttezza_dichiarata_per_il_replay(
         await mersenne_backend.io.importazione_json.importa_json_completo(
             documento, amministratore.id, verifica_viste=True
         )
+
+
+@pytest.mark.anyio
+async def test_importa_documento_sorgente_rifiuta_verifica_delle_viste(
+    database: None,
+) -> None:
+    """Un documento sorgente non può essere usato per verificare le viste."""
+    del database
+    documento = mersenne_backend.io.json.DocumentoJsonSorgente(
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            documento_canonico()
+        )
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-sorgente-viste",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    with pytest.raises(ValueError, match="documento sorgente"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id, verifica_viste=True
+        )
+
+
+@pytest.mark.anyio
+async def test_importa_documento_sorgente_rivalida_il_contenuto_mutato(
+    database: None,
+) -> None:
+    """Il contenitore sorgente non bypassa la validazione al confine."""
+    del database
+    documento = mersenne_backend.io.json.DocumentoJsonSorgente(
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            documento_canonico()
+        )
+    )
+    documento.documento.punto_finale.sequenza = None
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-sorgente-mutato",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    with pytest.raises(pydantic.ValidationError):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id
+        )
+
+
+@pytest.mark.anyio
+async def test_importa_callback_sorgente_riusa_il_documento_dopo_le_viste(
+    database: None,
+) -> None:
+    """Il callback sorgente riceve la ricostruzione senza viste."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-callback-sorgente",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    ricevuti: list[mersenne_backend.io.json.DocumentoJsonSorgenteModello] = []
+
+    async def callback(
+        gara: mersenne_backend.persistenza.gara.Gara,
+        sorgente: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
+    ) -> None:
+        del gara
+        ricevuti.append(sorgente)
+
+    with (
+        unittest.mock.patch.object(
+            mersenne_backend.io.esportazione_json,
+            "esporta_json_completo",
+            new=unittest.mock.AsyncMock(
+                wraps=mersenne_backend.io.esportazione_json.esporta_json_completo
+            ),
+        ) as esportazioni,
+        unittest.mock.patch.object(
+            mersenne_backend.io.esportazione_json,
+            "_costruisci_documento",
+            new=unittest.mock.AsyncMock(
+                wraps=mersenne_backend.io.esportazione_json._costruisci_documento
+            ),
+        ) as ricostruzioni,
+    ):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento,
+            amministratore.id,
+            verifica_viste=True,
+            verifica_in_transazione_sorgente=callback,
+        )
+    assert esportazioni.call_count == 1
+    assert ricostruzioni.call_count == 1
+    assert len(ricevuti) == 1
+    assert not hasattr(ricevuti[0].cronologia[0], "classifica_squadre")
+
+
+@pytest.mark.anyio
+async def test_importa_callback_arricchito_riceve_documento_arricchito(
+    database: None,
+) -> None:
+    """Il callback generico continua a ricevere il documento arricchito."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-callback-arricchito",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+
+    async def callback(
+        gara: mersenne_backend.persistenza.gara.Gara,
+        arricchito: mersenne_backend.io.json.DocumentoJsonNativo,
+    ) -> None:
+        del gara
+        assert hasattr(arricchito.cronologia[0], "classifica_squadre")
+
+    await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento,
+        amministratore.id,
+        verifica_viste=False,
+        verifica_in_transazione=callback,
+    )
 
 
 @pytest.mark.anyio

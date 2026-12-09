@@ -648,17 +648,12 @@ async def elenca_punteggi_problemi_incrementale(
     )
 
 
-async def _elenca_classifica_squadre_gara(
-    gara_id: int,
-    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+def _classifica_da_risultato(
+    risultato: (
+        mersenne_backend.persistenza.punteggio.RisultatoClassificaSquadre
+    ),
 ) -> list[ClassificaSquadraRisposta]:
-    """Restituisce la classifica pubblica calcolata dal dominio."""
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:  # pragma: no cover
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    risultato = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
-        gara_id, punto_proiezione
-    )
+    """Converte un risultato autorevole nella risposta pubblica."""
     classifica = risultato.classifica
     premi = mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
         classifica,
@@ -692,6 +687,20 @@ async def _elenca_classifica_squadre_gara(
         )
         for posizione, (squadra_id, contributi) in enumerate(classifica, 1)
     ]
+
+
+async def _elenca_classifica_squadre_gara(
+    gara_id: int,
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+) -> list[ClassificaSquadraRisposta]:
+    """Restituisce la classifica pubblica calcolata dal dominio."""
+    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
+    if gara is None:  # pragma: no cover
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    risultato = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
+        gara_id, punto_proiezione
+    )
+    return _classifica_da_risultato(risultato)
 
 
 @router.get(
@@ -797,17 +806,21 @@ async def _elenca_dati_classifica_unica(
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> ClassificaUnicaRisposta:
     """Restituisce i dati coerenti per unica e scorrimento."""
-    dati_contatori = await _prepara_dati_contatori_problemi(
-        gara_id, punto_proiezione
+    dati_punteggio = await (
+        mersenne_backend.persistenza.punteggio.proietta_dati_punteggio(
+            gara_id, punto_proiezione
+        )
     )
+    dati_contatori = dati_punteggio.contatori
     squadre_jolly_visibili = (
         await mersenne_backend.api.jolly._squadre_jolly_visibili(
             gara_id, utente, punto_proiezione
         )
     )
-    classifica_squadre = await _elenca_classifica_squadre_gara(
-        gara_id, punto_proiezione
-    )
+    risultato = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara
+    )(gara_id, punto_proiezione, dati_punteggio)
+    classifica_squadre = _classifica_da_risultato(risultato)
     stato_problemi = _elenca_stato_problemi(
         dati_contatori, squadre_jolly_visibili
     )

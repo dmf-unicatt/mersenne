@@ -13,6 +13,7 @@ import pathlib
 import re
 import types
 import typing
+import unittest.mock
 
 import httpx
 import pytest
@@ -70,13 +71,10 @@ spec_test_esportazione_json.loader.exec_module(test_esportazione_json)
 
 @pytest.fixture
 async def client_amministratore_journal(
-    database: None,
+    amministratore_preparato: None,
 ) -> typing.AsyncGenerator[httpx.AsyncClient]:
     """Client amministratore locale per i test del journal."""
-    del database
-    await mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
-    )
+    del amministratore_preparato
     token = mersenne_backend.persistenza.utente.crea_token(
         "admin",
         mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
@@ -141,12 +139,36 @@ async def test_esportazione_journal_esteso_e_legacy_completa(
     )
     assert bonus.status_code == 201, bonus.text
 
-    esteso = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
-    )(gara["id"])
-    legacy = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-    )(gara["id"])
+    with unittest.mock.patch.object(
+        mersenne_backend.io.esportazione_json,
+        "_viste",
+        new=unittest.mock.AsyncMock(
+            wraps=mersenne_backend.io.esportazione_json._viste
+        ),
+    ) as cattura_viste:
+        esteso = await (
+            mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
+        )(gara["id"])
+        legacy = await (
+            mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
+        )(gara["id"])
+        incrementale = await (
+            mersenne_backend.io.esportazione_journal.esporta_journal_esteso_incrementale
+        )(
+            gara["id"],
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=1, tempo=dt.timedelta()
+            ),
+        )
+        legacy_incrementale = await (
+            mersenne_backend.io.esportazione_journal.esporta_journal_legacy_incrementale
+        )(
+            gara["id"],
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=1, tempo=dt.timedelta()
+            ),
+        )
+        assert cattura_viste.call_count == 0
     assert "CREAZIONE:0@NULL" in esteso
     assert "chiave_sorteggio" not in esteso
     assert "Problema \\| \\\\" in esteso
@@ -159,18 +181,12 @@ async def test_esportazione_journal_esteso_e_legacy_completa(
     assert "id" not in legacy
     assert "autore" not in legacy
 
-    incrementale = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_esteso_incrementale
-    )(
-        gara["id"],
-        mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=1, tempo=dt.timedelta()
-        ),
-    )
     assert " formato mersenne esteso incrementale " in incrementale
     assert "--- 004" not in incrementale
     assert "--- 005" not in incrementale
     assert "PROT:2" in incrementale
+    assert legacy_incrementale
+    assert cattura_viste.call_count == 0
 
 
 @pytest.mark.anyio

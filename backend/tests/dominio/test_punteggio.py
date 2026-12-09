@@ -59,6 +59,43 @@ def test_punteggio_considera_una_consegna_errata() -> None:
     assert contatori[1].risposte_errate == 1
 
 
+def test_contatori_per_squadra_possono_escludere_le_squadre_ospiti() -> None:
+    """Il filtro degli ospiti conserva soltanto i contatori ufficiali."""
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(1, 1, "Ufficiale", False),
+        mersenne_backend.dominio.squadra.Squadra(2, 2, "Ospite", True),
+    ]
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=1,
+            problema_id=1,
+            risposta_consegnata=1,
+            corretta=False,
+            squadra_id=1,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=2,
+            problema_id=1,
+            risposta_consegnata=1,
+            corretta=False,
+            squadra_id=2,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=2,
+        ),
+    ]
+
+    contatori = (
+        mersenne_backend.dominio.punteggio.calcola_contatori_per_squadra(
+            consegne, squadre, False
+        )
+    )
+
+    assert contatori[1].risposte_errate == 1
+    assert 2 not in contatori
+
+
 def test_premio_non_assegnato_senza_candidati() -> None:
     """Nessun contributo candidato non assegna il premio."""
     classifica = [
@@ -261,6 +298,137 @@ def test_bonus_per_risposta_corretta_non_si_assegna_due_volte() -> None:
     )
 
 
+def test_bonus_per_risposta_corretta_collettivo_usa_la_prima_risposta() -> None:
+    """Il percorso collettivo assegna il bonus una sola volta per squadra."""
+    consegne = (
+        mersenne_backend.dominio.consegna.Consegna(
+            id=1,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=10,
+            corretta=False,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=2,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=10,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=3,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=3),
+            sequenza=3,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=4,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=4),
+            sequenza=4,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=5,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=2,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=5),
+            sequenza=5,
+        ),
+    )
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+        mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
+        mersenne_backend.dominio.squadra.Squadra(3, 3, "Tre", False),
+        mersenne_backend.dominio.squadra.Squadra(10, 10, "Ospite", True),
+    ]
+    risultato = mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta_squadre(  # noqa: E501
+        mersenne_backend.dominio.gara.Gara(
+            bonus_punti_per_ordine_risposte_corrette=(20, 15, 10)
+        ),
+        (consegna for consegna in reversed(consegne)),
+        squadre,
+    )
+
+    assert risultato == {1: 20, 2: 15, 3: 0, 10: 20}
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
+            mersenne_backend.dominio.gara.Gara(
+                bonus_punti_per_ordine_risposte_corrette=(20, 15, 10)
+            ),
+            consegne,
+            squadre,
+            999,
+        )
+        == 0
+    )
+
+
+def test_bonus_per_risposta_corretta_collettivo_gestisce_bonus_vuoti() -> None:
+    """Una lista di bonus vuota non altera l'insieme delle squadre."""
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+        mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", True),
+    ]
+    risultato = mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta_squadre(  # noqa: E501
+        mersenne_backend.dominio.gara.Gara(
+            bonus_punti_per_ordine_risposte_corrette=()
+        ),
+        [],
+        squadre,
+    )
+
+    assert risultato == {1: 0, 2: 0}
+
+
+def test_bonus_singolo_ospite_valida_consegne_successive() -> None:
+    """Una richiesta ospite continua a validare l'intera cronologia."""
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        bonus_punti_per_ordine_risposte_corrette=(20,)
+    )
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(
+            id=1, num=1, nome="Ospite", ospite=True
+        )
+    ]
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=1,
+            problema_id=1,
+            risposta_consegnata=1,
+            corretta=True,
+            squadra_id=1,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=2,
+            problema_id=1,
+            risposta_consegnata=1,
+            corretta=True,
+            squadra_id=99,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=2,
+        ),
+    ]
+
+    with pytest.raises(KeyError):
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_risposta_corretta(
+            configurazione, consegne, squadre, 1
+        )
+
+
 def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
     """Il bonus ordinato resta separato dagli altri contributi."""
     consegna = mersenne_backend.dominio.consegna.Consegna(
@@ -366,6 +534,75 @@ def test_jolly_usa_il_moltiplicatore_configurato() -> None:
     )
     assert contributi_moltiplicatore_unitario.punti_problema == 20
     assert contributi_moltiplicatore_unitario.jolly_utilizzato is True
+
+
+def test_contributi_squadre_riusano_contatori_bonus_e_jolly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Il calcolo collettivo non richiama il percorso singolo."""
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=1,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=False,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=2,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=3),
+            sequenza=3,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=3,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=False,
+            tempo_gara=dt.timedelta(seconds=4),
+            sequenza=4,
+        ),
+    ]
+    jolly = mersenne_backend.dominio.jolly.Jolly(
+        id=1,
+        problema_id=1,
+        squadra_id=1,
+        tempo_gara=dt.timedelta(seconds=2),
+        sequenza=2,
+    )
+
+    def percorso_singolo_non_ammesso(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("il percorso collettivo ha richiamato il singolo")
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_contributi_squadra_problema",
+        percorso_singolo_non_ammesso,
+    )
+    risultato = mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
+        mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=3),
+        consegne,
+        [
+            mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+            mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
+        ],
+        20,
+        {1: jolly},
+    )
+
+    assert set(risultato) == {1}
+    assert risultato[1].contatori.risposte_corrette == 1
+    assert risultato[1].contatori.risposte_errate == 2
+    assert risultato[1].punti_problema == 60
+    assert risultato[1].bonus_punti_per_ordine_risposte_corrette == 60
+    assert risultato[1].penalita_punti_per_risposte_errate == -40
+    assert risultato[1].jolly_utilizzato is True
 
 
 def test_punteggio_per_premio_rifiuta_criterio_sconosciuto() -> None:
@@ -588,6 +825,72 @@ def test_superbonus_a_parita_di_tempo_usa_la_sequenza() -> None:
             configurazione, consegne, squadre, 4
         )
         == 50
+    )
+
+
+def test_superbonus_collettivo_ordina_ufficiali_e_ospiti() -> None:
+    """Il calcolo collettivo assegna livelli condivisi agli ospiti."""
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        bonus_punti_per_soluzione_completa=(100, 80)
+    )
+    consegne = {
+        1: (
+            consegna
+            for consegna in (
+                mersenne_backend.dominio.consegna.Consegna(
+                    1, 1, 0, True, 1, dt.timedelta(seconds=5), 10
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    2, 1, 0, False, 2, dt.timedelta(seconds=1), 20
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    3, 1, 0, True, 3, dt.timedelta(seconds=2), 20
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    4, 1, 0, True, 4, dt.timedelta(seconds=2), 20
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    5, 1, 0, True, 5, dt.timedelta(seconds=7), 30
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    6, 1, 0, True, 6, dt.timedelta(seconds=8), 40
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    7, 1, 0, True, 7, dt.timedelta(seconds=9), 50
+                ),
+            )
+        ),
+        2: (
+            consegna
+            for consegna in (
+                mersenne_backend.dominio.consegna.Consegna(
+                    8, 2, 0, True, 8, dt.timedelta(seconds=10), 10
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    9, 2, 0, True, 9, dt.timedelta(seconds=11), 20
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    10, 2, 0, True, 10, dt.timedelta(seconds=12), 30
+                ),
+                mersenne_backend.dominio.consegna.Consegna(
+                    11, 2, 0, True, 11, dt.timedelta(seconds=13), 40
+                ),
+            )
+        ),
+    }
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(10, 1, "Ospite 1", True),
+        mersenne_backend.dominio.squadra.Squadra(20, 2, "Ufficiale 1", False),
+        mersenne_backend.dominio.squadra.Squadra(30, 3, "Ospite 2", True),
+        mersenne_backend.dominio.squadra.Squadra(40, 4, "Ufficiale 2", False),
+        mersenne_backend.dominio.squadra.Squadra(50, 5, "Incompleta", False),
+    ]
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa_squadre(
+            configurazione, consegne, squadre
+        )
+        == {10: 100, 20: 100, 30: 80, 40: 80, 50: 0}
     )
 
 
@@ -1368,6 +1671,131 @@ def test_calcola_punteggi_delle_risposte_corrette() -> None:
     )
 
     assert punteggi == {1: (60,), 2: (55,)}
+
+
+def test_calcola_punteggi_senza_consegne_restituisce_mappa_vuota() -> None:
+    """Una cronologia vuota evita l'ordinamento senza saltare la validazione."""
+    punteggi = (
+        mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(
+            mersenne_backend.dominio.gara.Gara(),
+            [],
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+            40,
+            {},
+        )
+    )
+
+    assert punteggi == {}
+
+
+def test_punteggi_solo_risposte_errate_mappa_vuota() -> None:
+    """Le sole risposte errate non richiedono la scansione ordinata."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        1, 1, 0, False, 1, dt.timedelta(seconds=1), 1
+    )
+    punteggi = (
+        mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(
+            mersenne_backend.dominio.gara.Gara(),
+            (consegna,),
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+            40,
+            {},
+        )
+    )
+
+    assert punteggi == {}
+
+
+def test_calcola_punteggi_risposte_corrette_condivide_prefissi_e_parita() -> (
+    None
+):
+    """Il punteggio storico include il gruppo completo del punto autorevole."""
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        durata_secondi=300,
+        durata_crescita_secondi=120,
+        intervallo_incremento_punti_problema_secondi=60,
+        incremento_punti_problema_per_intervallo=1,
+        incremento_punti_problema_per_risposta_errata=2,
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=2,
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=None,
+        max_risposte_errate_per_squadra_per_incremento_punti_problema=None,
+        bonus_punti_per_ordine_risposte_corrette=(20, 15),
+        moltiplicatore_jolly=2,
+    )
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+        mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
+        mersenne_backend.dominio.squadra.Squadra(3, 3, "Ospite", True),
+    ]
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            1, 1, 0, False, 1, dt.timedelta(seconds=30), 1
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            2, 1, 0, True, 1, dt.timedelta(seconds=60), 1
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            3, 1, 0, False, 1, dt.timedelta(seconds=60), 2
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            4, 1, 0, True, 3, dt.timedelta(seconds=90), 3
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            5, 1, 0, True, 4, dt.timedelta(seconds=90), 2
+        ),
+    ]
+    jolly = {
+        1: mersenne_backend.dominio.jolly.Jolly(
+            1, 1, 1, dt.timedelta(seconds=20), 0
+        )
+    }
+
+    punteggi = (
+        mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(
+            configurazione, reversed(consegne), squadre, 10, jolly
+        )
+    )
+
+    assert punteggi == {1: (70,), 3: (30,), 2: (30,)}
+
+
+def test_calcola_punteggi_risposte_corrette_non_ricalcola_i_prefissi(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Il percorso storico non richiama i calcoli completi per ogni squadra."""
+    configurazione = mersenne_backend.dominio.gara.Gara()
+    squadre = [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)]
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            1, 1, 0, True, 1, dt.timedelta(seconds=1), 1
+        )
+    ]
+
+    def percorso_non_atteso(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("percorso storico ripetuto")
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_valore_problema_al_tempo",
+        percorso_non_atteso,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_contatori_problema",
+        percorso_non_atteso,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_bonus_per_risposta_corretta",
+        percorso_non_atteso,
+    )
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(
+            configurazione, consegne, squadre, 20, {}
+        )
+        == {1: (40,)}
+    )
 
 
 def test_bonus_manuale_conserva_squadra_punti_e_sequenza() -> None:

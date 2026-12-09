@@ -230,6 +230,81 @@ def test_esempi_canonici_completo_e_incrementale_sono_validi_e_stabili() -> (
     assert modello_incrementale.modalita == "incrementale"
 
 
+def test_modello_sorgente_esclude_le_viste_derivate() -> None:
+    """Il livello sorgente non usa liste vuote come viste non calcolate."""
+    completo, _ = documenti_canonici()
+    completo_sorgente = copy.deepcopy(completo)
+    completo_sorgente["cronologia"] = [
+        {"evento": elemento["evento"]}
+        for elemento in typing.cast(
+            "list[dict[str, object]]", completo_sorgente["cronologia"]
+        )
+    ]
+    sorgente = schema.DocumentoJsonSorgenteModello.model_validate(
+        completo_sorgente
+    )
+    assert not isinstance(sorgente, schema.DocumentoJsonNativo)
+    assert all(
+        not hasattr(elemento, "classifica_squadre")
+        for elemento in sorgente.cronologia
+    )
+    cronologia = typing.cast(
+        "list[dict[str, object]]",
+        sorgente.model_dump(mode="python")["cronologia"],
+    )
+    assert all("classifica_squadre" not in elemento for elemento in cronologia)
+    with pytest.raises(pydantic.ValidationError):
+        schema.DocumentoJsonSorgenteModello.model_validate(completo)
+    with pytest.raises(pydantic.ValidationError):
+        schema.DocumentoJsonNativo.model_validate(sorgente)
+
+
+def test_conversione_da_arricchito_isola_gli_eventi_mutabili() -> None:
+    """La conversione sorgente non condivide gli eventi con l'arricchito."""
+    completo, _ = documenti_canonici()
+    arricchito = schema.DocumentoJsonNativo.model_validate(completo)
+    sorgente = schema.DocumentoJsonSorgente(arricchito).documento
+
+    evento_sorgente = typing.cast(
+        "schema.EventoStato", sorgente.cronologia[0].evento
+    )
+    evento_arricchito = typing.cast(
+        "schema.EventoStato", arricchito.cronologia[0].evento
+    )
+    assert evento_sorgente is not evento_arricchito
+    evento_sorgente.sequenza = (evento_sorgente.sequenza or 0) + 1
+    assert evento_sorgente.sequenza != evento_arricchito.sequenza
+
+
+@pytest.mark.parametrize("indice", [0, 1])
+def test_conversione_sorgente_conserva_tutti_i_dati_non_derivati(
+    indice: int,
+) -> None:
+    """La conversione completa e incrementale elimina soltanto le viste."""
+    completo, incrementale = documenti_canonici()
+    dati = (completo, incrementale)[indice]
+    arricchito = schema.DocumentoJsonNativo.model_validate(dati)
+    sorgente = schema.DocumentoJsonSorgente(arricchito).documento
+
+    atteso = copy.deepcopy(dati)
+    for elemento in typing.cast(
+        "list[dict[str, object]]", atteso["cronologia"]
+    ):
+        for nome in (
+            "classifica_squadre",
+            "stato_problemi",
+            "contatori_problemi",
+            "punteggi_problemi",
+        ):
+            elemento.pop(nome, None)
+    assert sorgente.model_dump(mode="json") == atteso
+    tipi = [elemento.evento.tipo for elemento in sorgente.cronologia]
+    assert "avanzamento_tempo" in tipi
+    if indice == 0:
+        assert "revisione_consegna" in tipi
+        assert "revisione_gara" in tipi
+
+
 def test_riferimento_logico_gara_non_collide_con_la_catena_interna() -> None:
     """Il riferimento opaco ``gara`` resta disponibile alle risorse."""
     completo, _ = documenti_canonici()

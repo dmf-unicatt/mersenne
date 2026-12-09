@@ -17,6 +17,7 @@ import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
+import mersenne_backend.persistenza.contesto_proiezione
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
@@ -37,10 +38,23 @@ class DatiContributiProiettati:
     problemi: tuple[mersenne_backend.dominio.problema.Problema, ...]
     squadre: tuple[mersenne_backend.dominio.squadra.Squadra, ...]
     consegne: tuple[mersenne_backend.dominio.consegna.Consegna, ...]
+    jolly_registrati: tuple[mersenne_backend.dominio.jolly.Jolly, ...]
     jolly: tuple[mersenne_backend.dominio.jolly.Jolly, ...]
     tempo_gara: dt.timedelta
     chiave_sorteggio_gara: int
     chiavi_sorteggio_squadre: dict[int, int]
+
+
+@dataclasses.dataclass(frozen=True)
+class DatiPunteggioProiettati:
+    """Proiezione condivisa per tutti i calcoli riferiti allo stesso punto."""
+
+    gara_id: int
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara
+    dati: DatiContributiProiettati
+    contatori: dict[
+        int, mersenne_backend.dominio.punteggio.DatiContatoriProblema
+    ]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -61,63 +75,140 @@ async def proietta_dati_contributi(
     gara_id: int,
     problemi: list[mersenne_backend.dominio.problema.Problema],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    *,
+    includi_jolly_registrati: bool = True,
+    includi_chiavi_sorteggio_squadre: bool = True,
+    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
+    | None = None,
+    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
+    | None = None,
 ) -> DatiContributiProiettati:
     """Carica una volta i dati proiettati necessari ai contributi."""
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, punto_proiezione
-    )
-    squadre = tuple(
-        await mersenne_backend.persistenza.squadra.proietta_squadre(
-            gara_id, punto_proiezione
+    if contesto_operativo is not None:
+        if (
+            contesto_strutturale is not None
+            and contesto_strutturale is not contesto_operativo.strutturale
+        ):
+            raise ValueError(
+                "I contesti strutturale e operativo non coincidono"
+            )
+        contesto_strutturale = contesto_operativo.strutturale
+    if contesto_strutturale is None:
+        gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    else:
+        contesto_strutturale.verifica_punto(gara_id, punto_proiezione)
+        gara = contesto_strutturale.gara
+    if contesto_strutturale is None:
+        configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+            gara, punto_proiezione
         )
-    )
-    query_squadre = mersenne_backend.persistenza.squadra.Squadra.filter(
-        gara_id=gara_id
-    )
-    squadre_persistenti = await query_squadre
-    chiavi_sorteggio_squadre = {
-        squadra.id: squadra.chiave_sorteggio for squadra in squadre_persistenti
-    }
+        squadre = tuple(
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id, punto_proiezione
+            )
+        )
+    else:
+        configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
+            gara, punto_proiezione, contesto_strutturale=contesto_strutturale
+        )
+        squadre = tuple(
+            await mersenne_backend.persistenza.squadra.proietta_squadre(
+                gara_id,
+                punto_proiezione,
+                contesto_strutturale=contesto_strutturale,
+            )
+        )
+    if includi_chiavi_sorteggio_squadre:
+        if contesto_strutturale is None:
+            query_squadre = mersenne_backend.persistenza.squadra.Squadra.filter(
+                gara_id=gara_id
+            )
+            squadre_persistenti = await query_squadre
+            chiavi_sorteggio_squadre = {
+                squadra.id: squadra.chiave_sorteggio
+                for squadra in squadre_persistenti
+            }
+        else:
+            chiavi_sorteggio_squadre = dict(
+                contesto_strutturale.chiavi_sorteggio_squadre
+            )
+    else:
+        chiavi_sorteggio_squadre = {}
     squadre_id = {squadra.id for squadra in squadre}
-    consegne_proiettate = (
-        await mersenne_backend.persistenza.consegna.proietta_consegne(
-            gara_id, problemi, punto_proiezione
+    if contesto_operativo is None:
+        consegne_proiettate = (
+            await mersenne_backend.persistenza.consegna.proietta_consegne(
+                gara_id, problemi, punto_proiezione
+            )
         )
-    )
+    else:
+        consegne_proiettate = (
+            await mersenne_backend.persistenza.consegna.proietta_consegne(
+                gara_id,
+                problemi,
+                punto_proiezione,
+                contesto_operativo=contesto_operativo,
+            )
+        )
     consegne = tuple(
         consegna
         for consegna in consegne_proiettate
         if consegna.squadra_id in squadre_id
     )
-    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
-        gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-    )
-    if punto_proiezione.sequenza is not None:
-        query_stato = query_stato.filter(
-            sequenza__lte=punto_proiezione.sequenza
+    if contesto_operativo is None:
+        query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
+            gara_id=gara_id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         )
-    jolly = (
-        tuple(
-            await mersenne_backend.persistenza.jolly.proietta_jolly(
-                gara_id, punto_proiezione
+        if punto_proiezione.sequenza is not None:
+            query_stato = query_stato.filter(
+                sequenza__lte=punto_proiezione.sequenza
             )
+        chiusura_jolly_presente = await query_stato.exists()
+    else:
+        contesto_operativo.verifica_punto(gara_id, punto_proiezione)
+        chiusura_jolly_presente = any(
+            stato.tipo
+            is (
+                mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY
+            )
+            and (
+                punto_proiezione.sequenza is None
+                or stato.sequenza <= punto_proiezione.sequenza
+            )
+            for stato in contesto_operativo.stati
         )
-        if await query_stato.exists()
-        else ()
-    )
+    if chiusura_jolly_presente or includi_jolly_registrati:
+        if contesto_operativo is None:
+            jolly_proiettati = tuple(
+                await mersenne_backend.persistenza.jolly.proietta_jolly(
+                    gara_id, punto_proiezione
+                )
+            )
+        else:
+            jolly_proiettati = tuple(
+                await mersenne_backend.persistenza.jolly.proietta_jolly(
+                    gara_id,
+                    punto_proiezione,
+                    contesto_operativo=contesto_operativo,
+                )
+            )
+    else:
+        jolly_proiettati = ()
     problemi_id = {problema.id for problema in problemi}
-    jolly = tuple(
+    jolly_proiettati = tuple(
         scelta
-        for scelta in jolly
+        for scelta in jolly_proiettati
         if scelta.problema_id in problemi_id and scelta.squadra_id in squadre_id
     )
+    jolly = jolly_proiettati if chiusura_jolly_presente else ()
+    jolly_registrati = jolly_proiettati if includi_jolly_registrati else ()
     return DatiContributiProiettati(
         configurazione=configurazione,
         problemi=tuple(problemi),
         squadre=squadre,
         consegne=consegne,
+        jolly_registrati=jolly_registrati,
         jolly=jolly,
         tempo_gara=punto_proiezione.tempo or dt.timedelta(),
         chiave_sorteggio_gara=gara.chiave_sorteggio,
@@ -125,45 +216,17 @@ async def proietta_dati_contributi(
     )
 
 
-async def calcola_dati_contatori_problemi(
-    gara_id: int,
-    problemi: list[mersenne_backend.dominio.problema.Problema],
-    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+def calcola_dati_contatori_da_proiezione(
+    dati: DatiContributiProiettati,
 ) -> dict[int, mersenne_backend.dominio.punteggio.DatiContatoriProblema]:
-    """Calcola i dati dei contatori per tutti i problemi della gara."""
-    limite_sequenza = punto_proiezione.sequenza
-    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
-    configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
-        gara, punto_proiezione
-    )
-    consegne = await mersenne_backend.persistenza.consegna.proietta_consegne(
-        gara_id, problemi, punto_proiezione
-    )
-    squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
-        gara_id, punto_proiezione
-    )
-    squadre = sorted(squadre, key=lambda squadra: squadra.num)
-    squadre_id = {squadra.id for squadra in squadre}
-    consegne = [
-        consegna for consegna in consegne if consegna.squadra_id in squadre_id
-    ]
-    tempo_gara = punto_proiezione.tempo or dt.timedelta()
-    query_stato = mersenne_backend.persistenza.tempo.StatoGara.filter(
-        gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-    )
-    if limite_sequenza is not None:
-        query_stato = query_stato.filter(sequenza__lte=limite_sequenza)
-    jolly_selezionati = await mersenne_backend.persistenza.jolly.proietta_jolly(
-        gara_id, punto_proiezione
-    )
-    problemi_id = {problema.id for problema in problemi}
-    jolly_selezionati = [
-        scelta
-        for scelta in jolly_selezionati
-        if scelta.problema_id in problemi_id and scelta.squadra_id in squadre_id
-    ]
-    jolly = jolly_selezionati if await query_stato.exists() else []
+    """Calcola i contatori usando una proiezione già condivisa."""
+    configurazione = dati.configurazione
+    problemi = list(dati.problemi)
+    squadre = sorted(dati.squadre, key=lambda squadra: squadra.num)
+    consegne = list(dati.consegne)
+    tempo_gara = dati.tempo_gara
+    jolly_selezionati = list(dati.jolly_registrati)
+    jolly = list(dati.jolly)
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}
@@ -278,15 +341,131 @@ async def calcola_dati_contatori_problemi(
     return risultato
 
 
+async def calcola_dati_contatori_problemi(
+    gara_id: int,
+    problemi: list[mersenne_backend.dominio.problema.Problema],
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    *,
+    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
+    | None = None,
+    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
+    | None = None,
+) -> dict[int, mersenne_backend.dominio.punteggio.DatiContatoriProblema]:
+    """Calcola i contatori mantenendo il contratto del consumatore esistente."""
+    if contesto_operativo is not None:
+        if (
+            contesto_strutturale is not None
+            and contesto_strutturale is not contesto_operativo.strutturale
+        ):
+            raise ValueError(
+                "I contesti strutturale e operativo non coincidono"
+            )
+        contesto_strutturale = contesto_operativo.strutturale
+    if contesto_strutturale is None and contesto_operativo is None:
+        dati = await proietta_dati_contributi(
+            gara_id,
+            problemi,
+            punto_proiezione,
+            includi_chiavi_sorteggio_squadre=False,
+        )
+    else:
+        dati = await proietta_dati_contributi(
+            gara_id,
+            problemi,
+            punto_proiezione,
+            includi_chiavi_sorteggio_squadre=False,
+            contesto_strutturale=contesto_strutturale,
+            contesto_operativo=contesto_operativo,
+        )
+    return calcola_dati_contatori_da_proiezione(dati)
+
+
+async def proietta_dati_punteggio(
+    gara_id: int,
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    problemi: list[mersenne_backend.dominio.problema.Problema] | None = None,
+    *,
+    includi_jolly_registrati: bool = True,
+    includi_chiavi_sorteggio_squadre: bool = True,
+    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
+    | None = None,
+    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
+    | None = None,
+) -> DatiPunteggioProiettati:
+    """Prepara una sola proiezione per classifica e viste dei problemi."""
+    if contesto_operativo is not None:
+        if (
+            contesto_strutturale is not None
+            and contesto_strutturale is not contesto_operativo.strutturale
+        ):
+            raise ValueError(
+                "I contesti strutturale e operativo non coincidono"
+            )
+        contesto_strutturale = contesto_operativo.strutturale
+    if problemi is None:
+        if contesto_strutturale is None:
+            problemi = (
+                await mersenne_backend.persistenza.problema.proietta_problemi(
+                    gara_id, punto_proiezione
+                )
+            )
+        else:
+            problemi = (
+                await mersenne_backend.persistenza.problema.proietta_problemi(
+                    gara_id,
+                    punto_proiezione,
+                    contesto_strutturale=contesto_strutturale,
+                )
+            )
+    problemi = sorted(problemi, key=lambda problema: problema.num)
+    if contesto_strutturale is None and contesto_operativo is None:
+        dati = await proietta_dati_contributi(
+            gara_id,
+            problemi,
+            punto_proiezione,
+            includi_jolly_registrati=includi_jolly_registrati,
+            includi_chiavi_sorteggio_squadre=includi_chiavi_sorteggio_squadre,
+        )
+    else:
+        dati = await proietta_dati_contributi(
+            gara_id,
+            problemi,
+            punto_proiezione,
+            includi_jolly_registrati=includi_jolly_registrati,
+            includi_chiavi_sorteggio_squadre=includi_chiavi_sorteggio_squadre,
+            contesto_strutturale=contesto_strutturale,
+            contesto_operativo=contesto_operativo,
+        )
+    return DatiPunteggioProiettati(
+        gara_id=gara_id,
+        punto_proiezione=punto_proiezione,
+        dati=dati,
+        contatori=calcola_dati_contatori_da_proiezione(dati),
+    )
+
+
 async def contributi_squadre_problemi(
     gara_id: int,
     problemi: list[mersenne_backend.dominio.problema.Problema],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    *,
+    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
+    | None = None,
+    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
+    | None = None,
 ) -> dict[
     int, dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema]
 ]:
     """Calcola in un'unica proiezione i contributi di tutti i problemi."""
-    dati = await proietta_dati_contributi(gara_id, problemi, punto_proiezione)
+    dati = await proietta_dati_contributi(
+        gara_id,
+        problemi,
+        punto_proiezione,
+        includi_jolly_registrati=False,
+        includi_chiavi_sorteggio_squadre=False,
+        contesto_strutturale=contesto_strutturale,
+        contesto_operativo=contesto_operativo,
+    )
     return calcola_contributi_squadre_problemi(dati)
 
 
@@ -301,11 +480,6 @@ def calcola_contributi_squadre_problemi(
     consegne = dati.consegne
     squadre = dati.squadre
     tempo_gara = dati.tempo_gara
-    for consegna in consegne:
-        if consegna.corretta is None:  # pragma: no cover
-            raise RuntimeError(
-                "La proiezione ha prodotto una consegna senza esito"
-            )
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}
@@ -316,6 +490,10 @@ def calcola_contributi_squadre_problemi(
         int, list[mersenne_backend.dominio.consegna.Consegna]
     ] = {problema.id: [] for problema in problemi}
     for consegna in consegne:
+        if consegna.corretta is None:  # pragma: no cover
+            raise RuntimeError(
+                "La proiezione ha prodotto una consegna senza esito"
+            )
         if consegna.problema_id in consegne_per_problema:
             consegne_per_problema[consegna.problema_id].append(consegna)
     contributi: dict[
@@ -364,18 +542,19 @@ def calcola_contributi_squadre_problemi(
     return contributi
 
 
-async def calcola_dati_classifica_squadre_gara(
+async def _calcola_risultato_classifica(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    dati: DatiContributiProiettati,
+    contributi_per_problema: dict[
+        int,
+        dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
+    ],
+    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
+    | None = None,
 ) -> RisultatoClassificaSquadre:
-    """Calcola la classifica persistita usando la proiezione del dominio."""
-    problemi = sorted(
-        await mersenne_backend.persistenza.problema.proietta_problemi(
-            gara_id, punto_proiezione
-        ),
-        key=lambda problema: problema.num,
-    )
-    dati = await proietta_dati_contributi(gara_id, problemi, punto_proiezione)
+    """Completa la classifica da dati e contributi già calcolati."""
+    problemi = list(dati.problemi)
     configurazione = dati.configurazione
     squadre = list(dati.squadre)
     punti_iniziali = {
@@ -384,7 +563,6 @@ async def calcola_dati_classifica_squadre_gara(
         )
         for squadra in squadre
     }
-    contributi_per_problema = calcola_contributi_squadre_problemi(dati)
     contributi = [contributi_per_problema[problema.id] for problema in problemi]
     consegne = list(dati.consegne)
     numeri = {squadra.id: squadra.num for squadra in squadre}
@@ -397,20 +575,19 @@ async def calcola_dati_classifica_squadre_gara(
                 "La proiezione ha prodotto una consegna senza esito"
             )
         consegne_per_problema[consegna.problema_id].append(consegna)
-    superbonus = {
-        squadra.id: (
-            mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa(
-                configurazione, consegne_per_problema, squadre, squadra.id
-            )
-        )
-        for squadra in squadre
-    }
+    superbonus = mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa_squadre(  # noqa: E501
+        configurazione, consegne_per_problema, squadre
+    )
     bonus_manuali = {squadra.id: 0 for squadra in squadre}
-    for bonus in await (
-        mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
+    if contesto_operativo is None:
+        bonus_proiettati = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
             gara_id, punto_proiezione
         )
-    ):
+    else:
+        bonus_proiettati = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
+            gara_id, punto_proiezione, contesto_operativo=contesto_operativo
+        )
+    for bonus in bonus_proiettati:
         if bonus.squadra_id in bonus_manuali:
             bonus_manuali[bonus.squadra_id] += bonus.punti
     contributi_squadre = (
@@ -426,23 +603,29 @@ async def calcola_dati_classifica_squadre_gara(
         problema_jolly_per_squadra[jolly.squadra_id] = jolly.problema_id
         if jolly.problema_id in jolly_per_problema:
             jolly_per_problema[jolly.problema_id][jolly.squadra_id] = jolly
+    criteri_spareggio = configurazione.criteri_spareggio
+    if criteri_spareggio is None:
+        criteri_spareggio = ("punteggio_jolly", "punteggi_problemi")
+    calcola_punteggi_risposte = (
+        "punteggi_risposte_corrette" in criteri_spareggio
+    )
     valori_iniziali_problemi = {
         problema.id: problema.valore_iniziale for problema in problemi
     }
-    punteggi_risposte_corrette: dict[int, list[int]] = {
-        squadra.id: [] for squadra in squadre
-    }
-    for problema in problemi:
-        jolly_problema_per_squadra = jolly_per_problema[problema.id]
-        punteggi_problema = mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(  # noqa: E501
-            configurazione,
-            consegne_per_problema[problema.id],
-            squadre,
-            valori_iniziali_problemi[problema.id],
-            jolly_problema_per_squadra,
-        )
-        for squadra_id, punteggi in punteggi_problema.items():
-            punteggi_risposte_corrette[squadra_id].extend(punteggi)
+    punteggi_risposte_corrette: dict[int, list[int]] = {}
+    if calcola_punteggi_risposte:
+        punteggi_risposte_corrette = {squadra.id: [] for squadra in squadre}
+        for problema in problemi:
+            jolly_problema_per_squadra = jolly_per_problema[problema.id]
+            punteggi_problema = mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(  # noqa: E501
+                configurazione,
+                consegne_per_problema[problema.id],
+                squadre,
+                valori_iniziali_problemi[problema.id],
+                jolly_problema_per_squadra,
+            )
+            for squadra_id, punteggi in punteggi_problema.items():
+                punteggi_risposte_corrette[squadra_id].extend(punteggi)
     dati_spareggio: dict[
         int, mersenne_backend.dominio.punteggio.DatiSpareggioSquadra
     ] = {}
@@ -488,7 +671,9 @@ async def calcola_dati_classifica_squadre_gara(
                 punteggio_jolly=punteggio_jolly,
                 punteggi_risposte_corrette=tuple(
                     sorted(punteggi_risposte_corrette[squadra.id], reverse=True)
-                ),
+                )
+                if calcola_punteggi_risposte
+                else (),
                 punteggi_problemi=punteggi_problemi,
                 numero_squadra=numeri[squadra.id],
                 chiave_sorteggio=dati.chiavi_sorteggio_squadre[squadra.id],
@@ -502,9 +687,6 @@ async def calcola_dati_classifica_squadre_gara(
                 ),
             )
         )
-    criteri_spareggio = configurazione.criteri_spareggio
-    if criteri_spareggio is None:
-        criteri_spareggio = ("punteggio_jolly", "punteggi_problemi")
     classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi(
             dati.chiave_sorteggio_gara,
@@ -517,6 +699,62 @@ async def calcola_dati_classifica_squadre_gara(
         classifica=classifica,
         contributi_per_problema=contributi_per_problema,
         criterio_assegnazione_premi=configurazione.criterio_assegnazione_premi,
+    )
+
+
+async def calcola_dati_classifica_squadre_gara(
+    gara_id: int,
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    dati_punteggio: DatiPunteggioProiettati | None = None,
+    *,
+    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
+    | None = None,
+) -> RisultatoClassificaSquadre:
+    """Calcola la classifica usando il percorso leggero o quello condiviso."""
+    if dati_punteggio is None:
+        contesto_strutturale = (
+            None
+            if contesto_operativo is None
+            else contesto_operativo.strutturale
+        )
+        problemi = list(
+            await mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id,
+                punto_proiezione,
+                contesto_strutturale=contesto_strutturale,
+            )
+        )
+        dati = await proietta_dati_contributi(
+            gara_id,
+            problemi,
+            punto_proiezione,
+            includi_jolly_registrati=False,
+            includi_chiavi_sorteggio_squadre=True,
+            contesto_operativo=contesto_operativo,
+        )
+        contributi_per_problema = calcola_contributi_squadre_problemi(dati)
+    else:
+        if (
+            dati_punteggio.gara_id != gara_id
+            or dati_punteggio.punto_proiezione != punto_proiezione
+        ):
+            raise ValueError(
+                "La proiezione del punteggio non corrisponde "
+                "alla gara o al punto"
+            )
+        gara_id = dati_punteggio.gara_id
+        punto_proiezione = dati_punteggio.punto_proiezione
+        dati = dati_punteggio.dati
+        contributi_per_problema = {
+            problema_id: dati_problema.contributi_squadre
+            for problema_id, dati_problema in dati_punteggio.contatori.items()
+        }
+    return await _calcola_risultato_classifica(
+        gara_id,
+        punto_proiezione,
+        dati,
+        contributi_per_problema,
+        contesto_operativo,
     )
 
 

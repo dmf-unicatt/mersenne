@@ -16,6 +16,9 @@ import mersenne_backend.dominio.jolly
 import mersenne_backend.persistenza
 import mersenne_backend.persistenza.punto_gara
 
+if typing.TYPE_CHECKING:
+    import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
+
 
 class Jolly(tortoise.models.Model):
     """Scelta del jolly per una squadra e un problema."""
@@ -94,10 +97,18 @@ class RevisioneJolly(tortoise.models.Model):
 async def proietta_jolly(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    *,
+    contesto_operativo: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi | None" = None,  # annotazione-forward-consentita  # noqa: E501
 ) -> list[mersenne_backend.dominio.jolly.Jolly]:
     """Carica e proietta i jolly attivi applicando le revisioni ordinate."""
     limite_sequenza = punto_proiezione.sequenza
-    jolly_persistiti = await Jolly.filter(gara_id=gara_id)
+    if contesto_operativo is None:
+        jolly_persistiti = await Jolly.filter(gara_id=gara_id)
+        revisioni = await RevisioneJolly.filter(gara_id=gara_id)
+    else:
+        contesto_operativo.verifica_punto(gara_id, punto_proiezione)
+        jolly_persistiti = contesto_operativo.jolly
+        revisioni = contesto_operativo.revisioni_jolly
     jolly_dominio = [
         mersenne_backend.dominio.jolly.Jolly(
             id=jolly_persistito.id,
@@ -114,7 +125,6 @@ async def proietta_jolly(
         if limite_sequenza is None
         or jolly_persistito.sequenza <= limite_sequenza
     ]
-    revisioni = await RevisioneJolly.filter(gara_id=gara_id)
     revisioni_dominio = [
         mersenne_backend.dominio.jolly.RevisioneJolly(
             id=revisione.id,

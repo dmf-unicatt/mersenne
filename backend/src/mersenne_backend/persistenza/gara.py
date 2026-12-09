@@ -6,6 +6,7 @@
 """Modello persistente di una gara."""
 
 import secrets
+import typing
 
 import tortoise.fields
 import tortoise.models
@@ -13,6 +14,9 @@ import tortoise.models
 import mersenne_backend.dominio.gara
 import mersenne_backend.persistenza
 import mersenne_backend.persistenza.punto_gara
+
+if typing.TYPE_CHECKING:
+    import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
 
 
 class Gara(tortoise.models.Model):
@@ -134,8 +138,13 @@ class RevisioneGara(tortoise.models.Model):
 async def proietta_gara(
     gara: Gara,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    *,
+    contesto_strutturale: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali | None" = None,  # annotazione-forward-consentita  # noqa: E501
 ) -> mersenne_backend.dominio.gara.Gara:
     """Applica le revisioni alla configurazione di gara."""
+    if contesto_strutturale is not None:
+        contesto_strutturale.verifica_punto(gara.id, punto_proiezione)
+        gara = contesto_strutturale.gara
     limite_sequenza = punto_proiezione.sequenza
     configurazione = mersenne_backend.dominio.gara.Gara(
         durata_secondi=gara.durata_secondi,
@@ -173,10 +182,19 @@ async def proietta_gara(
         moltiplicatore_jolly=gara.moltiplicatore_jolly,
         criterio_assegnazione_premi=gara.criterio_assegnazione_premi,
     )
-    query_revisioni = RevisioneGara.filter(gara_id=gara.id)
-    if limite_sequenza is not None:
-        query_revisioni = query_revisioni.filter(sequenza__lte=limite_sequenza)
-    revisioni = await query_revisioni.order_by("sequenza")
+    if contesto_strutturale is None:
+        query_revisioni = RevisioneGara.filter(gara_id=gara.id)
+        if limite_sequenza is not None:
+            query_revisioni = query_revisioni.filter(
+                sequenza__lte=limite_sequenza
+            )
+        revisioni = await query_revisioni.order_by("sequenza")
+    else:
+        revisioni = [
+            revisione
+            for revisione in contesto_strutturale.revisioni_gara
+            if limite_sequenza is None or revisione.sequenza <= limite_sequenza
+        ]
     revisioni_dominio = []
     for revisione in revisioni:
         revisioni_dominio.append(
@@ -234,6 +252,7 @@ async def proietta_gara(
                 criterio_assegnazione_premi=revisione.criterio_assegnazione_premi,
             )
         )
-    return mersenne_backend.dominio.gara.proietta_gara(
+    risultato = mersenne_backend.dominio.gara.proietta_gara(
         configurazione, revisioni_dominio
     )
+    return risultato

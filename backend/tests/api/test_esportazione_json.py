@@ -12,6 +12,7 @@ import json
 import pathlib
 import types
 import typing
+import unittest.mock
 
 import httpx
 import pytest
@@ -2641,6 +2642,83 @@ async def test_esporta_json_conforme_scenario_canonico(
             confronti_incrementali += 1
     assert confronti_incrementali == 8
 
+    def senza_viste(documento: dict[str, object]) -> dict[str, object]:
+        risultato = copy.deepcopy(documento)
+        risultato.pop("esportato_il")
+        cronologia = risultato["cronologia"]
+        if not isinstance(cronologia, list):
+            raise AssertionError("Cronologia non rappresentata come lista")
+        for elemento in cronologia:
+            if not isinstance(elemento, dict):
+                raise AssertionError("Elemento della cronologia non valido")
+            for nome_vista in (
+                "classifica_squadre",
+                "stato_problemi",
+                "contatori_problemi",
+                "punteggi_problemi",
+            ):
+                elemento.pop(nome_vista, None)
+        return risultato
+
+    punto_completo = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=27, tempo=dt.timedelta(seconds=270)
+    )
+    with unittest.mock.patch.object(
+        mersenne_backend.io.esportazione_json,
+        "_viste",
+        new=unittest.mock.AsyncMock(
+            wraps=mersenne_backend.io.esportazione_json._viste
+        ),
+    ) as viste_sorgente:
+        sorgente_completo = (
+            await mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo(  # noqa: E501
+                gara_id, punto_completo
+            )
+        ).model_dump(mode="json")
+        assert viste_sorgente.call_count == 0
+
+        arricchito_completo = (
+            await mersenne_backend.io.esportazione_json.esporta_json_completo(
+                gara_id, punto_completo
+            )
+        ).model_dump(mode="json")
+        assert viste_sorgente.call_count == len(
+            arricchito_completo["cronologia"]
+        )
+        sorgente_completo.pop("esportato_il")
+    assert sorgente_completo == senza_viste(arricchito_completo)
+
+    punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=8, tempo=dt.timedelta(seconds=115)
+    )
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=21, tempo=dt.timedelta(seconds=210)
+    )
+    with unittest.mock.patch.object(
+        mersenne_backend.io.esportazione_json,
+        "_viste",
+        new=unittest.mock.AsyncMock(
+            wraps=mersenne_backend.io.esportazione_json._viste
+        ),
+    ) as viste_sorgente:
+        sorgente_incrementale = (
+            await mersenne_backend.io.esportazione_json._esporta_json_sorgente_incrementale(  # noqa: E501
+                gara_id, punto_iniziale, punto_finale
+            )
+        ).model_dump(mode="json")
+        assert viste_sorgente.call_count == 0
+
+        arricchito_incrementale = (
+            await mersenne_backend.io.esportazione_json.esporta_json_incrementale(  # noqa: E501
+                gara_id, punto_iniziale, punto_finale
+            )
+        ).model_dump(mode="json")
+        assert viste_sorgente.call_count == len(
+            arricchito_incrementale["cronologia"]
+        )
+        sorgente_incrementale.pop("esportato_il")
+    assert sorgente_incrementale == senza_viste(arricchito_incrementale)
+
 
 @pytest.mark.anyio
 async def test_gara_importata_prosegue_con_le_api_e_le_catene(
@@ -3165,3 +3243,38 @@ async def test_esporta_json_normalizza_punto_con_precisione_submillisecondo(
     serializzato = documento.model_dump_json()
     validato = mersenne_backend.io.json.valida_documento_json(serializzato)
     assert validato.punto_finale.tempo == documento.punto_finale.tempo
+
+
+@pytest.mark.anyio
+async def test_exporter_json_rifiuta_modelli_incompatibili(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """I quattro confini degli exporter verificano il modello prodotto."""
+
+    async def restituisci_oggetto(*args: object, **kwargs: object) -> object:
+        del args, kwargs
+        return object()
+
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_json,
+        "_esporta_json_completo",
+        restituisci_oggetto,
+    )
+    with pytest.raises(TypeError, match="documento arricchito"):
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(1)
+    with pytest.raises(TypeError, match="modello sorgente"):
+        await (
+            mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
+        )(1)
+
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_json,
+        "_esporta_json_incrementale",
+        restituisci_oggetto,
+    )
+    with pytest.raises(TypeError, match="documento arricchito"):
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(1)
+    with pytest.raises(TypeError, match="modello sorgente"):
+        await (
+            mersenne_backend.io.esportazione_json._esporta_json_sorgente_incrementale
+        )(1)

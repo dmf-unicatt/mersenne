@@ -14,6 +14,9 @@ import tortoise.models
 import mersenne_backend.dominio.problema
 import mersenne_backend.persistenza.punto_gara
 
+if typing.TYPE_CHECKING:
+    import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
+
 
 class Problema(tortoise.models.Model):
     """Problema persistito con i parametri originari della gara."""
@@ -111,32 +114,50 @@ async def _proietta_problemi(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    *,
+    contesto_strutturale: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali | None" = None,  # annotazione-forward-consentita  # noqa: E501
 ) -> list[mersenne_backend.dominio.problema.Problema]:
     """Carica tutti i dati e applica la cronologia dei problemi."""
-    query_problemi = Problema.filter(gara_id=gara_id)
-    query_unarie = RevisioneUnariaProblema.filter(gara_id=gara_id).order_by(
-        "sequenza"
-    )
-    query_multiarie = RevisioneMultiariaProblema.filter(
-        gara_id=gara_id
-    ).order_by("sequenza")
-    if connessione is not None:
-        query_problemi = query_problemi.using_db(connessione)
-        query_unarie = query_unarie.using_db(connessione)
-        query_multiarie = query_multiarie.using_db(connessione)
-    problemi = await query_problemi
-    revisioni_unarie = await query_unarie
-    revisioni_multiarie = await query_multiarie
-    if punto_proiezione.sequenza is not None:
+    if contesto_strutturale is None:
+        query_problemi = Problema.filter(gara_id=gara_id)
+        query_unarie = RevisioneUnariaProblema.filter(gara_id=gara_id).order_by(
+            "sequenza"
+        )
+        query_multiarie = RevisioneMultiariaProblema.filter(
+            gara_id=gara_id
+        ).order_by("sequenza")
+        if connessione is not None:
+            query_problemi = query_problemi.using_db(connessione)
+            query_unarie = query_unarie.using_db(connessione)
+            query_multiarie = query_multiarie.using_db(connessione)
+        problemi = await query_problemi
+        revisioni_unarie = await query_unarie
+        revisioni_multiarie = await query_multiarie
+        if punto_proiezione.sequenza is not None:
+            revisioni_unarie = [
+                revisione
+                for revisione in revisioni_unarie
+                if revisione.sequenza <= punto_proiezione.sequenza
+            ]
+            revisioni_multiarie = [
+                revisione
+                for revisione in revisioni_multiarie
+                if revisione.sequenza <= punto_proiezione.sequenza
+            ]
+    else:
+        contesto_strutturale.verifica_punto(gara_id, punto_proiezione)
+        problemi = contesto_strutturale.problemi
         revisioni_unarie = [
             revisione
-            for revisione in revisioni_unarie
-            if revisione.sequenza <= punto_proiezione.sequenza
+            for revisione in contesto_strutturale.revisioni_unarie_problemi
+            if punto_proiezione.sequenza is None
+            or revisione.sequenza <= punto_proiezione.sequenza
         ]
         revisioni_multiarie = [
             revisione
-            for revisione in revisioni_multiarie
-            if revisione.sequenza <= punto_proiezione.sequenza
+            for revisione in contesto_strutturale.revisioni_multiarie_problemi
+            if punto_proiezione.sequenza is None
+            or revisione.sequenza <= punto_proiezione.sequenza
         ]
     problemi_dominio = [
         mersenne_backend.dominio.problema.Problema(
@@ -148,7 +169,7 @@ async def _proietta_problemi(
         )
         for problema in problemi
     ]
-    return mersenne_backend.dominio.problema.proietta_problemi(
+    risultato = mersenne_backend.dominio.problema.proietta_problemi(
         problemi_dominio,
         [
             mersenne_backend.dominio.problema.RevisioneUnariaProblema(
@@ -199,15 +220,23 @@ async def _proietta_problemi(
             for revisione in revisioni_multiarie
         ],
     )
+    return risultato
 
 
 async def proietta_problemi(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    *,
+    contesto_strutturale: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali | None" = None,  # annotazione-forward-consentita  # noqa: E501
 ) -> list[mersenne_backend.dominio.problema.Problema]:
     """Proietta tutti i problemi di una gara."""
-    return await _proietta_problemi(gara_id, punto_proiezione, connessione)
+    return await _proietta_problemi(
+        gara_id,
+        punto_proiezione,
+        connessione,
+        contesto_strutturale=contesto_strutturale,
+    )
 
 
 async def proietta_problema(

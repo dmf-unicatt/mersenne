@@ -16,6 +16,9 @@ import mersenne_backend.dominio.squadra
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.punto_gara
 
+if typing.TYPE_CHECKING:
+    import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
+
 CHIAVE_SORTEGGIO_MASSIMA = 2_147_483_647
 
 
@@ -146,34 +149,56 @@ async def proietta_squadre(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    *,
+    contesto_strutturale: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali | None" = None,  # annotazione-forward-consentita  # noqa: E501
 ) -> list[mersenne_backend.dominio.squadra.Squadra]:
     """Proietta le squadre persistite applicando le revisioni miste."""
-    squadre_query = Squadra.filter(gara_id=gara_id)
-    revisioni_unarie_query = RevisioneUnariaSquadra.filter(gara_id=gara_id)
-    revisioni_multiarie_query = RevisioneMultiariaSquadra.filter(
-        gara_id=gara_id
-    )
-    if connessione is not None:
-        squadre_query = squadre_query.using_db(connessione)
-        revisioni_unarie_query = revisioni_unarie_query.using_db(connessione)
-        revisioni_multiarie_query = revisioni_multiarie_query.using_db(
-            connessione
+    if contesto_strutturale is None:
+        squadre_query = Squadra.filter(gara_id=gara_id)
+        revisioni_unarie_query = RevisioneUnariaSquadra.filter(gara_id=gara_id)
+        revisioni_multiarie_query = RevisioneMultiariaSquadra.filter(
+            gara_id=gara_id
         )
-    squadre = await squadre_query
-    revisioni_unarie = await revisioni_unarie_query.order_by("sequenza")
-    revisioni_multiarie = await revisioni_multiarie_query.order_by("sequenza")
-    if punto_proiezione.sequenza is not None:
+        if connessione is not None:
+            squadre_query = squadre_query.using_db(connessione)
+            revisioni_unarie_query = revisioni_unarie_query.using_db(
+                connessione
+            )
+            revisioni_multiarie_query = revisioni_multiarie_query.using_db(
+                connessione
+            )
+        squadre = await squadre_query
+        revisioni_unarie = await revisioni_unarie_query.order_by("sequenza")
+        revisioni_multiarie = await revisioni_multiarie_query.order_by(
+            "sequenza"
+        )
+        if punto_proiezione.sequenza is not None:
+            revisioni_unarie = [
+                revisione
+                for revisione in revisioni_unarie
+                if revisione.sequenza <= punto_proiezione.sequenza
+            ]
+            revisioni_multiarie = [
+                revisione
+                for revisione in revisioni_multiarie
+                if revisione.sequenza <= punto_proiezione.sequenza
+            ]
+    else:
+        contesto_strutturale.verifica_punto(gara_id, punto_proiezione)
+        squadre = contesto_strutturale.squadre
         revisioni_unarie = [
             revisione
-            for revisione in revisioni_unarie
-            if revisione.sequenza <= punto_proiezione.sequenza
+            for revisione in contesto_strutturale.revisioni_unarie_squadre
+            if punto_proiezione.sequenza is None
+            or revisione.sequenza <= punto_proiezione.sequenza
         ]
         revisioni_multiarie = [
             revisione
-            for revisione in revisioni_multiarie
-            if revisione.sequenza <= punto_proiezione.sequenza
+            for revisione in contesto_strutturale.revisioni_multiarie_squadre
+            if punto_proiezione.sequenza is None
+            or revisione.sequenza <= punto_proiezione.sequenza
         ]
-    return mersenne_backend.dominio.squadra.proietta_squadre(
+    risultato = mersenne_backend.dominio.squadra.proietta_squadre(
         [
             mersenne_backend.dominio.squadra.Squadra(
                 id=squadra.id,
@@ -228,6 +253,7 @@ async def proietta_squadre(
             for revisione in revisioni_multiarie
         ],
     )
+    return risultato
 
 
 async def proietta_squadra(

@@ -838,14 +838,12 @@ async def _documento(
 ) -> dict[str, object]:
     if incrementale:
         documento = await (
-            mersenne_backend.io.esportazione_json.esporta_json_incrementale
+            mersenne_backend.io.esportazione_json._esporta_json_sorgente_incrementale
         )(gara_id, punto_iniziale, punto_finale)
     else:
-        documento = (
-            await mersenne_backend.io.esportazione_json.esporta_json_completo(
-                gara_id, punto_finale
-            )
-        )
+        documento = await (
+            mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
+        )(gara_id, punto_finale)
     return typing.cast("dict[str, object]", documento.model_dump(mode="json"))
 
 
@@ -888,16 +886,9 @@ def _linee_intestazione_estesa(
     ]
 
 
-async def esporta_journal_esteso(
-    gara_id: int,
-    punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara | None = None,
-    punto_iniziale: mersenne_backend.dominio.punto_gara.PuntoGara | None = None,
-) -> str:
-    """Esporta un journal esteso completo o incrementale."""
-    incrementale = punto_iniziale is not None
-    documento = await _documento(
-        gara_id, punto_iniziale, punto_finale, incrementale
-    )
+def _esporta_journal_esteso_da_documento(documento: dict[str, object]) -> str:
+    """Genera il journal esteso dal documento JSON già disponibile."""
+    incrementale = documento["modalita"] == "incrementale"
     gara = _dati(documento["gara"])
     squadre = [_dati(x) for x in _lista(documento["squadre"])]
     problemi = [_dati(x) for x in _lista(documento["problemi"])]
@@ -931,6 +922,19 @@ async def esporta_journal_esteso(
     )
     linee.append("--- 999 fine simulatore")
     return "\n".join(linee) + "\n"
+
+
+async def esporta_journal_esteso(
+    gara_id: int,
+    punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara | None = None,
+    punto_iniziale: mersenne_backend.dominio.punto_gara.PuntoGara | None = None,
+) -> str:
+    """Esporta un journal esteso completo o incrementale."""
+    incrementale = punto_iniziale is not None
+    documento = await _documento(
+        gara_id, punto_iniziale, punto_finale, incrementale
+    )
+    return _esporta_journal_esteso_da_documento(documento)
 
 
 async def esporta_journal_esteso_completo(
@@ -1211,12 +1215,10 @@ def _linea_evento_legacy(
     raise ValueError(f"Evento legacy non rappresentabile: {tipo}")
 
 
-async def esporta_journal_legacy_completo(
-    gara_id: int,
-    punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara | None = None,
+async def _esporta_journal_legacy_da_documento(
+    gara_id: int, documento: dict[str, object]
 ) -> str:
-    """Esporta il journal legacy dello stato proiettato al punto finale."""
-    documento = await _documento(gara_id, None, punto_finale, False)
+    """Genera il journal legacy dal documento JSON già disponibile."""
     (
         configurazione,
         problemi_legacy,
@@ -1257,6 +1259,15 @@ async def esporta_journal_legacy_completo(
         )
     linee.append("--- 999 fine simulatore")
     return "\n".join(linee) + "\n"
+
+
+async def esporta_journal_legacy_completo(
+    gara_id: int,
+    punto_finale: mersenne_backend.dominio.punto_gara.PuntoGara | None = None,
+) -> str:
+    """Esporta il journal legacy dello stato proiettato al punto finale."""
+    documento = await _documento(gara_id, None, punto_finale, False)
+    return await _esporta_journal_legacy_da_documento(gara_id, documento)
 
 
 async def esporta_journal_legacy_incrementale(

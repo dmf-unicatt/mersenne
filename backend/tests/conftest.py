@@ -51,6 +51,27 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+@pytest.fixture(scope="session")
+def hash_password_amministratore() -> str:
+    """Calcola una volta l'hash autentico usato dai client amministratore."""
+    return mersenne_backend.persistenza.utente.crea_hash_password(
+        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
+    )
+
+
+@pytest.fixture
+async def amministratore_preparato(
+    database: None, hash_password_amministratore: str
+) -> None:
+    """Prepara un amministratore nuovo nel database isolato del test."""
+    del database
+    await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin",
+        hash_password=hash_password_amministratore,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+
+
 def _url_database_postgres() -> str | None:
     """Restituisce l'URL PostgreSQL temporaneo configurato."""
     impostazioni = mersenne_backend.config.impostazioni.Impostazioni()

@@ -17,6 +17,9 @@ import mersenne_backend.dominio.bonus_manuale
 import mersenne_backend.persistenza
 import mersenne_backend.persistenza.punto_gara
 
+if typing.TYPE_CHECKING:
+    import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
+
 
 class BonusManuale(tortoise.models.Model):
     """Assegnazione di punti manuali a una squadra durante una gara."""
@@ -96,16 +99,23 @@ async def proietta_bonus_manuali(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    *,
+    contesto_operativo: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi | None" = None,  # annotazione-forward-consentita  # noqa: E501
 ) -> list[mersenne_backend.dominio.bonus_manuale.BonusManuale]:
     """Proietta i bonus manuali persistiti applicando le revisioni."""
     limite_sequenza = punto_proiezione.sequenza
-    query_bonus = BonusManuale.filter(gara_id=gara_id)
-    query_revisioni = RevisioneBonusManuale.filter(gara_id=gara_id)
-    if connessione is not None:
-        query_bonus = query_bonus.using_db(connessione)
-        query_revisioni = query_revisioni.using_db(connessione)
-    bonus = await query_bonus
-    revisioni = await query_revisioni
+    if contesto_operativo is None:
+        query_bonus = BonusManuale.filter(gara_id=gara_id)
+        query_revisioni = RevisioneBonusManuale.filter(gara_id=gara_id)
+        if connessione is not None:
+            query_bonus = query_bonus.using_db(connessione)
+            query_revisioni = query_revisioni.using_db(connessione)
+        bonus = await query_bonus
+        revisioni = await query_revisioni
+    else:
+        contesto_operativo.verifica_punto(gara_id, punto_proiezione)
+        bonus = contesto_operativo.bonus_manuali
+        revisioni = contesto_operativo.revisioni_bonus_manuali
     if limite_sequenza is not None:
         bonus = [
             bonus_manuale

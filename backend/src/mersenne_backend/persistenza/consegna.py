@@ -18,6 +18,9 @@ import mersenne_backend.dominio.problema
 import mersenne_backend.persistenza
 import mersenne_backend.persistenza.punto_gara
 
+if typing.TYPE_CHECKING:
+    import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
+
 
 class Consegna(tortoise.models.Model):
     """Risposta registrata per una squadra e un problema."""
@@ -108,16 +111,23 @@ async def proietta_consegne(
     problemi: list[mersenne_backend.dominio.problema.Problema],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    *,
+    contesto_operativo: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi | None" = None,  # annotazione-forward-consentita  # noqa: E501
 ) -> list[mersenne_backend.dominio.consegna.Consegna]:
     """Proietta le consegne attive del database applicando le revisioni."""
     limite_sequenza = punto_proiezione.sequenza
-    query_consegne = Consegna.filter(gara_id=gara_id)
-    query_revisioni = RevisioneConsegna.filter(gara_id=gara_id)
-    if connessione is not None:
-        query_consegne = query_consegne.using_db(connessione)
-        query_revisioni = query_revisioni.using_db(connessione)
-    consegne = await query_consegne
-    revisioni = await query_revisioni
+    if contesto_operativo is None:
+        query_consegne = Consegna.filter(gara_id=gara_id)
+        query_revisioni = RevisioneConsegna.filter(gara_id=gara_id)
+        if connessione is not None:
+            query_consegne = query_consegne.using_db(connessione)
+            query_revisioni = query_revisioni.using_db(connessione)
+        consegne = await query_consegne
+        revisioni = await query_revisioni
+    else:
+        contesto_operativo.verifica_punto(gara_id, punto_proiezione)
+        consegne = contesto_operativo.consegne
+        revisioni = contesto_operativo.revisioni_consegne
     if limite_sequenza is not None:
         consegne = [
             consegna

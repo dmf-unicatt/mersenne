@@ -10,7 +10,9 @@ import typing
 
 import pytest
 
+import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.gara
+import mersenne_backend.dominio.jolly
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
@@ -18,6 +20,7 @@ import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
+import mersenne_backend.persistenza.contesto_proiezione
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
@@ -26,6 +29,350 @@ import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("criteri_spareggio", "classifica_attesa", "chiamate_attese"),
+    (
+        (None, (2, 1), 0),
+        ((), (1, 2), 0),
+        (("punteggio_jolly", "numero_squadra"), (1, 2), 0),
+        (
+            ("punteggio_jolly", "punteggi_risposte_corrette", "numero_squadra"),
+            (2, 1),
+            2,
+        ),
+    ),
+)
+async def test_classifica_calcola_solo_i_punteggi_storici_richiesti(
+    monkeypatch: pytest.MonkeyPatch,
+    criteri_spareggio: tuple[str, ...] | None,
+    classifica_attesa: tuple[int, ...],
+    chiamate_attese: int,
+) -> None:
+    """I punteggi storici sono calcolati solo per lo spareggio configurato."""
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        durata_crescita_secondi=0,
+        incremento_punti_problema_per_intervallo=0,
+        incremento_punti_problema_per_risposta_errata=0,
+        bonus_punti_per_soluzione_completa=(),
+        criteri_spareggio=criteri_spareggio,
+    )
+    squadre = (
+        mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False),
+        mersenne_backend.dominio.squadra.Squadra(2, 2, "Due", False),
+    )
+    problemi = (
+        mersenne_backend.dominio.problema.Problema(1, 1, "Uno", 1, 21),
+        mersenne_backend.dominio.problema.Problema(2, 2, "Due", 2, 22),
+    )
+    consegne = (
+        mersenne_backend.dominio.consegna.Consegna(
+            1, 1, 1, True, 2, dt.timedelta(seconds=10), 1
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            2, 1, 1, True, 3, dt.timedelta(seconds=10), 2
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            3, 2, 2, True, 4, dt.timedelta(seconds=10), 2
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            4, 2, 2, True, 5, dt.timedelta(seconds=10), 1
+        ),
+    )
+    contributi_per_problema = {
+        1: {
+            1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                mersenne_backend.dominio.punteggio.ContatoriProblema(
+                    risposte_corrette=1
+                ),
+                21,
+                0,
+                20,
+            ),
+            2: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                mersenne_backend.dominio.punteggio.ContatoriProblema(
+                    risposte_corrette=1
+                ),
+                21,
+                0,
+                15,
+            ),
+        },
+        2: {
+            1: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                mersenne_backend.dominio.punteggio.ContatoriProblema(
+                    risposte_corrette=1
+                ),
+                22,
+                0,
+                15,
+            ),
+            2: mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+                mersenne_backend.dominio.punteggio.ContatoriProblema(
+                    risposte_corrette=1
+                ),
+                22,
+                0,
+                20,
+            ),
+        },
+    }
+    dati = mersenne_backend.persistenza.punteggio.DatiContributiProiettati(
+        configurazione=configurazione,
+        problemi=problemi,
+        squadre=squadre,
+        consegne=consegne,
+        jolly_registrati=(),
+        jolly=(),
+        tempo_gara=dt.timedelta(seconds=10),
+        chiave_sorteggio_gara=101,
+        chiavi_sorteggio_squadre={1: 17, 2: 34},
+    )
+    chiamate = 0
+    punteggi_catturati: list[dict[int, tuple[int, ...]]] = []
+    funzione_originale = getattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_" + "punteggi_risposte_corrette",
+    )
+
+    def cattura_punteggi(
+        configurazione_arg: mersenne_backend.dominio.gara.Gara,
+        consegne_arg: typing.Iterable[
+            mersenne_backend.dominio.consegna.Consegna
+        ],
+        squadre_arg: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
+        valore_iniziale_arg: int,
+        jolly_arg: typing.Mapping[int, mersenne_backend.dominio.jolly.Jolly],
+    ) -> dict[int, tuple[int, ...]]:
+        nonlocal chiamate
+        chiamate += 1
+        risultato = funzione_originale(
+            configurazione_arg,
+            consegne_arg,
+            squadre_arg,
+            valore_iniziale_arg,
+            jolly_arg,
+        )
+        punteggi_catturati.append(risultato)
+        return risultato
+
+    async def nessun_bonus(
+        *args: object, **kwargs: object
+    ) -> tuple[object, ...]:
+        del args, kwargs
+        return ()
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_punteggi_risposte_corrette",
+        cattura_punteggi,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.bonus_manuale,
+        "proietta_bonus_manuali",
+        nessun_bonus,
+    )
+    risultato = await (
+        mersenne_backend.persistenza.punteggio._calcola_risultato_classifica(
+            1,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=5, tempo=dt.timedelta(seconds=10)
+            ),
+            dati,
+            contributi_per_problema,
+        )
+    )
+
+    assert tuple(squadra_id for squadra_id, _ in risultato.classifica) == (
+        classifica_attesa
+    )
+    assert {
+        contributo.punteggio_totale for _, contributo in risultato.classifica
+    } == {98}
+    assert chiamate == chiamate_attese
+    if (
+        criteri_spareggio is not None
+        and "punteggi_risposte_corrette" in criteri_spareggio
+    ):
+        assert punteggi_catturati == [
+            {1: (41,), 2: (36,)},
+            {1: (37,), 2: (42,)},
+        ]
+
+
+@pytest.mark.anyio
+async def test_revisione_storica_dei_criteri_con_contesti_condivisi(
+    database: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una revisione dei criteri cambia soltanto le proiezioni successive."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="utente-revisione-criteri", hash_password="hash"
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara spareggio storico",
+        punti_iniziali_squadra=20,
+        bonus_punti_per_ordine_risposte_corrette=[20, 15],
+        bonus_punti_per_soluzione_completa=[],
+        incremento_punti_problema_per_intervallo=0,
+        incremento_punti_problema_per_risposta_errata=0,
+        criteri_spareggio=["punteggio_jolly", "numero_squadra"],
+    )
+    squadre = [
+        await mersenne_backend.persistenza.squadra.Squadra.create(
+            gara=gara, num=numero, nome=f"Squadra {numero}"
+        )
+        for numero in (1, 2)
+    ]
+    problemi = [
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara,
+            num=numero,
+            nome=f"Problema {numero}",
+            risposta_corretta=40 + numero,
+            valore_iniziale=20 + numero,
+        )
+        for numero in (1, 2)
+    ]
+    consegne = (
+        (squadre[0], problemi[0]),
+        (squadre[1], problemi[0]),
+        (squadre[1], problemi[1]),
+        (squadre[0], problemi[1]),
+    )
+    for sequenza, (squadra, problema) in enumerate(consegne, start=1):
+        await mersenne_backend.persistenza.consegna.Consegna.create(
+            gara=gara,
+            squadra=squadra,
+            problema=problema,
+            inseritore=utente,
+            risposta_consegnata=problema.risposta_corretta,
+            sequenza=sequenza,
+            tempo_gara_millisecondi=10_000,
+        )
+    punto_prima = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        4, dt.timedelta(seconds=10)
+    )
+    contesto_prima = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
+        gara.id, punto_prima
+    )
+    operativo_prima = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
+        contesto_prima, punto_prima
+    )
+    classifica_prima = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
+        gara.id, punto_prima, contesto_operativo=operativo_prima
+    )
+    assert [squadra_id for squadra_id, _ in classifica_prima.classifica] == [
+        1,
+        2,
+    ]
+    assert {
+        contributo.punteggio_totale
+        for _, contributo in classifica_prima.classifica
+    } == {98}
+
+    revisione = await mersenne_backend.persistenza.gara.RevisioneGara.create(
+        gara=gara,
+        inseritore=utente,
+        criteri_spareggio=[
+            "punteggio_jolly",
+            "punteggi_risposte_corrette",
+            "numero_squadra",
+        ],
+        campi_modificati=["criteri_spareggio"],
+        sequenza=5,
+    )
+    punto_dopo = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        5, dt.timedelta(seconds=10)
+    )
+    contesto_dopo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
+        gara.id, punto_dopo
+    )
+    operativo_dopo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
+        contesto_dopo, punto_dopo
+    )
+    chiamate = 0
+    punteggi_catturati: list[dict[int, tuple[int, ...]]] = []
+    funzione_originale = getattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_" + "punteggi_risposte_corrette",
+    )
+
+    def cattura_punteggi(*args: object, **kwargs: object) -> object:
+        nonlocal chiamate
+        chiamate += 1
+        risultato = funzione_originale(*args, **kwargs)
+        punteggi_catturati.append(risultato)
+        return risultato
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_punteggi_risposte_corrette",
+        cattura_punteggi,
+    )
+    classifica_dopo = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
+        gara.id, punto_dopo, contesto_operativo=operativo_dopo
+    )
+    classifica_precedente = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
+        gara.id, punto_prima, contesto_operativo=operativo_dopo
+    )
+    assert revisione.sequenza == 5
+    assert [squadra_id for squadra_id, _ in classifica_dopo.classifica] == [
+        2,
+        1,
+    ]
+    assert [
+        squadra_id for squadra_id, _ in classifica_precedente.classifica
+    ] == [1, 2]
+    assert {
+        contributo.punteggio_totale
+        for _, contributo in classifica_dopo.classifica
+    } == {98}
+    assert chiamate == 2
+    assert punteggi_catturati == [{1: (41,), 2: (36,)}, {1: (37,), 2: (42,)}]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "gara_id,punto_proiezione",
+    [
+        (
+            1,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=2, tempo=dt.timedelta(seconds=1)
+            ),
+        ),
+        (
+            2,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=2, tempo=dt.timedelta(seconds=2)
+            ),
+        ),
+    ],
+)
+async def test_classifica_rifiuta_contesto_di_gara_o_punto_differente(
+    gara_id: int,
+    punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+) -> None:
+    """Una proiezione condivisa non può appartenere a un altro punto."""
+    punto = mersenne_backend.persistenza.punto_gara.PuntoGara(
+        sequenza=2, tempo=dt.timedelta(seconds=1)
+    )
+    dati = mersenne_backend.persistenza.punteggio.DatiPunteggioProiettati(
+        gara_id=2,
+        punto_proiezione=punto,
+        dati=typing.cast(
+            "mersenne_backend.persistenza.punteggio.DatiContributiProiettati",
+            object(),
+        ),
+        contatori={},
+    )
+    with pytest.raises(ValueError, match="non corrisponde"):
+        await (
+            mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara
+        )(gara_id, punto_proiezione, dati)
 
 
 @pytest.mark.anyio
@@ -1082,6 +1429,28 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
         gara.id, problemi_successivi, punto_successivo
     )
     punteggi_jolly_per_proiezione: list[dict[int, int]] = []
+    chiamate_superbonus = 0
+    # alias-riferimento-qualificato-consentito
+    calcola_superbonus = mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa_squadre  # noqa: E501
+
+    def cattura_superbonus(
+        configurazione: mersenne_backend.dominio.gara.Gara,
+        consegne_per_problema: typing.Mapping[
+            int, typing.Iterable[mersenne_backend.dominio.consegna.Consegna]
+        ],
+        squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
+    ) -> dict[int, int]:
+        nonlocal chiamate_superbonus
+        chiamate_superbonus += 1
+        return calcola_superbonus(
+            configurazione, consegne_per_problema, squadre
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.dominio.punteggio,
+        "calcola_bonus_per_soluzione_completa_squadre",
+        cattura_superbonus,
+    )
     # alias-riferimento-qualificato-consentito
     ordina_classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
@@ -1142,6 +1511,7 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
     assert classifica_successiva[0][1].punteggio_totale == 200
     assert classifica_precedente[0][0] == squadra.id
     assert classifica_successiva[0][0] == squadra.id
+    assert chiamate_superbonus == 2
     jolly_originario = await mersenne_backend.persistenza.jolly.Jolly.get(
         id=jolly.id
     )

@@ -237,13 +237,9 @@ def _creazione(valore: str) -> tuple[int, dt.timedelta | None]:
     return int(corrispondenza["sequenza"]), _tempo(corrispondenza["tempo"])
 
 
-def _cronologia(evento: object) -> mersenne_backend.io.json.Cronologia:
-    return mersenne_backend.io.json.Cronologia.model_construct(
-        evento=evento,
-        classifica_squadre=[],
-        stato_problemi=[],
-        contatori_problemi=[],
-        punteggi_problemi=[],
+def _cronologia(evento: object) -> mersenne_backend.io.json.CronologiaSorgente:
+    return mersenne_backend.io.json.CronologiaSorgente.model_validate(
+        {"evento": evento}
     )
 
 
@@ -2018,41 +2014,30 @@ class _Parser:
             )
         if len(self.squadre) == 0 and len(self.problemi) == 0:
             pass
-        gara = mersenne_backend.io.json.GaraIniziale.model_construct(
-            riferimento="gara:journal:1",
-            nome=self.nome_gara,
-            chiave_sorteggio=int(corrispondenza["chiave"]),
-            configurazione_iniziale=configurazione_iniziale,
+        gara = mersenne_backend.io.json.GaraIniziale.model_validate(
+            {
+                "riferimento": "gara:journal:1",
+                "nome": self.nome_gara,
+                "chiave_sorteggio": int(corrispondenza["chiave"]),
+                "configurazione_iniziale": configurazione_iniziale,
+            }
         )
-        documento = (
-            mersenne_backend.io.json.DocumentoJsonNativo.model_construct(
-                formato="mersenne",
-                versione_formato=1,
-                esportato_il=self.riferimento_temporale,
-                modalita="completo",
-                punto_iniziale=None,
-                punto_finale=punto_finale,
-                gara=gara,
-                squadre=list(self.squadre.values()),
-                problemi=list(self.problemi.values()),
-                cronologia=[_cronologia(evento) for evento in self.eventi],
-            )
-        )
-        persistenti = [
-            elemento.evento
-            for elemento in documento.cronologia
-            if elemento.evento.persistente
-        ]
-        mersenne_backend.io.json._verifica_metadati_creazione_completi(
-            documento, persistenti
-        )
-        documento_validato = (
-            mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
-                documento.model_dump(mode="python")
-            )
+        documento = mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(  # noqa: E501
+            {
+                "formato": "mersenne",
+                "versione_formato": 1,
+                "esportato_il": self.riferimento_temporale,
+                "modalita": "completo",
+                "punto_iniziale": None,
+                "punto_finale": punto_finale,
+                "gara": gara,
+                "squadre": list(self.squadre.values()),
+                "problemi": list(self.problemi.values()),
+                "cronologia": [_cronologia(evento) for evento in self.eventi],
+            }
         )
         return mersenne_backend.io.json.DocumentoJsonSorgente(
-            documento_validato, tuple(self.righe), tuple(self.virtuali)
+            documento, tuple(self.righe), tuple(self.virtuali)
         )
 
     def _parse_evento(self, riga: str) -> None:
@@ -2628,7 +2613,7 @@ def _normalizza_tempi_legacy(
 
 
 def _firma_documento_legacy(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> tuple[object, ...]:
     """Riduce un documento legacy all'equivalenza semantica rappresentabile."""
     squadre = tuple(
@@ -2702,7 +2687,7 @@ def _firma_documento_legacy(
 
 
 def _firma_persistente_legacy(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> tuple[object, ...]:
     """Restituisce la firma legacy escludendo gli aggiornamenti virtuali."""
     firma = _firma_documento_legacy(documento)
@@ -2712,7 +2697,7 @@ def _firma_persistente_legacy(
 
 
 def _firma_persistente_legacy_senza_punto_finale(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> tuple[object, ...]:
     """Restituisce la firma persistente senza il punto finale."""
     firma = _firma_persistente_legacy(documento)
@@ -2721,9 +2706,9 @@ def _firma_persistente_legacy_senza_punto_finale(
 
 def _perdita_punto_finale_storico_rappresentabile(
     analisi: AnalisiJournalLegacy,
-    sorgente: mersenne_backend.io.json.DocumentoJsonNativo,
-    rigenerata: mersenne_backend.io.json.DocumentoJsonNativo,
-    documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+    sorgente: mersenne_backend.io.json.DocumentoJsonBase,
+    rigenerata: mersenne_backend.io.json.DocumentoJsonBase,
+    documento_esportato: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> bool:
     """Riconosce la sola perdita ammessa dei marcatori 101 oltre la crescita.
 
@@ -2769,7 +2754,7 @@ def _perdita_punto_finale_storico_rappresentabile(
 
 
 def _virtuali_documento_legacy(
-    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> list[tuple[int | None, dt.timedelta]]:
     """Estrae i virtuali con la loro posizione persistente autorevole."""
     return [
@@ -2978,7 +2963,7 @@ def analizza_journal_legacy_completo(
         - dt.timedelta(microseconds=numero_riprese)
     )
     offset_sospensioni = 0
-    cronologia: list[mersenne_backend.io.json.Cronologia] = []
+    cronologia: list[mersenne_backend.io.json.CronologiaSorgente] = []
     sequenza = 0
     ultimo_persistente = 0
     riferimenti_squadre = {
@@ -3134,31 +3119,34 @@ def analizza_journal_legacy_completo(
             ),
         }
     )
-    documento = mersenne_backend.io.json.DocumentoJsonNativo.model_construct(
-        formato="mersenne",
-        versione_formato=1,
-        esportato_il=riferimento,
-        modalita="completo",
-        punto_iniziale=None,
-        punto_finale=punto_finale,
-        gara=gara,
-        squadre=[
-            mersenne_backend.io.json.SquadraIniziale.model_validate(squadra)
-            for squadra in squadre
-        ],
-        problemi=[
-            mersenne_backend.io.json.ProblemaIniziale.model_validate(problema)
-            for problema in problemi
-        ],
-        cronologia=cronologia,
-    )
-    documento_validato = (
-        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
-            documento.model_dump(mode="python")
+    documento = (
+        mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(
+            {
+                "formato": "mersenne",
+                "versione_formato": 1,
+                "esportato_il": riferimento,
+                "modalita": "completo",
+                "punto_iniziale": None,
+                "punto_finale": punto_finale,
+                "gara": gara,
+                "squadre": [
+                    mersenne_backend.io.json.SquadraIniziale.model_validate(
+                        squadra
+                    )
+                    for squadra in squadre
+                ],
+                "problemi": [
+                    mersenne_backend.io.json.ProblemaIniziale.model_validate(
+                        problema
+                    )
+                    for problema in problemi
+                ],
+                "cronologia": cronologia,
+            }
         )
     )
     sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(
-        documento_validato, righe_originali
+        documento, righe_originali
     )
     return AnalisiJournalLegacy(
         sorgente, modalita_temporale, strict, tuple(eventi)
@@ -3179,16 +3167,12 @@ async def importa_journal_legacy_completo(
 
     async def verifica_journal(
         gara: mersenne_backend.persistenza.gara.Gara,
-        documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+        documento_esportato: (
+            mersenne_backend.io.json.DocumentoJsonSorgenteModello
+        ),
     ) -> None:
-        punto = documento_esportato.punto_finale
-        riesportato = await (
-            mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-        )(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=punto.sequenza, tempo=punto.tempo
-            ),
+        riesportato = await mersenne_backend.io.esportazione_journal._esporta_journal_legacy_da_documento(  # noqa: E501
+            gara.id, documento_esportato.model_dump(mode="json")
         )
         riesportata = analizza_journal_legacy_completo(
             riesportato,
@@ -3232,7 +3216,7 @@ async def importa_journal_legacy_completo(
         analisi.documento,
         utente_id,
         verifica_viste=False,
-        verifica_in_transazione=verifica_journal,
+        verifica_in_transazione_sorgente=verifica_journal,
     )
 
 
@@ -3307,7 +3291,7 @@ def _verifica_roundtrip_journal(
     sorgente: mersenne_backend.io.json.DocumentoJsonSorgente,
     riesportato: str,
     nome_gara: str,
-    documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+    documento_esportato: mersenne_backend.io.json.DocumentoJsonBase,
 ) -> None:
     """Verifica il frammento rappresentato dal journal nella transazione."""
     persistenti_sorgente, virtuali_sorgente = _firme_righe_journal(
@@ -3373,16 +3357,13 @@ async def importa_journal_esteso_completo(
 
     async def verifica_journal(
         gara: mersenne_backend.persistenza.gara.Gara,
-        documento_esportato: mersenne_backend.io.json.DocumentoJsonNativo,
+        documento_esportato: (
+            mersenne_backend.io.json.DocumentoJsonSorgenteModello
+        ),
     ) -> None:
-        punto_finale = documento_esportato.punto_finale
-        riesportato = await (
-            mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
-        )(
-            gara.id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=punto_finale.sequenza, tempo=punto_finale.tempo
-            ),
+        del gara
+        riesportato = mersenne_backend.io.esportazione_journal._esporta_journal_esteso_da_documento(  # noqa: E501
+            documento_esportato.model_dump(mode="json")
         )
         _verifica_roundtrip_journal(
             documento, riesportato, nome_gara, documento_esportato
@@ -3392,6 +3373,6 @@ async def importa_journal_esteso_completo(
         documento,
         utente_id,
         verifica_viste=False,
-        verifica_in_transazione=verifica_journal,
+        verifica_in_transazione_sorgente=verifica_journal,
     )
     return gara
