@@ -117,17 +117,15 @@ class ControlloAccessi(ast.NodeVisitor):
         self.proiezioni: list[set[str]] = []
         self.errori: list[str] = []
 
-    def visit_FunctionDef(self, nodo: ast.FunctionDef) -> None:
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         """Visita una funzione sincrona."""
-        self._visita_funzione(nodo)
+        self._visita_funzione(node)
 
-    def visit_AsyncFunctionDef(self, nodo: ast.AsyncFunctionDef) -> None:
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
         """Visita una funzione asincrona."""
-        self._visita_funzione(nodo)
+        self._visita_funzione(node)
 
-    def _visita_funzione(
-        self, nodo: ast.FunctionDef | ast.AsyncFunctionDef
-    ) -> None:
+    def _visita_funzione(self, nodo: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         modelli_precedenti = self.modelli
         collezioni_precedenti = self.collezioni
         creati_precedenti = self.creati
@@ -155,9 +153,7 @@ class ControlloAccessi(ast.NodeVisitor):
                         for nome in CAMPI_REVISIONABILI
                         if (
                             "persistenza." in testo_nodo(argomento.annotation)
-                            and testo_nodo(argomento.annotation).endswith(
-                                f".{nome}"
-                            )
+                            and testo_nodo(argomento.annotation).endswith(f".{nome}")
                         )
                     ),
                     None,
@@ -172,18 +168,18 @@ class ControlloAccessi(ast.NodeVisitor):
         self.collezioni = collezioni_precedenti
         self.creati = creati_precedenti
 
-    def visit_Assign(self, nodo: ast.Assign) -> None:
+    def visit_Assign(self, node: ast.Assign) -> None:
         """Registra i tipi deducibili dalle assegnazioni."""
-        modello = modello_da_chiamata(nodo.value)
-        for obiettivo in nodo.targets:
-            self._registra_obiettivo(obiettivo, modello, nodo.value)
-        self.generic_visit(nodo)
+        modello = modello_da_chiamata(node.value)
+        for obiettivo in node.targets:
+            self._registra_obiettivo(obiettivo, modello, node.value)
+        self.generic_visit(node)
 
-    def visit_AnnAssign(self, nodo: ast.AnnAssign) -> None:
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         """Registra i tipi deducibili dalle assegnazioni annotate."""
-        modello = modello_da_chiamata(nodo.value) if nodo.value else None
-        self._registra_obiettivo(nodo.target, modello, nodo.value)
-        self.generic_visit(nodo)
+        modello = modello_da_chiamata(node.value) if node.value else None
+        self._registra_obiettivo(node.target, modello, node.value)
+        self.generic_visit(node)
 
     def _registra_obiettivo(
         self, obiettivo: ast.expr, modello: str | None, valore: ast.expr | None
@@ -191,7 +187,7 @@ class ControlloAccessi(ast.NodeVisitor):
         if not isinstance(obiettivo, ast.Name):
             return
         valore = None if valore is None else valore_senza_attesa(valore)
-        if modello is not None:
+        if modello is not None and valore is not None:
             testo_valore = testo_nodo(valore)
             if ".create(" in testo_valore:
                 self.modelli[obiettivo.id] = modello
@@ -205,48 +201,44 @@ class ControlloAccessi(ast.NodeVisitor):
                 self.modelli[obiettivo.id] = self.modelli[valore.id]
             if valore.id in self.collezioni:
                 self.collezioni[obiettivo.id] = self.collezioni[valore.id]
-        elif isinstance(valore, ast.Attribute) and isinstance(
-            valore.value, ast.Name
-        ):
+        elif isinstance(valore, ast.Attribute) and isinstance(valore.value, ast.Name):
             modello_origine = self.modelli.get(valore.value.id)
             modello_relazione = RELAZIONI.get((modello_origine, valore.attr))
             if modello_relazione is not None:
                 self.modelli[obiettivo.id] = modello_relazione
 
-    def visit_For(self, nodo: ast.For) -> None:
+    def visit_For(self, node: ast.For) -> None:
         """Propaga il tipo del modello negli elementi di una query."""
-        if isinstance(nodo.iter, ast.Name) and nodo.iter.id in self.collezioni:
-            if isinstance(nodo.target, ast.Name):
-                self.modelli[nodo.target.id] = self.collezioni[nodo.iter.id]
-        self.generic_visit(nodo)
+        if (
+            isinstance(node.iter, ast.Name)
+            and node.iter.id in self.collezioni
+            and isinstance(node.target, ast.Name)
+        ):
+            self.modelli[node.target.id] = self.collezioni[node.iter.id]
+        self.generic_visit(node)
 
-    def visit_Lambda(self, nodo: ast.Lambda) -> None:
+    def visit_Lambda(self, node: ast.Lambda) -> None:
         """Visita una lambda senza ereditare falsi tipi dai nomi ombreggiati."""
         nomi = {
             argomento.arg
             for argomento in (
-                *nodo.args.posonlyargs,
-                *nodo.args.args,
-                *nodo.args.kwonlyargs,
+                *node.args.posonlyargs,
+                *node.args.args,
+                *node.args.kwonlyargs,
             )
         }
         modelli_precedenti = self.modelli
         self.modelli = {
-            nome: modello
-            for nome, modello in self.modelli.items()
-            if nome not in nomi
+            nome: modello for nome, modello in self.modelli.items() if nome not in nomi
         }
-        self.generic_visit(nodo)
+        self.generic_visit(node)
         self.modelli = modelli_precedenti
 
-    def visit_Attribute(self, nodo: ast.Attribute) -> None:
+    def visit_Attribute(self, node: ast.Attribute) -> None:
         """Controlla l'accesso a un attributo di un modello persistente."""
-        if isinstance(nodo.value, ast.Name):
-            modello = self.modelli.get(nodo.value.id)
-            if (
-                modello is not None
-                and nodo.attr in CAMPI_REVISIONABILI[modello]
-            ):
+        if isinstance(node.value, ast.Name):
+            modello = self.modelli.get(node.value.id)
+            if modello is not None and node.attr in CAMPI_REVISIONABILI[modello]:
                 file_proiezione = self.percorso.name == FILE_REVISIONI[modello]
                 funzione_proiezione = FUNZIONI_PROIEZIONE_PARAMETRI.get(modello)
                 accesso_consentito = (
@@ -255,21 +247,21 @@ class ControlloAccessi(ast.NodeVisitor):
                     and funzione_proiezione in self.funzioni
                 ) or modello in self.proiezioni[-1]
                 accesso_consentito = accesso_consentito or (
-                    nodo.value.id in self.creati
+                    node.value.id in self.creati
                 )
                 accesso_consentito = accesso_consentito or (
                     self.percorso.parent.name == "api"
-                    and nodo.lineno > 1
+                    and node.lineno > 1
                     and "accesso-parametro-originario-consentito"
-                    in self.righe[nodo.lineno - 2]
+                    in self.righe[node.lineno - 2]
                 )
                 if not accesso_consentito:
                     self.errori.append(
-                        f"{self.percorso}:{nodo.lineno}: accesso al campo "
-                        f"originario revisionabile {modello}.{nodo.attr} "
+                        f"{self.percorso}:{node.lineno}: accesso al campo "
+                        f"originario revisionabile {modello}.{node.attr} "
                         "fuori dalla proiezione dei parametri effettivi"
                     )
-        self.generic_visit(nodo)
+        self.generic_visit(node)
 
 
 def main(percorso: str) -> int:
@@ -279,7 +271,7 @@ def main(percorso: str) -> int:
     controllo = ControlloAccessi(file)
     controllo.visit(albero)
     for errore in controllo.errori:
-        print(errore)  # noqa: T201
+        print(errore)
     return 1 if controllo.errori else 0
 
 

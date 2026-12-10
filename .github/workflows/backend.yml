@@ -12,44 +12,142 @@ on:
       timezone: "Europe/Rome"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres-ci
+  POSTGRES_DB: mersenne
+  POSTGRES_HOST: localhost
+  POSTGRES_PORT: "5432"
+  REDIS_URL: redis://localhost:6379
+  REDIS_PASSWORD: redis-ci
+  ADMIN_PASSWORD: admin-ci
+
 jobs:
-  test:
+  test-sqlite:
+    name: test-sqlite (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
     steps:
       - name: Checkout del repository
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6.0.3
-      - name: Installa Python
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6.2.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          python-version: "3.14"
+          persist-credentials: false
+      - name: Installa Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
       - name: Installa uv
-        uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39  # v8.2.0
-      - name: Installa backend
-        run: uv sync --frozen
-      - name: Avvia i servizi di postgres e redis
-        run: docker compose up -d postgres redis
-      - name: Avvia test del backend
-        run: uv run poe coverage-run
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.13"
+      - name: Verifica l'interprete selezionato
+        run: |
+          python --version
+          test "$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" = "${{ matrix.python-version }}"
+      - name: Installa le dipendenze bloccate
+        run: uv sync --frozen --python "$(command -v python)"
+      - name: Esegui suite SQLite e coverage
         working-directory: backend
-      - name: Stampa report di coverage
-        run: uv run poe coverage-report
+        run: |
+          uv run --frozen --python "$(command -v python)" coverage run --source=mersenne_backend -m pytest --database sqlite
+          uv run --frozen --python "$(command -v python)" coverage report --fail-under=100 --show-missing --skip-covered
+
+  test-postgres-redis:
+    name: test-postgres-redis (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installa Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Installa uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.13"
+      - name: Verifica l'interprete selezionato
+        run: |
+          python --version
+          test "$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" = "${{ matrix.python-version }}"
+      - name: Installa le dipendenze bloccate
+        run: uv sync --frozen --python "$(command -v python)"
+      - name: Prepara il progetto Compose isolato
+        run: |
+          suffix="$(printf '%s' '${{ matrix.python-version }}' | tr -d '.')"
+          project="mersenne-ci-postgres-${suffix}-$(date +%s)-${RANDOM}"
+          printf 'COMPOSE_PROJECT_NAME=%s\n' "$project" >> "$GITHUB_ENV"
+      - name: Avvia PostgreSQL e Redis e attende gli health check
+        run: |
+          cat <<'EOF' | docker compose -p "$COMPOSE_PROJECT_NAME" -f compose.yml -f - up --detach --wait --wait-timeout 60 postgres redis
+          services:
+            postgres:
+              ports:
+                - "127.0.0.1::5432"
+            redis:
+              ports:
+                - "127.0.0.1::6379"
+          EOF
+          postgres_port="$(docker compose -p "$COMPOSE_PROJECT_NAME" port postgres 5432 | sed 's/.*://')"
+          redis_port="$(docker compose -p "$COMPOSE_PROJECT_NAME" port redis 6379 | sed 's/.*://')"
+          {
+            printf 'POSTGRES_HOST=127.0.0.1\n'
+            printf 'POSTGRES_PORT=%s\n' "$postgres_port"
+            printf 'REDIS_URL=redis://127.0.0.1:%s\n' "$redis_port"
+          } >> "$GITHUB_ENV"
+      - name: Verifica le connessioni e le versioni dei servizi
+        run: |
+          docker compose -p "$COMPOSE_PROJECT_NAME" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SHOW server_version;"
+          test "$(docker compose -p "$COMPOSE_PROJECT_NAME" exec -T redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping)" = "PONG"
+      - name: Esegui suite PostgreSQL e coverage
         working-directory: backend
-      - name: Ferma i servizi di postgres e redis
-        run: docker compose down postgres redis --remove-orphans
+        run: |
+          uv run --frozen --python "$(command -v python)" coverage run --source=mersenne_backend -m pytest --database postgres
+          uv run --frozen --python "$(command -v python)" coverage report --fail-under=100 --show-missing --skip-covered
+      - name: Ferma i servizi isolati
+        if: always()
+        run: docker compose -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
 
   test-docker:
+    name: test-docker
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout del repository
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6.0.3
-      - name: Avvia i servizi di postgres e redis
-        run: docker compose up -d postgres redis
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepara il progetto Compose isolato
+        run: |
+          project="mersenne-ci-docker-$(date +%s)-${RANDOM}"
+          printf 'COMPOSE_PROJECT_NAME=%s\n' "$project" >> "$GITHUB_ENV"
+      - name: Avvia PostgreSQL e Redis e attende gli health check
+        run: docker compose -p "$COMPOSE_PROJECT_NAME" up --detach --wait --wait-timeout 60 postgres redis
       - name: Costruisci l'immagine del backend
-        run: docker compose build backend
-      - name: Avvia test del backend
-        run: docker compose run --rm backend poe test
-      - name: Ferma i servizi di postgres e redis
-        run: docker compose down postgres redis --remove-orphans
+        run: docker compose -p "$COMPOSE_PROJECT_NAME" build backend
+      - name: Verifica l'interprete dell'immagine
+        run: |
+          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps backend python --version
+          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps backend uv --version
+      - name: Esegui suite PostgreSQL e coverage nell'immagine
+        run: >-
+          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps backend sh -c
+          'coverage erase && coverage run --source=mersenne_backend -m pytest --database postgres && coverage report --fail-under=100 --show-missing --skip-covered'
+      - name: Ferma i servizi isolati
+        if: always()
+        run: docker compose -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
 
   controllo-disabilitazione-workflow-periodico:
     runs-on: ubuntu-latest

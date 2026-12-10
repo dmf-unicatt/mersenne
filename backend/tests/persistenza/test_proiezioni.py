@@ -393,14 +393,32 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara", durata_secondi=7_200
     )
-    prima_revisione = (
-        await mersenne_backend.persistenza.gara.RevisioneGara.create(
-            gara=gara,
-            inseritore=utente,
-            durata_crescita_secondi=3_600,
-            campi_modificati=["durata_crescita_secondi"],
-            sequenza=2,
+    gara_salvata = await mersenne_backend.persistenza.gara.Gara.get(id=gara.id)
+    assert (
+        gara_salvata.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        == 1
+    )
+    prima_revisione = await mersenne_backend.persistenza.gara.RevisioneGara.create(  # noqa: E501
+        gara=gara,
+        inseritore=utente,
+        durata_crescita_secondi=3_600,
+        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+            7
+        ),
+        campi_modificati=[
+            "durata_crescita_secondi",
+            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette",
+        ],
+        sequenza=2,
+    )
+    revisione_salvata = (
+        await mersenne_backend.persistenza.gara.RevisioneGara.get(
+            id=prima_revisione.id
         )
+    )
+    assert (
+        revisione_salvata.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        == 7
     )
     await mersenne_backend.persistenza.gara.RevisioneGara.create(
         gara=gara,
@@ -437,8 +455,16 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
 
     assert risultato_iniziale.durata_secondi == 7_200
     assert risultato_iniziale.durata_crescita_secondi == 6_000
+    assert (
+        risultato_iniziale.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        == 1
+    )
     assert risultato_intermedio.durata_secondi == 7_200
     assert risultato_intermedio.durata_crescita_secondi == 3_600
+    assert (
+        risultato_intermedio.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        == 7
+    )
     assert risultato_finale.durata_secondi == 3_600
     assert risultato_finale.durata_crescita_secondi == 3_600
 

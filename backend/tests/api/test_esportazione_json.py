@@ -14,10 +14,12 @@ import types
 import typing
 import unittest.mock
 
-import httpx
 import pytest
 import tortoise.timezone
 import tortoise.transactions
+
+if typing.TYPE_CHECKING:
+    import httpx
 
 import mersenne_backend.api.bonus_manuale
 import mersenne_backend.api.consegna

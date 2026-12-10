@@ -33,6 +33,35 @@ def test_health() -> None:
     assert risposta.json() == {"stato": "ok"}
 
 
+def test_lifespan_inizializza_e_chiude_il_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Il client con context manager esegue davvero il lifespan."""
+    chiamate: list[str] = []
+
+    async def inizializza(url: str, password: str) -> None:
+        del url, password
+        chiamate.append("inizializzazione")
+
+    async def chiudi() -> None:
+        chiamate.append("chiusura")
+
+    monkeypatch.setattr(
+        main.mersenne_backend.persistenza.database,
+        "inizializza_database_applicazione",
+        inizializza,
+    )
+    monkeypatch.setattr(
+        main.mersenne_backend.persistenza.database, "chiudi_database", chiudi
+    )
+
+    with fastapi.testclient.TestClient(main.app) as client:
+        risposta = client.get("/api/health")
+
+    assert risposta.status_code == 200
+    assert chiamate == ["inizializzazione", "chiusura"]
+
+
 def test_richiesta_incrementale_rifiuta_campi_sconosciuti() -> None:
     """La richiesta incrementale accetta soltanto il punto finale."""
     with pytest.raises(pydantic.ValidationError):

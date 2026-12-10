@@ -45,7 +45,7 @@ class BonusManuale(tortoise.models.Model):
     tempo_gara_millisecondi = tortoise.fields.BigIntField()
     creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia dei bonus manuali."""
 
         unique_together = (("gara", "sequenza"),)
@@ -89,7 +89,7 @@ class RevisioneBonusManuale(tortoise.models.Model):
     )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia delle revisioni."""
 
         unique_together = (("gara", "sequenza"),)
@@ -100,7 +100,10 @@ async def proietta_bonus_manuali(
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
     *,
-    contesto_operativo: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi | None" = None,  # annotazione-forward-consentita  # noqa: E501
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> list[mersenne_backend.dominio.bonus_manuale.BonusManuale]:
     """Proietta i bonus manuali persistiti applicando le revisioni."""
     limite_sequenza = punto_proiezione.sequenza

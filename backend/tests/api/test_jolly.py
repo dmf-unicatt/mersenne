@@ -5,12 +5,16 @@
 # SPDX-License-Identifier: MIT
 """Verifica gli endpoint minimi di gestione delle gare."""
 
-import collections.abc
 import importlib.util
 import pathlib
+import typing
 
-import httpx
 import pytest
+
+if typing.TYPE_CHECKING:
+    import collections.abc
+
+    import httpx
 
 import mersenne_backend.api.consegna
 import mersenne_backend.api.punteggio

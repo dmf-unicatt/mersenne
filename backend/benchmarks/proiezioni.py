@@ -1920,7 +1920,7 @@ def _informazioni_sorgente(
                 capture_output=True,
                 text=True,
             ).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
+        except OSError, subprocess.CalledProcessError:
             commit = "non determinato"
     if working_tree_modificato is None:
         try:
@@ -1931,7 +1931,7 @@ def _informazioni_sorgente(
                 text=True,
             ).stdout
             working_tree_modificato = "si" if stato else "no"
-        except (OSError, subprocess.CalledProcessError):
+        except OSError, subprocess.CalledProcessError:
             working_tree_modificato = "non determinato"
     percorso_applicazione = (
         pathlib.Path(mersenne_backend.__file__).resolve().parent

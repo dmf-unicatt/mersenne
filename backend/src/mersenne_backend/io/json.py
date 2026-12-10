@@ -1209,7 +1209,9 @@ def _verifica_metadati_creazione_incrementali(documento: object) -> None:
             )
 
 
-class DocumentoJsonBase(ModelloJson):
+class DocumentoJsonBase[TipoCronologia: (Cronologia, CronologiaSorgente)](
+    ModelloJson
+):
     """Campi e invarianti condivisi dai due livelli JSON interni."""
 
     formato: typing.Literal["mersenne"]
@@ -1221,7 +1223,7 @@ class DocumentoJsonBase(ModelloJson):
     gara: GaraIniziale
     squadre: list[SquadraIniziale]
     problemi: list[ProblemaIniziale]
-    cronologia: list[Cronologia | CronologiaSorgente]
+    cronologia: list[TipoCronologia]
 
     _versione_stretta = pydantic.field_validator(
         "versione_formato", mode="before"
@@ -1996,16 +1998,12 @@ class DocumentoJsonBase(ModelloJson):
         return risultato
 
 
-class DocumentoJsonNativo(DocumentoJsonBase):
+class DocumentoJsonNativo(DocumentoJsonBase[Cronologia]):
     """Documento JSON arricchito completo o incrementale, senza dati ORM."""
 
-    cronologia: list[Cronologia]
 
-
-class DocumentoJsonSorgenteModello(DocumentoJsonBase):
+class DocumentoJsonSorgenteModello(DocumentoJsonBase[CronologiaSorgente]):
     """Documento interno con dati sorgente e cronologia senza viste."""
-
-    cronologia: list[CronologiaSorgente]
 
 
 def _documento_sorgente_da_arricchito(

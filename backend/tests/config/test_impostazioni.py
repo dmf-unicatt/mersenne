@@ -74,6 +74,41 @@ def test_url_database_richiede_la_configurazione_postgres() -> None:
         _ = impostazioni.url_database
 
 
+def test_url_database_usa_host_porta_e_codifica_le_credenziali() -> None:
+    """Costruisce un URL PostgreSQL configurabile e correttamente codificato."""
+    impostazioni = (
+        mersenne_backend.config.impostazioni.Impostazioni.model_construct(
+            POSTGRES_HOST="127.0.0.1",
+            POSTGRES_PORT=55432,
+            POSTGRES_USER="utente@example",
+            POSTGRES_PASSWORD="p@ss:word/?",
+            POSTGRES_DB="gara/test",
+        )
+    )
+
+    assert impostazioni.url_database == (
+        "postgres://utente%40example:p%40ss%3Aword%2F%3F"
+        "@127.0.0.1:55432/gara%2Ftest"
+    )
+
+
+def test_url_database_supporta_un_host_ipv6() -> None:
+    """Racchiude fra parentesi quadre un host IPv6 nell'URL."""
+    impostazioni = (
+        mersenne_backend.config.impostazioni.Impostazioni.model_construct(
+            POSTGRES_HOST="::1",
+            POSTGRES_PORT=5432,
+            POSTGRES_USER="utente",
+            POSTGRES_PASSWORD="password",
+            POSTGRES_DB="gara",
+        )
+    )
+
+    assert impostazioni.url_database == (
+        "postgres://utente:password@[::1]:5432/gara"
+    )
+
+
 @pytest.mark.skipif(
     os.getenv("IN_DOCKER", "false") == "true",
     reason="Il file .env di default non esiste dentro a Docker",
@@ -152,6 +187,9 @@ def test_impostazioni_variabili_ambiente(
         if attributi.annotation is str:
             errato[campo] = "errato"
             corretto[campo] = "corretto"
+        elif attributi.annotation is int:
+            errato[campo] = 1
+            corretto[campo] = 5432
         else:
             raise ValueError(f"Tipo {attributi.annotation} non supportato")
 
@@ -166,7 +204,7 @@ def test_impostazioni_variabili_ambiente(
         monkeypatch.setenv("ENV_FILE", str(ENV_FILE))
 
     for campo, valore in corretto.items():
-        monkeypatch.setenv(campo, valore)
+        monkeypatch.setenv(campo, str(valore))
 
     impostazioni = crea_impostazioni()
     for campo, valore in corretto.items():

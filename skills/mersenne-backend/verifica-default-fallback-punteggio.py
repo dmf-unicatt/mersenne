@@ -9,7 +9,6 @@ import ast
 import pathlib
 import sys
 
-
 NOMI_CONTRIBUTI = ("bonus", "contribut", "increment", "penalit", "punti")
 
 
@@ -33,12 +32,12 @@ def controlla_file(percorso: pathlib.Path) -> list[str]:
             and isinstance(nodo.target, ast.Name)
             and nodo.target.id == "num"
             and percorso.name == "problema.py"
+            and nodo.value is not None
         ):
-            if nodo.value is not None:
-                errori.append(
-                    f"{percorso}:{nodo.lineno}: il campo num del dominio "
-                    "deve essere obbligatorio e non può avere un default"
-                )
+            errori.append(
+                f"{percorso}:{nodo.lineno}: il campo num del dominio "
+                "deve essere obbligatorio e non può avere un default"
+            )
         if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
             argomenti = [
                 *nodo.args.posonlyargs,
@@ -59,16 +58,17 @@ def controlla_file(percorso: pathlib.Path) -> list[str]:
                         f"{percorso}:{argomento.lineno}: default vietato per "
                         f"il contributo '{argomento.arg}'"
                     )
-        if isinstance(nodo, ast.Call) and isinstance(nodo.func, ast.Attribute):
-            if (
-                nodo.func.attr == "get"
-                and len(nodo.args) >= 2
-                and e_default_vietato(nodo.args[1])
-            ):
-                errori.append(
-                    f"{percorso}:{nodo.lineno}: fallback numerico o nullo "
-                    "vietato in una chiamata .get"
-                )
+        if (
+            isinstance(nodo, ast.Call)
+            and isinstance(nodo.func, ast.Attribute)
+            and nodo.func.attr == "get"
+            and len(nodo.args) >= 2
+            and e_default_vietato(nodo.args[1])
+        ):
+            errori.append(
+                f"{percorso}:{nodo.lineno}: fallback numerico o nullo "
+                "vietato in una chiamata .get"
+            )
     return errori
 
 

@@ -9,7 +9,7 @@ maintainers = [
 ]
 description = "Backend per la gestione di gare a squadre"
 license = "MIT"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
@@ -19,8 +19,8 @@ classifiers = [
     "Operating System :: MacOS :: MacOS X",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Software Development :: Libraries :: Python Modules"
 ]
 dependencies = [
@@ -39,9 +39,7 @@ funding = "https://github.com/sponsors/francesco-ballarin"
 [dependency-groups]
 dev = [
     "coverage[toml]>=7.4.3",
-    "poethepoet>=0.42.1",
     "prek>=0.2.24",
-    "pydoc-markdown>=4.8.2",
     "pytest>=7.4.3",
     "ruff>=0.17.0",
     "ty>=0.0.84",
@@ -54,20 +52,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mersenne_backend"]
-
-[tool.poe.tasks]
-dev = "fastapi dev --reload main.py"
-preview = "fastapi run --host 127.0.0.1 --workers 4 main.py"
-deploy = "fastapi run --workers 4 main.py"
-test = "pytest"
-coverage-run = "coverage run --source=mersenne_backend -m pytest"
-coverage-report = "coverage report --fail-under=100 --show-missing --skip-covered"
-coverage = ["coverage-run", "coverage-report"]
-docker-build = "docker compose build backend"
-docker-test = "docker compose run --rm backend poe test"
-docker-up = "docker compose up -d backend"
-act = "act -C .. push -W .github/workflows/backend.yml -j test"
-act-docker = "act -C .. push -W .github/workflows/backend.yml -j test-docker"
 
 [tool.ruff]
 line-length = 80

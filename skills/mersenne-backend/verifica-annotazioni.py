@@ -18,20 +18,11 @@ def _annotazioni(percorso: pathlib.Path) -> list[ast.expr]:
     for nodo in ast.walk(albero):
         if isinstance(nodo, (ast.AnnAssign, ast.arg)) and nodo.annotation:
             annotazioni.append(nodo.annotation)
-        elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if nodo.returns is not None:
-                annotazioni.append(nodo.returns)
+        elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+            nodo.returns is not None
+        ):
+            annotazioni.append(nodo.returns)
     return annotazioni
-
-
-def _forward_reference_consentita(
-    testo: str, annotazione: ast.expr
-) -> bool:
-    """Consente soltanto le forward reference esplicitamente marcate."""
-    righe = testo.splitlines()
-    riga = annotazione.lineno - 1
-    marker = "annotazione-forward-consentita"
-    return marker in righe[riga] or (riga > 0 and marker in righe[riga - 1])
 
 
 def main() -> int:
@@ -55,8 +46,6 @@ def main() -> int:
             if isinstance(annotazione, ast.Constant) and isinstance(
                 annotazione.value, str
             ):
-                if _forward_reference_consentita(testo, annotazione):
-                    continue
                 print(
                     f"{percorso}:{annotazione.lineno}:"
                     " annotazione tra virgolette non consentita"

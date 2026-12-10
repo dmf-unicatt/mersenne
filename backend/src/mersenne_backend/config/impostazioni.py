@@ -7,6 +7,7 @@
 
 import os
 import typing
+import urllib.parse
 
 import pydantic
 import pydantic_settings
@@ -53,6 +54,8 @@ class Impostazioni(pydantic_settings.BaseSettings):
         extra="forbid",
     )
 
+    POSTGRES_HOST: str = pydantic.Field(default="postgres", min_length=1)
+    POSTGRES_PORT: int = pydantic.Field(default=5432, ge=1, le=65535)
     POSTGRES_USER: str = pydantic.Field(default=...)
     POSTGRES_PASSWORD: str = pydantic.Field(default=...)
     POSTGRES_DB: str = pydantic.Field(default=...)
@@ -68,17 +71,20 @@ class Impostazioni(pydantic_settings.BaseSettings):
     def url_database(self) -> str:
         """Restituisce l'URL configurato, costruendo quello PostgreSQL."""
         variabili_postgres = (
+            self.POSTGRES_HOST,
             self.POSTGRES_USER,
             self.POSTGRES_PASSWORD,
             self.POSTGRES_DB,
         )
-        if all(variabili_postgres):
-            return (
-                "postgres://"
-                f"{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
-                f"@postgres:5432/{self.POSTGRES_DB}"
-            )
-        raise ValueError("Configurazione del database mancante")
+        if not all(variabili_postgres):
+            raise ValueError("Configurazione del database mancante")
+        utente = urllib.parse.quote(self.POSTGRES_USER, safe="")
+        password = urllib.parse.quote(self.POSTGRES_PASSWORD, safe="")
+        database = urllib.parse.quote(self.POSTGRES_DB, safe="")
+        host = self.POSTGRES_HOST
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        return f"postgres://{utente}:{password}@{host}:{self.POSTGRES_PORT}/{database}"
 
 
 impostazioni = Impostazioni()

@@ -130,7 +130,7 @@ class _OrologioDeterministico:
 
 
 @contextlib.contextmanager
-def _riferimento_temporale_deterministico() -> typing.Iterator[None]:
+def _riferimento_temporale_deterministico() -> typing.Generator[None]:
     with unittest.mock.patch.object(
         mersenne_backend.io.importazione_journal,
         "dt",

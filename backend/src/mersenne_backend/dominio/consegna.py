@@ -6,11 +6,13 @@
 """Modello di dominio delle consegne di una risposta."""
 
 import dataclasses
-import datetime as dt
 import enum
 import typing
 
-import mersenne_backend.dominio.problema
+if typing.TYPE_CHECKING:
+    import datetime as dt
+
+    import mersenne_backend.dominio.problema
 
 
 @dataclasses.dataclass(frozen=True)

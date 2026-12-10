@@ -8,8 +8,10 @@
 import typing
 
 import fastapi
-import httpx
 import pytest
+
+if typing.TYPE_CHECKING:
+    import httpx
 
 import mersenne_backend.api.utente
 import mersenne_backend.config.impostazioni

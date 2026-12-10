@@ -11,10 +11,7 @@ import ast
 import pathlib
 import sys
 
-
-PERCORSO_DATABASE = pathlib.Path(
-    "backend/src/mersenne_backend/persistenza/database.py"
-)
+PERCORSO_DATABASE = pathlib.Path("backend/src/mersenne_backend/persistenza/database.py")
 
 
 def main() -> int:

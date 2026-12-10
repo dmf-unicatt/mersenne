@@ -5,13 +5,15 @@
 # SPDX-License-Identifier: MIT
 """Fixture condivisa dai test API."""
 
-import collections.abc
 import importlib.util
 import pathlib
 import typing
 
 import httpx
 import pytest
+
+if typing.TYPE_CHECKING:
+    import collections.abc
 
 import mersenne_backend.config.impostazioni
 import mersenne_backend.persistenza.utente

@@ -22,20 +22,19 @@ import mersenne_backend.api.squadra
 import mersenne_backend.api.utente
 import mersenne_backend.config.impostazioni
 import mersenne_backend.persistenza.database
-import mersenne_backend.persistenza.utente
 
 metadata = importlib.metadata.metadata("mersenne-backend")
 
 
 @contextlib.asynccontextmanager
-async def ciclo_di_vita(app: fastapi.FastAPI) -> typing.AsyncIterator[None]:
+async def ciclo_di_vita(app: fastapi.FastAPI) -> typing.AsyncGenerator[None]:
     """Gestisce l'apertura e la chiusura del database."""
     del app
-    await mersenne_backend.persistenza.database.inizializza_database(
-        mersenne_backend.config.impostazioni.impostazioni.url_database
-    )
-    await mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
+    await (
+        mersenne_backend.persistenza.database.inizializza_database_applicazione(
+            mersenne_backend.config.impostazioni.impostazioni.url_database,
+            mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
+        )
     )
     try:
         yield

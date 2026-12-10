@@ -125,7 +125,7 @@ async def database(
 ) -> typing.AsyncGenerator[None]:
     """Inizializza il database scelto dall'opzione pytest."""
     scelta = request.config.getoption("database")
-    url_postgres = _url_database_postgres()
+    url_postgres = None if scelta == "sqlite" else _url_database_postgres()
     if url_postgres is not None:
         parti_postgres = urllib.parse.urlsplit(url_postgres)
         try:
@@ -140,10 +140,6 @@ async def database(
                     "PostgreSQL richiesto ma l'host non è raggiungibile"
                 ) from errore
             url_postgres = None
-    if scelta == "sqlite" and url_postgres is not None:
-        raise RuntimeError(
-            "È stato richiesto SQLite, ma la configurazione indica PostgreSQL"
-        )
     url = "sqlite://:memory:"
     database_postgres = False
     if scelta in ("auto", "postgres") and url_postgres is not None:

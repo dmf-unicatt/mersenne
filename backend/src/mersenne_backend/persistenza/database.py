@@ -6,6 +6,11 @@
 """Configurazione del gestore asincrono del database."""
 
 import tortoise
+import tortoise.transactions
+
+import mersenne_backend.persistenza.utente
+
+CHIAVE_LOCK_BOOTSTRAP = int.from_bytes(b"MERSENNE", byteorder="big")
 
 
 def _verifica_protocollo(url: str) -> None:
@@ -44,6 +49,36 @@ async def inizializza_database(url: str) -> None:
     """Inizializza il database e crea lo schema mancante."""
     await tortoise.Tortoise.init(config=configurazione_database(url))
     await tortoise.Tortoise.generate_schemas(safe=True)
+
+
+async def inizializza_connessione_database(url: str) -> None:
+    """Inizializza soltanto le connessioni di un worker applicativo."""
+    await tortoise.Tortoise.init(
+        config=configurazione_database(url), _enable_global_fallback=True
+    )
+
+
+async def inizializza_database_applicazione(url: str, password: str) -> None:
+    """Inizializza schema e amministratore in modo concorrente-safe."""
+    try:
+        await inizializza_connessione_database(url)
+        if url.startswith(("postgres://", "postgresql://")):
+            async with tortoise.transactions.in_transaction() as connessione:
+                await connessione.execute_query(
+                    "SELECT pg_advisory_xact_lock($1)", [CHIAVE_LOCK_BOOTSTRAP]
+                )
+                await tortoise.Tortoise.generate_schemas(safe=True)
+                await (
+                    mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
+                )(password)
+        else:
+            await tortoise.Tortoise.generate_schemas(safe=True)
+            await (
+                mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
+            )(password)
+    except BaseException:
+        await chiudi_database()
+        raise
 
 
 async def chiudi_database() -> None:

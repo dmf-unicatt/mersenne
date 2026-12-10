@@ -44,7 +44,7 @@ class Jolly(tortoise.models.Model):
     sequenza = tortoise.fields.IntField()
     creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia dei jolly."""
 
         unique_together = (("gara", "sequenza"),)
@@ -88,7 +88,7 @@ class RevisioneJolly(tortoise.models.Model):
     )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia persistita."""
 
         unique_together = (("gara", "sequenza"),)
@@ -98,7 +98,10 @@ async def proietta_jolly(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     *,
-    contesto_operativo: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi | None" = None,  # annotazione-forward-consentita  # noqa: E501
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> list[mersenne_backend.dominio.jolly.Jolly]:
     """Carica e proietta i jolly attivi applicando le revisioni ordinate."""
     limite_sequenza = punto_proiezione.sequenza

@@ -46,12 +46,8 @@ def main(percorso: str) -> int:
         for obiettivo in obiettivi:
             if not isinstance(obiettivo, ast.Name):
                 continue
-            riga_precedente = (
-                righe[nodo.lineno - 2] if nodo.lineno > 1 else ""
-            )
-            consentito = (
-                "alias-riferimento-qualificato-consentito" in riga_precedente
-            )
+            riga_precedente = righe[nodo.lineno - 2] if nodo.lineno > 1 else ""
+            consentito = "alias-riferimento-qualificato-consentito" in riga_precedente
             if riferimento_qualificato and not consentito:
                 errori.append(
                     f"{file}:{nodo.lineno}: alias locale di riferimento qualificato "

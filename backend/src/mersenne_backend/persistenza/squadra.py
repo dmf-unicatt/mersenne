@@ -43,7 +43,7 @@ class Squadra(tortoise.models.Model):
         "modelli.Utente", related_name="squadre_inserite"
     )
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della squadra nella singola gara."""
 
         unique_together = (("gara", "num"), ("gara", "chiave_sorteggio"))
@@ -110,7 +110,7 @@ class RevisioneUnariaSquadra(tortoise.models.Model):
     revisione_precedente_id = tortoise.fields.IntField(null=True)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia persistita."""
 
         unique_together = (("gara", "sequenza"),)
@@ -139,7 +139,7 @@ class RevisioneMultiariaSquadra(tortoise.models.Model):
     revisioni_precedenti_id = tortoise.fields.JSONField()
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia persistita."""
 
         unique_together = (("gara", "sequenza"),)
@@ -150,7 +150,10 @@ async def proietta_squadre(
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
     *,
-    contesto_strutturale: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali | None" = None,  # annotazione-forward-consentita  # noqa: E501
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
 ) -> list[mersenne_backend.dominio.squadra.Squadra]:
     """Proietta le squadre persistite applicando le revisioni miste."""
     if contesto_strutturale is None:

@@ -10,10 +10,12 @@ import importlib.util
 import pathlib
 import typing
 
-import httpx
 import pytest
 import tortoise.backends.base.client
 import tortoise.exceptions
+
+if typing.TYPE_CHECKING:
+    import httpx
 
 import mersenne_backend.api.bonus_manuale
 import mersenne_backend.api.consegna

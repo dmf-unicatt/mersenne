@@ -55,7 +55,7 @@ class StatoGara(tortoise.models.Model):
     sequenza = tortoise.fields.IntField()
     creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia degli stati della gara."""
 
         unique_together = (("gara", "sequenza"),)

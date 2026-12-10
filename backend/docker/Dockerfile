@@ -3,7 +3,7 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-FROM ghcr.io/astral-sh/uv:0.11.2-python3.14-trixie
+FROM ghcr.io/astral-sh/uv:0.13.13-python3.15-trixie
 
 WORKDIR /mersenne/
 
@@ -46,12 +46,11 @@ RUN --mount=type=cache,id=mersenne-uv-cache,target=/root/.cache/uv \
 # 1) non abbiamo bisogno di copiare tutto il codice del backend, ma solo
 #    il punto di ingresso, perché il backend è già installato nell'ambiente
 #    virtuale
-# 2) grazie all'esportazione del PATH, è meglio usare "poe deploy" invece di
-#    "uv run poe deploy", in quanto la seconda versione potrebbe reinstallare
-#    tutte le dipendenze in /mersenne/backend/.venv (mentre attualmente sono
-#    già installate in /mersenne/.venv) per via del campio di WORKDIR qui sotto
+# 2) grazie all'esportazione del PATH, l'eseguibile fastapi appartiene al venv
+#    installato in /mersenne/.venv anche dopo il cambio di WORKDIR.
 WORKDIR /mersenne/backend
 COPY ./backend/main.py /mersenne/backend/main.py
 COPY ./backend/pyproject.toml /mersenne/backend/pyproject.toml
 COPY ./backend/tests /mersenne/backend/tests
-CMD ["poe", "deploy"]
+COPY ./docs/inventario-funzionalita-migrazione.md /mersenne/docs/inventario-funzionalita-migrazione.md
+CMD ["fastapi", "run", "--workers", "4", "main.py"]

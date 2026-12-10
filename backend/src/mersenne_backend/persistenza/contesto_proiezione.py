@@ -6,8 +6,10 @@
 """Dati strutturali acquisiti una sola volta per una proiezione complessa."""
 
 import dataclasses
+import typing
 
-import tortoise.backends.base.client
+if typing.TYPE_CHECKING:
+    import tortoise.backends.base.client
 
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna

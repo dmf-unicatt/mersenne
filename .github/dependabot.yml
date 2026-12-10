@@ -1,5 +1,15 @@
 version: 2
 updates:
+  - package-ecosystem: docker
+    directory: /backend/docker
+    schedule:
+      interval: weekly
+      day: monday
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
   - package-ecosystem: github-actions
     directory: /
     schedule:

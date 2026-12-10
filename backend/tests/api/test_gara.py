@@ -6,16 +6,19 @@
 """Verifica gli endpoint minimi di gestione delle gare."""
 
 import asyncio
-import collections.abc
 import datetime as dt
 import importlib.util
 import pathlib
+import typing
 
-import httpx
 import pydantic
 import pytest
-import tortoise.backends.base.client
-import tortoise.exceptions
+
+if typing.TYPE_CHECKING:
+    import collections.abc
+
+    import httpx
+    import tortoise.backends.base.client
 
 import mersenne_backend.api.consegna
 import mersenne_backend.api.gara

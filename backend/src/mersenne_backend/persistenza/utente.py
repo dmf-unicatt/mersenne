@@ -70,7 +70,7 @@ def verifica_password(hash_password: str, password: str) -> bool:
             return False
         salt = base64.b64decode(salt_codificato)
         digest = base64.b64decode(digest_codificato)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
     digest_calcolato = hashlib.pbkdf2_hmac(
         "sha256", password.encode("utf-8"), salt, 600_000
@@ -107,11 +107,5 @@ def verifica_token(token: str, chiave: str) -> str | None:
         if int(dati["scade_il"]) <= int(time.time()):
             return None
         return str(dati["nome_utente"])
-    except (
-        KeyError,
-        TypeError,
-        ValueError,
-        UnicodeError,
-        json.JSONDecodeError,
-    ):
+    except KeyError, TypeError, ValueError, UnicodeError, json.JSONDecodeError:
         return None

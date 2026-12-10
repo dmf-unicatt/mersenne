@@ -6,9 +6,11 @@
 """Dati e proiezione di dominio dei jolly."""
 
 import dataclasses
-import datetime as dt
 import enum
 import typing
+
+if typing.TYPE_CHECKING:
+    import datetime as dt
 
 
 @dataclasses.dataclass(frozen=True)

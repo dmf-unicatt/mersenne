@@ -114,8 +114,7 @@ hooks = [
         entry = "uv run ruff check --force-exclude --fix --exit-non-zero-on-fix",
         require_serial = true,
         language = "unsupported",
-        types = ["python"],
-        files = "^backend/.*$"
+        types = ["python"]
     },
     {
         id = "ruff-format",
@@ -123,8 +122,7 @@ hooks = [
         entry = "uv run ruff format --force-exclude --exit-non-zero-on-format",
         require_serial = true,
         language = "unsupported",
-        types = ["python"],
-        files = "^backend/.*$"
+        types = ["python"]
     },
     {
         id = "spdx",
@@ -140,8 +138,7 @@ hooks = [
         entry = "uv run ty check --error-on-warning",
         require_serial = true,
         language = "unsupported",
-        types = ["python"],
-        files = "^backend/.*$"
+        types = ["python"]
     },
     {
         id = "yamllint",

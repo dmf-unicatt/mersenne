@@ -6,9 +6,11 @@
 """Modello di dominio e proiezione dei bonus manuali."""
 
 import dataclasses
-import datetime as dt
 import enum
 import typing
+
+if typing.TYPE_CHECKING:
+    import datetime as dt
 
 
 @dataclasses.dataclass(frozen=True)

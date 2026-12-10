@@ -43,7 +43,9 @@ class Gara(tortoise.models.Model):
         default=2
     )
     blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette = tortoise.fields.IntField(  # noqa: E501
-        default=1, null=True
+        source_field="blocco_incremento_punti_errata_dopo_soluzioni_corrette",
+        default=1,
+        null=True,
     )
     max_risposte_errate_per_squadra_per_incremento_punti_problema = (
         tortoise.fields.IntField(default=1, null=True)
@@ -101,7 +103,8 @@ class RevisioneGara(tortoise.models.Model):
         null=True
     )
     blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette = tortoise.fields.IntField(  # noqa: E501
-        null=True
+        source_field="blocco_incremento_punti_errata_dopo_soluzioni_corrette",
+        null=True,
     )
     max_risposte_errate_per_squadra_per_incremento_punti_problema = (
         tortoise.fields.IntField(null=True)
@@ -129,7 +132,7 @@ class RevisioneGara(tortoise.models.Model):
     )
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(tortoise.models.Model.Meta):
         """Vincoli della cronologia persistita."""
 
         unique_together = (("gara", "sequenza"),)
@@ -139,7 +142,10 @@ async def proietta_gara(
     gara: Gara,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     *,
-    contesto_strutturale: "mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali | None" = None,  # annotazione-forward-consentita  # noqa: E501
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
 ) -> mersenne_backend.dominio.gara.Gara:
     """Applica le revisioni alla configurazione di gara."""
     if contesto_strutturale is not None:

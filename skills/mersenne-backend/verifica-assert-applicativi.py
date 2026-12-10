@@ -14,10 +14,7 @@ def controlla_file(percorso: pathlib.Path) -> list[str]:
     """Restituisce gli assert vietati presenti in un file applicativo."""
     albero = ast.parse(percorso.read_text(encoding="utf-8"), str(percorso))
     return [
-        (
-            f"{percorso}:{nodo.lineno}: istruzione assert vietata nel codice "
-            "applicativo"
-        )
+        (f"{percorso}:{nodo.lineno}: istruzione assert vietata nel codice applicativo")
         for nodo in ast.walk(albero)
         if isinstance(nodo, ast.Assert)
     ]

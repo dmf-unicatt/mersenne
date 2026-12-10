@@ -9,10 +9,13 @@ import asyncio
 import datetime as dt
 import importlib.util
 import pathlib
+import typing
 
-import httpx
 import pydantic
 import pytest
+
+if typing.TYPE_CHECKING:
+    import httpx
 
 import mersenne_backend.api.punto_gara
 

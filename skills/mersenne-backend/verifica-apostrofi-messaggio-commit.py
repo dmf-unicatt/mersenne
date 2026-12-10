@@ -9,7 +9,6 @@ import pathlib
 import re
 import sys
 
-
 PATTERN_APOSTROFO_MANCANTE = re.compile(
     r"\b(?:l|d|nell|sull|all|dell)\s*[aeiouàèéìòù]",
     re.IGNORECASE,

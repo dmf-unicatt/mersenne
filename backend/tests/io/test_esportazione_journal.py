@@ -2088,12 +2088,7 @@ def test_serializzazione_legacy_conserva_il_tempo_proiettato() -> None:
         },
     )
     linea = mersenne_backend.io.esportazione_journal._linea_operativa_legacy(
-        evento,
-        typing.cast(
-            "list[dict[str, object]]",
-            [{"riferimento": "squadra:origine:1", "num": 1}],
-        ),
-        [],
+        evento, [{"riferimento": "squadra:origine:1", "num": 1}], []
     )
     assert linea.startswith("00:02:16.000 130 1 5 PROT:7")
 

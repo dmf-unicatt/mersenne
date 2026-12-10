@@ -6,7 +6,10 @@
 """Punto di gara risolto dalle proiezioni persistenti."""
 
 import dataclasses
-import datetime as dt
+import typing
+
+if typing.TYPE_CHECKING:
+    import datetime as dt
 
 
 @dataclasses.dataclass(frozen=True)

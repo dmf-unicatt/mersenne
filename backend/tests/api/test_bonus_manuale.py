@@ -10,8 +10,10 @@ import importlib.util
 import pathlib
 import typing
 
-import httpx
 import pytest
+
+if typing.TYPE_CHECKING:
+    import httpx
 
 import mersenne_backend.api.consegna
 import mersenne_backend.api.punteggio
