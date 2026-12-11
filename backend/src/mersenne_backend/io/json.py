@@ -947,14 +947,289 @@ class PunteggioProblema(ModelloJson):
     bloccato: bool
 
 
-class Cronologia(ModelloJson):
-    """Evento con le quattro viste derivate complete."""
+class Viste(ModelloJson):
+    """Le quattro viste complete associate a un punto della cronologia."""
 
-    evento: Evento
     classifica_squadre: list[ClassificaSquadra]
     stato_problemi: list[StatoProblema]
     contatori_problemi: list[ContatoriProblema]
     punteggi_problemi: list[PunteggioProblema]
+
+    @pydantic.model_validator(mode="after")
+    def verifica_identita(self) -> typing.Self:
+        """Rifiuta identità duplicate già presenti nello snapshot."""
+        _verifica_identita_snapshot(self)
+        return self
+
+
+class ModificaClassifica(ModelloJson):
+    """Modifica parziale di una riga della classifica."""
+
+    squadra: str
+    posizione: int | None = None
+    punti_iniziali: int | None = None
+    punti_problemi: int | None = None
+    penalita_punti_per_risposte_errate: int | None = None
+    bonus_punti_per_ordine_risposte_corrette: int | None = None
+    bonus_punti_per_soluzione_completa: int | None = None
+    bonus_manuali: int | None = None
+    punteggio_totale: int | None = None
+    premio_assegnato: bool | None = None
+    premio_problema: str | None = None
+    punteggio_premio: int | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza solo l'identità e i campi esplicitamente modificati."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if campo == "squadra" or campo in self.model_fields_set
+        }
+
+
+class ModificaStato(ModelloJson):
+    """Modifica parziale di una riga dello stato dei problemi."""
+
+    problema: str
+    squadra: str
+    risolto: bool | None = None
+    risposte_errate: int | None = None
+    ha_jolly: bool | None = None
+    jolly_utilizzato: bool | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza solo l'identità e i campi esplicitamente modificati."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if campo in {"problema", "squadra"}
+            or campo in self.model_fields_set
+        }
+
+
+class ModificaContatori(ModelloJson):
+    """Modifica parziale dei contatori di un problema."""
+
+    problema: str
+    valore_iniziale: int | None = None
+    risposte_corrette: int | None = None
+    risposte_errate: int | None = None
+    incremento_punti_per_risposte_errate: int | None = None
+    crescita_punti_per_tempo: int | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza solo l'identità e i campi esplicitamente modificati."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if campo == "problema" or campo in self.model_fields_set
+        }
+
+
+class ModificaPunteggio(ModelloJson):
+    """Modifica parziale di una riga dei punteggi."""
+
+    problema: str
+    num: int | None = None
+    nome: str | None = None
+    valore_problema: int | None = None
+    bonus_punti_per_ordine_risposte_corrette: int | None = None
+    bloccato: bool | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza solo l'identità e i campi esplicitamente modificati."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if campo == "problema" or campo in self.model_fields_set
+        }
+
+
+class VariazionePerSquadra(ModelloJson):
+    """Aggiornamenti delle sotto-righe dei contatori."""
+
+    aggiorna: dict[str, ContatoriSquadra] = pydantic.Field(default_factory=dict)
+    rimuovi: list[str] = pydantic.Field(default_factory=list)
+
+    @pydantic.model_validator(mode="after")
+    def verifica_operazioni(self) -> typing.Self:
+        """Rifiuta operazioni duplicate o incompatibili."""
+        if len(self.rimuovi) != len(set(self.rimuovi)):
+            raise ValueError(
+                "La variazione per squadra rimuove una sotto-riga duplicata"
+            )
+        if set(self.aggiorna).intersection(self.rimuovi):
+            raise ValueError(
+                "La variazione per squadra aggiorna e rimuove la stessa "
+                "sotto-riga"
+            )
+        return self
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza soltanto le sotto-righe aggiornate."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if valore not in (None, [], {})
+        }
+
+
+class VariazioneClassifica(ModelloJson):
+    """Variazioni della classifica indicizzate dalla squadra."""
+
+    aggiungi: list[ClassificaSquadra] = pydantic.Field(default_factory=list)
+    modifica: list[ModificaClassifica] = pydantic.Field(default_factory=list)
+    rimuovi: list[str] = pydantic.Field(default_factory=list)
+    ordine: list[str] | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza soltanto le operazioni non vuote."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if valore not in (None, [])
+        }
+
+
+class VariazioneStato(ModelloJson):
+    """Variazioni dello stato indicizzate da problema e squadra."""
+
+    aggiungi: list[StatoProblema] = pydantic.Field(default_factory=list)
+    modifica: list[ModificaStato] = pydantic.Field(default_factory=list)
+    rimuovi: list[list[str]] = pydantic.Field(default_factory=list)
+    ordine: list[list[str]] | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza soltanto le operazioni non vuote."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if valore not in (None, [])
+        }
+
+
+class VariazioneContatori(ModelloJson):
+    """Variazioni dei contatori e delle sotto-righe per squadra."""
+
+    aggiungi: list[ContatoriProblema] = pydantic.Field(default_factory=list)
+    modifica: list[ModificaContatori] = pydantic.Field(default_factory=list)
+    rimuovi: list[str] = pydantic.Field(default_factory=list)
+    ordine: list[str] | None = None
+    per_squadra: dict[str, VariazionePerSquadra] = pydantic.Field(
+        default_factory=dict
+    )
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza soltanto le operazioni non vuote."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if valore not in (None, [], {})
+        }
+
+
+class VariazionePunteggi(ModelloJson):
+    """Variazioni dei punteggi indicizzate dal problema."""
+
+    aggiungi: list[PunteggioProblema] = pydantic.Field(default_factory=list)
+    modifica: list[ModificaPunteggio] = pydantic.Field(default_factory=list)
+    rimuovi: list[str] = pydantic.Field(default_factory=list)
+    ordine: list[str] | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza soltanto le operazioni non vuote."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if valore not in (None, [])
+        }
+
+
+class VariazioniViste(ModelloJson):
+    """Variazioni tipizzate rispetto alle viste dell'elemento precedente."""
+
+    classifica_squadre: VariazioneClassifica | None = None
+    stato_problemi: VariazioneStato | None = None
+    contatori_problemi: VariazioneContatori | None = None
+    punteggi_problemi: VariazionePunteggi | None = None
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Serializza soltanto le variazioni di vista presenti."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if valore is not None
+        }
+
+
+class Cronologia(ModelloJson):
+    """Evento con snapshot iniziale o variazioni delle viste."""
+
+    evento: Evento
+    viste: Viste | None = None
+    variazioni_viste: VariazioniViste | None = None
+
+    @pydantic.model_validator(mode="after")
+    def verifica_rappresentazione(self) -> typing.Self:
+        """Richiede esattamente uno snapshot oppure un delta."""
+        if (self.viste is None) == (self.variazioni_viste is None):
+            raise ValueError(
+                "Ogni elemento deve contenere esattamente uno snapshot o "
+                "un insieme di variazioni"
+            )
+        return self
+
+    @pydantic.model_serializer(mode="wrap")
+    def serializza(
+        self, handler: typing.Callable[[typing.Self], object]
+    ) -> object:
+        """Omette il ramo di rappresentazione non utilizzato."""
+        risultato = typing.cast("dict[str, object]", handler(self))
+        return {
+            campo: valore
+            for campo, valore in risultato.items()
+            if valore is not None
+        }
 
 
 class CronologiaSorgente(ModelloJson):
@@ -963,13 +1238,442 @@ class CronologiaSorgente(ModelloJson):
     evento: Evento
 
 
+type VariazioneLista = (
+    VariazioneClassifica
+    | VariazioneStato
+    | VariazioneContatori
+    | VariazionePunteggi
+)
+type RigaConProblema = (
+    ContatoriProblema
+    | ModificaContatori
+    | PunteggioProblema
+    | ModificaPunteggio
+)
+
+
+def _identita_classifica(riga: ModelloJson) -> object:
+    return typing.cast("ClassificaSquadra | ModificaClassifica", riga).squadra
+
+
+def _identita_stato(riga: ModelloJson) -> object:
+    valore = typing.cast("StatoProblema | ModificaStato", riga)
+    return valore.problema, valore.squadra
+
+
+def _identita_problema(riga: ModelloJson) -> object:
+    return typing.cast("RigaConProblema", riga).problema
+
+
+def _verifica_identita_uniche(
+    identita: typing.Iterable[object], descrizione: str
+) -> set[object]:
+    """Verifica che una collezione di identità non contenga duplicati."""
+    valori = list(identita)
+    risultato = set(valori)
+    if len(risultato) != len(valori):
+        raise ValueError(f"{descrizione} contiene identità duplicate")
+    return risultato
+
+
+def _verifica_identita_snapshot(viste: Viste) -> None:
+    """Verifica le identità delle righe di uno snapshot completo."""
+    _verifica_identita_uniche(
+        (_identita_classifica(riga) for riga in viste.classifica_squadre),
+        "La classifica dello snapshot",
+    )
+    _verifica_identita_uniche(
+        (_identita_stato(riga) for riga in viste.stato_problemi),
+        "Lo stato dello snapshot",
+    )
+    _verifica_identita_uniche(
+        (_identita_problema(riga) for riga in viste.contatori_problemi),
+        "I contatori dello snapshot",
+    )
+    _verifica_identita_uniche(
+        (_identita_problema(riga) for riga in viste.punteggi_problemi),
+        "I punteggi dello snapshot",
+    )
+
+
+def _dati_modificati(
+    precedente: ModelloJson,
+    corrente: ModelloJson,
+    campi_identita: set[str],
+    campi_esclusi: set[str] | None = None,
+) -> dict[str, object]:
+    esclusi = set() if campi_esclusi is None else campi_esclusi
+    dati_precedenti = precedente.model_dump(mode="python")
+    dati_correnti = corrente.model_dump(mode="python")
+    return {
+        campo: valore
+        for campo, valore in dati_correnti.items()
+        if (
+            campo not in campi_identita
+            and campo not in esclusi
+            and valore != dati_precedenti[campo]
+        )
+    }
+
+
+def _variazione_lista[RigaJson: ModelloJson](
+    precedente: typing.Sequence[RigaJson],
+    corrente: typing.Sequence[RigaJson],
+    identita: typing.Callable[[RigaJson], object],
+    modello_modifica: type[ModelloJson],
+    modello_variazione: type[ModelloJson],
+) -> ModelloJson:
+    vecchie = {identita(riga): riga for riga in precedente}
+    nuove = {identita(riga): riga for riga in corrente}
+    aggiunte = [
+        riga.model_dump(mode="python")
+        for riga in corrente
+        if identita(riga) not in vecchie
+    ]
+    modifiche: list[dict[str, object]] = []
+    for riga in corrente:
+        chiave = identita(riga)
+        if chiave in vecchie:
+            differenze = _dati_modificati(
+                vecchie[chiave],
+                riga,
+                {"problema", "squadra"}
+                if modello_modifica is ModificaStato
+                else {"squadra"}
+                if modello_modifica is ModificaClassifica
+                else {"problema"},
+                {"per_squadra"}
+                if modello_modifica is ModificaContatori
+                else set(),
+            )
+            if differenze:
+                if modello_modifica is ModificaStato:
+                    chiavi = {
+                        "problema": typing.cast("tuple[str, str]", chiave)[0],
+                        "squadra": typing.cast("tuple[str, str]", chiave)[1],
+                    }
+                elif modello_modifica is ModificaClassifica:
+                    chiavi = {"squadra": typing.cast("str", chiave)}
+                else:
+                    chiavi = {"problema": typing.cast("str", chiave)}
+                modifiche.append({**chiavi, **differenze})
+    rimosse: list[object] = [
+        identita(riga) for riga in precedente if identita(riga) not in nuove
+    ]
+    ordine_precedente = [identita(riga) for riga in precedente]
+    ordine_corrente = [identita(riga) for riga in corrente]
+    ordine: list[object] | None = None
+    if ordine_precedente != ordine_corrente:
+        ordine = list(ordine_corrente)
+    if modello_modifica is ModificaStato:
+        rimosse = [
+            list(typing.cast("tuple[str, str]", chiave)) for chiave in rimosse
+        ]
+        ordine = (
+            [list(typing.cast("tuple[str, str]", chiave)) for chiave in ordine]
+            if ordine is not None
+            else None
+        )
+    return modello_variazione.model_validate(
+        {
+            "aggiungi": aggiunte,
+            "modifica": [
+                modello_modifica.model_validate(dati) for dati in modifiche
+            ],
+            "rimuovi": rimosse,
+            "ordine": ordine,
+        }
+    )
+
+
+def _variazione_contatori(
+    precedente: list[ContatoriProblema], corrente: list[ContatoriProblema]
+) -> VariazioneContatori:
+    base = typing.cast(
+        "VariazioneContatori",
+        _variazione_lista(
+            precedente,
+            corrente,
+            _identita_problema,
+            ModificaContatori,
+            VariazioneContatori,
+        ),
+    )
+    vecchie = {riga.problema: riga for riga in precedente}
+    variazioni_squadre: dict[str, VariazionePerSquadra] = {}
+    for riga in corrente:
+        precedente_riga = vecchie.get(riga.problema)
+        if precedente_riga is None:
+            continue
+        vecchie_squadre = precedente_riga.per_squadra
+        nuove_squadre = riga.per_squadra
+        variazione = VariazionePerSquadra(
+            aggiorna={
+                riferimento: dati
+                for riferimento, dati in nuove_squadre.items()
+                if riferimento not in vecchie_squadre
+                or dati != vecchie_squadre[riferimento]
+            },
+            rimuovi=[
+                riferimento
+                for riferimento in vecchie_squadre
+                if riferimento not in nuove_squadre
+            ],
+        )
+        if variazione.aggiorna or variazione.rimuovi:
+            variazioni_squadre[riga.problema] = variazione
+    base.per_squadra = variazioni_squadre
+    return base
+
+
+def calcola_variazioni(precedente: Viste, corrente: Viste) -> VariazioniViste:
+    """Costruisce variazioni tipizzate confrontando due viste complete."""
+    classifica = typing.cast(
+        "VariazioneClassifica",
+        _variazione_lista(
+            precedente.classifica_squadre,
+            corrente.classifica_squadre,
+            _identita_classifica,
+            ModificaClassifica,
+            VariazioneClassifica,
+        ),
+    )
+    stato = typing.cast(
+        "VariazioneStato",
+        _variazione_lista(
+            precedente.stato_problemi,
+            corrente.stato_problemi,
+            _identita_stato,
+            ModificaStato,
+            VariazioneStato,
+        ),
+    )
+    punteggi = typing.cast(
+        "VariazionePunteggi",
+        _variazione_lista(
+            precedente.punteggi_problemi,
+            corrente.punteggi_problemi,
+            _identita_problema,
+            ModificaPunteggio,
+            VariazionePunteggi,
+        ),
+    )
+    contatori = _variazione_contatori(
+        precedente.contatori_problemi, corrente.contatori_problemi
+    )
+
+    def vuota(variazione: ModelloJson) -> bool:
+        return (
+            all(
+                not valore
+                for nome in ("aggiungi", "modifica", "rimuovi", "per_squadra")
+                if (valore := getattr(variazione, nome, None)) is not None
+            )
+            and getattr(variazione, "ordine", None) is None
+        )
+
+    return VariazioniViste(
+        classifica_squadre=None if vuota(classifica) else classifica,
+        stato_problemi=None if vuota(stato) else stato,
+        contatori_problemi=None if vuota(contatori) else contatori,
+        punteggi_problemi=None if vuota(punteggi) else punteggi,
+    )
+
+
+def _applica_lista[RigaJson: ModelloJson](
+    precedente: typing.Sequence[RigaJson],
+    variazione: VariazioneLista,
+    identita: typing.Callable[[ModelloJson], object],
+    modello_riga: type[RigaJson],
+) -> list[RigaJson]:
+    if (
+        not variazione.aggiungi
+        and not variazione.modifica
+        and not variazione.rimuovi
+        and variazione.ordine is None
+    ):
+        return list(precedente)
+    identita_precedenti = [identita(riga) for riga in precedente]
+    chiavi_precedenti = _verifica_identita_uniche(
+        identita_precedenti, "La vista precedente"
+    )
+    dati: dict[object, RigaJson] = {identita(riga): riga for riga in precedente}
+    aggiunte = typing.cast("list[ModelloJson]", variazione.aggiungi)
+    modifiche = typing.cast("list[ModelloJson]", variazione.modifica)
+    rimosse = typing.cast("list[object]", variazione.rimuovi)
+    ordine = typing.cast("list[object] | None", variazione.ordine)
+    chiavi_aggiunte = _verifica_identita_uniche(
+        (identita(riga) for riga in aggiunte), "Le aggiunte della variazione"
+    )
+    chiavi_modificate = _verifica_identita_uniche(
+        (identita(riga) for riga in modifiche), "Le modifiche della variazione"
+    )
+    chiavi_rimosse_lista = [
+        tuple(chiave) if isinstance(chiave, list) else chiave
+        for chiave in rimosse
+    ]
+    chiavi_rimosse = _verifica_identita_uniche(
+        chiavi_rimosse_lista, "Le rimozioni della variazione"
+    )
+    if chiavi_aggiunte.intersection(chiavi_modificate | chiavi_rimosse):
+        raise ValueError(
+            "La variazione combina operazioni incompatibili sulla stessa riga"
+        )
+    if chiavi_modificate.intersection(chiavi_rimosse):
+        raise ValueError("La variazione modifica e rimuove la stessa riga")
+    for riga in aggiunte:
+        chiave = identita(riga)
+        if chiave in dati:
+            raise ValueError("La variazione aggiunge una riga già presente")
+        dati[chiave] = modello_riga.model_validate(
+            riga.model_dump(mode="python")
+        )
+    for riga in modifiche:
+        chiave = identita(riga)
+        if chiave not in chiavi_precedenti:
+            raise ValueError("La variazione modifica una riga inesistente")
+        aggiornamento = riga.model_dump(mode="python", exclude_unset=True)
+        aggiornamento.pop("squadra", None)
+        aggiornamento.pop("problema", None)
+        dati[chiave] = modello_riga.model_validate(
+            {**dati[chiave].model_dump(mode="python"), **aggiornamento}
+        )
+    for chiave in chiavi_rimosse:
+        if chiave not in dati:
+            raise ValueError("La variazione rimuove una riga inesistente")
+        del dati[chiave]
+    if ordine is None:
+        ordine = [
+            identita(riga)
+            for riga in precedente
+            if identita(riga) not in chiavi_rimosse
+        ]
+        ordine.extend(identita(riga) for riga in aggiunte)
+    ordine_normalizzato = [
+        tuple(chiave) if isinstance(chiave, list) else chiave
+        for chiave in ordine
+    ]
+    _verifica_identita_uniche(ordine_normalizzato, "L'ordine della variazione")
+    if set(ordine_normalizzato) != set(dati):
+        raise ValueError("L'ordine della variazione non coincide con le righe")
+    return [dati[chiave] for chiave in ordine_normalizzato]
+
+
+def _applica_contatori(
+    precedente: Viste, variazione: VariazioneContatori
+) -> list[ContatoriProblema]:
+    if (
+        not variazione.aggiungi
+        and not variazione.modifica
+        and not variazione.rimuovi
+        and variazione.ordine is None
+        and not variazione.per_squadra
+    ):
+        return list(precedente.contatori_problemi)
+    righe = _applica_lista(
+        precedente.contatori_problemi,
+        variazione,
+        _identita_problema,
+        ContatoriProblema,
+    )
+    variazioni = variazione.per_squadra
+    problemi_risultanti = {riga.problema for riga in righe}
+    problemi_variati = set(variazioni)
+    if not problemi_variati.issubset(problemi_risultanti):
+        raise ValueError(
+            "La variazione per squadra indica un problema inesistente"
+        )
+    risultato: list[ContatoriProblema] = []
+    for riga in righe:
+        cambiamento = variazioni.get(riga.problema)
+        if cambiamento is None:
+            risultato.append(riga)
+            continue
+        per_squadra = dict(riga.per_squadra)
+        for riferimento, dati in cambiamento.aggiorna.items():
+            per_squadra[riferimento] = ContatoriSquadra.model_validate(
+                dati.model_dump(mode="python")
+            )
+        for riferimento in cambiamento.rimuovi:
+            if riferimento not in per_squadra:
+                raise ValueError(
+                    "La variazione rimuove una squadra inesistente"
+                )
+            del per_squadra[riferimento]
+        risultato.append(
+            ContatoriProblema.model_validate(
+                {**riga.model_dump(mode="python"), "per_squadra": per_squadra}
+            )
+        )
+    return risultato
+
+
+def applica_variazioni(precedente: Viste, variazioni: VariazioniViste) -> Viste:
+    """Applica variazioni, riusando le righe immutate e validando le nuove."""
+    return Viste(
+        classifica_squadre=(
+            precedente.classifica_squadre
+            if variazioni.classifica_squadre is None
+            else _applica_lista(
+                precedente.classifica_squadre,
+                variazioni.classifica_squadre,
+                _identita_classifica,
+                ClassificaSquadra,
+            )
+        ),
+        stato_problemi=(
+            precedente.stato_problemi
+            if variazioni.stato_problemi is None
+            else _applica_lista(
+                precedente.stato_problemi,
+                variazioni.stato_problemi,
+                _identita_stato,
+                StatoProblema,
+            )
+        ),
+        contatori_problemi=(
+            precedente.contatori_problemi
+            if variazioni.contatori_problemi is None
+            else _applica_contatori(precedente, variazioni.contatori_problemi)
+        ),
+        punteggi_problemi=(
+            precedente.punteggi_problemi
+            if variazioni.punteggi_problemi is None
+            else _applica_lista(
+                precedente.punteggi_problemi,
+                variazioni.punteggi_problemi,
+                _identita_problema,
+                PunteggioProblema,
+            )
+        ),
+    )
+
+
+def ricostruisci_viste(
+    cronologia: typing.Iterable[Cronologia],
+) -> typing.Iterator[Viste]:
+    """Ricostruisce progressivamente le viste della cronologia."""
+    iteratore = iter(cronologia)
+    try:
+        primo = next(iteratore)
+    except StopIteration:
+        return
+    if primo.viste is None:
+        raise ValueError("La cronologia deve iniziare con uno snapshot")
+    precedente = primo.viste
+    yield precedente
+    for elemento in iteratore:
+        if elemento.variazioni_viste is None:
+            raise ValueError("Gli elementi successivi devono essere delta")
+        precedente = applica_variazioni(precedente, elemento.variazioni_viste)
+        yield precedente
+
+
 def _verifica_riferimenti_viste(
-    cronologia: Cronologia,
-    riferimenti_squadre: set[str],
-    riferimenti_problemi: set[str],
+    viste: Viste, riferimenti_squadre: set[str], riferimenti_problemi: set[str]
 ) -> None:
     """Verifica i riferimenti locali delle quattro viste derivate."""
-    for riga in cronologia.classifica_squadre:
+    for riga in viste.classifica_squadre:
         if riga.squadra not in riferimenti_squadre:
             raise ValueError("La classifica indica una squadra inesistente")
         if (
@@ -977,7 +1681,7 @@ def _verifica_riferimenti_viste(
             and riga.premio_problema not in riferimenti_problemi
         ):
             raise ValueError("La classifica indica un problema inesistente")
-    for riga in cronologia.stato_problemi:
+    for riga in viste.stato_problemi:
         if (
             riga.problema not in riferimenti_problemi
             or riga.squadra not in riferimenti_squadre
@@ -985,14 +1689,14 @@ def _verifica_riferimenti_viste(
             raise ValueError(
                 "Lo stato dei problemi indica riferimenti inesistenti"
             )
-    for riga in cronologia.contatori_problemi:
+    for riga in viste.contatori_problemi:
         if riga.problema not in riferimenti_problemi:
             raise ValueError("I contatori indicano un problema inesistente")
         if any(
             squadra not in riferimenti_squadre for squadra in riga.per_squadra
         ):
             raise ValueError("I contatori indicano una squadra inesistente")
-    for riga in cronologia.punteggi_problemi:
+    for riga in viste.punteggi_problemi:
         if riga.problema not in riferimenti_problemi:
             raise ValueError("I punteggi indicano un problema inesistente")
 
@@ -1790,14 +2494,17 @@ class DocumentoJsonBase[TipoCronologia: (Cronologia, CronologiaSorgente)](
                 teste[risorsa] = f"PROT:{sequenza}"
                 viste.add(risorsa)
 
-        for elemento in self.cronologia:
-            evento = elemento.evento
-            if isinstance(elemento, Cronologia):
+        if self.cronologia and isinstance(self.cronologia[0], Cronologia):
+            for viste_complete in ricostruisci_viste(
+                typing.cast("list[Cronologia]", self.cronologia)
+            ):
                 _verifica_riferimenti_viste(
-                    elemento,
+                    viste_complete,
                     {risorsa.riferimento for risorsa in self.squadre},
                     {risorsa.riferimento for risorsa in self.problemi},
                 )
+        for _indice, elemento in enumerate(self.cronologia):
+            evento = elemento.evento
             if evento.persistente:
                 if evento.tempo_registrazione is not None:
                     if (

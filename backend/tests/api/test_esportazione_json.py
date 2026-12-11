@@ -43,6 +43,33 @@ import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
 
 
+def cronologia_con_viste(
+    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+) -> list[
+    tuple[mersenne_backend.io.json.Cronologia, mersenne_backend.io.json.Viste]
+]:
+    """Materializza le viste soltanto per le aspettative dei test."""
+    return list(
+        zip(
+            documento.cronologia,
+            mersenne_backend.io.json.ricostruisci_viste(documento.cronologia),
+            strict=True,
+        )
+    )
+
+
+def vista_di_elemento(
+    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    elemento: mersenne_backend.io.json.Cronologia,
+) -> mersenne_backend.io.json.Viste:
+    """Restituisce una vista materializzata per una sola aspettativa."""
+    return next(
+        viste
+        for candidato, viste in cronologia_con_viste(documento)
+        if candidato is elemento
+    )
+
+
 def test_rappresentabilita_creazioni_distinguere_base_e_ambiguita() -> None:
     """La regola locale distingue creazioni provate, successive e ambigue."""
     squadra = types.SimpleNamespace(
@@ -467,7 +494,12 @@ async def test_esporta_json_completo_usa_persistenza_e_proiezioni(
         documento.cronologia[1].evento,
     )
     assert consegna_evento.risposta_consegnata == 42
-    assert documento.cronologia[1].classifica_squadre[0].punteggio_totale >= 0
+    assert (
+        vista_di_elemento(documento, documento.cronologia[1])
+        .classifica_squadre[0]
+        .punteggio_totale
+        >= 0
+    )
     revisione_evento = typing.cast(
         "mersenne_backend.io.json.EventoRevisioneGara",
         documento.cronologia[2].evento,
@@ -761,14 +793,27 @@ async def test_esporta_json_incrementale_include_virtuali_e_intervallo(
             ),
         )
     )
-    elementi_interi = [
-        elemento.model_dump(mode="json") for elemento in intero.cronologia
+    eventi_interi = [
+        elemento.evento.model_dump(mode="json")
+        for elemento in intero.cronologia
     ]
-    elementi_concatenati = [
-        elemento.model_dump(mode="json")
+    eventi_concatenati = [
+        elemento.evento.model_dump(mode="json")
         for elemento in [*prima_parte.cronologia, *seconda_parte.cronologia]
     ]
-    assert elementi_concatenati == elementi_interi
+    assert eventi_concatenati == eventi_interi
+    viste_intere = [
+        viste.model_dump(mode="json")
+        for viste in mersenne_backend.io.json.ricostruisci_viste(
+            intero.cronologia
+        )
+    ]
+    viste_concatenate = [
+        viste.model_dump(mode="json")
+        for cronologia in (prima_parte.cronologia, seconda_parte.cronologia)
+        for viste in mersenne_backend.io.json.ricostruisci_viste(cronologia)
+    ]
+    assert viste_concatenate == viste_intere
 
     intero_con_estremo_persistente = (
         await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
@@ -1066,11 +1111,16 @@ async def test_virtuali_configurazione_temporale_completa_e_proiezioni(
 
     riferimenti_squadre = {"squadra:origine:1": squadra["id"]}
     riferimenti_problemi = {"problema:origine:1": problema["id"]}
+    viste_per_elemento = cronologia_con_viste(documento)
 
     def viste_con_id(
         elemento: mersenne_backend.io.json.Cronologia,
     ) -> dict[str, object]:
-        viste = elemento.model_dump(mode="json")
+        viste = next(
+            viste
+            for candidato, viste in viste_per_elemento
+            if candidato is elemento
+        ).model_dump(mode="json")
         for voce in viste["classifica_squadre"]:
             voce["squadra_id"] = riferimenti_squadre[voce.pop("squadra")]
             premio = voce.pop("premio_problema")
@@ -2003,6 +2053,8 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
         "eliminazione_squadra",
     } <= tipi
 
+    viste_per_elemento = cronologia_con_viste(documento)
+
     riferimenti_squadre = {
         f"squadra:origine:{squadra['num']}": squadra["id"]
         for squadra in squadre
@@ -2046,7 +2098,7 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
             "punteggi_problemi": punteggi,
         }
 
-    viste_esportate = documento.model_dump(mode="json")["cronologia"][-1]
+    viste_esportate = viste_per_elemento[-1][1].model_dump(mode="json")
     viste_finali = viste_exportate_con_id_orm(viste_esportate)
     for nome_vista, percorso_vista in (
         ("classifica_squadre", "classifica-squadre"),
@@ -2061,17 +2113,23 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
 
     eventi_persistenti = [
         elemento
-        for elemento in documento.model_dump(mode="json")["cronologia"]
-        if elemento["evento"]["persistente"]
+        for elemento in documento.cronologia
+        if elemento.evento.persistente
     ]
     assert len(eventi_persistenti) == 28
     assert len(eventi_persistenti) == len(
-        {elemento["evento"]["sequenza"] for elemento in eventi_persistenti}
+        {elemento.evento.sequenza for elemento in eventi_persistenti}
     )
     confronti_viste = 0
     for elemento in eventi_persistenti:
-        sequenza = elemento["evento"]["sequenza"]
-        viste_exportate = viste_exportate_con_id_orm(elemento)
+        sequenza = elemento.evento.sequenza
+        viste_exportate = viste_exportate_con_id_orm(
+            next(
+                viste
+                for candidato, viste in viste_per_elemento
+                if candidato is elemento
+            ).model_dump(mode="json")
+        )
         for nome_vista, nome_vista_json in (
             ("classifica-squadre", "classifica_squadre"),
             ("stato-problemi", "stato_problemi"),
@@ -2181,6 +2239,9 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
             ),
         )
     ).model_dump(mode="json")
+    riesportato_modello = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(riesportato)
+    )
     originale = documento.model_dump(mode="json")
     originale.pop("esportato_il")
     riesportato.pop("esportato_il")
@@ -2188,20 +2249,12 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
     originale["punto_finale"]["tempo"] = None
     riesportato["punto_finale"]["tempo"] = None
     for atteso, ottenuto in zip(
-        originale["cronologia"], riesportato["cronologia"], strict=True
+        documento.cronologia, riesportato_modello.cronologia, strict=True
     ):
-        for nome_vista in (
-            "classifica_squadre",
-            "stato_problemi",
-            "contatori_problemi",
-            "punteggi_problemi",
-        ):
-            if atteso[nome_vista] != ottenuto[nome_vista]:
-                raise AssertionError(
-                    f"vista diversa alla sequenza "
-                    f"{atteso['evento']['sequenza']}: {nome_vista}: "
-                    f"{atteso[nome_vista]} != {ottenuto[nome_vista]}"
-                )
+        assert atteso.evento == ottenuto.evento
+        assert vista_di_elemento(documento, atteso) == vista_di_elemento(
+            riesportato_modello, ottenuto
+        )
     assert originale == riesportato
 
 
@@ -2211,6 +2264,9 @@ async def test_esporta_json_conforme_scenario_canonico(
 ) -> None:
     """Confronta l'export reale con i 27 eventi canonici e 108 viste."""
     canonico = _documento_canonico()
+    canonico_modello = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(canonico)
+    )
 
     class Orologio(dt.datetime):
         corrente = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
@@ -2554,6 +2610,20 @@ async def test_esporta_json_conforme_scenario_canonico(
         if elemento["evento"].get("persistente") is True
     }
     assert set(eventi_esportati) == set(range(1, 28))
+    viste_esportate_per_sequenza = {
+        elemento.evento.sequenza: vista_di_elemento(
+            documento_riserializzato, elemento
+        ).model_dump(mode="json")
+        for elemento in documento_riserializzato.cronologia
+        if elemento.evento.persistente
+    }
+    viste_canoniche_per_sequenza = {
+        elemento.evento.sequenza: vista_di_elemento(
+            canonico_modello, elemento
+        ).model_dump(mode="json")
+        for elemento in canonico_modello.cronologia
+        if elemento.evento.persistente
+    }
     confronti_viste = 0
     for sequenza in range(1, 28):
         atteso = eventi_canonici[sequenza]
@@ -2565,33 +2635,62 @@ async def test_esporta_json_conforme_scenario_canonico(
             "contatori_problemi",
             "punteggi_problemi",
         ):
-            assert atteso[nome_vista] == effettivo[nome_vista]
+            assert (
+                viste_canoniche_per_sequenza[sequenza][nome_vista]
+                == viste_esportate_per_sequenza[sequenza][nome_vista]
+            )
             confronti_viste += 1
     assert confronti_viste == 108
     confronti_viste_virtuali = 0
     virtuale_canonica = next(
         elemento
-        for elemento in canonico["cronologia"]
-        if elemento["evento"].get("persistente") is False
+        for elemento in canonico_modello.cronologia
+        if not elemento.evento.persistente
     )
     virtuale_esportata = next(
         elemento
         for elemento in virtuali
         if elemento["evento"]["periodo_incremento"] == 4
     )
-    assert virtuale_esportata["evento"] == virtuale_canonica["evento"]
+    virtuale_esportata_modello = next(
+        elemento
+        for elemento in documento_riserializzato.cronologia
+        if not elemento.evento.persistente
+        and elemento.evento.periodo_incremento == 4
+    )
+    assert virtuale_esportata["evento"] == virtuale_canonica.evento.model_dump(
+        mode="json"
+    )
     for nome_vista in (
         "classifica_squadre",
         "stato_problemi",
         "contatori_problemi",
         "punteggi_problemi",
     ):
-        assert virtuale_esportata[nome_vista] == virtuale_canonica[nome_vista]
+        assert (
+            vista_di_elemento(canonico_modello, virtuale_canonica).model_dump(
+                mode="json"
+            )[nome_vista]
+            == vista_di_elemento(
+                documento_riserializzato, virtuale_esportata_modello
+            ).model_dump(mode="json")[nome_vista]
+        )
         confronti_viste_virtuali += 1
     for virtuale in virtuali:
         if virtuale["evento"]["periodo_incremento"] == 4:
             continue
-        viste = viste_exportate_con_id_orm(virtuale)
+        elemento_virtuale = next(
+            elemento
+            for elemento in documento_riserializzato.cronologia
+            if not elemento.evento.persistente
+            and elemento.evento.periodo_incremento
+            == virtuale["evento"]["periodo_incremento"]
+        )
+        viste = viste_exportate_con_id_orm(
+            vista_di_elemento(
+                documento_riserializzato, elemento_virtuale
+            ).model_dump(mode="json")
+        )
         punto_virtuale = virtuale["evento"]["punto"]
         for nome_vista, nome_vista_json in (
             ("classifica-squadre", "classifica_squadre"),
@@ -2619,7 +2718,17 @@ async def test_esporta_json_conforme_scenario_canonico(
             ),
         )
     ).model_dump(mode="json")
+    incrementale_modello = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            incrementale
+        )
+    )
     incrementale_canonico = _documento_incrementale_canonico()
+    incrementale_canonico_modello = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            incrementale_canonico
+        )
+    )
     eventi_incrementali = incrementale["cronologia"]
     eventi_incrementali_canonici = incrementale_canonico["cronologia"]
     assert len(eventi_incrementali) == 2
@@ -2630,8 +2739,12 @@ async def test_esporta_json_conforme_scenario_canonico(
     )
     assert incrementale["punto_finale"] == incrementale_canonico["punto_finale"]
     confronti_incrementali = 0
-    for atteso, effettivo in zip(
-        eventi_incrementali_canonici, eventi_incrementali, strict=True
+    for atteso, effettivo, atteso_modello, effettivo_modello in zip(
+        eventi_incrementali_canonici,
+        eventi_incrementali,
+        incrementale_canonico_modello.cronologia,
+        incrementale_modello.cronologia,
+        strict=True,
     ):
         assert atteso["evento"] == effettivo["evento"]
         for nome_vista in (
@@ -2640,7 +2753,14 @@ async def test_esporta_json_conforme_scenario_canonico(
             "contatori_problemi",
             "punteggi_problemi",
         ):
-            assert atteso[nome_vista] == effettivo[nome_vista]
+            assert (
+                vista_di_elemento(
+                    incrementale_canonico_modello, atteso_modello
+                ).model_dump(mode="json")[nome_vista]
+                == vista_di_elemento(
+                    incrementale_modello, effettivo_modello
+                ).model_dump(mode="json")[nome_vista]
+            )
             confronti_incrementali += 1
     assert confronti_incrementali == 8
 
@@ -2653,13 +2773,8 @@ async def test_esporta_json_conforme_scenario_canonico(
         for elemento in cronologia:
             if not isinstance(elemento, dict):
                 raise AssertionError("Elemento della cronologia non valido")
-            for nome_vista in (
-                "classifica_squadre",
-                "stato_problemi",
-                "contatori_problemi",
-                "punteggi_problemi",
-            ):
-                elemento.pop(nome_vista, None)
+            elemento.pop("viste", None)
+            elemento.pop("variazioni_viste", None)
         return risultato
 
     punto_completo = mersenne_backend.dominio.punto_gara.PuntoGara(
@@ -3226,8 +3341,12 @@ async def test_esporta_json_normalizza_punto_con_precisione_submillisecondo(
         )
     )
     assert riutilizzato.punto_finale == documento.punto_finale
-    viste_documento = documento.model_dump(mode="json")["cronologia"][0]
-    viste_riutilizzate = riutilizzato.model_dump(mode="json")["cronologia"][0]
+    viste_documento = vista_di_elemento(
+        documento, documento.cronologia[0]
+    ).model_dump(mode="json")
+    viste_riutilizzate = vista_di_elemento(
+        riutilizzato, riutilizzato.cronologia[0]
+    ).model_dump(mode="json")
     for nome_vista in (
         "classifica_squadre",
         "stato_problemi",

@@ -159,7 +159,14 @@ def documento(
                 "tempo_creazione": None,
             }
         ],
-        "cronologia": [{"evento": evento, **viste()} for evento in eventi],
+        "cronologia": [
+            (
+                {"evento": evento, "viste": viste()}
+                if indice == 0
+                else {"evento": evento, "variazioni_viste": {}}
+            )
+            for indice, evento in enumerate(eventi)
+        ],
     }
     risultato.update(extra)
     return risultato
@@ -203,6 +210,20 @@ def documenti_canonici() -> tuple[dict[str, object], dict[str, object]]:
     )
 
 
+def con_snapshot(
+    documento: dict[str, object], indice: int
+) -> dict[str, object]:
+    """Promuove un elemento canonico al primo snapshot di un incrementale."""
+    modello = schema.DocumentoJsonNativo.model_validate(documento)
+    cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
+    elemento = copy.deepcopy(cronologia[indice])
+    elemento.pop("variazioni_viste", None)
+    elemento["viste"] = list(schema.ricostruisci_viste(modello.cronologia))[
+        indice
+    ].model_dump(mode="json")
+    return elemento
+
+
 def test_valida_documento_completo_con_configurazione_completa() -> None:
     """La struttura completa conserva configurazione, punti e viste."""
     risultato = schema.valida_documento_json(
@@ -211,7 +232,10 @@ def test_valida_documento_completo_con_configurazione_completa() -> None:
 
     assert isinstance(risultato, schema.DocumentoJsonNativo)
     assert risultato.gara.configurazione_iniziale.punti_iniziali_squadra is None
-    assert risultato.cronologia[0].classifica_squadre[0].bonus_manuali == 5
+    assert risultato.cronologia[0].viste is not None
+    assert (
+        risultato.cronologia[0].viste.classifica_squadre[0].bonus_manuali == 5
+    )
 
 
 def test_esempi_canonici_completo_e_incrementale_sono_validi_e_stabili() -> (
@@ -287,16 +311,12 @@ def test_conversione_sorgente_conserva_tutti_i_dati_non_derivati(
     sorgente = schema.DocumentoJsonSorgente(arricchito).documento
 
     atteso = copy.deepcopy(dati)
-    for elemento in typing.cast(
-        "list[dict[str, object]]", atteso["cronologia"]
-    ):
-        for nome in (
-            "classifica_squadre",
-            "stato_problemi",
-            "contatori_problemi",
-            "punteggi_problemi",
-        ):
-            elemento.pop(nome, None)
+    atteso["cronologia"] = [
+        {"evento": elemento["evento"]}
+        for elemento in typing.cast(
+            "list[dict[str, object]]", atteso["cronologia"]
+        )
+    ]
     assert sorgente.model_dump(mode="json") == atteso
     tipi = [elemento.evento.tipo for elemento in sorgente.cronologia]
     assert "avanzamento_tempo" in tipi
@@ -497,6 +517,7 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     """Ogni modifica negativa parte da un documento canonico valido."""
     completo, _ = documenti_canonici()
     completo = typing.cast("dict[str, typing.Any]", completo)
+    completo["cronologia"][3] = con_snapshot(completo, 3)
 
     def rifiuta(
         modifica: typing.Callable[[dict[str, typing.Any]], None],
@@ -507,6 +528,12 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
             schema.valida_documento_json(json.dumps(dati))
 
     rifiuta(lambda dati: dati.__setitem__("versione_formato", 999))
+
+    def chiave_variazioni_obsoleta(dati: dict[str, typing.Any]) -> None:
+        elemento = dati["cronologia"][1]
+        elemento["variazioni"] = elemento.pop("variazioni_viste")
+
+    rifiuta(chiave_variazioni_obsoleta)
     rifiuta(
         lambda dati: dati["cronologia"][0]["evento"]["punto"].__setitem__(
             "tempo", "00:99:99.12345"
@@ -660,45 +687,45 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     )
     rifiuta(
         lambda dati: (
-            dati["cronologia"][0]["classifica_squadre"]
+            dati["cronologia"][0]["viste"]["classifica_squadre"]
             .__getitem__(0)
             .__setitem__("squadra", "problema:origine:1")
         )
     )
     rifiuta(
         lambda dati: (
-            dati["cronologia"][0]["classifica_squadre"]
+            dati["cronologia"][0]["viste"]["classifica_squadre"]
             .__getitem__(0)
             .__setitem__("premio_problema", "squadra:origine:1")
         )
     )
     rifiuta(
         lambda dati: (
-            dati["cronologia"][0]["stato_problemi"]
+            dati["cronologia"][0]["viste"]["stato_problemi"]
             .__getitem__(0)
             .__setitem__("squadra", "problema:origine:1")
         )
     )
     rifiuta(
         lambda dati: (
-            dati["cronologia"][3]["contatori_problemi"]
+            dati["cronologia"][3]["viste"]["contatori_problemi"]
             .__getitem__(0)["per_squadra"]
             .__setitem__(
                 "problema:origine:1",
-                dati["cronologia"][3]["contatori_problemi"][0][
+                dati["cronologia"][3]["viste"]["contatori_problemi"][0][
                     "per_squadra"
                 ].pop("squadra:origine:1"),
             )
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][3]["contatori_problemi"][0].__setitem__(
-            "problema", "problema:inesistente"
-        )
+        lambda dati: dati["cronologia"][0]["viste"]["contatori_problemi"][
+            0
+        ].__setitem__("problema", "problema:inesistente")
     )
     rifiuta(
         lambda dati: (
-            dati["cronologia"][0]["punteggi_problemi"]
+            dati["cronologia"][0]["viste"]["punteggi_problemi"]
             .__getitem__(0)
             .__setitem__("problema", "squadra:origine:1")
         )
@@ -773,10 +800,11 @@ def test_incrementale_ammette_la_prima_revisione_gara_locale() -> None:
     incrementale["modalita"] = "incrementale"
     incrementale["punto_iniziale"] = {"sequenza": 19, "tempo": "00:03:15.000"}
     incrementale["punto_finale"] = {"sequenza": 20, "tempo": "00:03:25.000"}
-    incrementale["cronologia"] = [copy.deepcopy(completo["cronologia"][20])]
-    incrementale["cronologia"][0]["evento"][
-        "riferimento_revisione_precedente"
-    ] = None
+    incrementale["cronologia"] = [con_snapshot(completo, 20)]
+    cronologia = typing.cast(
+        "list[dict[str, typing.Any]]", incrementale["cronologia"]
+    )
+    cronologia[0]["evento"]["riferimento_revisione_precedente"] = None
 
     risultato = schema.valida_documento_json(json.dumps(incrementale))
     assert risultato.cronologia[0].evento.sequenza == 20
@@ -813,13 +841,16 @@ def test_punti_iniziale_finale_e_virtuali_rispettano_l_ordine_temporale() -> (
     incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
     incrementale["punto_finale"] = {"sequenza": 9, "tempo": "00:02:10.000"}
     incrementale["cronologia"] = [
-        copy.deepcopy(completo["cronologia"][8]),
+        con_snapshot(completo, 8),
         copy.deepcopy(completo["cronologia"][9]),
     ]
-    virtuale = incrementale["cronologia"][0]
+    cronologia = typing.cast(
+        "list[dict[str, typing.Any]]", incrementale["cronologia"]
+    )
+    virtuale = cronologia[0]
     virtuale["evento"]["punto"]["tempo"] = "00:02:00.000"
     virtuale["evento"]["punto_richiesto"]["tempo"] = "00:02:00.000"
-    consegna = incrementale["cronologia"][1]
+    consegna = cronologia[1]
     consegna["evento"]["punto"]["tempo"] = "00:01:56.000"
     consegna["evento"]["tempo_registrazione"] = "00:01:56.000"
     with pytest.raises(pydantic.ValidationError, match="tempi"):
@@ -853,7 +884,7 @@ def test_catene_lineari_ammettono_base_incrementale_e_riferimenti_opachi() -> (
         completo["cronologia"][12]["evento"]["punto"]
     )
     incrementale["cronologia"] = [
-        copy.deepcopy(completo["cronologia"][11]),
+        con_snapshot(completo, 11),
         copy.deepcopy(completo["cronologia"][12]),
     ]
     risultato = schema.valida_documento_json(json.dumps(incrementale))
@@ -2081,3 +2112,476 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     evento_virtuale.__dict__["sequenza"] = None
     with pytest.raises(ValueError, match="fuori dall'intervallo"):
         verifica_documento(documento_fittizio)
+
+    completo, _ = documenti_canonici()
+    punto_virtuale_incoerente = copy.deepcopy(completo)
+    cronologia_incoerente = typing.cast(
+        "list[dict[str, typing.Any]]", punto_virtuale_incoerente["cronologia"]
+    )
+    evento_incoerente = cronologia_incoerente[8]["evento"]
+    typing.cast("dict[str, typing.Any]", evento_incoerente)["punto"][
+        "sequenza"
+    ] = 9
+    with pytest.raises(
+        pydantic.ValidationError, match="ultima sequenza persistente"
+    ):
+        schema.valida_documento_json(json.dumps(punto_virtuale_incoerente))
+
+
+def test_variazioni_round_trip_serializzato() -> None:
+    """Le variazioni conservano null espliciti e sotto-righe annidate."""
+    precedente = schema.Viste.model_validate(viste())
+    dati_correnti = copy.deepcopy(viste())
+    classifica = dati_correnti["classifica_squadre"][0]
+    classifica["punteggio_totale"] = 60
+    classifica["premio_problema"] = "problema:origine:1"
+    contatore = dati_correnti["contatori_problemi"][0]
+    per_squadra = typing.cast(
+        "dict[str, dict[str, object]]", contatore["per_squadra"]
+    )
+    per_squadra["squadra:origine:1"]["punti_problema"] = 30
+    per_squadra["squadra:origine:2"] = copy.deepcopy(
+        per_squadra["squadra:origine:1"]
+    )
+    nuovo_contatore = copy.deepcopy(contatore)
+    nuovo_contatore["problema"] = "problema:origine:2"
+    dati_correnti["contatori_problemi"].append(nuovo_contatore)
+    corrente = schema.Viste.model_validate(dati_correnti)
+
+    variazioni = schema.calcola_variazioni(precedente, corrente)
+    serializzate = json.loads(variazioni.model_dump_json())
+    assert serializzate["classifica_squadre"]["modifica"][0] == {
+        "squadra": "squadra:origine:1",
+        "punteggio_totale": 60,
+        "premio_problema": "problema:origine:1",
+    }
+    nullable = schema.ModificaClassifica(
+        squadra="squadra:origine:1", premio_problema=None
+    )
+    assert nullable.model_dump(mode="json") == {
+        "squadra": "squadra:origine:1",
+        "premio_problema": None,
+    }
+    assert serializzate["contatori_problemi"]["per_squadra"][
+        "problema:origine:1"
+    ]["aggiorna"]["squadra:origine:2"]
+    ricostruita = schema.applica_variazioni(
+        precedente, schema.VariazioniViste.model_validate(serializzate)
+    )
+    assert ricostruita.model_dump(mode="json") == corrente.model_dump(
+        mode="json"
+    )
+
+
+def test_variazioni_gestiscono_aggiunte_rimozioni_e_ordine() -> None:
+    """Le identità logiche guidano aggiunta, rimozione e riordinamento."""
+    precedente_dati = viste()
+    riga = precedente_dati["classifica_squadre"][0]
+    precedente = schema.Viste.model_validate(precedente_dati)
+    corrente_dati = copy.deepcopy(precedente_dati)
+    corrente_dati["classifica_squadre"] = [
+        {**riga, "squadra": "squadra:origine:2", "posizione": 1}
+    ]
+    corrente = schema.Viste.model_validate(corrente_dati)
+    variazioni = schema.calcola_variazioni(precedente, corrente)
+    assert variazioni.classifica_squadre is not None
+    assert variazioni.classifica_squadre.rimuovi == ["squadra:origine:1"]
+    assert [
+        riga.squadra for riga in variazioni.classifica_squadre.aggiungi
+    ] == ["squadra:origine:2"]
+    assert schema.applica_variazioni(precedente, variazioni) == corrente
+
+
+def test_rifiuta_cronologie_e_variazioni_invalide() -> None:
+    """Le cronologie e le operazioni sulle viste non valide sono rifiutate."""
+    evento = schema.EventoStato.model_validate(evento_stato())
+    con_delta_iniziale = schema.Cronologia(
+        evento=evento, variazioni_viste=schema.VariazioniViste()
+    )
+    with pytest.raises(ValueError, match="iniziare con uno snapshot"):
+        list(schema.ricostruisci_viste([con_delta_iniziale]))
+
+    precedente = schema.Viste.model_validate(viste())
+    modifica_inesistente = schema.VariazioniViste(
+        classifica_squadre=schema.VariazioneClassifica(
+            modifica=[
+                schema.ModificaClassifica(
+                    squadra="squadra:origine:999", punteggio_totale=1
+                )
+            ]
+        )
+    )
+    with pytest.raises(ValueError, match="modifica una riga inesistente"):
+        schema.applica_variazioni(precedente, modifica_inesistente)
+
+    ordine_invalido = schema.VariazioniViste(
+        classifica_squadre=schema.VariazioneClassifica(
+            ordine=["squadra:origine:999"]
+        )
+    )
+    with pytest.raises(ValueError, match="ordine"):
+        schema.applica_variazioni(precedente, ordine_invalido)
+
+    with pytest.raises(pydantic.ValidationError):
+        schema.valida_documento_json(
+            json.dumps(
+                documento(
+                    [evento_stato()],
+                    cronologia=[
+                        {
+                            "evento": evento_stato(),
+                            "viste": viste(),
+                            "variazioni_viste": {},
+                        }
+                    ],
+                )
+            )
+        )
+
+
+def test_variazioni_rifiutano_righe_e_sottorighe_inesistenti() -> None:
+    """Le variazioni rifiutano aggiunte, rimozioni e riferimenti inesistenti."""
+    evento = schema.EventoStato.model_validate(evento_stato())
+    delta = schema.Cronologia(
+        evento=evento, variazioni_viste=schema.VariazioniViste()
+    )
+    assert not hasattr(delta, "viste_complete")
+    snapshot = schema.Cronologia(
+        evento=evento, viste=schema.Viste.model_validate(viste())
+    )
+    assert snapshot.viste is not None
+
+    precedente = schema.Viste.model_validate(viste())
+    riga = precedente.classifica_squadre[0]
+    aggiunta_duplicata = schema.VariazioniViste(
+        classifica_squadre=schema.VariazioneClassifica(aggiungi=[riga])
+    )
+    with pytest.raises(ValueError, match="già presente"):
+        schema.applica_variazioni(precedente, aggiunta_duplicata)
+
+    rimozione_inesistente = schema.VariazioniViste(
+        classifica_squadre=schema.VariazioneClassifica(
+            rimuovi=["squadra:origine:999"]
+        )
+    )
+    with pytest.raises(ValueError, match="rimuove una riga inesistente"):
+        schema.applica_variazioni(precedente, rimozione_inesistente)
+
+    squadra_inesistente = schema.VariazioniViste(
+        contatori_problemi=schema.VariazioneContatori(
+            per_squadra={
+                "problema:origine:1": schema.VariazionePerSquadra(
+                    rimuovi=["squadra:origine:999"]
+                )
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="squadra inesistente"):
+        schema.applica_variazioni(precedente, squadra_inesistente)
+
+
+def test_variazioni_rifiutano_operazioni_duplicate_e_incompatibili() -> None:
+    """Le operazioni sulle viste hanno identità e combinazioni non ambigue."""
+    precedente = schema.Viste.model_validate(viste())
+    riga = precedente.classifica_squadre[0]
+    modifica = schema.ModificaClassifica(
+        squadra=riga.squadra, punteggio_totale=1
+    )
+
+    duplicato_snapshot = copy.deepcopy(viste())
+    duplicato_snapshot["classifica_squadre"].append(
+        copy.deepcopy(duplicato_snapshot["classifica_squadre"][0])
+    )
+    with pytest.raises(pydantic.ValidationError, match="identità duplicate"):
+        schema.Viste.model_validate(duplicato_snapshot)
+
+    casi = (
+        (
+            schema.VariazioneClassifica(ordine=[riga.squadra, riga.squadra]),
+            "ordine.*identità duplicate",
+        ),
+        (
+            schema.VariazioneClassifica(rimuovi=[riga.squadra, riga.squadra]),
+            "rimozioni.*identità duplicate",
+        ),
+        (
+            schema.VariazioneClassifica(modifica=[modifica, modifica]),
+            "modifiche.*identità duplicate",
+        ),
+        (
+            schema.VariazioneClassifica(
+                modifica=[modifica], rimuovi=[riga.squadra]
+            ),
+            "modifica e rimuove",
+        ),
+    )
+    for variazione, messaggio in casi:
+        with pytest.raises(ValueError, match=messaggio):
+            schema.applica_variazioni(
+                precedente,
+                schema.VariazioniViste(classifica_squadre=variazione),
+            )
+
+    aggiunta_e_rimozione = riga.model_copy(
+        update={"squadra": "squadra:origine:2"}
+    )
+    with pytest.raises(ValueError, match="operazioni incompatibili"):
+        schema.applica_variazioni(
+            precedente,
+            schema.VariazioniViste(
+                classifica_squadre=schema.VariazioneClassifica(
+                    aggiungi=[aggiunta_e_rimozione],
+                    rimuovi=["squadra:origine:2"],
+                )
+            ),
+        )
+
+    problema_inesistente = schema.VariazioniViste(
+        contatori_problemi=schema.VariazioneContatori(
+            per_squadra={
+                "problema:origine:999": schema.VariazionePerSquadra(
+                    aggiorna={
+                        "squadra:origine:1": precedente.contatori_problemi[
+                            0
+                        ].per_squadra["squadra:origine:1"]
+                    }
+                )
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="problema inesistente"):
+        schema.applica_variazioni(precedente, problema_inesistente)
+
+    with pytest.raises(pydantic.ValidationError, match="aggiorna e rimuove"):
+        schema.VariazionePerSquadra(
+            aggiorna={
+                "squadra:origine:1": precedente.contatori_problemi[
+                    0
+                ].per_squadra["squadra:origine:1"]
+            },
+            rimuovi=["squadra:origine:1"],
+        )
+    with pytest.raises(pydantic.ValidationError, match="sotto-riga duplicata"):
+        schema.VariazionePerSquadra(
+            rimuovi=["squadra:origine:1", "squadra:origine:1"]
+        )
+
+
+def test_variazioni_rifiutano_aggiunte_duplicate_di_nuove_identita() -> None:
+    """Le aggiunte duplicate sono rifiutate anche per identità nuove."""
+    precedente = schema.Viste.model_validate(viste())
+    nuova_classifica = type(precedente.classifica_squadre[0]).model_validate(
+        {
+            **precedente.classifica_squadre[0].model_dump(mode="python"),
+            "squadra": "squadra:nuova",
+        }
+    )
+    nuovo_stato = type(precedente.stato_problemi[0]).model_validate(
+        {
+            **precedente.stato_problemi[0].model_dump(mode="python"),
+            "problema": "problema:nuovo",
+            "squadra": "squadra:nuova",
+        }
+    )
+    nuovi_contatori = type(precedente.contatori_problemi[0]).model_validate(
+        {
+            **precedente.contatori_problemi[0].model_dump(mode="python"),
+            "problema": "problema:nuovo",
+        }
+    )
+    nuovo_punteggio = type(precedente.punteggi_problemi[0]).model_validate(
+        {
+            **precedente.punteggi_problemi[0].model_dump(mode="python"),
+            "problema": "problema:nuovo",
+        }
+    )
+    casi = (
+        (
+            "classifica_squadre",
+            schema.VariazioniViste(
+                classifica_squadre=schema.VariazioneClassifica(
+                    aggiungi=[nuova_classifica, nuova_classifica]
+                )
+            ),
+        ),
+        (
+            "stato_problemi",
+            schema.VariazioniViste(
+                stato_problemi=schema.VariazioneStato(
+                    aggiungi=[nuovo_stato, nuovo_stato]
+                )
+            ),
+        ),
+        (
+            "contatori_problemi",
+            schema.VariazioniViste(
+                contatori_problemi=schema.VariazioneContatori(
+                    aggiungi=[nuovi_contatori, nuovi_contatori]
+                )
+            ),
+        ),
+        (
+            "punteggi_problemi",
+            schema.VariazioniViste(
+                punteggi_problemi=schema.VariazionePunteggi(
+                    aggiungi=[nuovo_punteggio, nuovo_punteggio]
+                )
+            ),
+        ),
+    )
+    for _nome, variazioni in casi:
+        with pytest.raises(ValueError, match="identità duplicate"):
+            schema.applica_variazioni(precedente, variazioni)
+
+
+def test_applicazione_variazioni_preserva_lo_stato_precedente() -> None:
+    """Il riuso non altera snapshot e sotto-righe precedenti."""
+    precedente = schema.Viste.model_validate(viste())
+    snapshot_precedente = precedente.model_dump(mode="json")
+    contatore = precedente.contatori_problemi[0]
+    squadra = "squadra:origine:1"
+    dati_precedenti = contatore.per_squadra[squadra]
+    dati_nuovi = type(dati_precedenti).model_validate(
+        {
+            **dati_precedenti.model_dump(mode="python"),
+            "risposte_corrette": dati_precedenti.risposte_corrette + 1,
+        }
+    )
+    variazioni = schema.VariazioniViste(
+        contatori_problemi=schema.VariazioneContatori(
+            per_squadra={
+                contatore.problema: schema.VariazionePerSquadra(
+                    aggiorna={squadra: dati_nuovi}
+                )
+            }
+        )
+    )
+
+    risultato = schema.applica_variazioni(precedente, variazioni)
+
+    assert risultato.contatori_problemi[0].per_squadra[squadra] == dati_nuovi
+    assert (
+        precedente.contatori_problemi[0].per_squadra[squadra] == dati_precedenti
+    )
+    assert precedente.model_dump(mode="json") == snapshot_precedente
+    senza_variazioni = schema.applica_variazioni(
+        precedente,
+        schema.VariazioniViste(
+            classifica_squadre=schema.VariazioneClassifica()
+        ),
+    )
+    assert (
+        senza_variazioni.classifica_squadre[0]
+        is precedente.classifica_squadre[0]
+    )
+    senza_contatori = schema.applica_variazioni(
+        precedente,
+        schema.VariazioniViste(contatori_problemi=schema.VariazioneContatori()),
+    )
+    assert (
+        senza_contatori.contatori_problemi[0]
+        is precedente.contatori_problemi[0]
+    )
+
+
+def test_verifica_riferimenti_delle_viste() -> None:
+    """Le quattro viste rifiutano riferimenti a risorse sconosciute."""
+    riferimenti_squadre = {"squadra:origine:1"}
+    riferimenti_problemi = {"problema:origine:1"}
+
+    def rifiuta(
+        modifica: typing.Callable[[dict[str, typing.Any]], None],
+    ) -> None:
+        dati = copy.deepcopy(viste())
+        modifica(dati)
+        with pytest.raises(ValueError):
+            schema._verifica_riferimenti_viste(
+                schema.Viste.model_validate(dati),
+                riferimenti_squadre,
+                riferimenti_problemi,
+            )
+
+    rifiuta(
+        lambda dati: dati["classifica_squadre"][0].__setitem__(
+            "squadra", "squadra:origine:999"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["classifica_squadre"][0].__setitem__(
+            "premio_problema", "problema:origine:999"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["stato_problemi"][0].__setitem__(
+            "problema", "problema:origine:999"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["contatori_problemi"][0].__setitem__(
+            "problema", "problema:origine:999"
+        )
+    )
+    rifiuta(
+        lambda dati: dati["contatori_problemi"][0]["per_squadra"].__setitem__(
+            "squadra:origine:999",
+            dati["contatori_problemi"][0]["per_squadra"]["squadra:origine:1"],
+        )
+    )
+    rifiuta(
+        lambda dati: dati["punteggi_problemi"][0].__setitem__(
+            "problema", "problema:origine:999"
+        )
+    )
+
+
+def test_verifica_casi_limite_delle_revisioni() -> None:
+    """Le revisioni mantengono catene e snapshot coerenti."""
+    completo, _ = documenti_canonici()
+
+    def rifiuta(
+        modifica: typing.Callable[[dict[str, typing.Any]], None], messaggio: str
+    ) -> None:
+        dati = copy.deepcopy(typing.cast("dict[str, typing.Any]", completo))
+        modifica(dati)
+        with pytest.raises(pydantic.ValidationError, match=messaggio):
+            schema.valida_documento_json(json.dumps(dati))
+
+    def eliminazione_seconda(dati: dict[str, typing.Any]) -> None:
+        evento = copy.deepcopy(dati["cronologia"][24]["evento"])
+        evento.update(
+            {
+                "sequenza": 28,
+                "punto": {"sequenza": 28, "tempo": "00:04:10.000"},
+                "tempo_registrazione": "00:04:10.000",
+                "creata_il": "2030-01-01T00:04:10Z",
+                "riferimento": "revisione-problema:PROT:28",
+                "predecessore": "PROT:24",
+            }
+        )
+        dati["cronologia"].append({"evento": evento, "variazioni_viste": {}})
+        dati["punto_finale"] = {"sequenza": 28, "tempo": "00:04:10.000"}
+
+    rifiuta(eliminazione_seconda, "eliminazione terminale")
+
+    def famiglia_errata(dati: dict[str, typing.Any]) -> None:
+        for indice in (11, 12, 13):
+            evento = dati["cronologia"][indice]["evento"]
+            evento["riferimento_evento_originale"] = "jolly:PROT:7"
+            evento["snapshot"]["riferimento"] = "jolly:PROT:7"
+        dati["cronologia"][11]["evento"]["riferimento_revisione_precedente"] = (
+            "PROT:7"
+        )
+
+    rifiuta(famiglia_errata, "non appartiene alla revisione")
+    rifiuta(
+        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+            "tempo_gara", "00:02:31.000"
+        ),
+        "non coincide con lo snapshot",
+    )
+    rifiuta(
+        lambda dati: dati["cronologia"][12]["evento"].__setitem__(
+            "riferimento_revisione_precedente", None
+        ),
+        "deve avere predecessore",
+    )

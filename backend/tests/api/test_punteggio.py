@@ -1074,17 +1074,29 @@ async def test_scenario_integrato_sorteggio_con_gruppi_variabili(
     assert gara_importata_persistita.chiave_sorteggio == (
         gara_persistita.chiave_sorteggio
     )
-    cronologia_prima_reset = {
-        elemento.evento.sequenza: elemento
-        for elemento in documento_prima_reset.cronologia
+    viste_prima_reset = {
+        elemento.evento.sequenza: viste
+        for elemento, viste in zip(
+            documento_prima_reset.cronologia,
+            mersenne_backend.io.json.ricostruisci_viste(
+                documento_prima_reset.cronologia
+            ),
+            strict=True,
+        )
     }
-    cronologia_riesportata = {
-        elemento.evento.sequenza: elemento
-        for elemento in documento_riesportato.cronologia
+    viste_riesportate = {
+        elemento.evento.sequenza: viste
+        for elemento, viste in zip(
+            documento_riesportato.cronologia,
+            mersenne_backend.io.json.ricostruisci_viste(
+                documento_riesportato.cronologia
+            ),
+            strict=True,
+        )
     }
     assert (
-        cronologia_riesportata[5].classifica_squadre
-        == cronologia_prima_reset[5].classifica_squadre
+        viste_riesportate[5].classifica_squadre
+        == viste_prima_reset[5].classifica_squadre
     )
 
     reset = await client_amministratore.post(f"/api/gare/{gara['id']}/reset")

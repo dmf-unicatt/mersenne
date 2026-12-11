@@ -1312,18 +1312,36 @@ async def _costruisci_documento(
         )
     )
     cronologia_json: list[dict[str, object]] = []
+    viste_precedenti: mersenne_backend.io.json.Viste | None = None
     for evento in eventi_tutti:
         punto_evento = _punto_evento(evento)
         if includi_viste:
-            viste = await _viste(
-                gara_id,
-                punto_evento,
-                dict(riferimenti_squadre),
-                dict(riferimenti_problemi),
-                contesto_strutturale=contesto_strutturale,
-                contesto_operativo=contesto_operativo,
+            viste_correnti = mersenne_backend.io.json.Viste.model_validate(
+                await _viste(
+                    gara_id,
+                    punto_evento,
+                    dict(riferimenti_squadre),
+                    dict(riferimenti_problemi),
+                    contesto_strutturale=contesto_strutturale,
+                    contesto_operativo=contesto_operativo,
+                )
             )
-            cronologia_json.append({"evento": evento, **viste})
+            if viste_precedenti is None:
+                cronologia_json.append(
+                    {"evento": evento, "viste": viste_correnti}
+                )
+            else:
+                cronologia_json.append(
+                    {
+                        "evento": evento,
+                        "variazioni_viste": (
+                            mersenne_backend.io.json.calcola_variazioni(
+                                viste_precedenti, viste_correnti
+                            )
+                        ),
+                    }
+                )
+            viste_precedenti = viste_correnti
         else:
             cronologia_json.append({"evento": evento})
     documento = {

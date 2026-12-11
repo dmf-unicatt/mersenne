@@ -874,6 +874,12 @@ async def test_legacy_incrementale_reale_revisioni_e_composizione(
 
         return rimuovi_sequenze(dati)
 
+    viste_originali = list(
+        mersenne_backend.io.json.ricostruisci_viste(json_originale.cronologia)
+    )[-1].model_dump(mode="json")
+    viste_importate = list(
+        mersenne_backend.io.json.ricostruisci_viste(json_importato.cronologia)
+    )[-1].model_dump(mode="json")
     for nome_vista in (
         "classifica_squadre",
         "stato_problemi",
@@ -881,10 +887,8 @@ async def test_legacy_incrementale_reale_revisioni_e_composizione(
         "punteggi_problemi",
     ):
         assert vista_senza_sequenze_native(
-            getattr(json_originale.cronologia[-1], nome_vista)
-        ) == vista_senza_sequenze_native(
-            getattr(json_importato.cronologia[-1], nome_vista)
-        )
+            viste_originali[nome_vista]
+        ) == vista_senza_sequenze_native(viste_importate[nome_vista])
 
 
 @pytest.mark.anyio

@@ -56,13 +56,40 @@ def persistenti(documento: dict[str, object]) -> list[dict[str, object]]:
 
 def senza_metadati(documento: dict[str, object]) -> dict[str, object]:
     """Rimuove soltanto il timestamp non sorgente dell'esportazione."""
-    risultato = copy.deepcopy(documento)
+    modello = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+        documento
+    )
+    risultato = modello.model_dump(mode="json")
     risultato.pop("esportato_il", None)
     typing.cast("dict[str, object]", risultato["gara"])["riferimento"] = (
         "gara:origine"
     )
-    risultato["cronologia"] = persistenti(risultato)
+    viste = mersenne_backend.io.json.ricostruisci_viste(modello.cronologia)
+    risultato["cronologia"] = [
+        {
+            "evento": elemento.evento.model_dump(mode="json"),
+            **vista.model_dump(mode="json"),
+        }
+        for elemento, vista in zip(modello.cronologia, viste, strict=True)
+        if elemento.evento.persistente
+    ]
     return risultato
+
+
+def cronologia_espansa(documento: dict[str, object]) -> list[dict[str, object]]:
+    """Espande i delta per confrontare il risultato semantico completo."""
+    modello = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+        documento
+    )
+    viste = mersenne_backend.io.json.ricostruisci_viste(modello.cronologia)
+    return [
+        {
+            "evento": elemento.evento.model_dump(mode="json"),
+            **vista.model_dump(mode="json"),
+        }
+        for elemento, vista in zip(modello.cronologia, viste, strict=True)
+        if elemento.evento.persistente
+    ]
 
 
 async def verifica_assenza_record_gara(nome: str) -> None:
@@ -927,7 +954,7 @@ async def test_importa_callback_arricchito_riceve_documento_arricchito(
         arricchito: mersenne_backend.io.json.DocumentoJsonNativo,
     ) -> None:
         del gara
-        assert hasattr(arricchito.cronologia[0], "classifica_squadre")
+        assert arricchito.cronologia[0].viste is not None
 
     await mersenne_backend.io.importazione_json.importa_json_completo(
         documento,
@@ -1564,15 +1591,27 @@ async def test_importazione_rifiuta_vista_incoerente_e_annulla(
     ) -> mersenne_backend.io.json.DocumentoJsonNativo:
         risultato = await mock._mock_wraps(gara_id, punto_finale)
         elemento = risultato.cronologia[0]
-        classifica = list(elemento.classifica_squadre)
+        viste = next(
+            mersenne_backend.io.json.ricostruisci_viste(risultato.cronologia)
+        )
+        classifica = list(viste.classifica_squadre)
         classifica[0] = classifica[0].model_copy(
             update={"punteggio_totale": classifica[0].punteggio_totale + 1}
         )
         cronologia = list(risultato.cronologia)
         cronologia[0] = elemento.model_copy(
-            update={"classifica_squadre": classifica}
+            update={
+                "viste": viste.model_copy(
+                    update={"classifica_squadre": classifica}
+                ),
+                "variazioni_viste": None,
+            }
         )
-        return risultato.model_copy(update={"cronologia": cronologia})
+        return mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            risultato.model_copy(update={"cronologia": cronologia}).model_dump(
+                mode="python"
+            )
+        )
 
     mock.side_effect = esporta_incoerente
     monkeypatch.setattr(
@@ -1592,15 +1631,11 @@ async def test_importazione_rifiuta_vista_documentale_alterata(
     """Le viste alterate sono rifiutate senza diventare dati sorgente."""
     del database
     documento = documento_canonico()
-    elemento = next(
-        elemento
-        for elemento in typing.cast(
-            "list[dict[str, object]]", documento["cronologia"]
-        )
-        if typing.cast("dict[str, object]", elemento["evento"])["sequenza"] == 4
-    )
+    cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
+    elemento = cronologia[0]
+    viste = typing.cast("dict[str, object]", elemento["viste"])
     classifica = typing.cast(
-        "list[dict[str, object]]", elemento["classifica_squadre"]
+        "list[dict[str, object]]", viste["classifica_squadre"]
     )
     classifica[0]["punteggio_totale"] = (
         typing.cast("int", classifica[0]["punteggio_totale"]) + 1
@@ -1623,9 +1658,9 @@ async def test_importazione_rifiuta_vista_documentale_alterata(
             ),
         )
     )
-    voce_esportata = esportata.model_dump(mode="json")["cronologia"][3]
+    voce_esportata = esportata.model_dump(mode="json")["cronologia"][0]
     assert (
-        voce_esportata["classifica_squadre"][0]["punteggio_totale"]
+        voce_esportata["viste"]["classifica_squadre"][0]["punteggio_totale"]
         != (classifica[0]["punteggio_totale"])
     )
     modelli = (
@@ -1728,11 +1763,17 @@ async def test_importazione_verifica_virtuali_presenti(
         )
         punto_richiesto["tempo"] = "00:02:01.000"
     elif alterazione == "vista":
-        classifica = typing.cast(
-            "list[dict[str, object]]", virtuale["classifica_squadre"]
+        variazioni = typing.cast(
+            "dict[str, object]", virtuale["variazioni_viste"]
         )
-        classifica[0]["punteggio_totale"] = (
-            typing.cast("int", classifica[0]["punteggio_totale"]) + 1
+        classifica = typing.cast(
+            "dict[str, object]", variazioni["classifica_squadre"]
+        )
+        modifica = typing.cast(
+            "list[dict[str, object]]", classifica["modifica"]
+        )
+        modifica[0]["punteggio_totale"] = (
+            typing.cast("int", modifica[0]["punteggio_totale"]) + 1
         )
     else:
         cronologia.insert(indice + 1, copy.deepcopy(virtuale))
@@ -1797,11 +1838,17 @@ async def test_reimport_virtuale_alterato_senza_verifica_non_influenza_replay(
     )
     evento = typing.cast("dict[str, object]", virtuale["evento"])
     evento["periodo_incremento"] = 999
-    classifica_virtuale = typing.cast(
-        "list[dict[str, object]]", virtuale["classifica_squadre"]
+    variazioni_virtuali = typing.cast(
+        "dict[str, object]", virtuale["variazioni_viste"]
     )
-    classifica_virtuale[0]["punteggio_totale"] = (
-        typing.cast("int", classifica_virtuale[0]["punteggio_totale"]) + 1
+    classifica_virtuale = typing.cast(
+        "dict[str, object]", variazioni_virtuali["classifica_squadre"]
+    )
+    modifica_virtuale = typing.cast(
+        "list[dict[str, object]]", classifica_virtuale["modifica"]
+    )
+    modifica_virtuale[0]["punteggio_totale"] = (
+        typing.cast("int", modifica_virtuale[0]["punteggio_totale"]) + 1
     )
     amministratore = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="importatore-virtuale-senza-verifica",
@@ -1850,8 +1897,6 @@ async def test_reimport_virtuale_alterato_senza_verifica_non_influenza_replay(
     ).model_dump(mode="json")
     riesportata["esportato_il"] = riesportata_originale["esportato_il"]
     assert riesportata == riesportata_originale
-    assert [
-        elemento
-        for elemento in riesportata["cronologia"]
-        if typing.cast("dict[str, object]", elemento["evento"])["persistente"]
-    ] == persistenti(documento_originale)
+    assert cronologia_espansa(riesportata) == cronologia_espansa(
+        documento_originale
+    )

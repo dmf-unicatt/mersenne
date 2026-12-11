@@ -216,6 +216,17 @@ def _normalizza_vista(
     return risultato
 
 
+def _cronologia_con_viste(
+    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+) -> typing.Iterator[
+    tuple[mersenne_backend.io.json.Cronologia, dict[str, object]]
+]:
+    """Produce un elemento e la sua vista corrente senza conservarli."""
+    viste = mersenne_backend.io.json.ricostruisci_viste(documento.cronologia)
+    for elemento, vista in zip(documento.cronologia, viste, strict=True):
+        yield elemento, vista.model_dump(mode="python")
+
+
 def _verifica_correttezza_consegne(
     documento_importato: mersenne_backend.io.json.DocumentoJsonBase,
     documento_esportato: mersenne_backend.io.json.DocumentoJsonBase,
@@ -721,24 +732,6 @@ def _verifica_eventi_virtuali(
     virtuale presente deve però essere uno dei virtuali realmente rigenerati,
     con lo stesso punto, periodo e viste; un duplicato non è rappresentabile.
     """
-    importati = documento_importato.cronologia
-    esportati = documento_esportato.cronologia
-    per_chiave: dict[
-        tuple[int | None, dt.timedelta | None, int],
-        list[mersenne_backend.io.json.Cronologia],
-    ] = {}
-    for elemento in esportati:
-        evento = elemento.evento
-        if not isinstance(
-            evento, mersenne_backend.io.json.EventoAvanzamentoTempo
-        ):
-            continue
-        chiave = (
-            evento.punto.sequenza,
-            evento.punto.tempo,
-            evento.periodo_incremento,
-        )
-        per_chiave.setdefault(chiave, []).append(elemento)
     riferimenti_squadre = {
         f"squadra:origine:{definizione.num}": definizione.riferimento
         for definizione in documento_importato.squadre
@@ -747,35 +740,53 @@ def _verifica_eventi_virtuali(
         f"problema:origine:{definizione.num}": definizione.riferimento
         for definizione in documento_importato.problemi
     }
-    usati: dict[tuple[int | None, dt.timedelta | None, int], int] = {}
-    for elemento in importati:
+
+    def chiave_virtuale(
+        elemento: mersenne_backend.io.json.Cronologia,
+    ) -> tuple[int | None, dt.timedelta | None, int]:
+        evento = typing.cast(
+            "mersenne_backend.io.json.EventoAvanzamentoTempo", elemento.evento
+        )
+        return (
+            evento.punto.sequenza,
+            evento.punto.tempo,
+            evento.periodo_incremento,
+        )
+
+    esportati = iter(_cronologia_con_viste(documento_esportato))
+
+    def prossimo_virtuale() -> (
+        tuple[mersenne_backend.io.json.Cronologia, dict[str, object]] | None
+    ):
+        for elemento, viste in esportati:
+            if isinstance(
+                elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
+            ):
+                return elemento, viste
+        return None
+
+    candidato = prossimo_virtuale()
+    for elemento, vista_importata in _cronologia_con_viste(documento_importato):
         evento = elemento.evento
         if not isinstance(
             evento, mersenne_backend.io.json.EventoAvanzamentoTempo
         ):
             continue
-        chiave = (
-            evento.punto.sequenza,
-            evento.punto.tempo,
-            evento.periodo_incremento,
-        )
-        usati[chiave] = usati.get(chiave, 0) + 1
-        candidati = per_chiave.get(chiave, [])
-        if usati[chiave] > len(candidati):
+        chiave = chiave_virtuale(elemento)
+        while candidato is not None and chiave_virtuale(candidato[0]) != chiave:
+            candidato = prossimo_virtuale()
+        if candidato is None:
             raise ValueError(
                 "L'aggiornamento virtuale non è presente nella cronologia "
                 "rigenerata o è duplicato"
             )
-        candidato = candidati[usati[chiave] - 1]
+        candidato, vista_esportata = candidato
         if evento.model_dump(mode="json") != candidato.evento.model_dump(
             mode="json"
         ):
             raise ValueError("L'aggiornamento virtuale non coincide")
-        vista_importata = elemento.model_dump(mode="python")
         vista_esportata = _normalizza_vista(
-            candidato.model_dump(mode="python"),
-            riferimenti_squadre,
-            riferimenti_problemi,
+            vista_esportata, riferimenti_squadre, riferimenti_problemi
         )
         for nome in (
             "classifica_squadre",
@@ -787,6 +798,7 @@ def _verifica_eventi_virtuali(
                 raise ValueError(
                     f"La vista virtuale importata non coincide: {nome}"
                 )
+        candidato = prossimo_virtuale()
 
 
 async def importa_json_completo(
@@ -1726,20 +1738,27 @@ async def importa_json_completo(
                     )
                     for definizione in documento_validato.problemi
                 }
-                viste_importate = [
-                    elemento.model_dump(mode="python")
-                    for elemento in documento_validato.cronologia
+                _verifica_eventi_virtuali(
+                    documento_validato, documento_esportato
+                )
+                viste_importate = (
+                    viste
+                    for elemento, viste in _cronologia_con_viste(
+                        documento_validato
+                    )
                     if elemento.evento.persistente
-                ]
-                viste_esportate = [
+                )
+                viste_esportate = (
                     _normalizza_vista(
-                        elemento.model_dump(mode="python"),
+                        viste,
                         riferimenti_squadre_export,
                         riferimenti_problemi_export,
                     )
-                    for elemento in documento_esportato.cronologia
+                    for elemento, viste in _cronologia_con_viste(
+                        documento_esportato
+                    )
                     if elemento.evento.persistente
-                ]
+                )
                 for importato, nuovo in zip(
                     viste_importate, viste_esportate, strict=True
                 ):
@@ -1753,9 +1772,6 @@ async def importa_json_completo(
                             raise ValueError(
                                 f"La vista importata non coincide: {nome}"
                             )
-                _verifica_eventi_virtuali(
-                    documento_validato, documento_esportato
-                )
         else:
             documento_esportato_sorgente = await (
                 mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo

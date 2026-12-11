@@ -98,6 +98,21 @@ def _json_canonico() -> dict[str, typing.Any]:
     return typing.cast("dict[str, typing.Any]", json.loads(testo[inizio:fine]))
 
 
+def cronologia_con_viste(
+    documento: mersenne_backend.io.json.DocumentoJsonNativo,
+) -> list[
+    tuple[mersenne_backend.io.json.Cronologia, mersenne_backend.io.json.Viste]
+]:
+    """Materializza le viste soltanto per le piccole aspettative del test."""
+    return list(
+        zip(
+            documento.cronologia,
+            mersenne_backend.io.json.ricostruisci_viste(documento.cronologia),
+            strict=True,
+        )
+    )
+
+
 @pytest.fixture
 async def client_amministratore_import_journal(
     amministratore_preparato: None,
@@ -2396,6 +2411,18 @@ async def test_importa_journal_esteso_canonico_completo(
     )
     canonico_json = _json_canonico()
     esportato_json = documento_json.model_dump(mode="json")
+    esportato_modello = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            esportato_json
+        )
+    )
+    canonico_modello = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            canonico_json
+        )
+    )
+    viste_esportate_per_elemento = cronologia_con_viste(esportato_modello)
+    viste_canoniche_per_elemento = cronologia_con_viste(canonico_modello)
     persistenti_canonici = [
         elemento
         for elemento in canonico_json["cronologia"]
@@ -2408,16 +2435,37 @@ async def test_importa_journal_esteso_canonico_completo(
     ]
     assert len(persistenti_canonici) == len(persistenti_esportati) == 27
     confronti_viste_persistenti = 0
-    for atteso, effettivo in zip(
+    for atteso, _effettivo in zip(
         persistenti_canonici, persistenti_esportati, strict=True
     ):
+        sequenza = atteso["evento"]["sequenza"]
+        elemento_modello = next(
+            elemento
+            for elemento in esportato_modello.cronologia
+            if elemento.evento.sequenza == sequenza
+        )
+        elemento_canonico = next(
+            elemento
+            for elemento in canonico_modello.cronologia
+            if elemento.evento.sequenza == sequenza
+        )
+        viste_effettive = next(
+            viste
+            for candidato, viste in viste_esportate_per_elemento
+            if candidato is elemento_modello
+        ).model_dump(mode="json")
+        viste_attese = next(
+            viste
+            for candidato, viste in viste_canoniche_per_elemento
+            if candidato is elemento_canonico
+        ).model_dump(mode="json")
         for nome_vista in (
             "classifica_squadre",
             "stato_problemi",
             "contatori_problemi",
             "punteggi_problemi",
         ):
-            assert atteso[nome_vista] == effettivo[nome_vista]
+            assert viste_attese[nome_vista] == viste_effettive[nome_vista]
             confronti_viste_persistenti += 1
     assert confronti_viste_persistenti == 108
     virtuali_json = [
@@ -2453,6 +2501,18 @@ async def test_importa_journal_esteso_canonico_completo(
         for elemento in canonico_json["cronologia"]
         if elemento["evento"].get("persistente") is False
     )
+    virtuale_canonica_modello = next(
+        elemento
+        for elemento in canonico_modello.cronologia
+        if not elemento.evento.persistente
+        and elemento.evento.periodo_incremento
+        == virtuale_canonica["evento"]["periodo_incremento"]
+    )
+    viste_virtuale_canonica = next(
+        viste
+        for candidato, viste in viste_canoniche_per_elemento
+        if candidato is virtuale_canonica_modello
+    ).model_dump(mode="json")
     virtuali_esportati = [
         elemento
         for elemento in esportato_json["cronologia"]
@@ -2463,26 +2523,37 @@ async def test_importa_journal_esteso_canonico_completo(
         for elemento in virtuali_esportati
         if elemento["evento"]["periodo_incremento"] == 4
     )
+    virtuale_periodo_4_modello = next(
+        elemento
+        for elemento in esportato_modello.cronologia
+        if not elemento.evento.persistente
+        and elemento.evento.periodo_incremento == 4
+    )
+    viste_virtuale_periodo_4 = next(
+        viste
+        for candidato, viste in viste_esportate_per_elemento
+        if candidato is virtuale_periodo_4_modello
+    ).model_dump(mode="json")
     assert (
         virtuale_periodo_4["evento"]["punto"]
         == virtuale_canonica["evento"]["punto"]
     )
     assert virtuale_periodo_4["evento"]["periodo_incremento"] == 4
     assert (
-        virtuale_periodo_4["classifica_squadre"]
-        == virtuale_canonica["classifica_squadre"]
+        viste_virtuale_periodo_4["classifica_squadre"]
+        == viste_virtuale_canonica["classifica_squadre"]
     )
     assert (
-        virtuale_periodo_4["stato_problemi"]
-        == virtuale_canonica["stato_problemi"]
+        viste_virtuale_periodo_4["stato_problemi"]
+        == viste_virtuale_canonica["stato_problemi"]
     )
     assert (
-        virtuale_periodo_4["contatori_problemi"]
-        == virtuale_canonica["contatori_problemi"]
+        viste_virtuale_periodo_4["contatori_problemi"]
+        == viste_virtuale_canonica["contatori_problemi"]
     )
     assert (
-        virtuale_periodo_4["punteggi_problemi"]
-        == virtuale_canonica["punteggi_problemi"]
+        viste_virtuale_periodo_4["punteggi_problemi"]
+        == viste_virtuale_canonica["punteggi_problemi"]
     )
     confronti_viste_virtuali = 4
     gara_importata = typing.cast(
@@ -2529,6 +2600,18 @@ async def test_importa_journal_esteso_canonico_completo(
     for virtuale in virtuali_esportati:
         if virtuale["evento"]["periodo_incremento"] == 4:
             continue
+        elemento_virtuale_modello = next(
+            elemento
+            for elemento in esportato_modello.cronologia
+            if not elemento.evento.persistente
+            and elemento.evento.periodo_incremento
+            == virtuale["evento"]["periodo_incremento"]
+        )
+        viste_virtuale = next(
+            viste
+            for candidato, viste in viste_esportate_per_elemento
+            if candidato is elemento_virtuale_modello
+        ).model_dump(mode="json")
         for nome_vista, percorso_vista in (
             ("classifica_squadre", "classifica-squadre"),
             ("stato_problemi", "stato-problemi"),
@@ -2540,7 +2623,7 @@ async def test_importa_journal_esteso_canonico_completo(
                 json={"punto_finale": virtuale["evento"]["punto"]},
             )
             assert risposta.status_code == 200
-            atteso = vista_endpoint(virtuale)[nome_vista]
+            atteso = vista_endpoint(viste_virtuale)[nome_vista]
             assert risposta.json()["dati"] == atteso
             confronti_viste_virtuali += 1
     assert confronti_viste_virtuali == 28
@@ -3917,7 +4000,9 @@ async def test_importa_journal_legacy_completo_e_riesporta_semanticamente(
     )(gara_importata.id)
     attesa_classifica = json.loads(
         json.dumps(
-            esportato_proseguito.cronologia[-1].classifica_squadre,
+            cronologia_con_viste(esportato_proseguito)[-1][
+                1
+            ].classifica_squadre,
             default=lambda valore: valore.model_dump(mode="json"),
         )
     )
