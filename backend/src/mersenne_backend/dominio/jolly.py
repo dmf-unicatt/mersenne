@@ -42,6 +42,7 @@ class RevisioneJolly:
     tempo_gara: dt.timedelta | None
     sequenza: int
     revisione_precedente_id: int | None
+    squadra_id: int | None = None
 
 
 def proietta_jolly(
@@ -79,6 +80,11 @@ def proietta_jolly(
                 continue
             stato = dataclasses.replace(
                 precedente,
+                squadra_id=(
+                    precedente.squadra_id
+                    if revisione.squadra_id is None
+                    else revisione.squadra_id
+                ),
                 problema_id=(
                     precedente.problema_id
                     if revisione.problema_id is None

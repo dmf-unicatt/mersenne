@@ -254,6 +254,40 @@ def test_esempi_canonici_completo_e_incrementale_sono_validi_e_stabili() -> (
     assert modello_incrementale.modalita == "incrementale"
 
 
+def test_documento_ammette_jolly_dopo_un_eliminazione() -> None:
+    """La validazione libera la squadra dopo l'eliminazione effettiva."""
+    documento, _ = documenti_canonici()
+    cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
+    duplicato = next(
+        copy.deepcopy(elemento)
+        for elemento in cronologia
+        if typing.cast("dict[str, object]", elemento["evento"])["tipo"]
+        == "jolly"
+    )
+    duplicato.pop("viste", None)
+    duplicato["variazioni_viste"] = {}
+    punto_finale = typing.cast("dict[str, object]", documento["punto_finale"])
+    evento = typing.cast("dict[str, object]", duplicato["evento"])
+    sequenza = typing.cast("int", punto_finale["sequenza"]) + 1
+    evento["riferimento"] = "jolly:PROT:999"
+    evento["riferimento_evento_originale"] = "jolly:PROT:999"
+    evento["sequenza"] = sequenza
+    evento["tempo_gara"] = punto_finale["tempo"]
+    evento["tempo_registrazione"] = punto_finale["tempo"]
+    evento["punto"] = {"sequenza": sequenza, "tempo": punto_finale["tempo"]}
+    punto_finale["sequenza"] = sequenza
+    cronologia.append(duplicato)
+    schema.DocumentoJsonNativo.model_validate(documento)
+    sorgente = copy.deepcopy(documento)
+    sorgente["cronologia"] = [
+        {"evento": elemento["evento"]}
+        for elemento in typing.cast(
+            "list[dict[str, object]]", sorgente["cronologia"]
+        )
+    ]
+    schema.DocumentoJsonSorgenteModello.model_validate(sorgente)
+
+
 def test_modello_sorgente_esclude_le_viste_derivate() -> None:
     """Il livello sorgente non usa liste vuote come viste non calcolate."""
     completo, _ = documenti_canonici()
@@ -2532,6 +2566,290 @@ def test_verifica_riferimenti_delle_viste() -> None:
             "problema", "problema:origine:999"
         )
     )
+
+
+def test_unicita_storica_dei_jolly_rifiuta_i_rami_di_errore() -> None:
+    """La storia dei jolly rifiuta duplicati, origini mancanti e conflitti."""
+    completo, _ = documenti_canonici()
+    modello = schema.DocumentoJsonNativo.model_validate(completo)
+    jolly = modello.cronologia[6]
+    revisione = modello.cronologia[14]
+    assert isinstance(revisione.evento, schema.EventoRevisioneJolly)
+
+    with pytest.raises(ValueError, match="originario è duplicato"):
+        schema._verifica_unicita_jolly_nella_cronologia(
+            [jolly, jolly], completo=True
+        )
+
+    revisione_sconosciuta = schema.EventoRevisioneJolly.model_validate(
+        revisione.evento.model_dump(mode="json")
+        | {"riferimento_evento_originale": "jolly:PROT:inesistente"}
+    )
+    elemento_sconosciuto = revisione.model_copy(
+        update={"evento": revisione_sconosciuta}
+    )
+    with pytest.raises(ValueError, match="precede il jolly originario"):
+        schema._verifica_unicita_jolly_nella_cronologia(
+            [elemento_sconosciuto], completo=True
+        )
+
+    secondo_jolly = schema.EventoJolly.model_validate(
+        jolly.evento.model_dump(mode="json")
+        | {
+            "riferimento": "jolly:PROT:8",
+            "riferimento_evento_originale": "jolly:PROT:8",
+            "squadra": "squadra:origine:2",
+        }
+    )
+    elemento_secondo_jolly = jolly.model_copy(update={"evento": secondo_jolly})
+    revisione_conflitto = schema.EventoRevisioneJolly.model_validate(
+        revisione.evento.model_dump(mode="json")
+        | {
+            "snapshot": {
+                **revisione.evento.snapshot.model_dump(mode="json"),
+                "squadra": secondo_jolly.squadra,
+            }
+        }
+    )
+    elemento_conflitto = revisione.model_copy(
+        update={"evento": revisione_conflitto}
+    )
+    with pytest.raises(ValueError, match="più di un jolly"):
+        schema._verifica_unicita_jolly_nella_cronologia(
+            [jolly, elemento_secondo_jolly, elemento_conflitto], completo=True
+        )
+
+    revisione_trasferimento = schema.EventoRevisioneJolly.model_validate(
+        revisione.evento.model_dump(mode="json")
+        | {
+            "snapshot": {
+                **revisione.evento.snapshot.model_dump(mode="json"),
+                "squadra": "squadra:origine:2",
+            }
+        }
+    )
+    elemento_trasferimento = revisione.model_copy(
+        update={"evento": revisione_trasferimento}
+    )
+    jolly_successivo = schema.EventoJolly.model_validate(
+        jolly.evento.model_dump(mode="json")
+        | {
+            "riferimento": "jolly:PROT:9",
+            "riferimento_evento_originale": "jolly:PROT:9",
+            "squadra": "squadra:origine:1",
+        }
+    )
+    elemento_jolly_successivo = jolly.model_copy(
+        update={"evento": jolly_successivo}
+    )
+    schema._verifica_unicita_jolly_nella_cronologia(
+        [jolly, elemento_trasferimento, elemento_jolly_successivo],
+        completo=True,
+    )
+
+
+def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
+    """Le revisioni esterne rendono verificabili i conflitti locali."""
+    completo, _ = documenti_canonici()
+    completo = typing.cast("dict[str, typing.Any]", completo)
+
+    def revisione(
+        sequenza: int,
+        riferimento: str,
+        squadra: str,
+        predecessore: str,
+        operazione: str = "MODIFICA",
+    ) -> dict[str, typing.Any]:
+        evento = copy.deepcopy(completo["cronologia"][14]["evento"])
+        tempo = f"00:02:{40 + sequenza - 14:02d}.000"
+        evento.update(
+            {
+                "tipo": (
+                    "eliminazione_jolly"
+                    if operazione == "ELIMINAZIONE"
+                    else "revisione_jolly"
+                ),
+                "sequenza": sequenza,
+                "punto": {"sequenza": sequenza, "tempo": tempo},
+                "tempo_registrazione": tempo,
+                "creata_il": f"2030-01-01T00:03:{sequenza:02d}Z",
+                "riferimento": f"revisione-jolly:PROT:{sequenza}",
+                "riferimento_evento_originale": riferimento,
+                "riferimento_revisione_precedente": predecessore,
+                "operazione": operazione,
+                "campi_modificati": {},
+                "snapshot": {
+                    **evento["snapshot"],
+                    "riferimento": riferimento,
+                    "squadra": squadra,
+                    "attiva": operazione != "ELIMINAZIONE",
+                },
+            }
+        )
+        return typing.cast("dict[str, typing.Any]", evento)
+
+    def origine(
+        sequenza: int, riferimento: str, squadra: str
+    ) -> dict[str, typing.Any]:
+        evento = copy.deepcopy(completo["cronologia"][6]["evento"])
+        tempo = f"00:02:{40 + sequenza - 14:02d}.000"
+        evento.update(
+            {
+                "sequenza": sequenza,
+                "punto": {"sequenza": sequenza, "tempo": tempo},
+                "tempo_registrazione": tempo,
+                "riferimento": riferimento,
+                "riferimento_evento_originale": riferimento,
+                "squadra": squadra,
+                "creato_il": f"2030-01-01T00:03:{sequenza:02d}Z",
+                "tempo_gara": tempo,
+            }
+        )
+        return typing.cast("dict[str, typing.Any]", evento)
+
+    def documento(eventi: list[dict[str, typing.Any]]) -> dict[str, typing.Any]:
+        primo = con_snapshot(completo, 14)
+        primo["evento"] = copy.deepcopy(eventi[0])
+        cronologia: list[dict[str, typing.Any]] = [primo]
+        cronologia.extend(
+            {"evento": evento, "variazioni_viste": {}} for evento in eventi[1:]
+        )
+        risultato = copy.deepcopy(completo)
+        risultato.update(
+            {
+                "modalita": "incrementale",
+                "punto_iniziale": {"sequenza": 13, "tempo": "00:02:35.000"},
+                "punto_finale": {
+                    "sequenza": eventi[-1]["sequenza"],
+                    "tempo": eventi[-1]["punto"]["tempo"],
+                },
+                "cronologia": cronologia,
+            }
+        )
+        return risultato
+
+    def valida(
+        dati: dict[str, typing.Any],
+        modello: type[schema.DocumentoJsonNativo]
+        | type[schema.DocumentoJsonSorgenteModello],
+    ) -> None:
+        contenuto = copy.deepcopy(dati)
+        if modello is schema.DocumentoJsonSorgenteModello:
+            contenuto["cronologia"] = [
+                {"evento": elemento["evento"]}
+                for elemento in contenuto["cronologia"]
+            ]
+        modello.model_validate_json(json.dumps(contenuto))
+
+    jolly_esterno_b = revisione(
+        14, "jolly:PROT:7", "squadra:origine:2", "PROT:7"
+    )
+    jolly_esterno_b_secondo = revisione(
+        15, "jolly:PROT:8", "squadra:origine:2", "PROT:8"
+    )
+    jolly_esterno_b_late = revisione(
+        15, "jolly:PROT:7", "squadra:origine:2", "PROT:7"
+    )
+    jolly_esterno_c = revisione(
+        15, "jolly:PROT:7", "squadra:origine:3", "PROT:14"
+    )
+    eliminato = revisione(
+        15, "jolly:PROT:7", "squadra:origine:2", "PROT:14", "ELIMINAZIONE"
+    )
+    nuovo_b_14 = origine(14, "jolly:PROT:15", "squadra:origine:2")
+    nuovo_b_15 = origine(15, "jolly:PROT:15", "squadra:origine:2")
+    nuovo_b_16 = origine(16, "jolly:PROT:15", "squadra:origine:2")
+
+    rifiutati = (
+        [jolly_esterno_b, jolly_esterno_b_secondo],
+        [jolly_esterno_b, nuovo_b_15],
+        [nuovo_b_14, jolly_esterno_b_late],
+    )
+    ammessi = (
+        [jolly_esterno_b, eliminato, nuovo_b_16],
+        [jolly_esterno_b, jolly_esterno_c, nuovo_b_16],
+        [nuovo_b_14],
+    )
+    for eventi in rifiutati:
+        dati = documento(list(eventi))
+        for modello in (
+            schema.DocumentoJsonNativo,
+            schema.DocumentoJsonSorgenteModello,
+        ):
+            with pytest.raises(
+                pydantic.ValidationError, match="più di un jolly"
+            ):
+                valida(dati, modello)
+    for eventi in ammessi:
+        dati = documento(list(eventi))
+        valida(dati, schema.DocumentoJsonNativo)
+        valida(dati, schema.DocumentoJsonSorgenteModello)
+
+
+@pytest.mark.parametrize("problema_secondo", [1, 2])
+def test_documenti_json_rifiutano_jolly_duplicati_per_squadra(
+    problema_secondo: int,
+) -> None:
+    """Entrambi i modelli rifiutano ogni secondo jolly della squadra."""
+    primo = {
+        "tipo": "jolly",
+        "persistente": True,
+        "sequenza": 2,
+        "punto": {"sequenza": 2, "tempo": "00:00:10.000"},
+        "tempo_registrazione": "00:00:10.000",
+        "riferimento": "jolly:PROT:2",
+        "riferimento_evento_originale": "jolly:PROT:2",
+        "squadra": "squadra:origine:1",
+        "problema": "problema:origine:1",
+        "tempo_gara": "00:00:10.000",
+        "creato_il": "2030-01-01T00:00:10Z",
+    }
+    secondo = copy.deepcopy(primo)
+    secondo.update(
+        {
+            "sequenza": 3,
+            "punto": {"sequenza": 3, "tempo": "00:00:11.000"},
+            "tempo_registrazione": "00:00:11.000",
+            "riferimento": "jolly:PROT:3",
+            "riferimento_evento_originale": "jolly:PROT:3",
+            "problema": f"problema:origine:{problema_secondo}",
+            "tempo_gara": "00:00:11.000",
+            "creato_il": "2030-01-01T00:00:11Z",
+        }
+    )
+    dati = documento(
+        typing.cast("list[dict[str, object]]", [evento_stato(), primo, secondo])
+    )
+    if problema_secondo == 2:
+        problemi = typing.cast("list[dict[str, object]]", dati["problemi"])
+        problemi.append(
+            {
+                "riferimento": "problema:origine:2",
+                "num": 2,
+                "nome": "Problema 2",
+                "risposta_corretta": 43,
+                "valore_iniziale": 20,
+                "sequenza_creazione": 0,
+                "tempo_creazione": None,
+            }
+        )
+    con_viste = copy.deepcopy(dati)
+    senza_viste = copy.deepcopy(dati)
+    senza_viste["cronologia"] = [
+        {"evento": elemento["evento"]}
+        for elemento in typing.cast(
+            "list[dict[str, object]]", senza_viste["cronologia"]
+        )
+    ]
+    for modello in (
+        schema.DocumentoJsonNativo,
+        schema.DocumentoJsonSorgenteModello,
+    ):
+        contenuto = (
+            con_viste if modello is schema.DocumentoJsonNativo else senza_viste
+        )
+        with pytest.raises(pydantic.ValidationError, match="più di un jolly"):
+            modello.model_validate(contenuto)
 
 
 def test_verifica_casi_limite_delle_revisioni() -> None:

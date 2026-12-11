@@ -42,6 +42,7 @@ class RevisioneBonusManuale:
     tempo_gara: dt.timedelta | None
     sequenza: int
     revisione_precedente_id: int | None
+    squadra_id: int | None = None
 
 
 def proietta_bonus_manuali(
@@ -81,6 +82,11 @@ def proietta_bonus_manuali(
                 continue
             stato = dataclasses.replace(
                 precedente,
+                squadra_id=(
+                    precedente.squadra_id
+                    if revisione.squadra_id is None
+                    else revisione.squadra_id
+                ),
                 punti=(
                     precedente.punti
                     if revisione.punti is None

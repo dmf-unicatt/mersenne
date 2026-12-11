@@ -1853,7 +1853,7 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
         "/revisioni",
         json={"tipo": "modifica", "tempo_gara_millisecondi": tempo_consegna},
     )
-    assert solo_tempo.status_code == 422
+    assert solo_tempo.status_code == 201
     assert (
         await client_amministratore.post(
             f"/api/gare/{gara_id}/consegne/{consegna_ordinaria.json()['id']}"
@@ -2116,7 +2116,7 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
         for elemento in documento.cronologia
         if elemento.evento.persistente
     ]
-    assert len(eventi_persistenti) == 28
+    assert len(eventi_persistenti) == 29
     assert len(eventi_persistenti) == len(
         {elemento.evento.sequenza for elemento in eventi_persistenti}
     )
@@ -2142,7 +2142,7 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
             )
             assert risposta.json()["dati"] == viste_exportate[nome_vista_json]
             confronti_viste += 1
-    assert confronti_viste == 112
+    assert confronti_viste == 116
     importatore = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="importatore-scenario-esportazione",
         hash_password="hash",

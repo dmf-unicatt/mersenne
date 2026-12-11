@@ -541,12 +541,8 @@ async def _eventi(
                     )
                 snapshot = {
                     "riferimento": riferimento_originario,
-                    "squadra": riferimenti_squadre[
-                        originario.__dict__["squadra_id"]
-                    ],
-                    "problema": riferimenti_problemi[
-                        originario.__dict__["problema_id"]
-                    ],
+                    "squadra": riferimenti_squadre[stato.squadra_id],
+                    "problema": riferimenti_problemi[stato.problema_id],
                     "risposta_consegnata": stato.risposta_consegnata,
                     "tempo_gara": stato.tempo_gara,
                     "corretta": (
@@ -588,6 +584,24 @@ async def _eventi(
                             {}
                             if record.tipo.value == "eliminazione"
                             else {
+                                **(
+                                    {}
+                                    if record.squadra_id is None
+                                    else {
+                                        "squadra": riferimenti_squadre[
+                                            record.squadra_id
+                                        ]
+                                    }
+                                ),
+                                **(
+                                    {}
+                                    if record.problema_id is None
+                                    else {
+                                        "problema": riferimenti_problemi[
+                                            record.problema_id
+                                        ]
+                                    }
+                                ),
                                 **(
                                     {}
                                     if record.risposta_consegnata is None
@@ -717,9 +731,7 @@ async def _eventi(
                     )
                     snapshot = {
                         "riferimento": riferimento_originario,
-                        "squadra": riferimenti_squadre[
-                            originario.__dict__["squadra_id"]
-                        ],
+                        "squadra": riferimenti_squadre[stato.squadra_id],
                         "problema": riferimenti_problemi[stato.problema_id],
                         "tempo_gara": stato.tempo_gara,
                         "creato_il": _timestamp(originario.creato_il),
@@ -734,9 +746,24 @@ async def _eventi(
                         {}
                         if record.tipo.value == "eliminazione"
                         else {
-                            "problema": riferimenti_problemi[
-                                record.problema_id
-                            ],
+                            **(
+                                {}
+                                if record.squadra_id is None
+                                else {
+                                    "squadra": riferimenti_squadre[
+                                        record.squadra_id
+                                    ]
+                                }
+                            ),
+                            **(
+                                {}
+                                if record.problema_id is None
+                                else {
+                                    "problema": riferimenti_problemi[
+                                        record.problema_id
+                                    ]
+                                }
+                            ),
                             **tempo_modificato,
                         }
                     )
@@ -761,9 +788,7 @@ async def _eventi(
                     )
                     snapshot = {
                         "riferimento": riferimento_originario,
-                        "squadra": riferimenti_squadre[
-                            originario.__dict__["squadra_id"]
-                        ],
+                        "squadra": riferimenti_squadre[stato.squadra_id],
                         "punti": stato.punti,
                         "tempo_gara": stato.tempo_gara,
                         "creato_il": _timestamp(originario.creato_il),
@@ -782,6 +807,15 @@ async def _eventi(
                                 {}
                                 if record.punti is None
                                 else {"punti": record.punti}
+                            ),
+                            **(
+                                {}
+                                if record.squadra_id is None
+                                else {
+                                    "squadra": riferimenti_squadre[
+                                        record.squadra_id
+                                    ]
+                                }
                             ),
                             **tempo_modificato,
                         }

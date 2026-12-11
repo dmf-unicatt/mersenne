@@ -14,6 +14,48 @@ import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 
 
+def test_revisione_consegna_puo_cambiare_squadra_e_problema() -> None:
+    """La revisione conserva identità e sequenza della consegna originaria."""
+    consegna = mersenne_backend.dominio.consegna.Consegna(
+        id=1,
+        squadra_id=1,
+        problema_id=1,
+        risposta_consegnata=7,
+        corretta=False,
+        sequenza=10,
+        tempo_gara=dt.timedelta(seconds=5),
+    )
+    problemi = [
+        mersenne_backend.dominio.problema.Problema(
+            id=1, num=1, nome="Uno", risposta_corretta=8, valore_iniziale=10
+        ),
+        mersenne_backend.dominio.problema.Problema(
+            id=2, num=2, nome="Due", risposta_corretta=7, valore_iniziale=20
+        ),
+    ]
+    revisione = mersenne_backend.dominio.consegna.RevisioneConsegna(
+        id=11,
+        consegna_id=1,
+        tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna.MODIFICA,
+        squadra_id=2,
+        problema_id=2,
+        risposta_consegnata=None,
+        sequenza=20,
+        tempo_gara=None,
+        revisione_precedente_id=None,
+    )
+
+    risultato = mersenne_backend.dominio.consegna.proietta_consegne(
+        [consegna], [revisione], problemi
+    )
+
+    assert risultato[0].id == 1
+    assert risultato[0].sequenza == 10
+    assert risultato[0].squadra_id == 2
+    assert risultato[0].problema_id == 2
+    assert risultato[0].corretta is True
+
+
 def test_consegna_di_problema_eliminato_viene_esclusa() -> None:
     """Una consegna senza problema attivo non entra nella proiezione."""
     consegna = mersenne_backend.dominio.consegna.Consegna(

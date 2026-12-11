@@ -1140,6 +1140,26 @@ async def importa_json_completo(
                     consegna_id=originale[1].id,
                     inseritore_id=utente.id,
                     tipo=tipo,
+                    squadra_id=(
+                        None
+                        if evento.operazione == "ELIMINAZIONE"
+                        or "squadra" not in evento.campi_modificati
+                        else riferimenti_squadre[
+                            typing.cast(
+                                "str", evento.campi_modificati["squadra"]
+                            )
+                        ].id
+                    ),
+                    problema_id=(
+                        None
+                        if evento.operazione == "ELIMINAZIONE"
+                        or "problema" not in evento.campi_modificati
+                        else riferimenti_problemi[
+                            typing.cast(
+                                "str", evento.campi_modificati["problema"]
+                            )
+                        ].id
+                    ),
                     risposta_consegnata=(
                         None
                         if evento.operazione == "ELIMINAZIONE"
@@ -1223,12 +1243,29 @@ async def importa_json_completo(
                             mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA
                         )
                     ),
+                    squadra_id=(
+                        None
+                        if evento.operazione == "ELIMINAZIONE"
+                        or "squadra" not in evento.campi_modificati
+                        else riferimenti_squadre[
+                            typing.cast(
+                                "str", evento.campi_modificati["squadra"]
+                            )
+                        ].id
+                    ),
                     problema_id=riferimenti_problemi[
-                        typing.cast("str", snapshot_atteso["problema"])
-                    ].id,
-                    tempo_gara_millisecondi=_millisecondi(
-                        typing.cast(
-                            "dt.timedelta", snapshot_atteso["tempo_gara"]
+                        typing.cast("str", evento.campi_modificati["problema"])
+                    ].id
+                    if "problema" in evento.campi_modificati
+                    else None,
+                    tempo_gara_millisecondi=(
+                        None
+                        if evento.operazione == "ELIMINAZIONE"
+                        or "tempo_gara" not in evento.campi_modificati
+                        else _millisecondi(
+                            mersenne_backend.io.json._parse_tempo(
+                                evento.campi_modificati["tempo_gara"]
+                            )
                         )
                     ),
                     sequenza=evento.sequenza,
@@ -1298,6 +1335,16 @@ async def importa_json_completo(
                         else (
                             mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA
                         )
+                    ),
+                    squadra_id=(
+                        None
+                        if evento.operazione == "ELIMINAZIONE"
+                        or "squadra" not in evento.campi_modificati
+                        else riferimenti_squadre[
+                            typing.cast(
+                                "str", evento.campi_modificati["squadra"]
+                            )
+                        ].id
                     ),
                     punti=(
                         None

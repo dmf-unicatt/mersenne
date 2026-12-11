@@ -13,6 +13,36 @@ import pytest
 import mersenne_backend.dominio.bonus_manuale
 
 
+def test_revisione_bonus_puo_cambiare_squadra() -> None:
+    """La revisione del bonus aggiorna la squadra senza mutare l'origine."""
+    bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(
+        id=1,
+        squadra_id=1,
+        punti=5,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=4,
+    )
+    revisione = mersenne_backend.dominio.bonus_manuale.RevisioneBonusManuale(
+        id=2,
+        bonus_id=1,
+        tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+        squadra_id=2,
+        punti=None,
+        tempo_gara=None,
+        sequenza=8,
+        revisione_precedente_id=None,
+    )
+
+    risultato = mersenne_backend.dominio.bonus_manuale.proietta_bonus_manuali(
+        [bonus], [revisione]
+    )
+
+    assert risultato[0].id == 1
+    assert risultato[0].sequenza == 4
+    assert risultato[0].squadra_id == 2
+    assert bonus.squadra_id == 1
+
+
 def test_revisione_bonus_non_collegabile_fallisce() -> None:
     """Una revisione non collegabile fallisce esplicitamente."""
     bonus = mersenne_backend.dominio.bonus_manuale.BonusManuale(

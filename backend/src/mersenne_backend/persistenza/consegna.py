@@ -89,6 +89,14 @@ class RevisioneConsegna(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     tipo = tortoise.fields.CharEnumField(TipoRevisioneConsegna, max_length=20)
+    squadra = tortoise.fields.ForeignKeyField(
+        "modelli.Squadra",
+        related_name="revisioni_consegne_squadra",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+        source_field="squadra_id",
+    )
+    problema_id = tortoise.fields.IntField(null=True)
     risposta_consegnata = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
@@ -161,6 +169,10 @@ async def proietta_consegne(
             tipo=mersenne_backend.dominio.consegna.TipoRevisioneConsegna(
                 revisione.tipo.value
             ),
+            squadra_id=typing.cast(
+                "int | None", revisione.__dict__["squadra_id"]
+            ),
+            problema_id=revisione.problema_id,
             risposta_consegnata=revisione.risposta_consegnata,
             sequenza=revisione.sequenza,
             tempo_gara=(

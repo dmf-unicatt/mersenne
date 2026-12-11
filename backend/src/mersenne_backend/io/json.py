@@ -674,9 +674,14 @@ _TIPI_PROBLEMA = {
     "valore_iniziale": "int",
 }
 _TIPI_SQUADRA = {"num": "int", "nome": "str", "ospite": "bool"}
-_TIPI_CONSEGNA = {"risposta_consegnata": "int_nullable", "tempo_gara": "tempo"}
-_TIPI_JOLLY = {"problema": "str", "tempo_gara": "tempo"}
-_TIPI_BONUS = {"punti": "int", "tempo_gara": "tempo"}
+_TIPI_CONSEGNA = {
+    "squadra": "str",
+    "problema": "str",
+    "risposta_consegnata": "int_nullable",
+    "tempo_gara": "tempo",
+}
+_TIPI_JOLLY = {"squadra": "str", "problema": "str", "tempo_gara": "tempo"}
+_TIPI_BONUS = {"squadra": "str", "punti": "int", "tempo_gara": "tempo"}
 
 
 def _verifica_evento_locale(evento: object) -> None:
@@ -1236,6 +1241,54 @@ class CronologiaSorgente(ModelloJson):
     """Evento del livello sorgente, privo delle viste derivate."""
 
     evento: Evento
+
+
+def _verifica_unicita_jolly_nella_cronologia(
+    cronologia: typing.Sequence[Cronologia | CronologiaSorgente], completo: bool
+) -> None:
+    """Verifica l'unicità dei jolly effettivi lungo la cronologia."""
+    squadra_per_jolly: dict[str, str | None] = {}
+    for elemento in cronologia:
+        evento = elemento.evento
+        if isinstance(evento, EventoJolly):
+            if evento.riferimento in squadra_per_jolly:
+                raise ValueError("Il jolly originario è duplicato")
+            if any(
+                evento.squadra == squadra
+                for squadra in squadra_per_jolly.values()
+                if squadra is not None
+            ):
+                raise ValueError(
+                    "Una squadra non può avere più di un jolly effettivo"
+                )
+            squadra_per_jolly[evento.riferimento] = evento.squadra
+            continue
+        if not isinstance(evento, EventoRevisioneJolly):
+            continue
+        riferimento = evento.riferimento_evento_originale
+        if riferimento not in squadra_per_jolly:
+            if completo:
+                raise ValueError(
+                    "La revisione di jolly precede il jolly originario"
+                )
+        squadra = (
+            None
+            if evento.operazione == "ELIMINAZIONE" or not evento.snapshot.attiva
+            else evento.snapshot.squadra
+        )
+        if any(
+            squadra == altra_squadra
+            for altro, altra_squadra in squadra_per_jolly.items()
+            if (
+                altro != riferimento
+                and squadra is not None
+                and altra_squadra is not None
+            )
+        ):
+            raise ValueError(
+                "Una squadra non può avere più di un jolly effettivo"
+            )
+        squadra_per_jolly[riferimento] = squadra
 
 
 type VariazioneLista = (
@@ -2340,6 +2393,10 @@ class DocumentoJsonBase[TipoCronologia: (Cronologia, CronologiaSorgente)](
                 raise ValueError(
                     "Il punto dell'evento non coincide con la sua sequenza"
                 )
+
+        _verifica_unicita_jolly_nella_cronologia(
+            self.cronologia, self.modalita == "completo"
+        )
 
         riferimenti_eventi = [
             evento.riferimento

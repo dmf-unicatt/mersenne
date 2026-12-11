@@ -77,7 +77,8 @@ class BonusManualiIncrementaleRisposta(BonusManualiRisposta):
 class RevisioneBonusManualeCreazione(pydantic.BaseModel):
     """Dati necessari per modificare un bonus manuale."""
 
-    punti: int
+    squadra_id: int | None = pydantic.Field(default=None, ge=1)
+    punti: int | None = None
     tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
 
 
@@ -89,6 +90,7 @@ class RevisioneBonusManualeRisposta(pydantic.BaseModel):
     bonus_id: int
     inseritore_id: int | None
     tipo: mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale
+    squadra_id: int | None
     punti: int | None
     tempo_gara: dt.timedelta | None
     sequenza: int
@@ -231,9 +233,7 @@ async def _elenca_bonus_manuali(
             BonusManualeRisposta(
                 id=bonus_manuale.id,
                 gara_id=gara_id,
-                squadra_id=typing.cast(
-                    "int", bonus_manuale.__dict__["squadra_id"]
-                ),
+                squadra_id=bonus_effettivo.squadra_id,
                 inseritore_id=(
                     typing.cast("int", bonus_manuale.__dict__["inseritore_id"])
                     if mostra_dati_riservati
@@ -376,13 +376,6 @@ async def revisiona_bonus_manuale(
                 gara_id, punto_proiezione, connessione=connessione
             )
         )
-        if not any(
-            elemento.id == bonus.__dict__["squadra_id"]
-            for elemento in squadre_effettive
-        ):
-            raise fastapi.HTTPException(
-                status_code=404, detail="Squadra non trovata"
-            )
         precedente = await (
             mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
                 gara_id=gara_id, bonus_id=bonus_id
@@ -397,12 +390,38 @@ async def revisiona_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Bonus manuale già eliminato"
             )
+        bonus_effettivi = await (
+            mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        bonus_effettivo = next(
+            (
+                elemento
+                for elemento in bonus_effettivi
+                if elemento.id == bonus_id
+            ),
+            None,
+        )
+        if bonus_effettivo is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Bonus manuale non trovato"
+            )
+        squadra_effettiva_id = (
+            bonus_effettivo.squadra_id
+            if dati.squadra_id is None
+            else dati.squadra_id
+        )
+        if not any(
+            elemento.id == squadra_effettiva_id
+            for elemento in squadre_effettive
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Squadra non trovata"
+            )
         if dati.tempo_gara_millisecondi is not None:
             tempo_gara_millisecondi = dati.tempo_gara_millisecondi
         else:
-            bonus_effettivi = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
-                gara_id, punto_proiezione, connessione=connessione
-            )
             tempo_gara_millisecondi = next(
                 elemento.tempo_gara // dt.timedelta(milliseconds=1)
                 for elemento in bonus_effettivi
@@ -436,6 +455,7 @@ async def revisiona_bonus_manuale(
             bonus_id=bonus_id,
             inseritore_id=amministratore.id,
             tipo=mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
+            squadra_id=dati.squadra_id,
             punti=dati.punti,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
             sequenza=sequenza,
@@ -447,6 +467,7 @@ async def revisiona_bonus_manuale(
         bonus_id=bonus_id,
         inseritore_id=amministratore.id,
         tipo=revisione.tipo,
+        squadra_id=typing.cast("int | None", revisione.__dict__["squadra_id"]),
         punti=revisione.punti,
         tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
         sequenza=revisione.sequenza,
@@ -497,6 +518,9 @@ async def elenca_revisioni_bonus_manuale(
                 else None
             ),
             tipo=revisione.tipo,
+            squadra_id=typing.cast(
+                "int | None", revisione.__dict__["squadra_id"]
+            ),
             punti=revisione.punti,
             tempo_gara=(
                 None

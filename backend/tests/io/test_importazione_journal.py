@@ -84,6 +84,65 @@ def _journal_canonico() -> str:
     return testo[inizio:fine]
 
 
+def _journal_esteso_con_jolly_duplicato(problema_secondo: int) -> str:
+    """Costruisce un journal esteso con due jolly della stessa squadra."""
+    testo = re.sub(
+        r"PROT:(\d+)",
+        lambda corrispondenza: (
+            f"PROT:{int(corrispondenza[1]) + 1}"
+            if int(corrispondenza[1]) >= 8
+            else corrispondenza[0]
+        ),
+        _journal_canonico(),
+    ).replace("Y=27@00:04:00.000", "Y=28@00:04:00.000")
+    linea = f"00:01:50.001 120 1 {problema_secondo} PROT:8"
+    return testo.replace(
+        "00:01:55.000 121 fine inserimenti jolly PROT:9",
+        f"{linea}\n00:01:55.000 121 fine inserimenti jolly PROT:9",
+    )
+
+
+@pytest.mark.parametrize("problema_secondo", [1, 2])
+def test_parser_esteso_rifiuta_jolly_duplicati(problema_secondo: int) -> None:
+    """Il journal esteso non ammette due jolly per la stessa squadra."""
+    with pytest.raises(ValueError, match="più di un jolly"):
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            _journal_esteso_con_jolly_duplicato(problema_secondo)
+        )
+
+
+def test_parser_esteso_ammette_jolly_dopo_trasferimento_ed_eliminazione() -> (
+    None
+):
+    """Il journal esteso libera la squadra dopo il rilascio del jolly."""
+    testo = _journal_canonico()
+    testo = testo.replace(
+        "completo CHIAVE:101 Y=27@00:04:00.000",
+        "completo CHIAVE:101 Y=28@00:04:00.000",
+    )
+    testo = testo.replace(
+        "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:14",
+        "00:02:50.000 122 PROT:7 00:01:50.000 2 1 PROT:14",
+    )
+    testo = testo.replace(
+        "00:04:00.000 210 fine gara PROT:27",
+        "00:03:55.000 120 1 2 PROT:27\n00:04:00.000 210 fine gara PROT:28",
+    )
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        testo
+    )
+    assert isinstance(analisi, mersenne_backend.io.json.DocumentoJsonSorgente)
+    jolly = [
+        evento.evento
+        for evento in analisi.documento.cronologia
+        if evento.evento.tipo == "jolly"
+    ]
+    assert [evento.riferimento for evento in jolly] == [
+        "jolly:PROT:7",
+        "jolly:PROT:27",
+    ]
+
+
 def _json_canonico() -> dict[str, typing.Any]:
     """Estrae il JSON completo approvato dall'inventario."""
     percorso = (
@@ -1458,6 +1517,39 @@ def test_parser_incrementale_accetta_intervalli_del_completo_canonico() -> None:
         )
 
 
+def test_parser_incrementale_verifica_jolly_con_base_esterna() -> None:
+    """Le revisioni jolly locali verificano anche la squadra effettiva."""
+    intestazione = (
+        "--- 001 inizializzazione simulatore, formato mersenne esteso "
+        "incrementale CHIAVE:1 X=13@00:02:35.000 Y=15@00:02:55.000\n"
+    )
+    conflitto = (
+        intestazione
+        + "00:02:40.000 122 PROT:7 00:01:50.000 2 1 PROT:14\n"
+        + "00:02:50.000 122 PROT:8 00:01:50.000 2 1 PROT:15\n"
+        + "--- 999 fine simulatore"
+    )
+    with pytest.raises(ValueError, match="più di un jolly"):
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            conflitto
+        )
+
+    liberato = (
+        intestazione.replace("Y=15", "Y=16")
+        + "00:02:40.000 122 PROT:7 00:01:50.000 2 1 PROT:14\n"
+        + "00:02:45.000 123 PROT:14 PROT:15\n"
+        + "00:02:50.000 120 2 1 PROT:16\n"
+        + "--- 999 fine simulatore"
+    )
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        liberato
+    )
+    assert isinstance(
+        analisi,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
+
+
 @pytest.mark.parametrize(
     ("descrizione", "modifica"),
     [
@@ -2100,7 +2192,7 @@ def test_parser_incrementale_distingue_le_catene_operativa() -> None:
         "00:00:20.000 110 1 1 2222 PROT:3\n"
         "00:00:30.000 111 PROT:2 00:00:10.000 1 1 3333 PROT:4",
         "00:00:10.000 120 1 1 PROT:2\n"
-        "00:00:20.000 120 1 1 PROT:3\n"
+        "00:00:20.000 120 2 1 PROT:3\n"
         "00:00:30.000 122 PROT:2 00:00:10.000 1 2 PROT:4",
     )
     assert isinstance(
@@ -2966,6 +3058,44 @@ def _journal_legacy_minimo(nome_squadra: str = "Squadra") -> str:
     )
 
 
+def _journal_legacy_con_jolly_duplicato(problema_secondo: int) -> str:
+    """Costruisce un legacy storico con due jolly della stessa squadra."""
+    return (
+        _journal_legacy_minimo()
+        .replace("--- 002 1 1:10", "--- 002 2 2:10")
+        .replace(
+            "--- 004 1 5 0000 Problema",
+            "--- 004 1 5 0000 Problema 1\n--- 004 2 5 0000 Problema 2",
+        )
+        .replace(
+            "--- 005 1 0 Squadra",
+            "--- 005 1 0 Squadra 1\n--- 005 2 0 Squadra 2",
+        )
+        .replace(
+            "00:01:00.000 101 aggiorna punteggio esercizi\n"
+            "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
+            (
+                "0 120 1 1 PROT:1 squadra 1 sceglie Problema 1 come jolly\n"
+                f"0 120 1 {problema_secondo} PROT:2 squadra 1 sceglie "
+                f"Problema {problema_secondo} come jolly"
+            ),
+        )
+    )
+
+
+@pytest.mark.parametrize("problema_secondo", [1, 2])
+def test_parser_legacy_storico_rifiuta_jolly_duplicati(
+    problema_secondo: int,
+) -> None:
+    """Il legacy storico non ammette due jolly per la stessa squadra."""
+    with pytest.raises(ValueError, match="più di un jolly"):
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+            _journal_legacy_con_jolly_duplicato(problema_secondo),
+            modalita_temporale="storica",
+            strict=False,
+        )
+
+
 def test_parser_legacy_completo_conserva_dati_e_spazi_significativi() -> None:
     """Il parser legacy ricostruisce setup, eventi e nomi senza modificarli."""
     testo = _journal_legacy_minimo(" Squadra  1 ")
@@ -3118,11 +3248,16 @@ def test_parser_legacy_storico_disambigua_il_primo_tempo_zero() -> None:
     testo = (
         _journal_legacy_minimo()
         .replace("00:00:00.000 200", "0 200")
+        .replace("--- 002 1 1:10", "--- 002 2 1:10")
+        .replace(
+            "--- 005 1 0 Squadra",
+            "--- 005 1 0 Squadra 1\n--- 005 2 0 Squadra 2",
+        )
         .replace(
             "00:01:00.000 101 aggiorna punteggio esercizi\n"
             "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
             "0 120 1 1 PROT:1 squadra 1 sceglie Problema 1 come jolly\n"
-            "0 120 1 1 PROT:2 squadra 1 sceglie Problema 1 come jolly",
+            "0 120 2 1 PROT:2 squadra 2 sceglie Problema 1 come jolly",
         )
     )
     # alias-riferimento-qualificato-consentito

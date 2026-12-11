@@ -1142,7 +1142,6 @@ class _Parser:
         }[famiglia].model_construct(**snapshot)
         modificati = _differenze(precedente_snapshot, snapshot)
         modificati.pop("riferimento", None)
-        modificati.pop("squadra", None)
         modificati.pop("corretta", None)
         modificati.pop("attiva", None)
         modificati.pop("consegnata_il", None)
@@ -1588,6 +1587,8 @@ class _Parser:
             teste_identita: dict[tuple[str, ...], int] = {}
             identita_eliminate: set[tuple[str, ...]] = set()
             famiglie_predecessori_sconosciuti: dict[int, str] = {}
+            squadra_per_jolly: dict[str, int | None] = {}
+            origine_per_protocollo: dict[str, str] = {}
             for riga in self.righe[1:-1]:
                 evento = _valida_riga_incrementale(riga)
                 famiglia_attesa = _famiglia_riga_incrementale(evento.codice)
@@ -1874,6 +1875,38 @@ class _Parser:
                     famiglia = _famiglia_riga_incrementale(evento.codice)
                     if famiglia is not None:
                         famiglie_protocollo[evento.protocollo] = famiglia
+                    if evento.codice in {"120", "122", "123"}:
+                        parti = evento.corpo.split()
+                        if evento.codice == "120":
+                            riferimento = f"PROT:{evento.protocollo}"
+                            squadra = int(parti[0])
+                        else:
+                            predecessore = parti[0]
+                            riferimento = origine_per_protocollo.get(
+                                predecessore, predecessore
+                            )
+                            squadra = (
+                                None
+                                if evento.codice == "123"
+                                else int(parti[2])
+                            )
+                        jolly_precedenti = squadra_per_jolly.items()
+                        if squadra is not None and any(
+                            altra_squadra == squadra
+                            for altro, altra_squadra in jolly_precedenti
+                            if (
+                                altro != riferimento
+                                and altra_squadra is not None
+                            )
+                        ):
+                            raise ValueError(
+                                "Una squadra non può avere più di un jolly "
+                                "effettivo"
+                            )
+                        squadra_per_jolly[riferimento] = squadra
+                        origine_per_protocollo[f"PROT:{evento.protocollo}"] = (
+                            riferimento
+                        )
                     identita = set(_identita_righe_incrementali(evento))
                     if not identita and evento.codice in {
                         "111",

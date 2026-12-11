@@ -13,6 +13,36 @@ import pytest
 import mersenne_backend.dominio.jolly
 
 
+def test_revisione_jolly_puo_cambiare_squadra_e_problema() -> None:
+    """Una revisione del jolly aggiorna entrambe le risorse effettive."""
+    jolly = mersenne_backend.dominio.jolly.Jolly(
+        id=1,
+        squadra_id=1,
+        problema_id=1,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=4,
+    )
+    revisione = mersenne_backend.dominio.jolly.RevisioneJolly(
+        id=2,
+        jolly_id=1,
+        tipo=mersenne_backend.dominio.jolly.TipoRevisioneJolly.MODIFICA,
+        squadra_id=2,
+        problema_id=3,
+        tempo_gara=None,
+        sequenza=8,
+        revisione_precedente_id=None,
+    )
+
+    risultato = mersenne_backend.dominio.jolly.proietta_jolly(
+        [jolly], [revisione]
+    )
+
+    assert risultato[0].id == 1
+    assert risultato[0].sequenza == 4
+    assert risultato[0].squadra_id == 2
+    assert risultato[0].problema_id == 3
+
+
 def test_revisione_jolly_non_collegabile_fallisce() -> None:
     """Una revisione non collegabile fallisce esplicitamente."""
     jolly = mersenne_backend.dominio.jolly.Jolly(

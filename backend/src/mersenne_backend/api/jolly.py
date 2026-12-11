@@ -77,7 +77,8 @@ class JollyIncrementaleRisposta(JollyRispostaConPunto):
 class RevisioneJollyCreazione(pydantic.BaseModel):
     """Dati necessari per modificare un jolly."""
 
-    problema_id: int = pydantic.Field(ge=1)
+    squadra_id: int | None = pydantic.Field(default=None, ge=1)
+    problema_id: int | None = pydantic.Field(default=None, ge=1)
     tempo_gara_millisecondi: int | None = pydantic.Field(default=None, ge=0)
 
 
@@ -89,8 +90,9 @@ class RevisioneJollyRisposta(pydantic.BaseModel):
     jolly_id: int
     inseritore_id: int | None
     tipo: mersenne_backend.persistenza.jolly.TipoRevisioneJolly
-    problema_id: int
-    tempo_gara: dt.timedelta
+    squadra_id: int | None
+    problema_id: int | None
+    tempo_gara: dt.timedelta | None
     sequenza: int
     creata_il: typing.Any
 
@@ -213,13 +215,12 @@ async def crea_jolly(
                 status_code=409,
                 detail="Gli inserimenti dei jolly sono terminati",
             )
-        if await (
-            mersenne_backend.persistenza.jolly.Jolly.filter(
-                gara_id=gara_id, squadra_id=squadra_id
+        jolly_effettivi = (
+            await mersenne_backend.persistenza.jolly.proietta_jolly(
+                gara_id, punto_proiezione, connessione=connessione
             )
-            .using_db(connessione)
-            .exists()
-        ):
+        )
+        if any(jolly.squadra_id == squadra_id for jolly in jolly_effettivi):
             raise fastapi.HTTPException(
                 status_code=409, detail="La squadra ha già un jolly"
             )
@@ -353,9 +354,7 @@ async def _elenca_jolly(
             JollyRisposta(
                 id=jolly_persistito.id,
                 gara_id=gara_id,
-                squadra_id=typing.cast(
-                    "int", jolly_persistito.__dict__["squadra_id"]
-                ),
+                squadra_id=jolly_effettivo.squadra_id,
                 problema_id=jolly_effettivo.problema_id,
                 inseritore_id=(
                     typing.cast(
@@ -523,6 +522,15 @@ async def revisiona_jolly(
     ],
 ) -> RevisioneJollyRisposta:
     """Registra una modifica del jolly senza cancellare il dato originale."""
+    if (
+        dati.squadra_id is None
+        and dati.problema_id is None
+        and dati.tempo_gara_millisecondi is None
+    ):
+        raise fastapi.HTTPException(
+            status_code=422,
+            detail="Una modifica deve contenere almeno un campo",
+        )
     async with tortoise.transactions.in_transaction() as connessione:
         await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -555,17 +563,6 @@ async def revisiona_jolly(
             raise fastapi.HTTPException(
                 status_code=404, detail="Jolly già eliminato"
             )
-        problema = await (
-            mersenne_backend.persistenza.problema.Problema.filter(
-                id=dati.problema_id, gara_id=gara_id
-            )
-            .using_db(connessione)
-            .get_or_none()
-        )
-        if problema is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Problema non trovato"
-            )
         punto_stato = (
             await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                 gara_id,
@@ -583,16 +580,41 @@ async def revisiona_jolly(
                 gara_id, punto_stato, connessione=connessione
             )
         )
-        if not any(
-            elemento.id == dati.problema_id for elemento in problemi_effettivi
-        ) or not any(
-            elemento.id == jolly.__dict__["squadra_id"]
-            for elemento in squadre_effettive
-        ):
+        jolly_effettivi = (
+            await mersenne_backend.persistenza.jolly.proietta_jolly(
+                gara_id, punto_stato, connessione=connessione
+            )
+        )
+        jolly_effettivo = next(
+            (
+                elemento
+                for elemento in jolly_effettivi
+                if elemento.id == jolly_id
+            ),
+            None,
+        )
+        if jolly_effettivo is None:
             raise fastapi.HTTPException(
                 status_code=404, detail="Risorsa del jolly non trovata"
             )
-        squadra_jolly_id = typing.cast("int", jolly.__dict__["squadra_id"])
+        squadra_jolly_id = (
+            jolly_effettivo.squadra_id
+            if dati.squadra_id is None
+            else dati.squadra_id
+        )
+        problema_jolly_id = (
+            jolly_effettivo.problema_id
+            if dati.problema_id is None
+            else dati.problema_id
+        )
+        if not any(
+            elemento.id == problema_jolly_id for elemento in problemi_effettivi
+        ) or not any(
+            elemento.id == squadra_jolly_id for elemento in squadre_effettive
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Risorsa della revisione non trovata"
+            )
         amministratore = (
             utente.ruolo
             == mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
@@ -618,17 +640,26 @@ async def revisiona_jolly(
                         "Inseritore non autorizzato a modificare questo jolly"
                     ),
                 )
-            if not await (
+            squadre_da_verificare = [jolly_effettivo.squadra_id]
+            if squadra_jolly_id != jolly_effettivo.squadra_id:
+                squadre_da_verificare.append(squadra_jolly_id)
+            squadre_assegnate = await (
                 mersenne_backend.persistenza.squadra.Squadra.filter(
-                    id=typing.cast("int", jolly.__dict__["squadra_id"]),
-                    inseritori=utente,
+                    id__in=squadre_da_verificare, inseritori=utente
                 )
                 .using_db(connessione)
-                .exists()
+                .values_list("id", flat=True)
+            )
+            if any(
+                squadra_id not in squadre_assegnate
+                for squadra_id in squadre_da_verificare
             ):
                 raise fastapi.HTTPException(
                     status_code=403,
-                    detail="Inseritore non assegnato alla squadra del jolly",
+                    detail=(
+                        "Inseritore non assegnato alla squadra precedente e "
+                        "alla squadra risultante del jolly"
+                    ),
                 )
             if await (
                 mersenne_backend.persistenza.tempo.StatoGara.filter(
@@ -642,6 +673,13 @@ async def revisiona_jolly(
                     status_code=409,
                     detail="Gli inserimenti dei jolly sono terminati",
                 )
+        if any(
+            elemento.id != jolly_id and elemento.squadra_id == squadra_jolly_id
+            for elemento in jolly_effettivi
+        ):
+            raise fastapi.HTTPException(
+                status_code=409, detail="La squadra ha già un jolly"
+            )
         punto_proiezione = (
             await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                 gara_id,
@@ -667,7 +705,7 @@ async def revisiona_jolly(
         if (
             any(
                 consegna.squadra_id == squadra_jolly_id
-                and consegna.problema_id == dati.problema_id
+                and consegna.problema_id == problema_jolly_id
                 and consegna.corretta
                 for consegna in consegne_effettive
             )
@@ -681,7 +719,7 @@ async def revisiona_jolly(
                 ),
             )
         tempo_gara_millisecondi = (
-            jolly.tempo_gara_millisecondi
+            jolly_effettivo.tempo_gara // dt.timedelta(milliseconds=1)
             if dati.tempo_gara_millisecondi is None
             else dati.tempo_gara_millisecondi
         )
@@ -713,6 +751,7 @@ async def revisiona_jolly(
             jolly_id=jolly_id,
             inseritore_id=utente.id,
             tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
+            squadra_id=dati.squadra_id,
             problema_id=dati.problema_id,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
             sequenza=sequenza,
@@ -724,8 +763,13 @@ async def revisiona_jolly(
         jolly_id=jolly_id,
         inseritore_id=utente.id,
         tipo=revisione.tipo,
+        squadra_id=typing.cast("int | None", revisione.__dict__["squadra_id"]),
         problema_id=revisione.problema_id,
-        tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
+        tempo_gara=(
+            None
+            if revisione.tempo_gara_millisecondi is None
+            else dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi)
+        ),
         sequenza=revisione.sequenza,
         creata_il=revisione.creata_il,
     )
@@ -790,9 +834,16 @@ async def elenca_revisioni_jolly(
                 else None
             ),
             tipo=revisione.tipo,
+            squadra_id=typing.cast(
+                "int | None", revisione.__dict__["squadra_id"]
+            ),
             problema_id=revisione.problema_id,
-            tempo_gara=dt.timedelta(
-                milliseconds=revisione.tempo_gara_millisecondi
+            tempo_gara=(
+                None
+                if revisione.tempo_gara_millisecondi is None
+                else dt.timedelta(
+                    milliseconds=revisione.tempo_gara_millisecondi
+                )
             ),
             sequenza=revisione.sequenza,
             creata_il=revisione.creata_il,

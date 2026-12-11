@@ -78,6 +78,13 @@ class RevisioneBonusManuale(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     tipo = tortoise.fields.CharEnumField(TipoRevisioneBonusManuale)
+    squadra = tortoise.fields.ForeignKeyField(
+        "modelli.Squadra",
+        related_name="revisioni_bonus_manuali_squadra",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+        source_field="squadra_id",
+    )
     punti = tortoise.fields.SmallIntField(null=True)
     tempo_gara_millisecondi = tortoise.fields.BigIntField(null=True)
     sequenza = tortoise.fields.IntField()
@@ -148,6 +155,9 @@ async def proietta_bonus_manuali(
             bonus_id=typing.cast("int", revisione.__dict__["bonus_id"]),
             tipo=mersenne_backend.dominio.bonus_manuale.TipoRevisioneBonusManuale(
                 revisione.tipo.value
+            ),
+            squadra_id=typing.cast(
+                "int | None", revisione.__dict__["squadra_id"]
             ),
             punti=revisione.punti,
             tempo_gara=(

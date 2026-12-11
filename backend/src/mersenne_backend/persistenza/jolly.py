@@ -9,6 +9,8 @@ import datetime as dt
 import enum
 import typing
 
+import tortoise.backends.base
+import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
 
@@ -77,8 +79,15 @@ class RevisioneJolly(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     tipo = tortoise.fields.CharEnumField(TipoRevisioneJolly, max_length=20)
-    problema_id = tortoise.fields.IntField()
-    tempo_gara_millisecondi = tortoise.fields.IntField()
+    squadra = tortoise.fields.ForeignKeyField(
+        "modelli.Squadra",
+        related_name="revisioni_jolly_squadra",
+        null=True,
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+        source_field="squadra_id",
+    )
+    problema_id = tortoise.fields.IntField(null=True)
+    tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
     sequenza = tortoise.fields.IntField()
     revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneJolly",
@@ -97,6 +106,7 @@ class RevisioneJolly(tortoise.models.Model):
 async def proietta_jolly(
     gara_id: int,
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
     *,
     contesto_operativo: (
         mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
@@ -106,8 +116,13 @@ async def proietta_jolly(
     """Carica e proietta i jolly attivi applicando le revisioni ordinate."""
     limite_sequenza = punto_proiezione.sequenza
     if contesto_operativo is None:
-        jolly_persistiti = await Jolly.filter(gara_id=gara_id)
-        revisioni = await RevisioneJolly.filter(gara_id=gara_id)
+        query_jolly = Jolly.filter(gara_id=gara_id)
+        query_revisioni = RevisioneJolly.filter(gara_id=gara_id)
+        if connessione is not None:
+            query_jolly = query_jolly.using_db(connessione)
+            query_revisioni = query_revisioni.using_db(connessione)
+        jolly_persistiti = await query_jolly
+        revisioni = await query_revisioni
     else:
         contesto_operativo.verifica_punto(gara_id, punto_proiezione)
         jolly_persistiti = contesto_operativo.jolly
@@ -135,9 +150,16 @@ async def proietta_jolly(
             tipo=mersenne_backend.dominio.jolly.TipoRevisioneJolly(
                 revisione.tipo.value
             ),
+            squadra_id=typing.cast(
+                "int | None", revisione.__dict__["squadra_id"]
+            ),
             problema_id=revisione.problema_id,
-            tempo_gara=dt.timedelta(
-                milliseconds=revisione.tempo_gara_millisecondi
+            tempo_gara=(
+                None
+                if revisione.tempo_gara_millisecondi is None
+                else dt.timedelta(
+                    milliseconds=revisione.tempo_gara_millisecondi
+                )
             ),
             sequenza=revisione.sequenza,
             revisione_precedente_id=typing.cast(

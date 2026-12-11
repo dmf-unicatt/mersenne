@@ -27,7 +27,7 @@ _JOURNAL_ATTESI = {
     "2025/disfida_femminile.journal": (354, 354, 7200),
     "2025/smartematica.journal": (680, 680, 6084),
     "2026/DreaMsfida.journal": (86, 86, 6052),
-    "2026/disfida.journal": (802, 802, 7250),
+    "2026/disfida.journal": (801, 801, 7250),
     "2026/smartematica.journal": (374, 374, 6038),
 }
 _OPERAZIONI_ATTESE = {
@@ -68,8 +68,8 @@ _OPERAZIONI_ATTESE = {
         "0fce442f1030d8eac750ebfb44f26ca2629dc4eea10fcb42190448adf6ef5ba5",
     ),
     "2026/disfida.journal": (
-        800,
-        "170239ac79ce74a9df5cccc04a1334cf2d0d72c88f8af68e13df68f2411a41c6",
+        799,
+        "d608ff42aa8135a0ffad54015b8557b3426c590568835e7af044f282a97fcd05",
     ),
     "2026/smartematica.journal": (
         372,

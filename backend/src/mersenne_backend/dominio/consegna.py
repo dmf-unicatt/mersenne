@@ -46,6 +46,8 @@ class RevisioneConsegna:
     sequenza: int
     tempo_gara: dt.timedelta | None
     revisione_precedente_id: int | None
+    squadra_id: int | None = None
+    problema_id: int | None = None
 
 
 def proietta_consegne(
@@ -92,6 +94,16 @@ def proietta_consegne(
                 continue
             consegna_effettiva = dataclasses.replace(
                 precedente,
+                squadra_id=(
+                    precedente.squadra_id
+                    if revisione.squadra_id is None
+                    else revisione.squadra_id
+                ),
+                problema_id=(
+                    precedente.problema_id
+                    if revisione.problema_id is None
+                    else revisione.problema_id
+                ),
                 risposta_consegnata=(
                     precedente.risposta_consegnata
                     if revisione.risposta_consegnata is None

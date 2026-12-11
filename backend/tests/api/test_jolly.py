@@ -25,6 +25,11 @@ import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
+import mersenne_backend.io.esportazione_journal
+import mersenne_backend.io.esportazione_json
+import mersenne_backend.io.importazione_journal
+import mersenne_backend.io.importazione_json
+import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -36,6 +41,408 @@ import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+
+
+@pytest.mark.anyio
+async def test_revisione_jolly_verifica_squadra_precedente_e_destinazione(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: collections.abc.Callable,
+    crea_client_inseritore: collections.abc.Callable,
+) -> None:
+    """Una revisione di jolly richiede entrambe le assegnazioni."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Autorizzazione jolly"}
+        )
+    ).json()
+    squadre = []
+    for numero, nome in ((1, "Precedente"), (2, "Destinazione")):
+        squadre.append(
+            (
+                await client_amministratore.post(
+                    f"/api/gare/{gara['id']}/squadre",
+                    json={"num": numero, "nome": nome},
+                )
+            ).json()
+        )
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    inseritore = await crea_inseritore("inseritore-revisione-jolly")
+    inseritore_client = await crea_client_inseritore(inseritore)
+    try:
+        assert (
+            await client_amministratore.put(
+                f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/"
+                "inseritori/inseritore-revisione-jolly"
+            )
+        ).status_code == 204
+        assert (
+            await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+        ).status_code == 204
+        jolly = await inseritore_client.post(
+            f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/jolly",
+            json={"problema_id": problema["id"]},
+        )
+        assert jolly.status_code == 201
+        assert (
+            await client_amministratore.post(
+                f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni",
+                json={"squadra_id": squadre[1]["id"]},
+            )
+        ).status_code == 201
+        senza_precedente = await inseritore_client.post(
+            f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni",
+            json={"squadra_id": squadre[0]["id"]},
+        )
+        assert senza_precedente.status_code == 403
+
+        assert (
+            await client_amministratore.put(
+                f"/api/gare/{gara['id']}/squadre/{squadre[1]['id']}/"
+                "inseritori/inseritore-revisione-jolly"
+            )
+        ).status_code == 204
+        autorizzata = await inseritore_client.post(
+            f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni",
+            json={"squadra_id": squadre[0]["id"]},
+        )
+        assert autorizzata.status_code == 201
+    finally:
+        await inseritore_client.aclose()
+
+
+@pytest.mark.anyio
+async def test_jolly_trasferito_e_eliminato_libera_la_squadra(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Il jolly effettivo, non la sua storia, determina l'unicità."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Unicità storica jolly"}
+        )
+    ).json()
+    squadre = []
+    for numero in (1, 2, 3):
+        squadre.append(
+            (
+                await client_amministratore.post(
+                    f"/api/gare/{gara['id']}/squadre",
+                    json={"num": numero, "nome": f"Squadra {numero}"},
+                )
+            ).json()
+        )
+    problemi = []
+    for numero in (1, 2):
+        problemi.append(
+            (
+                await client_amministratore.post(
+                    f"/api/gare/{gara['id']}/problemi",
+                    json={
+                        "nome": f"Problema {numero}",
+                        "risposta_corretta": 40 + numero,
+                    },
+                )
+            ).json()
+        )
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    primo = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/jolly",
+        json={"problema_id": problemi[0]["id"]},
+    )
+    assert primo.status_code == 201
+    trasferimento = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/jolly/{primo.json()['id']}/revisioni",
+        json={"squadra_id": squadre[1]["id"]},
+    )
+    assert trasferimento.status_code == 201
+    secondo = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/jolly",
+        json={"problema_id": problemi[1]["id"]},
+    )
+    assert secondo.status_code == 201
+    trasferimento_successivo = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/jolly/{primo.json()['id']}/revisioni",
+        json={"squadra_id": squadre[2]["id"]},
+    )
+    assert trasferimento_successivo.status_code == 201
+    terzo = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[1]['id']}/jolly",
+        json={"problema_id": problemi[1]["id"]},
+    )
+    assert terzo.status_code == 201
+    conflitto_trasferimento = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/jolly/{primo.json()['id']}/revisioni",
+        json={"squadra_id": squadre[1]["id"]},
+    )
+    assert conflitto_trasferimento.status_code == 409
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara['id']}/jolly/{primo.json()['id']}"
+        )
+    ).status_code == 204
+    quarto = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[2]['id']}/jolly",
+        json={"problema_id": problemi[0]["id"]},
+    )
+    assert quarto.status_code == 201
+    jolly_correnti = (
+        await client_amministratore.get(f"/api/gare/{gara['id']}/jolly")
+    ).json()["dati"]
+    assert {jolly["id"] for jolly in jolly_correnti} == {
+        secondo.json()["id"],
+        terzo.json()["id"],
+        quarto.json()["id"],
+    }
+    assert {jolly["squadra_id"] for jolly in jolly_correnti} == {
+        squadre[0]["id"],
+        squadre[1]["id"],
+        squadre[2]["id"],
+    }
+
+
+@pytest.mark.anyio
+async def test_jolly_trasferito_puo_tornare_alla_squadra_originaria(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Una squadra liberata dal trasferimento può ricevere di nuovo il jolly."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Ritorno jolly"}
+        )
+    ).json()
+    squadre = [
+        (
+            await client_amministratore.post(
+                f"/api/gare/{gara['id']}/squadre",
+                json={"num": numero, "nome": f"Squadra {numero}"},
+            )
+        ).json()
+        for numero in (1, 2)
+    ]
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    jolly = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly.status_code == 201
+    assert (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni",
+            json={"squadra_id": squadre[1]["id"]},
+        )
+    ).status_code == 201
+    ritorno = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni",
+        json={"squadra_id": squadre[0]["id"]},
+    )
+    assert ritorno.status_code == 201
+    assert ritorno.json()["squadra_id"] == squadre[0]["id"]
+
+
+@pytest.mark.anyio
+async def test_jolly_revisioni_roundtrip_e_proiezioni_storiche(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Verifica trasferimenti, rilascio, round-trip e punti storici."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Jolly round-trip integrato"}
+        )
+    ).json()
+    squadre = [
+        (
+            await client_amministratore.post(
+                f"/api/gare/{gara['id']}/squadre",
+                json={"num": numero, "nome": f"Squadra {numero}"},
+            )
+        ).json()
+        for numero in (1, 2, 3)
+    ]
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+
+    j1 = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert j1.status_code == 201
+    j1_id = j1.json()["id"]
+    trasferimento_b = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/jolly/{j1_id}/revisioni",
+        json={"squadra_id": squadre[1]["id"]},
+    )
+    assert trasferimento_b.status_code == 201
+    j2 = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert j2.status_code == 201
+    trasferimento_c = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/jolly/{j1_id}/revisioni",
+        json={"squadra_id": squadre[2]["id"]},
+    )
+    assert trasferimento_c.status_code == 201
+    conflitto = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/jolly/{j1_id}/revisioni",
+        json={"squadra_id": squadre[0]["id"]},
+    )
+    assert conflitto.status_code == 409
+    eliminazione = await client_amministratore.delete(
+        f"/api/gare/{gara['id']}/jolly/{j1_id}"
+    )
+    assert eliminazione.status_code == 204
+    j3 = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[1]['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert j3.status_code == 201
+    j4 = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadre[2]['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert j4.status_code == 201
+
+    sequenze_attese = {
+        2: {j1_id: squadre[0]["id"]},
+        3: {j1_id: squadre[1]["id"]},
+        4: {j1_id: squadre[1]["id"], j2.json()["id"]: squadre[0]["id"]},
+        5: {j1_id: squadre[2]["id"], j2.json()["id"]: squadre[0]["id"]},
+        6: {j2.json()["id"]: squadre[0]["id"]},
+        7: {
+            j2.json()["id"]: squadre[0]["id"],
+            j3.json()["id"]: squadre[1]["id"],
+        },
+        8: {
+            j2.json()["id"]: squadre[0]["id"],
+            j3.json()["id"]: squadre[1]["id"],
+            j4.json()["id"]: squadre[2]["id"],
+        },
+    }
+    for sequenza, attesi in sequenze_attese.items():
+        effettivi = await mersenne_backend.persistenza.jolly.proietta_jolly(
+            gara["id"],
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=sequenza, tempo=None
+            ),
+        )
+        assert {jolly.id: jolly.squadra_id for jolly in effettivi} == attesi
+
+    assert [
+        j1.json()["sequenza"],
+        trasferimento_b.json()["sequenza"],
+        j2.json()["sequenza"],
+        trasferimento_c.json()["sequenza"],
+        j3.json()["sequenza"],
+        j4.json()["sequenza"],
+    ] == [2, 3, 4, 5, 7, 8]
+    revisioni = await mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
+        gara_id=gara["id"], jolly_id=j1_id
+    ).order_by("sequenza")
+    assert [revisione.sequenza for revisione in revisioni] == [3, 5, 6]
+    revisione_precedente_id = typing.cast(
+        "int | None", revisioni[-1].__dict__["revisione_precedente_id"]
+    )
+    assert revisione_precedente_id == revisioni[-2].id
+
+    for sequenza, squadre_attese in (
+        (4, {squadre[0]["id"], squadre[1]["id"]}),
+        (6, {squadre[0]["id"]}),
+        (8, {squadre[0]["id"], squadre[1]["id"], squadre[2]["id"]}),
+    ):
+        legacy = await mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo(  # noqa: E501
+            gara["id"],
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=sequenza, tempo=None
+            ),
+        )
+        analizzato = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
+            legacy
+        )
+        jolly_legacy = [
+            evento.evento
+            for evento in analizzato.documento.documento.cronologia
+            if evento.evento.tipo == "jolly"
+        ]
+        assert {evento.squadra for evento in jolly_legacy} == {
+            f"squadra:origine:{indice + 1}"
+            for indice, squadra in enumerate(squadre)
+            if squadra["id"] in squadre_attese
+        }
+
+    admin = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    esteso = await mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo(  # noqa: E501
+        gara["id"]
+    )
+    analisi_estesa = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(esteso)
+    )
+    assert isinstance(
+        analisi_estesa, mersenne_backend.io.json.DocumentoJsonSorgente
+    )
+    await mersenne_backend.io.importazione_journal.importa_journal_esteso_completo(  # noqa: E501
+        esteso, admin.id, "Jolly esteso importato"
+    )
+
+    arricchito = (
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara["id"]
+        )
+    )
+    for verifica_viste in (False, True):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            arricchito.model_dump_json(),
+            admin.id,
+            verifica_viste=verifica_viste,
+        )
+    sorgente = await mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo(  # noqa: E501
+        gara["id"]
+    )
+    sorgente_validato = mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate_json(  # noqa: E501
+        sorgente.model_dump_json()
+    )
+    assert len(sorgente_validato.cronologia) == len(sorgente.cronologia)
+    incrementale = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara["id"],
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=3, tempo=None
+            ),
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=8, tempo=None
+            ),
+        )
+    )
+    assert [elemento.evento.tipo for elemento in incrementale.cronologia] == [
+        "jolly",
+        "revisione_jolly",
+        "eliminazione_jolly",
+        "jolly",
+        "jolly",
+    ]
+
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
@@ -1059,6 +1466,10 @@ async def test_revisioni_ed_eliminazioni_jolly_validano_vincoli(
     )
     assert jolly.status_code == 201
     jolly_id = jolly.json()["id"]
+    eliminazione_inseritore = await client_inseritore.delete(
+        f"/api/gare/{gara['id']}/jolly/{jolly_id}"
+    )
+    assert eliminazione_inseritore.status_code == 403
     assert (
         await client_amministratore.delete(
             f"/api/gare/{gara['id']}/squadre/{squadra['id']}/inseritori/"

@@ -81,6 +81,8 @@ class RevisioneConsegnaCreazione(pydantic.BaseModel):
     """Dati necessari per registrare una revisione di una consegna."""
 
     tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
+    squadra_id: int | None = pydantic.Field(default=None, ge=1)
+    problema_id: int | None = pydantic.Field(default=None, ge=1)
     risposta_consegnata: int | None = pydantic.Field(
         default=None, ge=0, le=9999
     )
@@ -95,6 +97,8 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     consegna_id: int
     inseritore_id: int
     tipo: mersenne_backend.persistenza.consegna.TipoRevisioneConsegna
+    squadra_id: int | None
+    problema_id: int | None
     risposta_consegnata: int | None
     sequenza: int
     tempo_gara_millisecondi: int | None
@@ -314,8 +318,8 @@ async def _elenca_consegne(
             ConsegnaRisposta(
                 id=consegna.id,
                 gara_id=gara_id,
-                squadra_id=consegna.squadra.id,
-                problema_id=consegna.problema.id,
+                squadra_id=consegna_effettiva.squadra_id,
+                problema_id=consegna_effettiva.problema_id,
                 inseritore_id=(
                     typing.cast("int", consegna.__dict__["inseritore_id"])
                     if mostra_dati_riservati
@@ -440,14 +444,24 @@ async def revisiona_consegna(
     if dati.tipo is (
         mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
     ):
-        if dati.risposta_consegnata is None:
+        if all(
+            valore is None
+            for valore in (
+                dati.squadra_id,
+                dati.problema_id,
+                dati.risposta_consegnata,
+                dati.tempo_gara_millisecondi,
+            )
+        ):
             raise fastapi.HTTPException(
                 status_code=422,
-                detail="Una modifica deve contenere una risposta",
+                detail="Una modifica deve contenere almeno un campo",
             )
     else:
         if (
             dati.risposta_consegnata is not None
+            or dati.squadra_id is not None
+            or dati.problema_id is not None
             or dati.tempo_gara_millisecondi is not None
         ):
             raise fastapi.HTTPException(
@@ -503,30 +517,50 @@ async def revisiona_consegna(
                 gara_id, punto_proiezione, connessione=connessione
             )
         )
-        if not any(
-            elemento.id == consegna.__dict__["problema_id"]
-            for elemento in problemi_effettivi
-        ) or not any(
-            elemento.id == consegna.__dict__["squadra_id"]
-            for elemento in squadre_effettive
-        ):
+        consegne_effettive = (
+            await mersenne_backend.persistenza.consegna.proietta_consegne(
+                gara_id,
+                problemi_effettivi,
+                punto_proiezione,
+                connessione=connessione,
+            )
+        )
+        consegna_effettiva = next(
+            (
+                elemento
+                for elemento in consegne_effettive
+                if elemento.id == consegna_id
+            ),
+            None,
+        )
+        if consegna_effettiva is None:
             raise fastapi.HTTPException(
                 status_code=404, detail="Risorsa della consegna non trovata"
             )
-        squadra_consegna = (
-            mersenne_backend.persistenza.squadra.Squadra.filter(
-                id=consegna.__dict__["squadra_id"], inseritori=inseritore
-            )
-            .using_db(connessione)
-            .exists()
+        squadra_effettiva_id = (
+            consegna_effettiva.squadra_id
+            if dati.squadra_id is None
+            else dati.squadra_id
         )
+        problema_effettivo_id = (
+            consegna_effettiva.problema_id
+            if dati.problema_id is None
+            else dati.problema_id
+        )
+        if not any(
+            elemento.id == problema_effettivo_id
+            for elemento in problemi_effettivi
+        ) or not any(
+            elemento.id == squadra_effettiva_id
+            for elemento in squadre_effettive
+        ):
+            raise fastapi.HTTPException(
+                status_code=404, detail="Risorsa della revisione non trovata"
+            )
         if (
             inseritore.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-            and (
-                consegna.__dict__["inseritore_id"] != inseritore.id
-                or not await squadra_consegna
-            )
+            and consegna.__dict__["inseritore_id"] != inseritore.id
         ):
             raise fastapi.HTTPException(
                 status_code=403,
@@ -534,6 +568,31 @@ async def revisiona_consegna(
                     "Inseritore non autorizzato a modificare questa consegna"
                 ),
             )
+        if (
+            inseritore.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        ):
+            squadre_da_verificare = [consegna_effettiva.squadra_id]
+            if squadra_effettiva_id != consegna_effettiva.squadra_id:
+                squadre_da_verificare.append(squadra_effettiva_id)
+            squadre_assegnate = await (
+                mersenne_backend.persistenza.squadra.Squadra.filter(
+                    id__in=squadre_da_verificare, inseritori=inseritore
+                )
+                .using_db(connessione)
+                .values_list("id", flat=True)
+            )
+            if any(
+                squadra_id not in squadre_assegnate
+                for squadra_id in squadre_da_verificare
+            ):
+                raise fastapi.HTTPException(
+                    status_code=403,
+                    detail=(
+                        "Inseritore non assegnato alla squadra precedente e "
+                        "alla squadra risultante della consegna"
+                    ),
+                )
         if (
             inseritore.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
@@ -558,7 +617,7 @@ async def revisiona_consegna(
             mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
         ):
             tempo_gara_millisecondi = (
-                consegna.tempo_gara_millisecondi
+                consegna_effettiva.tempo_gara // dt.timedelta(milliseconds=1)
                 if dati.tempo_gara_millisecondi is None
                 else dati.tempo_gara_millisecondi
             )
@@ -592,6 +651,8 @@ async def revisiona_consegna(
             consegna_id=consegna_id,
             inseritore_id=inseritore.id,
             tipo=dati.tipo,
+            squadra_id=dati.squadra_id,
+            problema_id=dati.problema_id,
             risposta_consegnata=dati.risposta_consegnata,
             sequenza=sequenza,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
