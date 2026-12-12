@@ -16,7 +16,7 @@ Per campagne di journal costose è disponibile la modalità separata:
 ```text
 PYTHONPATH=src ../.venv/bin/python benchmarks/importazioni.py \
   --source /percorso/journal \
-  --tipo legacy --modalita-temporale storica \
+  --tipo legacy \
   --modalita-campagna separata \
   --output /tmp/importazione.json
 ```
@@ -26,8 +26,8 @@ Una singola esecuzione strumentata esegue l'importazione, verifica integralmente
 il documento JSON e il journal riesportato e raccoglie le invocazioni delle
 esportazioni; una seconda esecuzione strumentata raccoglie soltanto query e
 scritture dell'importazione, senza riesportare. Le esportazioni supplementari
-non entrano nelle mediane temporali. Il campo `modalita_temporale` identifica
-esplicitamente la convenzione usata per l'importazione legacy.
+non entrano nelle mediane temporali. Il parser legacy utilizza una sola
+grammatica temporale e conserva i timestamp nel formato `HH:MM:SS.mmm`.
 
 Misura temporale ordinaria (con risultati in una directory temporanea unica):
 
@@ -182,8 +182,8 @@ Il runner separato `benchmarks/importazioni.py` misura importazioni complete su
 un database SQLite in memoria nuovo per ogni ripetizione. Le misure temporali
 non usano wrapper; una ripetizione distinta raccoglie query per famiglia,
 invocazioni di `esporta_json_completo`, `_viste` e del generatore journal.
-Sono supportate le modalità `legacy` ed `esteso`, oltre alla modalità storica
-necessaria per le fixture Turing.
+Sono supportate le modalità `legacy` ed `esteso`; il formato legacy utilizza
+la stessa semantica temporale con precisione al millisecondo.
 
 ```text
 RISULTATI=$(mktemp -d /tmp/mersenne-benchmark-importazioni-XXXXXX)

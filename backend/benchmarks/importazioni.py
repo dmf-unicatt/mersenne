@@ -147,14 +147,13 @@ def _riferimento_temporale_deterministico() -> typing.Generator[None]:
 
 
 def _punto_finale_sorgente(
-    testo: str, tipo: str, modalita_temporale: str
+    testo: str, tipo: str
 ) -> mersenne_backend.dominio.punto_gara.PuntoGara:
     if tipo == "legacy":
         analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
             testo,
             "Benchmark journal legacy",
             riferimento_temporale=RIFERIMENTO_IMPORTAZIONE,
-            modalita_temporale=modalita_temporale,
         )
         punto = analisi.documento.documento.punto_finale
     else:
@@ -176,10 +175,7 @@ def _punto_finale_sorgente(
 
 
 async def _importa(
-    testo: str,
-    tipo: str,
-    strumentazione: object | None,
-    modalita_temporale: str,
+    testo: str, tipo: str, strumentazione: object | None
 ) -> mersenne_backend.persistenza.gara.Gara:
     del strumentazione
     if tipo == "legacy":
@@ -187,12 +183,7 @@ async def _importa(
             "mersenne_backend.persistenza.gara.Gara",
             await (
                 mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
-            )(
-                testo,
-                1,
-                "Benchmark journal legacy",
-                modalita_temporale=modalita_temporale,
-            ),
+            )(testo, 1, "Benchmark journal legacy"),
         )
     return typing.cast(
         "mersenne_backend.persistenza.gara.Gara",
@@ -206,11 +197,10 @@ async def _esegui(
     testo: str,
     tipo: str,
     strumentata: bool,
-    modalita_temporale: str,
     esporta: bool = True,
     strumentazione_durante_export: bool = False,
 ) -> Misurazione:
-    punto_finale = _punto_finale_sorgente(testo, tipo, modalita_temporale)
+    punto_finale = _punto_finale_sorgente(testo, tipo)
     await mersenne_backend.persistenza.database.inizializza_database(
         "sqlite://:memory:"
     )
@@ -282,7 +272,7 @@ async def _esegui(
             inizio_reale = time.perf_counter()
             inizio_cpu = time.process_time()
             with _riferimento_temporale_deterministico():
-                gara = await _importa(testo, tipo, None, modalita_temporale)
+                gara = await _importa(testo, tipo, None)
             tempo_reale = time.perf_counter() - inizio_reale
             tempo_cpu = time.process_time() - inizio_cpu
             if strumentazione is not None and not strumentazione_durante_export:
@@ -379,36 +369,26 @@ async def _esegui_workload(
     tipo: str,
     ripetizioni: int,
     warmup: int,
-    modalita_temporale: str,
     modalita_campagna: str,
 ) -> dict[str, object]:
     testo = percorso.read_text(encoding="utf-8")
     if modalita_campagna == "separata":
         for _ in range(warmup):
-            await _esegui(testo, tipo, False, modalita_temporale, esporta=False)
+            await _esegui(testo, tipo, False, esporta=False)
         misure = [
-            await _esegui(testo, tipo, False, modalita_temporale, esporta=False)
+            await _esegui(testo, tipo, False, esporta=False)
             for _ in range(ripetizioni)
         ]
         verifica_funzionale = await _esegui(
-            testo,
-            tipo,
-            True,
-            modalita_temporale,
-            strumentazione_durante_export=True,
+            testo, tipo, True, strumentazione_durante_export=True
         )
-        strumentata = await _esegui(
-            testo, tipo, True, modalita_temporale, esporta=False
-        )
+        strumentata = await _esegui(testo, tipo, True, esporta=False)
     else:
         for _ in range(warmup):
-            await _esegui(testo, tipo, False, modalita_temporale)
-        misure = [
-            await _esegui(testo, tipo, False, modalita_temporale)
-            for _ in range(ripetizioni)
-        ]
+            await _esegui(testo, tipo, False)
+        misure = [await _esegui(testo, tipo, False) for _ in range(ripetizioni)]
         verifica_funzionale = None
-        strumentata = await _esegui(testo, tipo, True, modalita_temporale)
+        strumentata = await _esegui(testo, tipo, True)
     return {
         "tipo": tipo,
         "sorgente": str(percorso),
@@ -454,11 +434,6 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--ripetizioni", type=int, default=3)
     parser.add_argument("--riscaldamento", type=int, default=1)
     parser.add_argument(
-        "--modalita-temporale",
-        choices=("mersenne", "storica"),
-        default="mersenne",
-    )
-    parser.add_argument(
         "--modalita-campagna",
         choices=("completa", "separata"),
         default="completa",
@@ -478,7 +453,6 @@ def main() -> None:
                 argomenti.tipo,
                 argomenti.ripetizioni,
                 argomenti.riscaldamento,
-                argomenti.modalita_temporale,
                 argomenti.modalita_campagna,
             )
         ),

@@ -18,67 +18,67 @@ import mersenne_backend.io.json
 
 _PERCORSO_ARCHIVIO = pathlib.Path(__file__).parents[1] / "data"
 _JOURNAL_ATTESI = {
-    "2023/disfida.journal": (806, 707, 7290),
-    "2024/DMFsfida.journal": (136, 136, 5425),
-    "2024/disfida.journal": (802, 702, 7284),
-    "2024/february_9_short_run.journal": (18, 10, 484),
-    "2025/DreaMsfida.journal": (167, 167, 5404),
-    "2025/disfida.journal": (742, 742, 7289),
-    "2025/disfida_femminile.journal": (354, 354, 7200),
-    "2025/smartematica.journal": (680, 680, 6084),
-    "2026/DreaMsfida.journal": (86, 86, 6052),
-    "2026/disfida.journal": (801, 801, 7250),
-    "2026/smartematica.journal": (374, 374, 6038),
+    "2023/disfida.extended_journal": (707, 707, 7290, 100),
+    "2024/DMFsfida.extended_journal": (137, 137, 5425.487, 70),
+    "2024/disfida.extended_journal": (702, 702, 7284, 100),
+    "2024/february_9_short_run.extended_journal": (10, 10, 484, 8),
+    "2025/DreaMsfida.extended_journal": (167, 167, 5404.601, 70),
+    "2025/disfida.extended_journal": (743, 743, 7289.564, 100),
+    "2025/disfida_femminile.extended_journal": (366, 366, 7200, 100),
+    "2025/smartematica.extended_journal": (680, 680, 6084.226, 100),
+    "2026/DreaMsfida.extended_journal": (88, 88, 6052.988, 80),
+    "2026/disfida.extended_journal": (806, 806, 7250.372, 100),
+    "2026/smartematica.extended_journal": (378, 378, 6038.066, 80),
 }
 _OPERAZIONI_ATTESE = {
-    "2023/disfida.journal": (
+    "2023/disfida": (
         704,
-        "13acaf494c5d9c1fc4416a985b1ad5b67daa57198e68c1388cc36cec5ba19da3",
+        "ec29654ff8cd1922c1160e9cd4a0b3320c44174fb5d3cbe7d0666dba012ea51a",
     ),
-    "2024/DMFsfida.journal": (
+    "2024/DMFsfida": (
         134,
-        "92c7e3ce3cc6631f49156483784d49e43d07fea967bd1d5cb04207e998fc0f15",
+        "3f25f33f08ca6e5b49c5fddad8d27a23a8e6ffc900258ce8e264985d05b28285",
     ),
-    "2024/disfida.journal": (
+    "2024/disfida": (
         698,
-        "8d1378a8dc1adcd1bee51e4ac13607ed4668f4157262dce2228d96ecee40709b",
+        "d219ae6628fde06c8d63a1c5049f4ca308bc2d3e66ff733a0e8d562f2e2ae55d",
     ),
-    "2024/february_9_short_run.journal": (
+    "2024/february_9_short_run": (
         7,
         "7b30772dd75d6e75fe25233d6a528585717f0055afe67dca4dafb4153708ada5",
     ),
-    "2025/DreaMsfida.journal": (
+    "2025/DreaMsfida": (
         165,
-        "276d54623812af6dda36cd0c82b68fc208c04d9cf796cb9ea6ee02aab5894ebf",
+        "2a43b9d82860124437eecd90050f27e7dbda207c0860c1ca18a13748b1b9be4b",
     ),
-    "2025/disfida.journal": (
+    "2025/disfida": (
         740,
-        "6356bd39fe82c8ea51221776202f4dc9026e874b66d137311c3c414b9de08e3f",
+        "8d7606f0cbb8ce8a9be23643aadfeedb9255646567cc9149c479f12cd234bc3c",
     ),
-    "2025/disfida_femminile.journal": (
+    "2025/disfida_femminile": (
         352,
-        "38ad38d1b1055920912ee2fc4a72944dcb49ac9ef9b91f45b45f251f12e85d3a",
+        "f54f017e099b98c9cf0803ee1af0f1e20fecd5a31442d9898e3c1ea6938a3ef9",
     ),
-    "2025/smartematica.journal": (
+    "2025/smartematica": (
         678,
-        "e5b1eda9126fb35b471dd03a9fbdde43ccb0464fcb8f2439e9f9ccf8fd9aac4f",
+        "ad570d80f07d3efbb249121849afe225550c9a21ebfabfbd2496dfac4065c3bc",
     ),
-    "2026/DreaMsfida.journal": (
+    "2026/DreaMsfida": (
         84,
-        "0fce442f1030d8eac750ebfb44f26ca2629dc4eea10fcb42190448adf6ef5ba5",
+        "7a76e99e2c5b9f83c6a60df09858b914a0b572423603e5891b7f6c9b95970258",
     ),
-    "2026/disfida.journal": (
+    "2026/disfida": (
         799,
-        "d608ff42aa8135a0ffad54015b8557b3426c590568835e7af044f282a97fcd05",
+        "177f04a94c16b30338a7dec65666980fc7104fa05d4ab97e73011bec5a4ec878",
     ),
-    "2026/smartematica.journal": (
+    "2026/smartematica": (
         372,
-        "d71a2bb5d9a71e7bafa009ecb85fc6f1c1210d55cd597f3ee68af1f4143d8b24",
+        "731ee1647142e8ca44ed5e79d8c7b29e747ba5f667ff6783b086ae8d51d29783",
     ),
 }
 
 _SETUP_ATTESO = {
-    "2023/disfida.journal": (
+    "2023/disfida.extended_journal": (
         7200,
         6000,
         37,
@@ -89,8 +89,10 @@ _SETUP_ATTESO = {
         20,
         210,
         4,
+        1,
+        1,
     ),
-    "2024/DMFsfida.journal": (
+    "2024/DMFsfida.extended_journal": (
         5400,
         4200,
         12,
@@ -101,8 +103,10 @@ _SETUP_ATTESO = {
         40,
         160,
         3,
+        1,
+        1,
     ),
-    "2024/disfida.journal": (
+    "2024/disfida.extended_journal": (
         7200,
         6000,
         34,
@@ -113,8 +117,10 @@ _SETUP_ATTESO = {
         40,
         210,
         2,
+        1,
+        1,
     ),
-    "2024/february_9_short_run.journal": (
+    "2024/february_9_short_run.extended_journal": (
         7200,
         6000,
         26,
@@ -125,8 +131,10 @@ _SETUP_ATTESO = {
         20,
         210,
         4,
+        1,
+        1,
     ),
-    "2025/DreaMsfida.journal": (
+    "2025/DreaMsfida.extended_journal": (
         5400,
         4200,
         11,
@@ -137,8 +145,10 @@ _SETUP_ATTESO = {
         20,
         160,
         2,
+        1,
+        1,
     ),
-    "2025/disfida.journal": (
+    "2025/disfida.extended_journal": (
         7200,
         6000,
         36,
@@ -149,8 +159,10 @@ _SETUP_ATTESO = {
         20,
         210,
         3,
+        1,
+        1,
     ),
-    "2025/disfida_femminile.journal": (
+    "2025/disfida_femminile.extended_journal": (
         7200,
         6000,
         19,
@@ -161,8 +173,10 @@ _SETUP_ATTESO = {
         20,
         210,
         3,
+        1,
+        1,
     ),
-    "2025/smartematica.journal": (
+    "2025/smartematica.extended_journal": (
         6000,
         6000,
         19,
@@ -173,8 +187,10 @@ _SETUP_ATTESO = {
         20,
         260,
         3,
+        1,
+        1,
     ),
-    "2026/DreaMsfida.journal": (
+    "2026/DreaMsfida.extended_journal": (
         6000,
         4800,
         7,
@@ -185,8 +201,10 @@ _SETUP_ATTESO = {
         20,
         None,
         2,
+        1,
+        1,
     ),
-    "2026/disfida.journal": (
+    "2026/disfida.extended_journal": (
         7200,
         6000,
         38,
@@ -197,8 +215,10 @@ _SETUP_ATTESO = {
         20,
         None,
         3,
+        1,
+        1,
     ),
-    "2026/smartematica.journal": (
+    "2026/smartematica.extended_journal": (
         6000,
         4800,
         16,
@@ -209,6 +229,8 @@ _SETUP_ATTESO = {
         20,
         None,
         4,
+        1,
+        1,
     ),
 }
 
@@ -265,41 +287,42 @@ def _digest_operazioni(documento: object) -> tuple[int, str]:
 
 def test_archivio_journal_r25013_viene_analizzato_integralmente() -> None:
     """I journal archiviati mantengono cronologia e punto finale attesi."""
-    riferimento = dt.datetime(2040, 1, 1, tzinfo=dt.UTC)
     for nome, (
         elementi_attesi,
         sequenza_attesa,
         secondi_attesi,
+        virtuali_attesi,
     ) in _JOURNAL_ATTESI.items():
         testo = (_PERCORSO_ARCHIVIO / nome).read_text(encoding="utf-8")
         analisi = (
-            mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-        )(
-            testo,
-            riferimento_temporale=riferimento,
-            modalita_temporale="storica",
-            strict=False,
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                testo, nome.removesuffix(".extended_journal")
+            )
         )
-        documento = analisi.documento.documento
+        analisi = typing.cast(
+            "mersenne_backend.io.json.DocumentoJsonSorgente", analisi
+        )
+        documento = analisi.documento
         assert len(documento.cronologia) == elementi_attesi, nome
         assert documento.punto_finale.sequenza == sequenza_attesa, nome
         assert documento.punto_finale.tempo == dt.timedelta(
             seconds=secondi_attesi
         ), nome
+        assert len(analisi.virtuali_journal) == virtuali_attesi, nome
 
 
 def test_archivio_dmfsfida_conserva_la_correzione_autorizzata() -> None:
     """La fixture conserva la sola correzione manuale autorizzata."""
-    testo = (_PERCORSO_ARCHIVIO / "2024/DMFsfida.journal").read_text(
+    testo = (_PERCORSO_ARCHIVIO / "2024/DMFsfida.extended_journal").read_text(
         encoding="utf-8"
     )
-    assert "01:30:25.487 210 termine gara" in testo
-    assert "01:30:00.000 210 termine gara" not in testo
-    analisi = (
-        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo, modalita_temporale="storica", strict=False)
-    assert analisi.documento.documento.punto_finale.tempo == dt.timedelta(
-        seconds=5425
+    assert "01:30:25.487 210 fine gara PROT:137" in testo
+    assert "01:30:00.000 210 fine gara" not in testo
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        testo, "2024/DMFsfida"
+    )
+    assert analisi.documento.punto_finale.tempo == dt.timedelta(
+        seconds=5425, milliseconds=487
     )
 
 
@@ -312,55 +335,29 @@ def test_inversione_temporale_legacy_rimane_rifiutata() -> None:
         "--- 012 0\n"
         "--- 004 1 5 0000 Problema\n"
         "--- 005 1 0 Squadra\n"
-        "0 200 inizio gara\n"
-        "70 110 1 1 1 PROT:1\n"
-        "10 210 termine gara\n"
+        "00:00:00.000 200 inizio gara\n"
+        "00:01:10.000 110 1 1 1 PROT:1\n"
+        "00:00:10.000 210 termine gara\n"
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="inversione temporale"):
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-            testo, modalita_temporale="storica", strict=False
+            testo
         )
-
-
-def test_archivio_confronta_le_operazioni_con_aspettative_indipendenti() -> (
-    None
-):
-    """Confronta famiglia, riferimenti, esiti, punti, tempi e ordine.
-
-    I digest sono stati calcolati dal reader r25013 esterno alla revisione
-    ``fa170a5b7d6514af39bc6f2a5e47fc0db14897b4`` e poi congelati qui.
-    """
-    riferimento = dt.datetime(2040, 1, 1, tzinfo=dt.UTC)
-    for nome, (quantita_attesa, digest_atteso) in _OPERAZIONI_ATTESE.items():
-        testo = (_PERCORSO_ARCHIVIO / nome).read_text(encoding="utf-8")
-        documento = (
-            mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-        )(
-            testo,
-            riferimento_temporale=riferimento,
-            modalita_temporale="storica",
-            strict=False,
-        ).documento.documento
-        assert _digest_operazioni(documento) == (
-            quantita_attesa,
-            digest_atteso,
-        ), nome
 
 
 def test_archivio_confronta_configurazioni_e_definizioni_indipendenti() -> None:
     """Confronta setup, liste, cardinalità e valori iniziali indipendenti."""
-    riferimento = dt.datetime(2040, 1, 1, tzinfo=dt.UTC)
     for nome, atteso in _SETUP_ATTESO.items():
         testo = (_PERCORSO_ARCHIVIO / nome).read_text(encoding="utf-8")
         documento = (
-            mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-        )(
-            testo,
-            riferimento_temporale=riferimento,
-            modalita_temporale="storica",
-            strict=False,
-        ).documento.documento
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                testo, nome.removesuffix(".extended_journal")
+            ).documento
+        )
+        documento = typing.cast(
+            "mersenne_backend.io.json.DocumentoJsonSorgenteModello", documento
+        )
         configurazione = documento.gara.configurazione_iniziale
         firma = (
             configurazione.durata_secondi,
@@ -373,6 +370,8 @@ def test_archivio_confronta_configurazioni_e_definizioni_indipendenti() -> None:
             documento.problemi[0].valore_iniziale,
             configurazione.punti_iniziali_squadra,
             configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
+            configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema,
+            configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,
         )
         assert firma == atteso, nome
         assert tuple(squadra.num for squadra in documento.squadre) == tuple(
@@ -385,17 +384,14 @@ def test_archivio_confronta_configurazioni_e_definizioni_indipendenti() -> None:
             tuple(problema.valore_iniziale for problema in documento.problemi)
             == (atteso[7],) * atteso[4]
         ), nome
-        assert all(
-            problema.risposta_corretta == 0 for problema in documento.problemi
-        ), nome
 
 
-def test_901_e_forme_storiche_non_vengono_accettati_in_mersenne() -> None:
-    """901 appartiene alla sola grammatica storica e non aggiorna il punto."""
-    with pytest.raises(ValueError, match="Evento legacy non valido"):
-        mersenne_backend.io.importazione_journal._evento_legacy(
-            "00:00:00.000 901 aggiornamento timer secondario"
-        )
+def test_901_e_forme_legacy_conservano_la_semantica_temporale() -> None:
+    """901 è un'annotazione valida e non modifica il punto persistente."""
+    evento = mersenne_backend.io.importazione_journal._evento_legacy(
+        "00:00:00.000 901 aggiornamento timer secondario"
+    )
+    assert evento.codice == "901"
     testo = (
         "--- 001 inizializzazione simulatore\n"
         "--- 002 1 1:10 1.2;1 10-0\n"
@@ -403,40 +399,38 @@ def test_901_e_forme_storiche_non_vengono_accettati_in_mersenne() -> None:
         "--- 012 0\n"
         "--- 004 1 5 0000 Problema\n"
         "--- 005 1 0 Squadra (--)\n"
-        "0 200 inizio gara\n"
-        "60 101 aggiorna punteggio esercizi\n"
-        "70 901 avanzamento estrapolato orologio: 1\n"
+        "00:00:00.000 200 inizio gara\n"
+        "00:01:00.000 101 aggiorna punteggio esercizi\n"
+        "00:01:10.000 901 aggiornamento timer secondario\n"
         "--- 999 fine simulatore"
     )
     documento = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo, modalita_temporale="storica").documento.documento
+    )(testo).documento.documento
     assert documento.punto_finale.tempo == dt.timedelta(seconds=60)
 
 
-def test_forme_storiche_sintetiche_e_901_malformato_vengono_verificati() -> (
-    None
-):
+def test_forme_legacy_sintetiche_e_901_malformato_vengono_verificati() -> None:
     """Le forme sintetiche e le annotazioni storiche hanno payload validi."""
     assert (
-        mersenne_backend.io.importazione_journal._normalizza_riga_storica(
-            "70 110 1 1 1 PROT:1"
+        mersenne_backend.io.importazione_journal._normalizza_riga_legacy(
+            "00:01:10.000 110 1 1 1 PROT:1"
         )
-        == "70 110 1 1 1 PROT:1"
+        == "00:01:10.000 110 1 1 1 PROT:1"
     )
     with pytest.raises(ValueError, match="Aggiornamento timer secondario"):
         mersenne_backend.io.importazione_journal._evento_legacy(
-            "70 901 timer", modalita_temporale="storica"
+            "00:01:10.000 901 timer"
         )
 
 
 @pytest.mark.parametrize(
     "riga",
     [
-        "70 110 1 1 1 PROT:1 squadra 2, quesito 1: " + "giu" + "sto",
-        "70 120 1 1 PROT:1 squadra 2 sceglie 1 come jolly",
-        "70 130 1 -3 PROT:1 squadra 2 bonus -3",
-        "70 130 1 -3 PROT:1 squadra 1 bonus 4",
+        "00:01:10.000 110 1 1 1 PROT:1 squadra 2, quesito 1: " + "giu" + "sto",
+        "00:01:10.000 120 1 1 PROT:1 squadra 2 sceglie 1 come jolly",
+        "00:01:10.000 130 1 -3 PROT:1 squadra 2 bonus -3",
+        "00:01:10.000 130 1 -3 PROT:1 squadra 1 bonus 4",
     ],
 )
 def test_descrizioni_storiche_contraddittorie_vengono_rifiutate(
@@ -444,11 +438,11 @@ def test_descrizioni_storiche_contraddittorie_vengono_rifiutate(
 ) -> None:
     """I riferimenti numerici ridondanti devono coincidere col payload."""
     with pytest.raises(ValueError, match="incoerent"):
-        mersenne_backend.io.importazione_journal._normalizza_riga_storica(riga)
+        mersenne_backend.io.importazione_journal._normalizza_riga_legacy(riga)
 
 
 def test_901_successivo_a_termine_non_elude_il_controllo_temporale() -> None:
-    """Un'annotazione storica dopo TERMINE non viene scartata in silenzio."""
+    """Un'annotazione dopo TERMINE non viene scartata in silenzio."""
     testo = (
         "--- 001 inizializzazione simulatore\n"
         "--- 002 1 1:10 1.2;1 10-0\n"
@@ -461,10 +455,11 @@ def test_901_successivo_a_termine_non_elude_il_controllo_temporale() -> None:
     testo = testo.replace(
         "--- 011 0\n--- 012 0",
         "--- 011 0\n--- 012 0\n--- 004 1 5 0000 Problema\n"
-        "--- 005 1 0 Squadra (--)\n0 200 inizio gara\n"
-        "0 210 fine gara\n1 901 avanzamento estrapolato orologio: 1",
+        "--- 005 1 0 Squadra (--)\n00:00:00.000 200 inizio gara\n"
+        "00:00:00.000 210 fine gara\n"
+        "00:00:01.000 901 aggiornamento timer secondario",
     )
     with pytest.raises(ValueError, match="dopo TERMINE"):
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-            testo, modalita_temporale="storica"
+            testo
         )

@@ -4208,31 +4208,23 @@ risposte sintetiche native `0` e `1`, senza ricostruire risposte numeriche
 originarie. Le definizioni 004 usano il placeholder `0000`, i protocolli non
 diventano sequenze native e le nuove sequenze persistenti sono consecutive
 nell'ordine rappresentato; le chiavi di sorteggio sono nuove e i metadati di
-creazione iniziali sono `(0,null)`. La modalità temporale è esplicita: quella
-mersenne conserva i timestamp `HH:MM:SS.mmm`, quella storica accetta anche i
-secondi interi, applica l'offset dal primo 101 nell'ordine di lettura e
-distingue strict e non-strict secondo le famiglie effettivamente controllate
-dal reader. Nella modalità storica la disambiguazione al millisecondo è
-applicata alle consegne, ai jolly e ai bonus manuali, cioè alle famiglie che
-il reader tratta come eventi temporali; il tempo disambiguato è conservato
-coerentemente in `tempo_gara`, `tempo_registrazione`, timestamp assoluto,
-cronologia e punto finale. Una cronologia che non può essere rappresentata
-coerentemente dal modello nativo viene rifiutata. Per uno stato amministrativo
-(`121`, `200`, `201`, `202` o `210`) collocato nello stesso secondo storico
-dell'ultima operazione disambiguata, il parser può riusare l'ultimo istante
-disambiguato per mantenere l'ordine nativo; non applica questa normalizzazione
-agli stati appartenenti a un secondo precedente. Il primo evento disambiguato
-allo stesso istante dell'avvio segue l'origine iniziale del reader e diventa
-`00:00:00.001`. La modalità storica accetta le varianti r25013 verificate nelle
+ creazione iniziali sono `(0,null)`. I timestamp dei journal sono espressi
+ esclusivamente nel formato `HH:MM:SS.mmm` e vengono conservati integralmente,
+ senza offset artificiali. Gli eventi simultanei
+ mantengono lo stesso tempo effettivo: il loro ordine è determinato dalla
+ successione del journal e dalle sequenze persistenti, senza aggiungere
+ millisecondi artificiali. Il tempo è conservato coerentemente in
+ `tempo_gara`, `tempo_registrazione`, timestamp assoluto, cronologia e punto
+finale. Una cronologia che non può essere rappresentata coerentemente dal
+modello nativo viene rifiutata. Il parser legacy accetta le varianti r25013 verificate nelle
 tre fixture reali disponibili: commenti, il commento finale di `002`, il
 placeholder testuale `quesito` nelle definizioni `004`, le descrizioni storiche
 di `110`, `120` e `130`, il testo `timeout jolly` di `121`, il testo `termine
 gara` di `210` e il suffisso `orologio` degli aggiornamenti `101`. Accetta
 inoltre `901` come annotazione del secondo timer, che il reader r25013 ignora e
 che non ha una rappresentazione persistente nativa; la riga originale resta
-comunque conservata nel contenitore sorgente. Questa estensione riguarda
-soltanto la lettura storica: l'emissione mersenne non cambia grammatica e non
-reintroduce `quesito`.
+comunque conservata nel contenitore sorgente. Queste varianti riguardano la
+grammatica legacy; l'emissione mersenne non reintroduce `quesito`.
 
 Il reader r25013 disponibile al momento del controllo è quello del repository
 esterno alla revisione `fa170a5b7d6514af39bc6f2a5e47fc0db14897b4`. Esso
@@ -4240,12 +4232,12 @@ richiede ancora il token `quesito` in `004`, mentre il journal emesso da
 mersenne lo omette per decisione approvata. I tre journal storici reali vengono
 letti direttamente dal reader, ma un journal emesso da mersenne non può quindi
 essere dichiarato compatibile end-to-end con questa copia non aggiornata; non è
-stata trovata una versione aggiornata senza tale requisito. La modalità storica
-del parser mersenne è perciò verificata separatamente dalla compatibilità
+stata trovata una versione aggiornata senza tale requisito. Il parser mersenne
+è perciò verificato separatamente dalla compatibilità
 diretta di emissione.
 
-Gli aggiornamenti storici `101` usati per il primo offset e quelli entro la
-durata di crescita possono essere rappresentati come virtuali nativi. Gli
+Gli aggiornamenti `101` entro la durata di crescita possono essere rappresentati
+come virtuali nativi. Gli
 aggiornamenti successivi alla crescita sono invece marcatori dell'orologio
 storico: vengono verificati nell'ordine temporale, ma non diventano eventi
 virtuali di scoring e non alterano il calendario nativo. Il codice `901` segue
@@ -4290,9 +4282,8 @@ con il reader storico è una verifica separata e non viene inferita dalla
 sola presenza del file.
 
 La scansione ha classificato tutti i nove snapshot di `turing-live-logs`
-come `r25013`. Tutte le 11 fixture dell'archivio sono analizzabili in
-modalità storica non-strict; i tre journal originari sono inoltre compatibili
-con strict secondo le regole del reader. Sono state autorizzate due modifiche
+come `r25013`. Tutte le 11 fixture dell'archivio sono analizzabili con la
+grammatica legacy unificata. Sono state autorizzate due modifiche
 manuali dopo l'acquisizione: in `DMFsfida` 2024 il timestamp di `TERMINE` è
 stato corretto da `01:30:00.000` a `01:30:25.487`, dopo l'ultima operazione, e
 nei terminatori di `february_9_short_run.journal` CRLF è stato convertito in LF.

@@ -91,14 +91,10 @@ class AnalisiJournalLegacy:
     def __init__(
         self,
         documento: mersenne_backend.io.json.DocumentoJsonSorgente,
-        modalita_temporale: str,
-        strict: bool,
         eventi: tuple[EventoJournalLegacy, ...],
     ) -> None:
-        """Conserva documento, modalità temporale e politica strict."""
+        """Conserva documento sorgente ed eventi legacy analizzati."""
         self.documento = documento
-        self.modalita_temporale = modalita_temporale
-        self.strict = strict
         self.eventi = eventi
 
 
@@ -2224,21 +2220,16 @@ _LEGACY_CONFIGURAZIONE = re.compile(
     r"(?P<blocco>\d+)(?:\.(?P<limite>\d+))?(?:;(?P<blocco_errati>\d+))? "
     r"(?P<durata>\d+)(?:-(?P<riduzione>\d+))?\Z"
 )
-_TEMPO_LEGACY = r"(?:\d+|\d{2}:\d{2}:\d{2}\.\d{3})"
+_TEMPO_LEGACY = r"\d{2}:\d{2}:\d{2}\.\d{3}"
 _LEGACY_EVENTO = re.compile(
-    rf"\A(?P<tempo>{_TEMPO_LEGACY}) (?P<codice>"
-    r"101|110|120|121|130|200|201|202|210)"
-    r"(?: (?P<resto>.*))?\Z"
-)
-_LEGACY_EVENTO_STORICO = re.compile(
     rf"\A(?P<tempo>{_TEMPO_LEGACY}) (?P<codice>"
     r"101|110|120|121|130|200|201|202|210|901)"
     r"(?: (?P<resto>.*))?\Z"
 )
 
 
-def _normalizza_riga_storica(riga: str) -> str | None:
-    """Adatta una variante documentata del journal r25013 al parser comune."""
+def _normalizza_riga_legacy(riga: str) -> str | None:
+    """Adatta una variante documentata del journal legacy al parser comune."""
     if not riga or riga.startswith("#"):
         return None
     if riga.startswith("--- 002 ") and " -- squadre:" in riga:
@@ -2248,7 +2239,7 @@ def _normalizza_riga_storica(riga: str) -> str | None:
             return riga.split(" definizione dei ", 1)[0]
     if riga.startswith("--- 005 ") and not riga.endswith(" (--)"):
         return f"{riga} (--)"
-    if not re.match(r"\A(?:\d+|\d{2}:\d{2}:\d{2}\.\d{3}) ", riga):
+    if not re.match(rf"\A{_TEMPO_LEGACY} ", riga):
         return riga
     tempo, codice, resto = riga.split(" ", 2)
     if codice == "101":
@@ -2353,7 +2344,8 @@ def _normalizza_riga_storica(riga: str) -> str | None:
         return f"{tempo} 210 fine gara"
     if codice == "901":
         if (
-            re.fullmatch(r"avanzamento estrapolato orologio: \d+", resto)
+            resto != "aggiornamento timer secondario"
+            and re.fullmatch(r"avanzamento estrapolato orologio: \d+", resto)
             is None
         ):
             raise ValueError("Aggiornamento storico 901 non valido")
@@ -2361,13 +2353,13 @@ def _normalizza_riga_storica(riga: str) -> str | None:
     return riga
 
 
-def _righe_storiche(testo: str) -> tuple[list[str], tuple[str, ...]]:
-    """Rimuove commenti e normalizza solo le varianti grammaticali storiche."""
+def _righe_legacy(testo: str) -> tuple[list[str], tuple[str, ...]]:
+    """Rimuove commenti e normalizza le varianti grammaticali legacy."""
     originali = tuple(testo.splitlines())
     righe = [
         normalizzata
         for riga in originali
-        if (normalizzata := _normalizza_riga_storica(riga)) is not None
+        if (normalizzata := _normalizza_riga_legacy(riga)) is not None
     ]
     return righe, originali
 
@@ -2492,33 +2484,20 @@ def _protocollo_legacy(valore: str) -> int | None:
     return int(numero)
 
 
-def _tempo_legacy(valore: str, modalita_temporale: str) -> dt.timedelta:
-    """Parsa un timestamp mersenne o un timestamp storico in secondi."""
-    if modalita_temporale not in {"mersenne", "storica"}:
-        raise ValueError("Modalità temporale legacy non supportata")
-    if modalita_temporale == "storica" and valore.isdigit():
-        return dt.timedelta(seconds=int(valore))
+def _tempo_legacy(valore: str) -> dt.timedelta:
+    """Parsa un timestamp legacy conservando i millisecondi rappresentati."""
     tempo = _tempo(valore)
     if tempo is None:
         raise ValueError("Il legacy non rappresenta eventi senza tempo")
-    if modalita_temporale == "storica":
-        return dt.timedelta(seconds=int(tempo.total_seconds()))
     return tempo
 
 
-def _evento_legacy(
-    riga: str, modalita_temporale: str = "mersenne"
-) -> EventoJournalLegacy:
+def _evento_legacy(riga: str) -> EventoJournalLegacy:
     """Parsa una riga evento della grammatica legacy emessa."""
-    regex = (
-        _LEGACY_EVENTO_STORICO
-        if modalita_temporale == "storica"
-        else _LEGACY_EVENTO
-    )
-    corrispondenza = regex.fullmatch(riga)
+    corrispondenza = _LEGACY_EVENTO.fullmatch(riga)
     if corrispondenza is None:
         raise ValueError("Evento legacy non valido")
-    tempo = _tempo_legacy(corrispondenza["tempo"], modalita_temporale)
+    tempo = _tempo_legacy(corrispondenza["tempo"])
     codice = corrispondenza["codice"]
     resto = corrispondenza["resto"] or ""
     testi_stato = {
@@ -2584,64 +2563,25 @@ def _evento_legacy(
 
 
 def _normalizza_tempi_legacy(
-    eventi: list[EventoJournalLegacy], modalita_temporale: str, strict: bool
+    eventi: list[EventoJournalLegacy],
 ) -> list[EventoJournalLegacy]:
-    """Applica la modalità mersenne o l'offset storico al tempo di gara."""
-    if modalita_temporale not in {"mersenne", "storica"}:
-        raise ValueError("Modalità temporale legacy non supportata")
-    if modalita_temporale == "mersenne":
-        return eventi
+    """Verifica e conserva i timestamp legacy senza trasformarli."""
     risultati: list[EventoJournalLegacy] = []
-    offset = dt.timedelta()
-    inizializzato = False
-    ultimo_evento_strict = dt.timedelta()
-    ultimo_tempo_disambiguato: dt.timedelta | None = dt.timedelta()
     ultimo_tempo_rappresentato: dt.timedelta | None = None
-    occorrenze_stesso_tempo = 0
-    famiglie_disambiguate = {"110", "120", "130"}
-    stati_amministrativi = {"121", "200", "201", "202", "210"}
     for evento in eventi:
-        if evento.codice == "101" and not inizializzato:
-            offset = dt.timedelta(seconds=60) - evento.tempo
-            inizializzato = True
-        if strict and not inizializzato and evento.codice in {"110", "121"}:
-            raise ValueError(
-                "Il journal storico strict contiene operazioni prima "
-                "del primo 101"
-            )
-        tempo = evento.tempo + offset if inizializzato else evento.tempo
-        if strict and evento.codice in {"110", "121"}:
-            if tempo < ultimo_evento_strict:
-                raise ValueError("Gli eventi storici strict non sono ordinati")
-        if evento.codice in famiglie_disambiguate:
-            if tempo == ultimo_tempo_disambiguato:
-                occorrenze_stesso_tempo += 1
-                tempo += dt.timedelta(milliseconds=occorrenze_stesso_tempo)
-            else:
-                ultimo_tempo_disambiguato = evento.tempo + offset
-                occorrenze_stesso_tempo = 0
-            ultimo_evento_strict = evento.tempo + offset
-        elif (
-            tempo < (ultimo_tempo_rappresentato or tempo)
-            and evento.codice in stati_amministrativi
-            and tempo == ultimo_tempo_disambiguato
-        ):
-            tempo = typing.cast("dt.timedelta", ultimo_tempo_rappresentato)
-        elif (
+        if (
             ultimo_tempo_rappresentato is not None
-            and tempo < ultimo_tempo_rappresentato
+            and evento.tempo < ultimo_tempo_rappresentato
         ):
             raise ValueError(
-                "La cronologia storica contiene una vera inversione temporale"
+                "La cronologia legacy contiene un'inversione temporale"
             )
         if (
             ultimo_tempo_rappresentato is None
-            or tempo > ultimo_tempo_rappresentato
+            or evento.tempo > ultimo_tempo_rappresentato
         ):
-            ultimo_tempo_rappresentato = tempo
-        risultati.append(
-            dataclasses.replace(evento, tempo=tempo, timestamp=tempo)
-        )
+            ultimo_tempo_rappresentato = evento.tempo
+        risultati.append(dataclasses.replace(evento, timestamp=evento.tempo))
     return risultati
 
 
@@ -2737,7 +2677,7 @@ def _firma_persistente_legacy_senza_punto_finale(
     return (*firma[:3], firma[4])
 
 
-def _perdita_punto_finale_storico_rappresentabile(
+def _perdita_punto_finale_legacy_rappresentabile(
     analisi: AnalisiJournalLegacy,
     sorgente: mersenne_backend.io.json.DocumentoJsonBase,
     rigenerata: mersenne_backend.io.json.DocumentoJsonBase,
@@ -2751,8 +2691,6 @@ def _perdita_punto_finale_storico_rappresentabile(
     perdita della coda temporale storica, ma non una riduzione arbitraria del
     calendario nativo ancora rappresentabile.
     """
-    if analisi.modalita_temporale != "storica":
-        return False
     punto_sorgente = sorgente.punto_finale
     punto_rigenerato = rigenerata.punto_finale
     if (
@@ -2844,17 +2782,14 @@ def _verifica_virtuali_legacy(
     eventi: list[EventoJournalLegacy],
     configurazione: mersenne_backend.io.json.ConfigurazioneGara,
     tempo_finale: dt.timedelta | None,
-    modalita_temporale: str = "mersenne",
 ) -> None:
     """Verifica virtuali presenti, ordine, duplicati e calendario."""
     presenti: list[tuple[int, dt.timedelta]] = []
     sequenza = 0
     for evento in eventi:
         if evento.codice == "101":
-            if not (
-                modalita_temporale == "storica"
-                and evento.tempo
-                > dt.timedelta(seconds=configurazione.durata_crescita_secondi)
+            if evento.tempo <= dt.timedelta(
+                seconds=configurazione.durata_crescita_secondi
             ):
                 presenti.append((sequenza, evento.tempo))
         elif evento.codice == "901":
@@ -2883,17 +2818,9 @@ def analizza_journal_legacy_completo(
     testo: str,
     nome_gara: str = "Gara importata dal journal legacy",
     riferimento_temporale: dt.datetime | None = None,
-    modalita_temporale: str = "mersenne",
-    strict: bool = False,
 ) -> AnalisiJournalLegacy:
     """Parsa e normalizza un journal legacy completo senza persisterlo."""
-    if modalita_temporale not in {"mersenne", "storica"}:
-        raise ValueError("Modalità temporale legacy non supportata")
-    if modalita_temporale == "storica":
-        righe, righe_originali = _righe_storiche(testo)
-    else:
-        righe = testo.splitlines()
-        righe_originali = tuple(righe)
+    righe, righe_originali = _righe_legacy(testo)
     if not righe or righe[-1] != "--- 999 fine simulatore":
         raise ValueError("Il journal legacy deve terminare con 999")
     if righe[0] != "--- 001 inizializzazione simulatore":
@@ -2945,10 +2872,10 @@ def analizza_journal_legacy_completo(
     ):
         raise ValueError("La numerazione legacy delle squadre non è contigua")
     eventi_grezzi = [
-        _evento_legacy(righe[indice_evento], modalita_temporale)
+        _evento_legacy(righe[indice_evento])
         for indice_evento in range(indice, len(righe) - 1)
     ]
-    eventi = _normalizza_tempi_legacy(eventi_grezzi, modalita_temporale, strict)
+    eventi = _normalizza_tempi_legacy(eventi_grezzi)
     ultimo_tempo: dt.timedelta | None = None
     sospensione: dt.timedelta | None = None
     avviata = False
@@ -2963,10 +2890,6 @@ def analizza_journal_legacy_completo(
             raise ValueError("Il journal legacy contiene eventi dopo TERMINE")
         if evento.codice == "901":
             continue
-        if ultimo_tempo is not None and evento.tempo < ultimo_tempo:
-            raise ValueError(
-                "Gli eventi legacy non sono ordinati temporalmente"
-            )
         ultimo_tempo = evento.tempo
         if evento.codice == "200":
             if avviata or evento.tempo != dt.timedelta():
@@ -3024,7 +2947,7 @@ def analizza_journal_legacy_completo(
             + dt.timedelta(microseconds=offset_sospensioni)
         )
         if evento.codice == "101":
-            if modalita_temporale == "storica" and tempo > dt.timedelta(
+            if tempo > dt.timedelta(
                 seconds=configurazione_model.durata_crescita_secondi
             ):
                 continue
@@ -3138,9 +3061,7 @@ def analizza_journal_legacy_completo(
             )
         cronologia.append(_cronologia(sorgente))
         ultimo_persistente = sequenza
-    _verifica_virtuali_legacy(
-        eventi, configurazione_model, ultimo_tempo, modalita_temporale
-    )
+    _verifica_virtuali_legacy(eventi, configurazione_model, ultimo_tempo)
     punto_finale = _punto(sequenza, tempo_finale)
     gara = mersenne_backend.io.json.GaraIniziale.model_validate(
         {
@@ -3181,22 +3102,16 @@ def analizza_journal_legacy_completo(
     sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(
         documento, righe_originali
     )
-    return AnalisiJournalLegacy(
-        sorgente, modalita_temporale, strict, tuple(eventi)
-    )
+    return AnalisiJournalLegacy(sorgente, tuple(eventi))
 
 
 async def importa_journal_legacy_completo(
     testo: str,
     utente_id: int,
     nome_gara: str = "Gara importata dal journal legacy",
-    modalita_temporale: str = "mersenne",
-    strict: bool = False,
 ) -> object:
     """Importa atomicamente un journal legacy completo."""
-    analisi = analizza_journal_legacy_completo(
-        testo, nome_gara, modalita_temporale=modalita_temporale, strict=strict
-    )
+    analisi = analizza_journal_legacy_completo(testo, nome_gara)
 
     async def verifica_journal(
         gara: mersenne_backend.persistenza.gara.Gara,
@@ -3211,7 +3126,6 @@ async def importa_journal_legacy_completo(
             riesportato,
             nome_gara,
             riferimento_temporale=documento_esportato.esportato_il,
-            modalita_temporale="mersenne",
         )
         sorgente = analisi.documento.documento
         rigenerata = riesportata.documento.documento
@@ -3220,7 +3134,7 @@ async def importa_journal_legacy_completo(
         ) == _firma_persistente_legacy(rigenerata)
         perdita_punto_ammessa = (
             not firme_uguali
-            and _perdita_punto_finale_storico_rappresentabile(
+            and _perdita_punto_finale_legacy_rappresentabile(
                 analisi, sorgente, rigenerata, documento_esportato
             )
         )
@@ -3257,12 +3171,10 @@ def analizza_journal_legacy(
     testo: str,
     nome_gara: str = "Gara importata dal journal legacy",
     riferimento_temporale: dt.datetime | None = None,
-    modalita_temporale: str = "mersenne",
-    strict: bool = False,
 ) -> AnalisiJournalLegacy:
     """Alias esplicito per il parser legacy completo."""
     return analizza_journal_legacy_completo(
-        testo, nome_gara, riferimento_temporale, modalita_temporale, strict
+        testo, nome_gara, riferimento_temporale
     )
 
 
@@ -3270,13 +3182,9 @@ async def importa_journal_legacy(
     testo: str,
     utente_id: int,
     nome_gara: str = "Gara importata dal journal legacy",
-    modalita_temporale: str = "mersenne",
-    strict: bool = False,
 ) -> object:
     """Alias esplicito per l'importatore legacy completo."""
-    return await importa_journal_legacy_completo(
-        testo, utente_id, nome_gara, modalita_temporale, strict
-    )
+    return await importa_journal_legacy_completo(testo, utente_id, nome_gara)
 
 
 def analizza_journal_esteso(

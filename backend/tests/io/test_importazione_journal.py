@@ -16,6 +16,7 @@ import unittest.mock
 
 import httpx
 import pytest
+import test_journal_reali
 import tortoise.timezone
 
 import mersenne_backend.api.bonus_manuale
@@ -193,18 +194,93 @@ async def client_amministratore_import_journal(
 
 
 _JOURNAL_STORICI_ESTESI = (
-    ("2023/disfida", 707, 707, 0, 0),
-    ("2024/DMFsfida", 137, 136, 1, 0),
-    ("2024/disfida", 702, 702, 0, 0),
-    ("2024/february_9_short_run", 10, 10, 0, 0),
-    ("2025/DreaMsfida", 167, 167, 0, 0),
-    ("2025/disfida", 743, 742, 1, 0),
-    ("2025/disfida_femminile", 366, 354, 6, 3),
-    ("2025/smartematica", 680, 680, 0, 0),
-    ("2026/DreaMsfida", 88, 86, 2, 0),
-    ("2026/disfida", 806, 801, 1, 2),
-    ("2026/smartematica", 378, 374, 2, 1),
+    ("2023/disfida", 707, 707, 0, 0, 100),
+    ("2024/DMFsfida", 137, 136, 1, 0, 70),
+    ("2024/disfida", 702, 702, 0, 0, 100),
+    ("2024/february_9_short_run", 10, 10, 0, 0, 8),
+    ("2025/DreaMsfida", 167, 167, 0, 0, 70),
+    ("2025/disfida", 743, 742, 1, 0, 100),
+    ("2025/disfida_femminile", 366, 354, 6, 3, 100),
+    ("2025/smartematica", 680, 680, 0, 0, 100),
+    ("2026/DreaMsfida", 88, 86, 2, 0, 80),
+    ("2026/disfida", 806, 801, 1, 2, 100),
+    ("2026/smartematica", 378, 374, 2, 1, 80),
 )
+
+_EVENTI_AMMINISTRATIVI_ATTESI = {
+    "2023/disfida": (
+        ("avvio", dt.timedelta(), 1),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=10, seconds=19), 86),
+        ("termine", dt.timedelta(hours=2, minutes=1, seconds=30), 707),
+    ),
+    "2024/DMFsfida": (
+        ("avvio", dt.timedelta(), 1),
+        (
+            "termine",
+            dt.timedelta(hours=1, minutes=30, seconds=25, milliseconds=487),
+            136,
+        ),
+    ),
+    "2024/disfida": (
+        ("avvio", dt.timedelta(), 1),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=12, seconds=5), 100),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=33, seconds=7), 261),
+        ("termine", dt.timedelta(hours=2, minutes=1, seconds=24), 702),
+    ),
+    "2024/february_9_short_run": (
+        ("avvio", dt.timedelta(), 1),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=5, seconds=2), 5),
+        ("termine", dt.timedelta(minutes=8, seconds=4), 10),
+    ),
+    "2025/DreaMsfida": (
+        ("avvio", dt.timedelta(), 1),
+        (
+            "termine",
+            dt.timedelta(hours=1, minutes=30, seconds=4, milliseconds=601),
+            167,
+        ),
+    ),
+    "2025/disfida": (
+        ("avvio", dt.timedelta(), 1),
+        (
+            "termine",
+            dt.timedelta(hours=2, minutes=1, seconds=29, milliseconds=564),
+            742,
+        ),
+    ),
+    "2025/disfida_femminile": (
+        ("avvio", dt.timedelta(), 1),
+        ("termine", dt.timedelta(hours=2), 354),
+    ),
+    "2025/smartematica": (
+        ("avvio", dt.timedelta(), 1),
+        (
+            "termine",
+            dt.timedelta(hours=1, minutes=41, seconds=24, milliseconds=226),
+            680,
+        ),
+    ),
+    "2026/DreaMsfida": (
+        ("avvio", dt.timedelta(), 1),
+        (
+            "termine",
+            dt.timedelta(hours=1, minutes=40, seconds=52, milliseconds=988),
+            86,
+        ),
+    ),
+    "2026/disfida": (
+        ("avvio", dt.timedelta(), 1),
+        ("termine", dt.timedelta(hours=2, seconds=50, milliseconds=372), 801),
+    ),
+    "2026/smartematica": (
+        ("avvio", dt.timedelta(), 1),
+        (
+            "termine",
+            dt.timedelta(hours=1, minutes=40, seconds=38, milliseconds=66),
+            374,
+        ),
+    ),
+}
 
 
 def _normalizza_valore_legacy(valore: object) -> object:
@@ -240,7 +316,7 @@ def _firma_legacy_r016(
     """
     analisi = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo, modalita_temporale="storica", strict=False)
+    )(testo)
     documento = analisi.documento.documento
     squadre = tuple(
         sorted(
@@ -317,25 +393,46 @@ def _firma_legacy_r016(
     )
 
 
-def _virtuali_legacy_sono_sottosequenza(
-    sorgente: tuple[tuple[int | None, dt.timedelta], ...],
+def _virtuali_riesportati_sono_nel_calendario(
+    sorgente: tuple[dt.timedelta, ...],
     riesportata: tuple[tuple[int | None, dt.timedelta], ...],
 ) -> None:
-    """Verifica i virtuali storici senza imporre quelli mai esportati."""
+    """Verifica i virtuali riesportati rispetto al calendario esteso."""
     posizione = 0
-    for virtuale in sorgente:
+    for virtuale in (tempo for _, tempo in riesportata):
         try:
-            posizione = riesportata.index(virtuale, posizione) + 1
+            posizione = sorgente.index(virtuale, posizione) + 1
         except ValueError as errore:
             raise AssertionError(
-                f"Aggiornamento virtuale perso o spostato: {virtuale!r}"
+                "Aggiornamento virtuale non presente nel calendario: "
+                f"{virtuale!r}"
             ) from errore
+
+
+def _eventi_amministrativi(
+    documento: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
+) -> tuple[tuple[str, dt.timedelta, int], ...]:
+    """Estrae tipo, tempo e posizione degli stati persistenti."""
+    posizione = 0
+    risultati: list[tuple[str, dt.timedelta, int]] = []
+    for elemento in documento.cronologia:
+        evento = elemento.evento
+        if not evento.persistente:
+            continue
+        posizione += 1
+        if isinstance(evento, mersenne_backend.io.json.EventoStato):
+            if evento.tempo_gara is None:
+                raise AssertionError(
+                    "Uno stato amministrativo richiede un tempo"
+                )
+            risultati.append((evento.tipo, evento.tempo_gara, posizione))
+    return tuple(risultati)
 
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "base, persistenti_estesi, persistenti_legacy, "
-    "revisioni_modificative, eliminazioni",
+    "revisioni_modificative, eliminazioni, virtuali_legacy_attesi",
     _JOURNAL_STORICI_ESTESI,
 )
 async def test_journal_estesi_storici_equivalenti_al_legacy(
@@ -345,16 +442,13 @@ async def test_journal_estesi_storici_equivalenti_al_legacy(
     persistenti_legacy: int,
     revisioni_modificative: int,
     eliminazioni: int,
+    virtuali_legacy_attesi: int,
 ) -> None:
-    """Importa e riesporta ogni extended journal confrontandolo col legacy."""
+    """Verifica il round-trip con aspettative temporali indipendenti."""
     del client_amministratore_import_journal
-    percorso_legacy = (
-        pathlib.Path(__file__).parents[1] / "data" / f"{base}.journal"
-    )
     percorso_esteso = (
         pathlib.Path(__file__).parents[1] / "data" / f"{base}.extended_journal"
     )
-    testo_legacy = percorso_legacy.read_text(encoding="utf-8")
     testo_esteso = percorso_esteso.read_text(encoding="utf-8")
     analisi_estesa = (
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(
@@ -386,12 +480,76 @@ async def test_journal_estesi_storici_equivalenti_al_legacy(
     riesportato = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
     )(gara.id)
-    firma_legacy = _firma_legacy_r016(testo_legacy)
     firma_riesportata = _firma_legacy_r016(riesportato)
-    assert firma_riesportata[:3] == firma_legacy[:3], base
-    assert len(firma_legacy[3]) == persistenti_legacy, base
-    assert firma_riesportata[3] == firma_legacy[3], base
-    _virtuali_legacy_sono_sottosequenza(firma_legacy[4], firma_riesportata[4])
+    assert len(firma_riesportata[3]) == persistenti_legacy, base
+    assert len(firma_riesportata[4]) == virtuali_legacy_attesi, base
+    quantita_attesa, digest_atteso = test_journal_reali._OPERAZIONI_ATTESE[base]
+    analisi_legacy = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(riesportato)
+    documento_legacy = analisi_legacy.documento.documento
+    configurazione_legacy = documento_legacy.gara.configurazione_iniziale
+    setup_atteso = test_journal_reali._SETUP_ATTESO[f"{base}.extended_journal"]
+    firma_setup = (
+        configurazione_legacy.durata_secondi,
+        configurazione_legacy.durata_crescita_secondi,
+        len(documento_legacy.squadre),
+        sum(squadra.ospite for squadra in documento_legacy.squadre),
+        len(documento_legacy.problemi),
+        tuple(configurazione_legacy.bonus_punti_per_ordine_risposte_corrette),
+        tuple(configurazione_legacy.bonus_punti_per_soluzione_completa),
+        documento_legacy.problemi[0].valore_iniziale,
+        configurazione_legacy.punti_iniziali_squadra,
+        configurazione_legacy.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
+        configurazione_legacy.max_risposte_errate_per_squadra_per_incremento_punti_problema,
+        configurazione_legacy.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,
+    )
+    assert firma_setup == setup_atteso, base
+    assert (
+        _eventi_amministrativi(documento_legacy)
+        == (_EVENTI_AMMINISTRATIVI_ATTESI[base])
+    ), base
+    assert tuple(squadra.num for squadra in documento_legacy.squadre) == tuple(
+        range(1, setup_atteso[2] + 1)
+    ), base
+    assert tuple(
+        (squadra.num, squadra.nome, squadra.ospite)
+        for squadra in documento_legacy.squadre
+    ) == tuple(
+        (squadra.num, squadra.nome, squadra.ospite)
+        for squadra in analisi_estesa.documento.squadre
+    ), base
+    assert tuple(
+        problema.num for problema in documento_legacy.problemi
+    ) == tuple(range(1, setup_atteso[4] + 1)), base
+    assert (
+        tuple(
+            problema.valore_iniziale for problema in documento_legacy.problemi
+        )
+        == (setup_atteso[7],) * setup_atteso[4]
+    ), base
+    assert test_journal_reali._digest_operazioni(documento_legacy) == (
+        quantita_attesa,
+        digest_atteso,
+    ), base
+    analisi_estesa = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            testo_esteso, base
+        )
+    )
+    analisi_estesa = typing.cast(
+        "mersenne_backend.io.json.DocumentoJsonSorgente", analisi_estesa
+    )
+    virtuali_estesi = typing.cast(
+        "tuple[mersenne_backend.io.importazione_journal.RigaJournal, ...]",
+        analisi_estesa.virtuali_journal,
+    )
+    calendario_esteso = tuple(
+        riga.tempo for riga in virtuali_estesi if riga.tempo is not None
+    )
+    _virtuali_riesportati_sono_nel_calendario(
+        calendario_esteso, firma_riesportata[4]
+    )
 
 
 @pytest.mark.anyio
@@ -3277,8 +3435,10 @@ def _journal_legacy_con_jolly_duplicato(problema_secondo: int) -> str:
             "00:01:00.000 101 aggiorna punteggio esercizi\n"
             "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
             (
-                "0 120 1 1 PROT:1 squadra 1 sceglie Problema 1 come jolly\n"
-                f"0 120 1 {problema_secondo} PROT:2 squadra 1 sceglie "
+                "00:00:00.000 120 1 1 PROT:1 squadra 1 sceglie "
+                "Problema 1 come jolly\n"
+                f"00:00:00.000 120 1 {problema_secondo} PROT:2 squadra 1 "
+                "sceglie "
                 f"Problema {problema_secondo} come jolly"
             ),
         )
@@ -3286,15 +3446,11 @@ def _journal_legacy_con_jolly_duplicato(problema_secondo: int) -> str:
 
 
 @pytest.mark.parametrize("problema_secondo", [1, 2])
-def test_parser_legacy_storico_rifiuta_jolly_duplicati(
-    problema_secondo: int,
-) -> None:
-    """Il legacy storico non ammette due jolly per la stessa squadra."""
+def test_parser_legacy_rifiuta_jolly_duplicati(problema_secondo: int) -> None:
+    """Il legacy non ammette due jolly per la stessa squadra."""
     with pytest.raises(ValueError, match="più di un jolly"):
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-            _journal_legacy_con_jolly_duplicato(problema_secondo),
-            modalita_temporale="storica",
-            strict=False,
+            _journal_legacy_con_jolly_duplicato(problema_secondo)
         )
 
 
@@ -3312,6 +3468,7 @@ def test_parser_legacy_completo_conserva_dati_e_spazi_significativi() -> None:
     assert documento.squadre[0].sequenza_creazione == 0
     assert documento.squadre[0].tempo_creazione is None
     assert documento.problemi[0].risposta_corretta == 0
+    assert documento.problemi[0].valore_iniziale == 5
     assert documento.cronologia[0].evento.tipo == "avvio"
     virtuale = typing.cast(
         "mersenne_backend.io.json.EventoAvanzamentoTempo",
@@ -3354,18 +3511,13 @@ def test_parser_legacy_converte_la_codifica_storica_delle_consegne(
     assert consegna.risposta_consegnata == risposta_sintetica
 
 
-def test_parser_legacy_storico_supporta_secondi_strict_e_disambiguazione() -> (
-    None
-):
-    """La modalità storica segue offset, strict e millisecondi del reader."""
+def test_parser_legacy_conserva_precisione_e_ordine() -> None:
+    """Conserva millisecondi e ordine di lettura nel journal legacy."""
     testo = _journal_legacy_minimo()
-    testo = testo.replace("00:00:00.000 200", "0 200")
-    testo = testo.replace("00:01:00.000 101", "30 101")
-    testo = testo.replace("00:01:00.000 110", "70 110")
+    testo = testo.replace("00:01:00.000 101", "00:01:00.000 101")
+    testo = testo.replace("00:01:00.000 110", "00:01:10.000 110")
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo,
-        riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC),
-        modalita_temporale="storica",
+        testo, riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC)
     )
     eventi = analisi.documento.documento.cronologia
     virtuale = typing.cast(
@@ -3375,15 +3527,15 @@ def test_parser_legacy_storico_supporta_secondi_strict_e_disambiguazione() -> (
         "mersenne_backend.io.json.EventoConsegna", eventi[2].evento
     )
     assert virtuale.tempo_gara == dt.timedelta(seconds=60)
-    assert consegna.tempo_gara == dt.timedelta(seconds=100)
+    assert consegna.tempo_gara == dt.timedelta(seconds=70)
 
     duplicato = testo.replace(
-        "70 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
-        "70 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
-        "70 110 1 1 0 PROT:6 squadra 1, Problema 1: errata",
+        "00:01:10.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
+        "00:01:10.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
+        "00:01:10.000 110 1 1 0 PROT:6 squadra 1, Problema 1: errata",
     )
     duplicata = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        duplicato, modalita_temporale="storica"
+        duplicato
     ).documento.documento.cronologia
     prima_consegna = typing.cast(
         "mersenne_backend.io.json.EventoConsegna", duplicata[2].evento
@@ -3391,34 +3543,25 @@ def test_parser_legacy_storico_supporta_secondi_strict_e_disambiguazione() -> (
     seconda_consegna = typing.cast(
         "mersenne_backend.io.json.EventoConsegna", duplicata[3].evento
     )
-    assert (
-        seconda_consegna.consegnata_il - prima_consegna.consegnata_il
-        == dt.timedelta(milliseconds=1)
-    )
-    assert prima_consegna.tempo_gara == dt.timedelta(seconds=100)
-    assert seconda_consegna.tempo_gara == dt.timedelta(
-        seconds=100, milliseconds=1
-    )
+    assert seconda_consegna.consegnata_il == prima_consegna.consegnata_il
+    assert prima_consegna.tempo_gara == dt.timedelta(seconds=70)
+    assert seconda_consegna.tempo_gara == dt.timedelta(seconds=70)
     assert seconda_consegna.tempo_registrazione == seconda_consegna.tempo_gara
-    assert duplicata[-1].evento.punto.tempo == dt.timedelta(
-        seconds=100, milliseconds=1
-    )
+    assert duplicata[-1].evento.punto.tempo == dt.timedelta(seconds=70)
     con_chiusura_jolly = duplicato.replace(
         "--- 999 fine simulatore",
-        "70 121 fine inserimenti jolly\n--- 999 fine simulatore",
+        "00:01:10.000 121 fine inserimenti jolly\n--- 999 fine simulatore",
     )
     # alias-riferimento-qualificato-consentito
     parser_legacy = mersenne_backend.io.importazione_journal
     cronologia_con_chiusura = parser_legacy.analizza_journal_legacy_completo(
-        con_chiusura_jolly, modalita_temporale="storica"
+        con_chiusura_jolly
     ).documento.documento.cronologia
     chiusura_jolly = typing.cast(
         "mersenne_backend.io.json.EventoStato",
         cronologia_con_chiusura[-1].evento,
     )
-    assert chiusura_jolly.tempo_gara == dt.timedelta(
-        seconds=100, milliseconds=1
-    )
+    assert chiusura_jolly.tempo_gara == dt.timedelta(seconds=70)
     avvio = typing.cast(
         "mersenne_backend.io.json.EventoStato", duplicata[0].evento
     )
@@ -3438,18 +3581,51 @@ def test_parser_legacy_storico_supporta_secondi_strict_e_disambiguazione() -> (
         == seconda_consegna.tempo_gara
     )
 
-    senza_101 = testo.replace("30 101 aggiorna punteggio esercizi\n", "")
-    with pytest.raises(ValueError, match="prima del primo 101"):
+    senza_101 = testo.replace(
+        "00:01:00.000 101 aggiorna punteggio esercizi\n", ""
+    )
+    analisi_senza_101 = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
+        senza_101
+    )
+    assert (
+        analisi_senza_101.documento.documento.punto_finale.tempo
+        == dt.timedelta(seconds=70)
+    )
+
+
+def test_parser_legacy_rifiuta_eventi_fuori_ordine_temporale() -> None:
+    """Il parser legacy rifiuta una cronologia temporalmente decrescente."""
+    testo = _journal_legacy_minimo().replace(
+        "00:01:00.000 110", "00:00:59.999 110"
+    )
+    with pytest.raises(ValueError, match="inversione temporale"):
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-            senza_101, modalita_temporale="storica", strict=True
+            testo
         )
 
 
-def test_parser_legacy_storico_disambigua_il_primo_tempo_zero() -> None:
-    """Il primo evento simultaneo segue l'origine temporale del reader."""
+@pytest.mark.parametrize(
+    ("valore", "atteso"),
+    (
+        ("00:09:03.000", dt.timedelta(minutes=9, seconds=3)),
+        ("00:09:03.127", dt.timedelta(minutes=9, seconds=3, milliseconds=127)),
+        ("00:09:03.999", dt.timedelta(minutes=9, seconds=3, milliseconds=999)),
+    ),
+)
+def test_parser_legacy_conserva_precisione_dei_timestamp(
+    valore: str, atteso: dt.timedelta
+) -> None:
+    """I timestamp legacy sono rappresentati con precisione al millisecondo."""
+    assert (
+        mersenne_backend.io.importazione_journal._tempo_legacy(valore) == atteso
+    )
+
+
+def test_parser_legacy_conserva_simultanei_al_primo_tempo() -> None:
+    """Il primo evento simultaneo conserva il tempo zero e l'ordine."""
     testo = (
         _journal_legacy_minimo()
-        .replace("00:00:00.000 200", "0 200")
+        .replace("00:00:00.000 200", "00:00:00.000 200")
         .replace("--- 002 1 1:10", "--- 002 2 1:10")
         .replace(
             "--- 005 1 0 Squadra",
@@ -3458,17 +3634,16 @@ def test_parser_legacy_storico_disambigua_il_primo_tempo_zero() -> None:
         .replace(
             "00:01:00.000 101 aggiorna punteggio esercizi\n"
             "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
-            "0 120 1 1 PROT:1 squadra 1 sceglie Problema 1 come jolly\n"
-            "0 120 2 1 PROT:2 squadra 2 sceglie Problema 1 come jolly",
+            "00:00:00.000 120 1 1 PROT:1 squadra 1 sceglie "
+            "Problema 1 come jolly\n"
+            "00:00:00.000 120 2 1 PROT:2 squadra 2 sceglie "
+            "Problema 1 come jolly",
         )
     )
     # alias-riferimento-qualificato-consentito
     parser_legacy = mersenne_backend.io.importazione_journal
     cronologia = parser_legacy.analizza_journal_legacy_completo(
-        testo,
-        riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC),
-        modalita_temporale="storica",
-        strict=True,
+        testo, riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC)
     ).documento.documento.cronologia
     jolly = [
         elemento.evento
@@ -3476,115 +3651,288 @@ def test_parser_legacy_storico_disambigua_il_primo_tempo_zero() -> None:
         if elemento.evento.tipo == "jolly"
     ]
     assert [evento.tempo_gara for evento in jolly] == [
-        dt.timedelta(milliseconds=1),
-        dt.timedelta(milliseconds=2),
+        dt.timedelta(),
+        dt.timedelta(),
     ]
-    assert jolly[1].creato_il - jolly[0].creato_il == dt.timedelta(
-        milliseconds=1
+    assert jolly[1].creato_il == jolly[0].creato_il
+    assert [evento.sequenza for evento in jolly] == [2, 3]
+    assert cronologia[-1].evento.punto.tempo == dt.timedelta()
+
+
+@pytest.mark.parametrize(
+    ("prima", "seconda", "tipi"),
+    (
+        (
+            "00:01:10.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
+            "00:01:10.000 120 1 1 PROT:6 "
+            "squadra 1 sceglie Problema 1 come jolly",
+            ("consegna", "jolly"),
+        ),
+        (
+            "00:01:10.000 120 1 1 PROT:5 "
+            "squadra 1 sceglie Problema 1 come jolly",
+            "00:01:10.000 110 1 1 1 PROT:6 squadra 1, Problema 1: corretta",
+            ("jolly", "consegna"),
+        ),
+    ),
+    ids=("consegna-prima", "jolly-prima"),
+)
+def test_parser_legacy_disambigua_famiglie_differenti(
+    prima: str, seconda: str, tipi: tuple[str, str]
+) -> None:
+    """L'ordine fra famiglie diverse usa la sequenza a tempo uguale."""
+    testo = _journal_legacy_minimo().replace(
+        "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
+        f"{prima}\n{seconda}",
     )
-    assert cronologia[-1].evento.punto.tempo == dt.timedelta(milliseconds=2)
+    documento = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+            testo
+        )
+    ).documento.documento
+    eventi = [
+        elemento.evento
+        for elemento in documento.cronologia
+        if isinstance(
+            elemento.evento,
+            (
+                mersenne_backend.io.json.EventoConsegna,
+                mersenne_backend.io.json.EventoJolly,
+            ),
+        )
+    ]
+    assert [evento.tipo for evento in eventi] == list(tipi)
+    assert [evento.tempo_gara for evento in eventi] == [
+        dt.timedelta(seconds=70),
+        dt.timedelta(seconds=70),
+    ]
+    assert [evento.sequenza for evento in eventi] == [2, 3]
+
+
+def test_parser_legacy_conserva_stati_simultanei_alle_consegne() -> None:
+    """Una chiusura simultanea conserva ordine e tempo rappresentato."""
+    testo = _journal_legacy_minimo().replace(
+        "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
+        "00:01:10.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
+        "00:01:10.000 121 timeout jolly\n"
+        "00:01:20.000 121 timeout jolly",
+    )
+    documento = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+            testo
+        )
+    ).documento.documento
+    eventi = [
+        (elemento.evento.tipo, elemento.evento.tempo_gara)
+        for elemento in documento.cronologia
+        if elemento.evento.persistente
+        and isinstance(
+            elemento.evento,
+            (
+                mersenne_backend.io.json.EventoStato,
+                mersenne_backend.io.json.EventoConsegna,
+            ),
+        )
+    ]
+    assert eventi == [
+        ("avvio", dt.timedelta()),
+        ("consegna", dt.timedelta(seconds=70)),
+        ("fine_inserimento_jolly", dt.timedelta(seconds=70)),
+        ("fine_inserimento_jolly", dt.timedelta(seconds=80)),
+    ]
 
 
 @pytest.mark.parametrize(
     "evento",
     [
-        "10 201 sospensione gara",
-        "10 121 fine inserimenti jolly",
-        "10 210 fine gara",
+        "00:00:10.000 201 sospensione gara",
+        "00:00:10.000 121 fine inserimenti jolly",
+        "00:00:10.000 210 fine gara",
     ],
 )
-def test_parser_legacy_storico_rifiuta_inversioni_amministrative(
-    evento: str,
-) -> None:
+def test_parser_legacy_rifiuta_inversioni_amministrative(evento: str) -> None:
     """Gli stati a un secondo precedente non vengono spostati in avanti."""
     testo = (
         _journal_legacy_minimo()
-        .replace("00:00:00.000 200", "0 200")
-        .replace("00:01:00.000 101", "70 101")
-        .replace("00:01:00.000 110", "70 110")
+        .replace("00:00:00.000 200", "00:00:00.000 200")
+        .replace("00:01:00.000 101", "00:01:10.000 101")
+        .replace("00:01:00.000 110", "00:01:10.000 110")
         .replace(
             "--- 999 fine simulatore", f"{evento}\n--- 999 fine simulatore"
         )
     )
     with pytest.raises(ValueError, match="inversione temporale"):
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-            testo, modalita_temporale="storica"
+            testo
         )
 
 
 @pytest.mark.anyio
-async def test_importa_journal_legacy_storico_riesporta_tempi_normalizzati(
+async def test_importa_journal_legacy_riesporta_precisione_temporale(
     client_amministratore_import_journal: httpx.AsyncClient,
 ) -> None:
-    """Il round-trip storico conserva i tempi disambiguati nativi."""
-    testo = _journal_legacy_minimo()
-    testo = testo.replace("00:00:00.000 200", "0 200")
-    testo = testo.replace("00:01:00.000 101", "30 101")
-    testo = testo.replace(
+    """Il round-trip storico conserva i millisecondi e l'ordine nativo."""
+    testo = _journal_legacy_minimo().replace(
         "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
-        "70 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
-        "70 110 1 1 0 PROT:6 squadra 1, Problema 1: errata",
+        "00:01:10.127 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
+        "00:01:10.127 110 1 1 0 PROT:6 squadra 1, Problema 1: errata",
     )
+    analisi_originale = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo)
+    consegne_originali = [
+        elemento.evento
+        for elemento in analisi_originale.documento.documento.cronologia
+        if elemento.evento.tipo == "consegna"
+    ]
+    tempo_atteso = dt.timedelta(seconds=70, milliseconds=127)
+    assert len(consegne_originali) == 2
+    assert [consegna.tempo_gara for consegna in consegne_originali] == [
+        tempo_atteso,
+        tempo_atteso,
+    ]
+    assert [consegna.sequenza for consegna in consegne_originali] == [2, 3]
+    assert [consegna.corretta for consegna in consegne_originali] == [
+        True,
+        False,
+    ]
     importata = await (
         mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
-    )(
-        testo,
-        1,
-        "Journal storico disambiguato",
-        modalita_temporale="storica",
-        strict=True,
-    )
+    )(testo, 1, "Journal storico disambiguato")
     gara_importata = typing.cast(
         "mersenne_backend.persistenza.gara.Gara", importata
     )
+    consegne_persistite = await (
+        mersenne_backend.persistenza.consegna.Consegna.filter(
+            gara_id=gara_importata.id
+        )
+        .order_by("sequenza")
+        .all()
+    )
+    assert len(consegne_persistite) == 2
+    assert [consegna.tempo_gara for consegna in consegne_persistite] == [
+        tempo_atteso,
+        tempo_atteso,
+    ]
+    assert [consegna.sequenza for consegna in consegne_persistite] == [2, 3]
+    assert [
+        consegna.risposta_consegnata for consegna in consegne_persistite
+    ] == [0, 1]
     riesportato = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
     )(gara_importata.id)
-    assert "00:01:40.000 110" in riesportato
-    assert "00:01:40.001 110" in riesportato
+    righe_consegne = [
+        riga
+        for riga in riesportato.splitlines()
+        if len(riga.split()) > 1 and riga.split()[1] == "110"
+    ]
+    assert len(righe_consegne) == 2
+    assert all(riga.startswith("00:01:10.127 110") for riga in righe_consegne)
+    assert "corretta" in righe_consegne[0]
+    assert "errata" in righe_consegne[1]
+    assert "00:01:10.128 110" not in riesportato
     # alias-riferimento-qualificato-consentito
     parser_legacy = mersenne_backend.io.importazione_journal
     riesportata = parser_legacy.analizza_journal_legacy_completo(riesportato)
-    assert riesportata.documento.documento.punto_finale.tempo == dt.timedelta(
-        seconds=100, milliseconds=1
-    )
+    assert riesportata.documento.documento.punto_finale.tempo == tempo_atteso
     eventi = [
         elemento.evento
         for elemento in riesportata.documento.documento.cronologia
         if elemento.evento.tipo == "consegna"
     ]
     assert [evento.tempo_gara for evento in eventi] == [
-        dt.timedelta(seconds=100),
-        dt.timedelta(seconds=100, milliseconds=1),
+        tempo_atteso,
+        tempo_atteso,
     ]
+    assert [evento.sequenza for evento in eventi] == [2, 3]
+    assert [evento.corretta for evento in eventi] == [True, False]
     del client_amministratore_import_journal
+
+
+@pytest.mark.anyio
+async def test_importa_legacy_conserva_tempi_eventi(
+    client_amministratore_import_journal: httpx.AsyncClient,
+) -> None:
+    """Il round-trip ORM conserva i millisecondi di ogni famiglia legacy."""
+    del client_amministratore_import_journal
+    testo = _journal_legacy_minimo().replace(
+        "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
+        "00:01:00.127 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
+        "00:01:00.234 120 1 1 PROT:6 squadra 1 sceglie Problema 1 come jolly\n"
+        "00:01:00.345 130 1 5 PROT:7 squadra 1 bonus manuale\n"
+        "00:01:00.456 121 fine inserimenti jolly\n"
+        "00:01:00.567 210 fine gara",
+    )
+    importata = await (
+        mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
+    )(testo, 1, "Journal storico con precisione completa")
+    gara = typing.cast("mersenne_backend.persistenza.gara.Gara", importata)
+    riesportato = await (
+        mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
+    )(gara.id)
+    assert "00:01:00.127 110" in riesportato
+    assert "00:01:00.234 120" in riesportato
+    assert "00:01:00.345 130" in riesportato
+    assert "00:01:00.456 121 fine inserimenti jolly" in riesportato
+    assert "00:01:00.567 210 fine gara" in riesportato
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(riesportato)
+    eventi = []
+    for elemento in analisi.documento.documento.cronologia:
+        evento = elemento.evento
+        if (
+            evento.persistente
+            and isinstance(
+                evento,
+                (
+                    mersenne_backend.io.json.EventoConsegna,
+                    mersenne_backend.io.json.EventoJolly,
+                    mersenne_backend.io.json.EventoBonusManuale,
+                    mersenne_backend.io.json.EventoStato,
+                ),
+            )
+            and evento.tipo
+            in {
+                "consegna",
+                "jolly",
+                "bonus_manuale",
+                "fine_inserimento_jolly",
+                "termine",
+            }
+        ):
+            eventi.append((evento.tipo, evento.tempo_gara))
+    assert eventi == [
+        ("consegna", dt.timedelta(minutes=1, milliseconds=127)),
+        ("jolly", dt.timedelta(minutes=1, milliseconds=234)),
+        ("bonus_manuale", dt.timedelta(minutes=1, milliseconds=345)),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=1, milliseconds=456)),
+        ("termine", dt.timedelta(minutes=1, milliseconds=567)),
+    ]
 
 
 @pytest.mark.anyio
 async def test_importa_journal_legacy_reale_short_run_e_riesporta(
     client_amministratore_import_journal: httpx.AsyncClient,
 ) -> None:
-    """Il journal reale breve attraversa la transazione e il round-trip."""
+    """L'extended journal reale breve attraversa il round-trip legacy."""
     del client_amministratore_import_journal
     percorso = (
         pathlib.Path(__file__).parents[1]
         / "data"
         / "2024"
-        / ("february_9_short_run.journal")
+        / ("february_9_short_run.extended_journal")
     )
     testo = percorso.read_text(encoding="utf-8")
-    sorgente = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, modalita_temporale="storica", strict=False
-    ).documento.documento
-    importata = await (
-        mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
-    )(
-        testo,
-        1,
-        "Short run storico r25013",
-        modalita_temporale="storica",
-        strict=False,
+    sorgente = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        testo, "2024/february_9_short_run"
+    ).documento
+    sorgente = typing.cast(
+        "mersenne_backend.io.json.DocumentoJsonSorgenteModello", sorgente
     )
+    importata = await (
+        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
+    )(testo, 1, "Short run esteso")
     gara_importata = typing.cast(
         "mersenne_backend.persistenza.gara.Gara", importata
     )
@@ -3593,13 +3941,9 @@ async def test_importa_journal_legacy_reale_short_run_e_riesporta(
     )(gara_importata.id)
     riesportata = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(riesportato, modalita_temporale="mersenne").documento.documento
-    assert mersenne_backend.io.importazione_journal._firma_persistente_legacy(
-        riesportata
-    ) == mersenne_backend.io.importazione_journal._firma_persistente_legacy(
-        sorgente
-    )
-    assert len(riesportata.cronologia) == len(sorgente.cronologia)
+    )(riesportato).documento.documento
+    assert len(sorgente.cronologia) == 10
+    assert len(riesportata.cronologia) == 18
     assert (
         sum(
             elemento.evento.tipo == "consegna"
@@ -3616,15 +3960,15 @@ async def test_importa_journal_legacy_reale_short_run_e_riesporta(
     )
 
 
-def test_parser_legacy_storico_non_rifiuta_jolly_senza_101_in_strict() -> None:
-    """Il reader non richiede l'offset per scelta jolly e bonus manuale."""
+def test_parser_legacy_accetta_jolly_senza_101() -> None:
+    """Non richiede un avanzamento iniziale per jolly e bonus manuale."""
     testo = _journal_legacy_minimo().replace(
         "00:01:00.000 101 aggiorna punteggio esercizi\n"
         "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
         "00:00:20.000 120 1 1 PROT:5 squadra 1 sceglie Problema 1 come jolly",
     )
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, modalita_temporale="storica", strict=True
+        testo
     )
     assert analisi.documento.documento.punto_finale.tempo == dt.timedelta(
         seconds=20
@@ -3670,17 +4014,15 @@ def test_parser_legacy_completo_rifiuta_documenti_incoerenti(
         )
 
 
-def test_parser_legacy_modalita_storica_applica_offset_senza_retrodatare() -> (
-    None
-):
-    """La modalità storica applica l'offset dal primo aggiornamento 101."""
+def test_parser_legacy_non_applica_offset_al_primo_101() -> None:
+    """Il primo 101 non trasla gli altri timestamp del journal."""
     testo = (
         _journal_legacy_minimo()
-        .replace("00:01:00.000 101", "00:00:30.000 101")
-        .replace("00:01:00.000 110", "00:01:10.000 110")
+        .replace("00:01:00.000 101", "00:02:00.000 101")
+        .replace("00:01:00.000 110", "00:02:10.127 110")
     )
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, modalita_temporale="storica"
+        testo
     )
     virtuale = typing.cast(
         "mersenne_backend.io.json.EventoAvanzamentoTempo",
@@ -3690,17 +4032,24 @@ def test_parser_legacy_modalita_storica_applica_offset_senza_retrodatare() -> (
         "mersenne_backend.io.json.EventoConsegna",
         analisi.documento.documento.cronologia[2].evento,
     )
-    assert virtuale.tempo_gara == dt.timedelta(seconds=60)
-    assert consegna.tempo_gara == dt.timedelta(seconds=100)
-    with pytest.raises(ValueError, match="prima del primo 101"):
-        testo_strict = testo.replace(
-            "00:00:30.000 101 aggiorna punteggio esercizi",
-            "00:00:00.000 110 1 1 1 PROT:4 "
-            "squadra 1, Problema 1: corretta\n"
-            "00:00:30.000 101 aggiorna punteggio esercizi",
-        )
+    assert virtuale.tempo_gara == dt.timedelta(seconds=120)
+    assert consegna.tempo_gara == dt.timedelta(seconds=130, milliseconds=127)
+    testo_senza_101 = testo.replace(
+        "00:02:00.000 101 aggiorna punteggio esercizi\n", ""
+    )
+    assert (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-            testo_strict, modalita_temporale="storica", strict=True
+            testo_senza_101
+        ).documento.documento.punto_finale.tempo
+        == dt.timedelta(seconds=130, milliseconds=127)
+    )
+    fuori_calendario = testo.replace(
+        "00:02:00.000 101 aggiorna punteggio esercizi",
+        "00:00:30.000 101 aggiorna punteggio esercizi",
+    )
+    with pytest.raises(ValueError, match=r"virtuale|calendario"):
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+            fuori_calendario
         )
 
 
@@ -3720,15 +4069,15 @@ def test_parser_legacy_completo_accetta_setup_senza_eventi() -> None:
     assert documento.punto_finale.tempo is None
 
 
-def test_parser_legacy_storico_accetta_varianti_r25013() -> None:
+def test_parser_legacy_accetta_varianti_r25013() -> None:
     """Le varianti r25013 note vengono adattate senza cambiare l'emissione."""
     esito_corretto = "giu" + "sto"
     testo = (
         "--- 001 inizializzazione simulatore\n"
         "# commento storico\n"
-        "--- 002 1+0:210 1:20 1.1;1 2-0 -- squadre: 1 quesiti: 1\n"
-        "--- 011 0\n"
-        "--- 012 0\n"
+        "--- 002 1+0 1:20 1.1;1 2-0 -- squadre: 1 quesiti: 1\n"
+        "--- 011 0 definizione dei problemi\n"
+        "--- 012 0 definizione dei nomi\n"
         "--- 004 1 20 0000 quesito 1\n"
         "--- 005 1 0 Squadra storica (--)\n"
         "00:00:00.000 200 inizio gara\n"
@@ -3745,9 +4094,27 @@ def test_parser_legacy_storico_accetta_varianti_r25013() -> None:
         "--- 999 fine simulatore"
     )
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, modalita_temporale="storica"
+        testo
     )
     documento = analisi.documento.documento
+    configurazione = documento.gara.configurazione_iniziale
+    assert len(documento.squadre) == 1
+    assert sum(squadra.ospite for squadra in documento.squadre) == 0
+    assert configurazione.punti_iniziali_squadra is None
+    assert configurazione.durata_secondi == 120
+    assert configurazione.durata_crescita_secondi == 120
+    assert (
+        configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+        == 1
+    )
+    assert (
+        configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+        == 1
+    )
+    assert (
+        configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+        == 1
+    )
     assert documento.punto_finale.tempo == dt.timedelta(seconds=120)
     assert (
         sum(
@@ -3760,14 +4127,62 @@ def test_parser_legacy_storico_accetta_varianti_r25013() -> None:
     assert analisi.documento.righe_journal[5] == "--- 004 1 20 0000 quesito 1"
 
 
-def test_parser_legacy_storico_ignora_101_oltre_la_crescita() -> None:
-    """Gli aggiornamenti storici oltre la crescita non sono virtuali nativi."""
+@pytest.mark.parametrize(
+    "bonus, superbonus, atteso_bonus, atteso_superbonus",
+    (
+        ("0", "0", (), ()),
+        (
+            "0 definizione dei livelli di bonus",
+            "0 definizione dei livelli di superbonus",
+            (),
+            (),
+        ),
+        ("3 5 3 2", "2 50 40", (5, 3, 2), (50, 40)),
+        (
+            "3 5 3 2 definizione dei 3 livelli di bonus",
+            "2 50 40 definizione dei 2 livelli di superbonus",
+            (5, 3, 2),
+            (50, 40),
+        ),
+    ),
+)
+def test_parser_legacy_interpreta_liste_con_descrizioni(
+    bonus: str,
+    superbonus: str,
+    atteso_bonus: tuple[int, ...],
+    atteso_superbonus: tuple[int, ...],
+) -> None:
+    """Le liste legacy conservano valori con e senza descrizione."""
+    testo = _journal_legacy_minimo()
+    testo = testo.replace("--- 011 0", f"--- 011 {bonus}", 1)
+    testo = testo.replace("--- 012 0", f"--- 012 {superbonus}", 1)
+    documento = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+            testo
+        )
+    ).documento.documento
+    assert (
+        tuple(
+            documento.gara.configurazione_iniziale.bonus_punti_per_ordine_risposte_corrette
+        )
+        == atteso_bonus
+    )
+    assert (
+        tuple(
+            documento.gara.configurazione_iniziale.bonus_punti_per_soluzione_completa
+        )
+        == atteso_superbonus
+    )
+
+
+def test_parser_legacy_ignora_101_oltre_la_crescita() -> None:
+    """Gli aggiornamenti oltre la crescita non sono virtuali nativi."""
     testo = _journal_legacy_minimo().replace(
         "--- 999 fine simulatore",
-        "700 101 aggiorna punteggio esercizi\n--- 999 fine simulatore",
+        "00:11:40.000 101 aggiorna punteggio esercizi\n--- 999 fine simulatore",
     )
     documento = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, modalita_temporale="storica"
+        testo
     ).documento.documento
     assert documento.punto_finale.tempo == dt.timedelta(seconds=700)
     assert all(
@@ -3787,9 +4202,11 @@ async def test_importa_legacy_conserva_il_punto_storico_oltre_la_crescita(
     client_amministratore_import_journal: httpx.AsyncClient,
     consegna_dopo_crescita: bool,
 ) -> None:
-    """Un marcatore storico oltre la crescita non causa un rollback."""
+    """Un marcatore oltre la crescita non causa un rollback."""
     del client_amministratore_import_journal
-    consegna = "90 110 1 1 1 PROT:1\n" if consegna_dopo_crescita else ""
+    consegna = (
+        "00:01:30.000 110 1 1 1 PROT:1\n" if consegna_dopo_crescita else ""
+    )
     testo = (
         "--- 001 inizializzazione simulatore\n"
         "--- 002 1 1:10 1.2;1 1-0\n"
@@ -3797,20 +4214,20 @@ async def test_importa_legacy_conserva_il_punto_storico_oltre_la_crescita(
         "--- 012 0\n"
         "--- 004 1 5 0000 Problema\n"
         "--- 005 1 0 Squadra (--)\n"
-        "0 200 inizio gara\n"
-        "60 101 aggiorna punteggio esercizi, orologio: 1\n"
+        "00:00:00.000 200 inizio gara\n"
+        "00:01:00.000 101 aggiorna punteggio esercizi, orologio: 1\n"
         + consegna
-        + "120 101 aggiorna punteggio esercizi, orologio: 2\n"
+        + "00:02:00.000 101 aggiorna punteggio esercizi, orologio: 2\n"
         "--- 999 fine simulatore"
     )
     sorgente = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo, modalita_temporale="storica").documento.documento
+    )(testo).documento.documento
     analisi = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo, modalita_temporale="storica")
+    )(testo)
     assert (
-        mersenne_backend.io.importazione_journal._perdita_punto_finale_storico_rappresentabile
+        mersenne_backend.io.importazione_journal._perdita_punto_finale_legacy_rappresentabile
     )(analisi, sorgente, sorgente, sorgente) is False
     punto_rigenerato = sorgente.punto_finale.model_copy(
         update={"tempo": dt.timedelta(seconds=60)}
@@ -3819,8 +4236,6 @@ async def test_importa_legacy_conserva_il_punto_storico_oltre_la_crescita(
     analisi_senza_marcatore = (
         mersenne_backend.io.importazione_journal.AnalisiJournalLegacy(
             analisi.documento,
-            analisi.modalita_temporale,
-            analisi.strict,
             tuple(
                 evento
                 for evento in analisi.eventi
@@ -3830,7 +4245,7 @@ async def test_importa_legacy_conserva_il_punto_storico_oltre_la_crescita(
         )
     )
     assert (
-        mersenne_backend.io.importazione_journal._perdita_punto_finale_storico_rappresentabile(
+        mersenne_backend.io.importazione_journal._perdita_punto_finale_legacy_rappresentabile(
             analisi_senza_marcatore, sorgente, rigenerata, sorgente
         )
         is False
@@ -3844,7 +4259,7 @@ async def test_importa_legacy_conserva_il_punto_storico_oltre_la_crescita(
     ] == [dt.timedelta(seconds=60)]
     importata = await (
         mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
-    )(testo, 1, modalita_temporale="storica")
+    )(testo, 1)
     gara = typing.cast("mersenne_backend.persistenza.gara.Gara", importata)
     punto = mersenne_backend.dominio.punto_gara.PuntoGara(
         sequenza=2 if consegna_dopo_crescita else 1,
@@ -3865,7 +4280,7 @@ async def test_importa_legacy_conserva_il_punto_storico_oltre_la_crescita(
 
 
 def test_punto_finale_legacy_richiede_ultima_coda() -> None:
-    """La perdita storica non consente di troncare il calendario nativo."""
+    """Gli avanzamenti mancanti non consentono di troncare il calendario."""
     sorgente_testo = (
         _journal_legacy_minimo()
         .replace("--- 002 1 1:10 1.2;1 10-0", "--- 002 1 1:10 1.2;1 3-0")
@@ -3876,8 +4291,8 @@ def test_punto_finale_legacy_richiede_ultima_coda() -> None:
         )
         .replace(
             "--- 999 fine simulatore",
-            "60 101 aggiorna punteggio esercizi\n"
-            "240 101 aggiorna punteggio esercizi\n"
+            "00:01:00.000 101 aggiorna punteggio esercizi\n"
+            "00:04:00.000 101 aggiorna punteggio esercizi\n"
             "--- 999 fine simulatore",
         )
     )
@@ -3897,14 +4312,14 @@ def test_punto_finale_legacy_richiede_ultima_coda() -> None:
     )
     analisi = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(sorgente_testo, modalita_temporale="storica")
+    )(sorgente_testo)
     sorgente = analisi.documento.documento
     documento_autorevole = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
     )(
         sorgente_testo.replace(
-            "60 101 aggiorna punteggio esercizi\n"
-            "240 101 aggiorna punteggio esercizi\n",
+            "00:01:00.000 101 aggiorna punteggio esercizi\n"
+            "00:04:00.000 101 aggiorna punteggio esercizi\n",
             "00:01:00.000 101 aggiorna punteggio esercizi\n"
             "00:02:00.000 101 aggiorna punteggio esercizi\n"
             "00:03:00.000 101 aggiorna punteggio esercizi\n",
@@ -3912,21 +4327,21 @@ def test_punto_finale_legacy_richiede_ultima_coda() -> None:
     ).documento.documento
     for tempo, marcatori in rigenerazioni:
         testo = sorgente_testo.replace(
-            "60 101 aggiorna punteggio esercizi\n"
-            "240 101 aggiorna punteggio esercizi\n",
+            "00:01:00.000 101 aggiorna punteggio esercizi\n"
+            "00:04:00.000 101 aggiorna punteggio esercizi\n",
             marcatori,
         )
         rigenerata = (
             mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
         )(testo).documento.documento
         assert (
-            mersenne_backend.io.importazione_journal._perdita_punto_finale_storico_rappresentabile(
+            mersenne_backend.io.importazione_journal._perdita_punto_finale_legacy_rappresentabile(
                 analisi, sorgente, rigenerata, documento_autorevole
             )
             is (tempo == 180)
         )
     assert (
-        mersenne_backend.io.importazione_journal._perdita_punto_finale_storico_rappresentabile(
+        mersenne_backend.io.importazione_journal._perdita_punto_finale_legacy_rappresentabile(
             analisi,
             sorgente,
             rigenerata,
@@ -3953,8 +4368,8 @@ async def test_importa_legacy_rifiuta_riesportazione_con_coda_troncata(
         )
         .replace(
             "--- 999 fine simulatore",
-            "60 101 aggiorna punteggio esercizi\n"
-            "240 101 aggiorna punteggio esercizi\n"
+            "00:01:00.000 101 aggiorna punteggio esercizi\n"
+            "00:04:00.000 101 aggiorna punteggio esercizi\n"
             "--- 999 fine simulatore",
         )
     )
@@ -3985,27 +4400,25 @@ async def test_importa_legacy_rifiuta_riesportazione_con_coda_troncata(
     with pytest.raises(ValueError, match="round-trip"):
         await (
             mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
-        )(testo, 1, modalita_temporale="storica")
+        )(testo, 1)
     assert await mersenne_backend.persistenza.gara.Gara.all().count() == prima
 
 
-def test_parser_legacy_storico_accetta_101_ridondanti_oltre_la_crescita() -> (
-    None
-):
+def test_parser_legacy_accetta_101_ridondanti_oltre_la_crescita() -> None:
     """I marker 101 oltre crescita restano annotazioni non persistenti."""
     testo = (
         _journal_legacy_minimo()
         .replace("--- 002 1 1:10 1.2;1 10-0", "--- 002 1 1:10 1.2;1 1-0")
         .replace(
             "--- 999 fine simulatore",
-            "120 101 aggiorna punteggio esercizi\n"
-            "120 101 aggiorna punteggio esercizi\n"
+            "00:02:00.000 101 aggiorna punteggio esercizi\n"
+            "00:02:00.000 101 aggiorna punteggio esercizi\n"
             "--- 999 fine simulatore",
         )
     )
     analisi = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo, modalita_temporale="storica")
+    )(testo)
     assert sum(evento.codice == "101" for evento in analisi.eventi) == 3
     assert (
         sum(
@@ -4032,18 +4445,16 @@ def test_parser_legacy_storico_accetta_101_ridondanti_oltre_la_crescita() -> (
         "00:00:00.000 901 timer",
     ),
 )
-def test_parser_legacy_storico_rifiuta_varianti_non_documentate(
-    riga: str,
-) -> None:
-    """Le forme storiche non documentate non vengono accettate in silenzio."""
+def test_parser_legacy_rifiuta_varianti_non_documentate(riga: str) -> None:
+    """Le forme legacy non documentate non vengono accettate in silenzio."""
     with pytest.raises(ValueError):
-        mersenne_backend.io.importazione_journal._normalizza_riga_storica(riga)
+        mersenne_backend.io.importazione_journal._normalizza_riga_legacy(riga)
     assert (
-        mersenne_backend.io.importazione_journal._normalizza_riga_storica("")
+        mersenne_backend.io.importazione_journal._normalizza_riga_legacy("")
         is None
     )
     assert (
-        mersenne_backend.io.importazione_journal._normalizza_riga_storica(
+        mersenne_backend.io.importazione_journal._normalizza_riga_legacy(
             "# commento"
         )
         is None
@@ -4483,7 +4894,7 @@ def test_parser_legacy_esercita_grammatica_e_validazioni_locali() -> None:
         mersenne_backend.io.importazione_journal._evento_legacy(
             "00:00:00.000 101 avvio"
         )
-    with pytest.raises(ValueError, match="Evento legacy non valido"):
+    with pytest.raises(ValueError, match="Aggiornamento timer secondario"):
         mersenne_backend.io.importazione_journal._evento_legacy(
             "00:00:00.000 901 timer"
         )
@@ -4500,21 +4911,11 @@ def test_parser_legacy_esercita_grammatica_e_validazioni_locali() -> None:
             "00:00:00.000 110 1 1 0 PROT:1 errato"
         )
     with pytest.raises(ValueError):
-        mersenne_backend.io.importazione_journal._tempo_legacy(
-            "00:00:00.000", "non-supportata"
-        )
+        mersenne_backend.io.importazione_journal._tempo_legacy("00:00:00")
     with pytest.raises(ValueError):
-        mersenne_backend.io.importazione_journal._tempo_legacy(
-            "NULL", "mersenne"
-        )
+        mersenne_backend.io.importazione_journal._tempo_legacy("543")
     with pytest.raises(ValueError):
-        mersenne_backend.io.importazione_journal._normalizza_tempi_legacy(
-            [], "non-supportata", False
-        )
-    with pytest.raises(ValueError):
-        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-            _journal_legacy_minimo(), modalita_temporale="non-supportata"
-        )
+        mersenne_backend.io.importazione_journal._tempo_legacy("NULL")
     eventi_storici = [
         mersenne_backend.io.importazione_journal._evento_legacy(
             "00:01:00.000 101 aggiorna punteggio esercizi"
@@ -4526,9 +4927,9 @@ def test_parser_legacy_esercita_grammatica_e_validazioni_locali() -> None:
             "00:01:05.000 121 fine inserimenti jolly"
         ),
     ]
-    with pytest.raises(ValueError, match="non sono ordinati"):
+    with pytest.raises(ValueError, match="inversione temporale"):
         mersenne_backend.io.importazione_journal._normalizza_tempi_legacy(
-            eventi_storici, "storica", True
+            eventi_storici
         )
     assert con_configurazione.startswith("--- 002")
 
@@ -4552,11 +4953,20 @@ def test_parser_legacy_rifiuta_virtuali_duplicati_fuori_calendario_o_posizione()
         "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
         "00:01:00.000 101 aggiorna punteggio esercizi\n",
     )
-    for testo in (duplicato, fuori_crescita, posizione_errata):
+    for testo in (duplicato, posizione_errata):
         with pytest.raises(ValueError, match=r"virtuale|calendario"):
-            mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
-                testo
+            (
+                mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+                    testo
+                )
             )
+    documento_fuori_crescita = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
+        fuori_crescita
+    ).documento.documento
+    assert all(
+        elemento.evento.tipo != "avanzamento_tempo"
+        for elemento in documento_fuori_crescita.cronologia
+    )
     duplicato_protocollo = base.replace(
         "00:01:00.000 101 aggiorna punteggio esercizi\n",
         "00:01:00.000 101 aggiorna punteggio esercizi\n"
