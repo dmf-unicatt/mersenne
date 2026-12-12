@@ -55,7 +55,7 @@ jobs:
       - name: Esegui suite SQLite e coverage
         working-directory: backend
         run: |
-          uv run --frozen --python "$(command -v python)" coverage run --source=mersenne_backend -m pytest --database sqlite
+          uv run --frozen --python "$(command -v python)" coverage run -m pytest --database sqlite
           uv run --frozen --python "$(command -v python)" coverage report --fail-under=100 --show-missing --skip-covered
 
   test-postgres-redis:
@@ -114,7 +114,7 @@ jobs:
       - name: Esegui suite PostgreSQL e coverage
         working-directory: backend
         run: |
-          uv run --frozen --python "$(command -v python)" coverage run --source=mersenne_backend -m pytest --database postgres
+          uv run --frozen --python "$(command -v python)" coverage run -m pytest --database postgres
           uv run --frozen --python "$(command -v python)" coverage report --fail-under=100 --show-missing --skip-covered
       - name: Ferma i servizi isolati
         if: always()
@@ -144,7 +144,7 @@ jobs:
       - name: Esegui suite PostgreSQL e coverage nell'immagine
         run: >-
           docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps backend sh -c
-          'coverage erase && coverage run --source=mersenne_backend -m pytest --database postgres && coverage report --fail-under=100 --show-missing --skip-covered'
+          'coverage erase && coverage run -m pytest --database postgres && coverage report --fail-under=100 --show-missing --skip-covered'
       - name: Ferma i servizi isolati
         if: always()
         run: docker compose -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans

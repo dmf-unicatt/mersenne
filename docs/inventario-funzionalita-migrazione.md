@@ -4459,12 +4459,13 @@ considerare soltanto test dell'interfaccia HTML.
 ### Controllo obbligatorio della suite
 
 Dopo ogni modifica al backend bisogna eseguire la suite completa usando il venv
-del progetto e verificare anche la coverage dell'intero pacchetto
-`mersenne_backend`. Il controllo richiesto, da eseguire fuori dal sandbox di
-Codex, è:
+del progetto e verificare la coverage di tutto il codice applicativo del
+backend, comprendente il pacchetto `mersenne_backend` e `backend/main.py`.
+Il perimetro è definito centralmente in `backend/pyproject.toml`. Il controllo
+richiesto, da eseguire fuori dal sandbox di Codex, è:
 
 ```text
-coverage run --source=mersenne_backend -m pytest
+coverage run -m pytest
 coverage report --fail-under=100 --show-missing --skip-covered
 ```
 

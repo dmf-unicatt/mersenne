@@ -97,10 +97,10 @@ Per import/export, journal, export incrementale, cache, sincronizzazione e crona
 
 ## Test e validazione
 
-- Dopo ogni modifica al backend, prima del commit, eseguire fuori dal sandbox di Codex e usando il venv del progetto la suite completa e la coverage dell'intero pacchetto:
+- Dopo ogni modifica al backend, prima del commit, eseguire fuori dal sandbox di Codex e usando il venv del progetto la suite completa e la coverage di tutto il codice applicativo del backend (`mersenne_backend` e `main.py`), usando il perimetro centralizzato in `backend/pyproject.toml`:
 
   ```text
-  coverage run --source=mersenne_backend -m pytest
+  coverage run -m pytest
   coverage report --fail-under=100 --show-missing --skip-covered
   ```
 
