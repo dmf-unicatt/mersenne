@@ -17,11 +17,34 @@ esterne non necessarie.
 - Prima di modificare una funzionalità, leggere il codice interessato, i regolamenti pertinenti e le sezioni corrispondenti di `docs/inventario-funzionalita-migrazione.md`. L'inventario è la fonte autorevole per semantica, parametri, confronto con turing-dmf, stato della migrazione e lavoro residuo; questa skill contiene procedure e vincoli operativi.
 - Scegliere una sola fetta verticale piccola, scrivere test essenziali prima o insieme al codice e riassumere il risultato prima di passare alla fetta successiva.
 - Nei test di dominio costruire direttamente gli oggetti funzionali rilevanti nello scenario; non nascondere quei dati in helper, fixture o factory aggiuntivi. Le fixture infrastrutturali, come database e client HTTP, restano ammesse.
-- Codice, test, documentazione e skill appartenenti alla stessa modifica devono essere inclusi nello stesso commit. Prima di effettuare un commit, mostrare il risultato e attendere l'approvazione esplicita dell'utente.
+- Codice, test, documentazione e skill appartenenti alla stessa modifica devono essere inclusi nello stesso commit. Prima di effettuare un commit, mostrare il risultato e attendere l'approvazione esplicita dell'utente. Prima di un commit o di un amend, applicare anche il controllo di separazione fra coordinamento operativo e contenuto permanente descritto di seguito.
 - Il messaggio di commit deve contenere una frase sintetica sul lavoro svolto e concludersi con uno dei due footer seguenti. Sostituire sempre il testo descrittivo tra parentesi quadre con i nomi effettivi, rimuovendo le parentesi quadre: `Questo commit è stato realizzato con l'assistenza del modello GPT-6.2 Astra.` oppure `Questo commit è stato realizzato con l'assistenza dei modelli GPT-5.6 Luna e GPT-6.2 Astra.` Usare il primo caso quando è stato usato un solo modello e il secondo quando l'utente ha riferito più modelli; non citare modelli non usati nel commit. Tra i modelli disponibili possono comparire GPT-6.1 Sol, GPT-6 Astra, GPT-6.2 Astra, GPT-6 Sol, GPT-6 Luna, GPT-5.6 Sol, GPT-5.6 Terra e GPT-5.6 Luna. Controllare gli apostrofi italiani: il controllo `apostrofi-messaggio-commit` di `prek` deve riconoscere anche forme elise separate dalla parola seguente, senza un elenco chiuso e senza considerare `un` un errore.
 - Usare codice, test, commenti, docstring e documentazione in italiano e scrivere sempre `mersenne` con la `m` minuscola.
 - Concentrarsi prima sul backend: non introdurre un frontend complesso o un template full-stack.
 - Non usare `replay` nei nomi di classi, funzioni o variabili della proiezione; usare il nome che descrive il punto o l'aggiornamento concreto.
+
+### Separazione fra coordinamento operativo e contenuto permanente
+
+Le denominazioni convenzionali di fasi, sottofasi, audit, milestone, checklist e singoli interventi usate nel coordinamento con l'utente o nei rapporti operativi temporanei non costituiscono terminologia del progetto. Non devono essere riportate negli artefatti permanenti del repository, nemmeno quando compaiono nelle istruzioni operative ricevute.
+
+Il divieto vale per titoli e corpi dei messaggi di commit, inventario funzionale, documentazione tecnica, README, skill, codice, commenti, docstring, nomi di funzioni, classi, variabili e test, messaggi di errore, configurazioni, workflow, nomi di file e directory, fixture, metadati e ogni altro contenuto destinato al versionamento.
+
+Descrivere le modifiche attraverso il loro significato tecnico e funzionale, con formulazioni autonome e comprensibili senza accesso alle conversazioni precedenti. Una richiesta di completare o committare una determinata attività definisce il perimetro del lavoro, ma non autorizza a trasferirne la denominazione convenzionale negli artefatti permanenti.
+
+Gli identificativi operativi possono comparire soltanto nelle comunicazioni con l'utente e nelle evidenze temporanee conservate fuori dal repository. La regola non limita identificativi con significato autonomo nel progetto, come versioni di formato, codici di evento, identificativi persistenti o riferimenti a standard tecnici.
+
+Prima di consegnare un intervento:
+
+1. Identificare le denominazioni convenzionali presenti nelle istruzioni operative.
+2. Esaminare tutte le modifiche destinate al repository.
+3. Sostituire ogni riferimento operativo con una descrizione tecnica autonoma.
+
+Prima di un commit o di un amend:
+
+1. Leggere integralmente il titolo e il corpo del messaggio.
+2. Verificare che non contengano denominazioni di fasi, sottofasi, audit o altri riferimenti comprensibili soltanto nel contesto della conversazione.
+3. Verificare che il messaggio descriva il contenuto effettivo del diff.
+4. Eseguire il commit soltanto dopo questi controlli; il superamento degli hook Git non li sostituisce.
 
 ## Architettura e separazione dei livelli
 
@@ -115,6 +138,6 @@ Per import/export, journal, export incrementale, cache, sincronizzazione e crona
 2. Identificare il contratto esistente e tutti i lettori della funzionalità.
 3. Scegliere una sola fetta verticale piccola.
 4. Scrivere test essenziali prima o insieme al codice.
-5. Aggiornare insieme codice, documentazione funzionale e tabella iniziale dell'inventario quando cambia lo stato della migrazione.
+5. Aggiornare insieme codice, documentazione funzionale e tabella iniziale dell'inventario quando cambia lo stato della migrazione, applicando la separazione fra coordinamento operativo e contenuto permanente.
 6. Verificare import, formattazione, suite completa, coverage e avvio dell'applicazione.
-7. Mostrare il risultato, attendere l'approvazione e soltanto dopo creare il commit con il footer del modello richiesto.
+7. Mostrare il risultato, attendere l'approvazione e soltanto dopo creare il commit con il footer del modello richiesto, verificando prima il messaggio secondo la procedura di separazione sopra descritta; la stessa verifica vale per ogni amend.
