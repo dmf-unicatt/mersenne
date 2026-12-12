@@ -192,6 +192,208 @@ async def client_amministratore_import_journal(
         yield client
 
 
+_JOURNAL_STORICI_ESTESI = (
+    ("2023/disfida", 707, 707, 0, 0),
+    ("2024/DMFsfida", 137, 136, 1, 0),
+    ("2024/disfida", 702, 702, 0, 0),
+    ("2024/february_9_short_run", 10, 10, 0, 0),
+    ("2025/DreaMsfida", 167, 167, 0, 0),
+    ("2025/disfida", 743, 742, 1, 0),
+    ("2025/disfida_femminile", 366, 354, 6, 3),
+    ("2025/smartematica", 680, 680, 0, 0),
+    ("2026/DreaMsfida", 88, 86, 2, 0),
+    ("2026/disfida", 806, 801, 1, 2),
+    ("2026/smartematica", 378, 374, 2, 1),
+)
+
+
+def _normalizza_valore_legacy(valore: object) -> object:
+    """Rende confrontabili i valori annidati della configurazione."""
+    if isinstance(valore, dict):
+        return tuple(
+            sorted(
+                (chiave, _normalizza_valore_legacy(elemento))
+                for chiave, elemento in valore.items()
+            )
+        )
+    if isinstance(valore, (list, tuple)):
+        return tuple(_normalizza_valore_legacy(elemento) for elemento in valore)
+    return valore
+
+
+def _firma_legacy_r016(
+    testo: str,
+) -> tuple[
+    tuple[tuple[object, ...], ...],
+    tuple[tuple[object, ...], ...],
+    tuple[tuple[str, object], ...],
+    tuple[tuple[object, ...], ...],
+    tuple[tuple[int | None, dt.timedelta], ...],
+]:
+    """Estrae una firma semantica indipendente dalle righe descrittive.
+
+    Il parser applicativo fornisce il documento strutturato, mentre il test
+    confronta esplicitamente l'ordine degli eventi e non costruisce un replay
+    alternativo della gara.  Sono esclusi soltanto i nomi dei problemi e il
+    valore predefinito compatto, che i due formati possono rappresentare in
+    modo diverso.
+    """
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo, modalita_temporale="storica", strict=False)
+    documento = analisi.documento.documento
+    squadre = tuple(
+        sorted(
+            (squadra.num, squadra.nome, squadra.ospite)
+            for squadra in documento.squadre
+        )
+    )
+    problemi = tuple(
+        sorted(
+            (problema.num, problema.valore_iniziale, problema.risposta_corretta)
+            for problema in documento.problemi
+        )
+    )
+    configurazione = documento.gara.configurazione_iniziale.model_dump(
+        mode="python"
+    )
+    configurazione.pop("valore_iniziale_predefinito", None)
+    firma_configurazione = tuple(
+        sorted(
+            (chiave, _normalizza_valore_legacy(valore))
+            for chiave, valore in configurazione.items()
+        )
+    )
+    numeri_squadre = {
+        squadra.riferimento: squadra.num for squadra in documento.squadre
+    }
+    numeri_problemi = {
+        problema.riferimento: problema.num for problema in documento.problemi
+    }
+    eventi: list[tuple[object, ...]] = []
+    virtuali: list[tuple[int | None, dt.timedelta]] = []
+    for elemento in documento.cronologia:
+        evento = elemento.evento
+        if isinstance(evento, mersenne_backend.io.json.EventoAvanzamentoTempo):
+            virtuali.append((evento.punto.sequenza, evento.tempo_gara))
+        elif isinstance(evento, mersenne_backend.io.json.EventoStato):
+            eventi.append((evento.tipo, evento.tempo_gara))
+        elif isinstance(evento, mersenne_backend.io.json.EventoConsegna):
+            eventi.append(
+                (
+                    "110",
+                    evento.tempo_gara,
+                    numeri_squadre[evento.squadra],
+                    numeri_problemi[evento.problema],
+                    int(evento.corretta),
+                )
+            )
+        elif isinstance(evento, mersenne_backend.io.json.EventoJolly):
+            eventi.append(
+                (
+                    "120",
+                    evento.tempo_gara,
+                    numeri_squadre[evento.squadra],
+                    numeri_problemi[evento.problema],
+                )
+            )
+        elif isinstance(evento, mersenne_backend.io.json.EventoBonusManuale):
+            eventi.append(
+                (
+                    "130",
+                    evento.tempo_gara,
+                    numeri_squadre[evento.squadra],
+                    evento.punti,
+                )
+            )
+        else:
+            raise AssertionError(f"Evento legacy inatteso: {evento.tipo}")
+    return (
+        squadre,
+        problemi,
+        firma_configurazione,
+        tuple(eventi),
+        tuple(virtuali),
+    )
+
+
+def _virtuali_legacy_sono_sottosequenza(
+    sorgente: tuple[tuple[int | None, dt.timedelta], ...],
+    riesportata: tuple[tuple[int | None, dt.timedelta], ...],
+) -> None:
+    """Verifica i virtuali storici senza imporre quelli mai esportati."""
+    posizione = 0
+    for virtuale in sorgente:
+        try:
+            posizione = riesportata.index(virtuale, posizione) + 1
+        except ValueError as errore:
+            raise AssertionError(
+                f"Aggiornamento virtuale perso o spostato: {virtuale!r}"
+            ) from errore
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "base, persistenti_estesi, persistenti_legacy, "
+    "revisioni_modificative, eliminazioni",
+    _JOURNAL_STORICI_ESTESI,
+)
+async def test_journal_estesi_storici_equivalenti_al_legacy(
+    client_amministratore_import_journal: httpx.AsyncClient,
+    base: str,
+    persistenti_estesi: int,
+    persistenti_legacy: int,
+    revisioni_modificative: int,
+    eliminazioni: int,
+) -> None:
+    """Importa e riesporta ogni extended journal confrontandolo col legacy."""
+    del client_amministratore_import_journal
+    percorso_legacy = (
+        pathlib.Path(__file__).parents[1] / "data" / f"{base}.journal"
+    )
+    percorso_esteso = (
+        pathlib.Path(__file__).parents[1] / "data" / f"{base}.extended_journal"
+    )
+    testo_legacy = percorso_legacy.read_text(encoding="utf-8")
+    testo_esteso = percorso_esteso.read_text(encoding="utf-8")
+    analisi_estesa = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            testo_esteso, base
+        )
+    )
+    assert isinstance(
+        analisi_estesa, mersenne_backend.io.json.DocumentoJsonSorgente
+    )
+    eventi_estesi = [
+        elemento.evento
+        for elemento in analisi_estesa.documento.cronologia
+        if elemento.evento.persistente
+    ]
+    assert len(eventi_estesi) == persistenti_estesi, base
+    assert (
+        sum(evento.tipo.startswith("revisione_") for evento in eventi_estesi)
+        == revisioni_modificative
+    ), base
+    assert (
+        sum(evento.tipo.startswith("eliminazione_") for evento in eventi_estesi)
+        == eliminazioni
+    ), base
+
+    importata = await (
+        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
+    )(testo_esteso, 1, base)
+    gara = typing.cast("mersenne_backend.persistenza.gara.Gara", importata)
+    riesportato = await (
+        mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
+    )(gara.id)
+    firma_legacy = _firma_legacy_r016(testo_legacy)
+    firma_riesportata = _firma_legacy_r016(riesportato)
+    assert firma_riesportata[:3] == firma_legacy[:3], base
+    assert len(firma_legacy[3]) == persistenti_legacy, base
+    assert firma_riesportata[3] == firma_legacy[3], base
+    _virtuali_legacy_sono_sottosequenza(firma_legacy[4], firma_riesportata[4])
+
+
 @pytest.mark.anyio
 async def test_importa_journal_esteso_completo_riesporta_la_gara(
     client_amministratore_import_journal: httpx.AsyncClient,

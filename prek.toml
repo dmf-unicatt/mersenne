@@ -12,11 +12,11 @@ hooks = [
     {id = "check-symlinks"},
     {
         id = "end-of-file-fixer",
-        exclude = "^backend/tests/data/.*\\.journal$"
+        exclude = "^backend/tests/data/.*\\.(journal|extended_journal)$"
     },
     {
         id = "trailing-whitespace",
-        exclude = "^backend/tests/data/.*\\.journal$"
+        exclude = "^backend/tests/data/.*\\.(journal|extended_journal)$"
     }
 ]
 
@@ -127,7 +127,7 @@ hooks = [
     {
         id = "spdx",
         name = "Verifica presenza header SPDX",
-        entry = '''bash -lc 'set -euo pipefail; git ls-files | grep -vE "\.dockerignore$|\.env$|\.gitignore$|\.lock$|\.toml$|\.typed$|\.yml$|^AUTHORS$|^LICENSE$|^backend/tests/data/.*\.journal$" | while read -r f; do if [ -f "$f" ]; then head -n 7 "$f" | grep -q "SPDX-License-Identifier:" || echo "SPDX mancante: $f"; fi; done | grep "SPDX mancante:" && exit 1 || exit 0' ''',
+        entry = '''bash -lc 'set -euo pipefail; git ls-files | grep -vE "\.dockerignore$|\.env$|\.gitignore$|\.lock$|\.toml$|\.typed$|\.yml$|^AUTHORS$|^LICENSE$|^backend/tests/data/.*\.(journal|extended_journal)$" | while read -r f; do if [ -f "$f" ]; then head -n 7 "$f" | grep -q "SPDX-License-Identifier:" || echo "SPDX mancante: $f"; fi; done | grep "SPDX mancante:" && exit 1 || exit 0' ''',
         pass_filenames = false,
         language = "system",
         types = ["text"]

@@ -1,0 +1,201 @@
+--- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:1608053485 Y=88@01:40:52.988
+--- 002 7:NULL 21:20 2.1;1 6000-1200 0 60 1 2 10 2 punteggio_jolly|punteggi_problemi NULL
+--- 011 3 5 3 2
+--- 012 3 50 30 20
+--- 004 1 20 1013 CREAZIONE:0@NULL Problema 1
+--- 004 2 20 7182 CREAZIONE:0@NULL Problema 2
+--- 004 3 20 5406 CREAZIONE:0@NULL Problema 3
+--- 004 4 20 721 CREAZIONE:0@NULL Problema 4
+--- 004 5 20 1201 CREAZIONE:0@NULL Problema 5
+--- 004 6 20 732 CREAZIONE:0@NULL Problema 6
+--- 004 7 20 12 CREAZIONE:0@NULL Problema 7
+--- 004 8 20 4188 CREAZIONE:0@NULL Problema 8
+--- 004 9 20 5 CREAZIONE:0@NULL Problema 9
+--- 004 10 20 6000 CREAZIONE:0@NULL Problema 10
+--- 004 11 20 1050 CREAZIONE:0@NULL Problema 11
+--- 004 12 20 8104 CREAZIONE:0@NULL Problema 12
+--- 004 13 20 2 CREAZIONE:0@NULL Problema 13
+--- 004 14 20 100 CREAZIONE:0@NULL Problema 14
+--- 004 15 20 365 CREAZIONE:0@NULL Problema 15
+--- 004 16 20 365 CREAZIONE:0@NULL Problema 16
+--- 004 17 20 364 CREAZIONE:0@NULL Problema 17
+--- 004 18 20 1280 CREAZIONE:0@NULL Problema 18
+--- 004 19 20 157 CREAZIONE:0@NULL Problema 19
+--- 004 20 20 250 CREAZIONE:0@NULL Problema 20
+--- 004 21 20 4030 CREAZIONE:0@NULL Problema 21
+--- 005 1 1 0 CREAZIONE:0@NULL A tutto Gauss! (--)
+--- 005 2 2 0 CREAZIONE:0@NULL Cauchy sia! (--)
+--- 005 3 3 0 CREAZIONE:0@NULL Sabaku Integrale (--)
+--- 005 4 4 0 CREAZIONE:0@NULL Gruppo non banale (--)
+--- 005 5 5 0 CREAZIONE:0@NULL Cerchiamo 2 triennali (--)
+--- 005 6 6 0 CREAZIONE:0@NULL Discepoli del FabLab (--)
+--- 005 7 7 0 CREAZIONE:0@NULL Corpore sano in mens-a Sana (aka InternationalTeam) (--)
+00:00:00.000 200 inizio gara PROT:1
+00:01:00.000 101 aggiorna punteggio esercizi
+00:01:33.271 110 2 1 1013 PROT:2
+00:02:00.000 101 aggiorna punteggio esercizi
+00:03:00.000 101 aggiorna punteggio esercizi
+00:04:00.000 101 aggiorna punteggio esercizi
+00:05:00.000 101 aggiorna punteggio esercizi
+00:06:00.000 101 aggiorna punteggio esercizi
+00:07:00.000 101 aggiorna punteggio esercizi
+00:07:19.632 110 3 1 1 PROT:3
+00:07:33.277 120 5 20 PROT:4
+00:07:43.238 120 1 2 PROT:5
+00:08:00.000 101 aggiorna punteggio esercizi
+00:08:53.779 120 6 5 PROT:6
+00:09:00.000 101 aggiorna punteggio esercizi
+00:09:01.508 120 2 21 PROT:7
+00:09:08.709 120 3 10 PROT:8
+00:09:24.473 120 4 14 PROT:9
+00:09:37.858 120 7 11 PROT:10
+00:09:58.245 110 1 2 6169 PROT:11
+00:10:00.000 101 aggiorna punteggio esercizi
+00:11:00.000 101 aggiorna punteggio esercizi
+00:11:33.256 110 3 1 1013 PROT:12
+00:12:00.000 101 aggiorna punteggio esercizi
+00:12:16.242 110 4 14 100 PROT:13
+00:12:33.664 110 2 3 5406 PROT:14
+00:12:33.792 110 2 3 5406 PROT:15
+00:13:00.000 101 aggiorna punteggio esercizi
+00:14:00.000 101 aggiorna punteggio esercizi
+00:15:00.000 101 aggiorna punteggio esercizi
+00:15:00.331 110 5 5 1101 PROT:16
+00:15:53.408 110 5 6 732 PROT:17
+00:16:00.000 101 aggiorna punteggio esercizi
+00:17:00.000 101 aggiorna punteggio esercizi
+00:17:16.648 110 5 3 5406 PROT:18
+00:18:00.000 101 aggiorna punteggio esercizi
+00:18:17.199 110 2 14 100 PROT:19
+00:19:00.000 101 aggiorna punteggio esercizi
+00:19:11.546 110 4 3 5606 PROT:20
+00:20:00.000 101 aggiorna punteggio esercizi
+00:20:26.411 110 1 2 7182 PROT:21
+00:21:00.000 101 aggiorna punteggio esercizi
+00:21:14.583 110 4 15 344 PROT:22
+00:22:00.000 101 aggiorna punteggio esercizi
+00:22:20.901 110 5 15 365 PROT:23
+00:23:00.000 101 aggiorna punteggio esercizi
+00:23:50.151 110 1 14 100 PROT:24
+00:24:00.000 101 aggiorna punteggio esercizi
+00:24:09.831 110 5 5 1111 PROT:25
+00:25:00.000 101 aggiorna punteggio esercizi
+00:25:16.790 110 5 5 1201 PROT:26
+00:26:00.000 101 aggiorna punteggio esercizi
+00:26:57.318 110 6 14 100 PROT:27
+00:27:00.000 101 aggiorna punteggio esercizi
+00:27:14.629 110 1 15 405 PROT:28
+00:27:30.628 110 3 2 7182 PROT:29
+00:28:00.000 101 aggiorna punteggio esercizi
+00:28:23.925 110 4 3 5406 PROT:30
+00:29:00.000 101 aggiorna punteggio esercizi
+00:30:00.000 101 aggiorna punteggio esercizi
+00:30:08.351 110 4 1 0 PROT:31
+00:31:00.000 101 aggiorna punteggio esercizi
+00:31:16.699 110 2 15 365 PROT:32
+00:31:28.000 110 2 2 7182 PROT:33
+00:32:00.000 101 aggiorna punteggio esercizi
+00:32:25.347 110 4 2 7182 PROT:34
+00:33:00.000 101 aggiorna punteggio esercizi
+00:33:44.921 110 1 15 365 PROT:35
+00:33:57.711 110 3 10 4000 PROT:36
+00:34:00.000 101 aggiorna punteggio esercizi
+00:35:00.000 101 aggiorna punteggio esercizi
+00:35:14.238 110 5 21 3213 PROT:37
+00:35:25.561 110 5 16 37 PROT:38
+00:36:00.000 101 aggiorna punteggio esercizi
+00:37:00.000 101 aggiorna punteggio esercizi
+00:38:00.000 101 aggiorna punteggio esercizi
+00:39:00.000 101 aggiorna punteggio esercizi
+00:39:21.526 110 5 12 8104 PROT:39
+00:40:00.000 101 aggiorna punteggio esercizi
+00:40:36.672 110 5 21 3040 PROT:40
+00:41:00.000 101 aggiorna punteggio esercizi
+00:41:58.526 110 5 2 7182 PROT:41
+00:42:00.000 101 aggiorna punteggio esercizi
+00:42:13.948 110 1 3 4053 PROT:42
+00:43:00.000 101 aggiorna punteggio esercizi
+00:43:56.777 110 4 15 365 PROT:43
+00:44:00.000 101 aggiorna punteggio esercizi
+00:44:10.755 110 3 15 64 PROT:44
+00:44:35.905 110 4 2 5482 PROT:45
+00:45:00.000 101 aggiorna punteggio esercizi
+00:46:00.000 101 aggiorna punteggio esercizi
+00:46:11.512 110 6 15 64 PROT:46
+00:47:00.000 101 aggiorna punteggio esercizi
+00:48:00.000 101 aggiorna punteggio esercizi
+00:48:51.765 110 6 2 7182 PROT:47
+00:49:00.000 101 aggiorna punteggio esercizi
+00:50:00.000 101 aggiorna punteggio esercizi
+00:51:00.000 101 aggiorna punteggio esercizi
+00:52:00.000 101 aggiorna punteggio esercizi
+00:52:02.015 110 5 16 337 PROT:48
+00:52:46.336 110 2 10 6000 PROT:49
+00:53:00.000 101 aggiorna punteggio esercizi
+00:53:02.178 110 1 3 5406 PROT:50
+00:53:14.331 110 4 12 9104 PROT:51
+00:53:31.442 110 6 10 3000 PROT:52
+00:53:44.062 110 2 9 5 PROT:53
+00:54:00.000 101 aggiorna punteggio esercizi
+00:55:00.000 101 aggiorna punteggio esercizi
+00:55:36.872 110 6 15 365 PROT:54
+00:55:55.697 110 3 15 365 PROT:55
+00:56:00.000 101 aggiorna punteggio esercizi
+00:56:56.733 110 4 6 732 PROT:56
+00:57:00.000 101 aggiorna punteggio esercizi
+00:57:21.750 110 5 21 3925 PROT:57
+00:58:00.000 101 aggiorna punteggio esercizi
+00:59:00.000 101 aggiorna punteggio esercizi
+01:00:00.000 101 aggiorna punteggio esercizi
+01:00:26.616 110 5 20 2500 PROT:58
+01:01:00.000 101 aggiorna punteggio esercizi
+01:02:00.000 101 aggiorna punteggio esercizi
+01:03:00.000 101 aggiorna punteggio esercizi
+01:03:35.399 032 DEF:11 11 11 20 850 Problema 11 PROT:59
+01:04:00.000 101 aggiorna punteggio esercizi
+01:05:00.000 101 aggiorna punteggio esercizi
+01:06:00.000 101 aggiorna punteggio esercizi
+01:06:44.182 110 6 10 6000 PROT:60
+01:07:00.000 101 aggiorna punteggio esercizi
+01:08:00.000 101 aggiorna punteggio esercizi
+01:09:00.000 101 aggiorna punteggio esercizi
+01:09:44.760 110 2 17 13 PROT:61
+01:10:00.000 101 aggiorna punteggio esercizi
+01:10:05.713 110 4 5 2449 PROT:62
+01:10:26.287 110 3 4 12 PROT:63
+01:11:00.000 101 aggiorna punteggio esercizi
+01:12:00.000 101 aggiorna punteggio esercizi
+01:12:55.987 110 5 20 250 PROT:64
+01:13:00.000 101 aggiorna punteggio esercizi
+01:13:11.523 110 7 15 430 PROT:65
+01:13:21.339 110 2 12 8104 PROT:66
+01:14:00.000 101 aggiorna punteggio esercizi
+01:14:31.876 110 2 17 364 PROT:67
+01:15:00.000 101 aggiorna punteggio esercizi
+01:16:00.000 101 aggiorna punteggio esercizi
+01:17:00.000 101 aggiorna punteggio esercizi
+01:18:00.000 101 aggiorna punteggio esercizi
+01:18:50.931 110 5 16 683 PROT:68
+01:19:00.000 101 aggiorna punteggio esercizi
+01:20:00.000 101 aggiorna punteggio esercizi
+01:21:46.763 110 5 1 1013 PROT:69
+01:22:01.020 122 PROT:10 00:09:37.858 7 4 PROT:70
+01:22:15.277 110 7 4 721 PROT:71
+01:24:45.065 110 6 16 359 PROT:72
+01:26:59.153 110 6 3 4053 PROT:73
+01:31:41.491 110 7 15 365 PROT:74
+01:31:52.561 110 2 4 721 PROT:75
+01:32:27.698 110 4 1 1013 PROT:76
+01:35:35.574 110 7 3 4053 PROT:77
+01:35:45.384 110 5 17 364 PROT:78
+01:35:54.628 110 1 1 2278 PROT:79
+01:38:48.449 110 3 3 4 PROT:80
+01:39:03.086 110 6 4 721 PROT:81
+01:39:17.627 110 6 16 358 PROT:82
+01:39:45.470 110 5 18 1280 PROT:83
+01:39:54.920 110 1 19 1 PROT:84
+01:40:30.742 110 7 2 1013 PROT:85
+01:40:45.802 110 4 12 8104 PROT:86
+01:40:52.988 110 3 4 71 PROT:87
+01:40:52.988 210 fine gara PROT:88
+--- 999 fine simulatore
