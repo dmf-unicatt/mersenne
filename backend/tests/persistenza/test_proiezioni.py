@@ -656,6 +656,29 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
     nome_squadra_originario = squadra.nome
     risposta_problema_originaria = problema.risposta_corretta
 
+    contesto_strutturale_senza_limite = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
+        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None)
+    )
+    assert contesto_strutturale_senza_limite.limite_sequenza is None
+    assert len(contesto_strutturale_senza_limite.revisioni_unarie_squadre) == 1
+    assert len(contesto_strutturale_senza_limite.revisioni_unarie_problemi) == 1
+    squadre_senza_limite = (
+        await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara.id,
+            punto_finale,
+            contesto_strutturale=contesto_strutturale_senza_limite,
+        )
+    )
+    problemi_senza_limite = (
+        await mersenne_backend.persistenza.problema.proietta_problemi(
+            gara.id,
+            punto_finale,
+            contesto_strutturale=contesto_strutturale_senza_limite,
+        )
+    )
+    assert squadre_senza_limite[0].nome == "Squadra revisionata"
+    assert problemi_senza_limite[0].risposta_corretta == 43
+
     contesto_operativo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
         contesto_strutturale, punto_finale
     )
@@ -713,7 +736,6 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
         await mersenne_backend.persistenza.punteggio.proietta_dati_punteggio(
             gara.id,
             punto_iniziale,
-            problemi_normali,
             contesto_strutturale=contesto_strutturale_diverso,
             contesto_operativo=contesto_operativo,
         )
@@ -934,16 +956,18 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
         tempo_gara_millisecondi=4_500,
         sequenza=7,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
-        gara=gara,
-        squadra=squadra,
-        problema=problema,
-        inseritore=utente,
-        risposta_consegnata=42,
-        sequenza=8,
-        tempo_gara_millisecondi=8_000,
+    consegna_successiva = (
+        await mersenne_backend.persistenza.consegna.Consegna.create(
+            gara=gara,
+            squadra=squadra,
+            problema=problema,
+            inseritore=utente,
+            risposta_consegnata=42,
+            sequenza=8,
+            tempo_gara_millisecondi=8_000,
+        )
     )
-    await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(
+    revisione_consegna_successiva = await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(  # noqa: E501
         gara=gara,
         consegna=consegna,
         inseritore=utente,
@@ -952,7 +976,7 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
         sequenza=9,
         tempo_gara_millisecondi=7_000,
     )
-    await mersenne_backend.persistenza.jolly.Jolly.create(
+    jolly_successivo = await mersenne_backend.persistenza.jolly.Jolly.create(
         gara=gara,
         squadra=squadra,
         problema_id=problema.id,
@@ -960,24 +984,28 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
         tempo_gara_millisecondi=8_000,
         sequenza=8,
     )
-    await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
-        gara=gara,
-        jolly=jolly,
-        inseritore=utente,
-        tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
-        problema_id=problema.id,
-        tempo_gara_millisecondi=8_500,
-        sequenza=9,
+    revisione_jolly_successiva = (
+        await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
+            gara=gara,
+            jolly=jolly,
+            inseritore=utente,
+            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
+            problema_id=problema.id,
+            tempo_gara_millisecondi=8_500,
+            sequenza=9,
+        )
     )
-    await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
-        gara=gara,
-        squadra=squadra,
-        inseritore=utente,
-        punti=30,
-        tempo_gara_millisecondi=8_000,
-        sequenza=8,
+    bonus_successivo = (
+        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
+            gara=gara,
+            squadra=squadra,
+            inseritore=utente,
+            punti=30,
+            tempo_gara_millisecondi=8_000,
+            sequenza=8,
+        )
     )
-    await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+    revisione_bonus_successiva = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
         gara=gara,
         bonus=bonus,
         inseritore=utente,
@@ -1015,6 +1043,37 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
     assert tuple(
         elemento.id for elemento in contesto_operativo.revisioni_bonus_manuali
     ) == (revisione_bonus.id,)
+
+    contesto_strutturale_senza_limite = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
+        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None)
+    )
+    contesto_operativo_senza_limite = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
+        contesto_strutturale_senza_limite,
+        mersenne_backend.persistenza.punto_gara.PuntoGara(None, None),
+    )
+    assert contesto_operativo_senza_limite.limite_sequenza is None
+    assert tuple(
+        elemento.id for elemento in contesto_operativo_senza_limite.consegne
+    ) == (consegna.id, consegna_successiva.id)
+    assert tuple(
+        elemento.id
+        for elemento in contesto_operativo_senza_limite.revisioni_consegne
+    ) == (revisione_consegna.id, revisione_consegna_successiva.id)
+    assert tuple(
+        elemento.id for elemento in contesto_operativo_senza_limite.jolly
+    ) == (jolly.id, jolly_successivo.id)
+    assert tuple(
+        elemento.id
+        for elemento in contesto_operativo_senza_limite.revisioni_jolly
+    ) == (revisione_jolly.id, revisione_jolly_successiva.id)
+    assert tuple(
+        elemento.id
+        for elemento in contesto_operativo_senza_limite.bonus_manuali
+    ) == (bonus.id, bonus_successivo.id)
+    assert tuple(
+        elemento.id
+        for elemento in contesto_operativo_senza_limite.revisioni_bonus_manuali
+    ) == (revisione_bonus.id, revisione_bonus_successiva.id)
     problemi = await mersenne_backend.persistenza.problema.proietta_problemi(
         gara.id, punto, contesto_strutturale=contesto_strutturale
     )
@@ -1040,6 +1099,18 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
     assert dati_condivisi.consegne[0].tempo_gara == dt.timedelta(seconds=2)
     assert dati_condivisi.consegne[0].corretta is False
     assert dati_condivisi.configurazione == dati_normali.configurazione
+    dati_condivisi_da_contesto_completo = (
+        await mersenne_backend.persistenza.punteggio.proietta_dati_contributi(
+            gara.id,
+            problemi,
+            punto,
+            contesto_strutturale=contesto_strutturale_senza_limite,
+            contesto_operativo=contesto_operativo_senza_limite,
+        )
+    )
+    assert dataclasses.asdict(dati_condivisi_da_contesto_completo) == (
+        dataclasses.asdict(dati_normali)
+    )
 
     with pytest.raises(RuntimeError, match="rollback operativo"):
         async with tortoise.transactions.in_transaction() as connessione:

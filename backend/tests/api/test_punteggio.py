@@ -444,9 +444,6 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
     async def inserisci_consegna_dopo_la_proiezione(
         gara_id: int,
         punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
-        problemi: (
-            list[mersenne_backend.dominio.problema.Problema] | None
-        ) = None,
         *,
         includi_jolly_registrati: bool = True,
         includi_chiavi_sorteggio_squadre: bool = True,
@@ -455,7 +452,6 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
         risultato = await proietta_originale(
             gara_id,
             punto_proiezione,
-            problemi,
             includi_jolly_registrati=includi_jolly_registrati,
             includi_chiavi_sorteggio_squadre=includi_chiavi_sorteggio_squadre,
         )

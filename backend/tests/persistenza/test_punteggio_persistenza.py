@@ -1428,6 +1428,90 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
     contributi_successivi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(  # noqa: E501
         gara.id, problemi_successivi, punto_successivo
     )
+    problema_precedente_a = [
+        problema
+        for problema in problemi_precedenti
+        if problema.id == problema_a.id
+    ]
+    problema_successivo_a = [
+        problema
+        for problema in problemi_successivi
+        if problema.id == problema_a.id
+    ]
+    dati_precedenti_solo_a = (
+        await mersenne_backend.persistenza.punteggio.proietta_dati_contributi(
+            gara.id, problema_precedente_a, punto_precedente
+        )
+    )
+    dati_successivi_solo_a = (
+        await mersenne_backend.persistenza.punteggio.proietta_dati_contributi(
+            gara.id, problema_successivo_a, punto_successivo
+        )
+    )
+    assert tuple(
+        problema.id for problema in dati_precedenti_solo_a.problemi
+    ) == (problema_a.id,)
+    assert tuple(
+        consegna.id for consegna in dati_precedenti_solo_a.consegne
+    ) == (consegna_a.id,)
+    assert tuple(
+        scelta.id for scelta in dati_precedenti_solo_a.jolly_registrati
+    ) == (jolly.id,)
+    assert tuple(scelta.id for scelta in dati_precedenti_solo_a.jolly) == (
+        jolly.id,
+    )
+    assert tuple(
+        problema.id for problema in dati_successivi_solo_a.problemi
+    ) == (problema_a.id,)
+    assert tuple(
+        consegna.id for consegna in dati_successivi_solo_a.consegne
+    ) == (consegna_a.id,)
+    assert dati_successivi_solo_a.jolly_registrati == ()
+    assert dati_successivi_solo_a.jolly == ()
+    contributi_precedenti_solo_a = mersenne_backend.persistenza.punteggio.calcola_contributi_squadre_problemi(  # noqa: E501
+        dati_precedenti_solo_a
+    )
+    contributi_successivi_solo_a = mersenne_backend.persistenza.punteggio.calcola_contributi_squadre_problemi(  # noqa: E501
+        dati_successivi_solo_a
+    )
+    assert tuple(contributi_precedenti_solo_a) == (problema_a.id,)
+    assert tuple(contributi_successivi_solo_a) == (problema_a.id,)
+    assert (
+        contributi_precedenti_solo_a[problema_a.id][squadra.id].punti_problema
+        == 20
+    )
+    assert (
+        contributi_successivi_solo_a[problema_a.id][squadra.id].punti_problema
+        == 10
+    )
+    contatori_precedenti_solo_a = mersenne_backend.persistenza.punteggio.calcola_dati_contatori_da_proiezione(  # noqa: E501
+        dati_precedenti_solo_a
+    )
+    contatori_successivi_solo_a = mersenne_backend.persistenza.punteggio.calcola_dati_contatori_da_proiezione(  # noqa: E501
+        dati_successivi_solo_a
+    )
+    assert tuple(contatori_precedenti_solo_a) == (problema_a.id,)
+    assert tuple(contatori_successivi_solo_a) == (problema_a.id,)
+    assert (
+        contatori_precedenti_solo_a[problema_a.id].contatori.risposte_corrette
+        == 1
+    )
+    assert (
+        contatori_successivi_solo_a[problema_a.id].contatori.risposte_corrette
+        == 1
+    )
+    assert (
+        squadra.id
+        in contatori_precedenti_solo_a[problema_a.id].squadre_con_jolly
+    )
+    assert (
+        squadra.id
+        not in contatori_successivi_solo_a[problema_a.id].squadre_con_jolly
+    )
+    assert dati_precedenti_solo_a.consegne[0].corretta is True
+    assert dati_precedenti_solo_a.jolly[0].problema_id == problema_a.id
+    assert contributi_precedenti[problema_a.id][squadra.id].punti_problema == 20
+    assert contributi_successivi[problema_a.id][squadra.id].punti_problema == 10
     punteggi_jolly_per_proiezione: list[dict[int, int]] = []
     chiamate_superbonus = 0
     # alias-riferimento-qualificato-consentito

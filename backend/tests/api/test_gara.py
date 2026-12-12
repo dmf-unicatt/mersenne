@@ -1167,6 +1167,15 @@ async def test_gara_puo_avere_piu_inseritori(
     )
     assert risposta.status_code == 204
 
+    risposta = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/inseritori/inseritore-inesistente"
+    )
+    assert risposta.status_code == 204
+    gara = await mersenne_backend.persistenza.gara.Gara.get(
+        id=gara_id
+    ).prefetch_related("inseritori")
+    assert {utente.nome_utente for utente in gara.inseritori} == {"inseritore2"}
+
 
 @pytest.mark.anyio
 async def test_gare_assegnate_separate_per_ruolo(

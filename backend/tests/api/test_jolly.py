@@ -732,6 +732,138 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
         inseritore_non_assegnato
     )
     try:
+        incrementale_assegnato = await client_assegnato.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={"punto_finale": {}},
+        )
+        assert incrementale_assegnato.status_code == 200
+        assert (
+            incrementale_assegnato.json()["punto_corrente"]["sequenza"] is None
+        )
+        assert (
+            incrementale_assegnato.json()["dati"]
+            == (
+                await client_assegnato.get(f"/api/gare/{gara['id']}/jolly")
+            ).json()["dati"]
+        )
+        risposta_corrente = await client_assegnato.get(
+            f"/api/gare/{gara['id']}/jolly"
+        )
+        incrementale_a_istante = await client_assegnato.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={
+                "punto_finale": {
+                    "tempo": risposta_corrente.json()["punto_corrente"]["tempo"]
+                }
+            },
+        )
+        assert incrementale_a_istante.status_code == 200
+        assert (
+            incrementale_a_istante.json()["punto_corrente"]["sequenza"]
+            is not None
+        )
+        assert (
+            incrementale_a_istante.json()["dati"]
+            == risposta_corrente.json()["dati"]
+        )
+        contatori_senza_limite = await client_assegnato.post(
+            f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+            json={"punto_finale": {}},
+        )
+        assert contatori_senza_limite.status_code == 200
+        assert (
+            contatori_senza_limite.json()["punto_corrente"]["sequenza"] is None
+        )
+        contatore_assegnato = contatori_senza_limite.json()["dati"][0]
+        assert contatore_assegnato["problema_id"] == problema["id"]
+        assert (
+            contatore_assegnato["per_squadra"][str(squadra_assegnata["id"])][
+                "ha_jolly"
+            ]
+            is True
+        )
+        assert (
+            contatore_assegnato["per_squadra"][str(squadra_assegnata["id"])][
+                "jolly_utilizzato"
+            ]
+            is False
+        )
+        contatori_correnti_assegnato = await client_assegnato.get(
+            f"/api/gare/{gara['id']}/contatori-problemi"
+        )
+        contatore_corrente_assegnato = contatori_correnti_assegnato.json()[
+            "dati"
+        ][0]
+        assert contatore_corrente_assegnato["problema_id"] == problema["id"]
+        assert (
+            contatore_corrente_assegnato["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["ha_jolly"]
+            is True
+        )
+        assert (
+            contatore_corrente_assegnato["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["jolly_utilizzato"]
+            is False
+        )
+        contatori_non_assegnato = await client_non_assegnato.post(
+            f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+            json={"punto_finale": {}},
+        )
+        assert contatori_non_assegnato.status_code == 200
+        contatore_non_assegnato = contatori_non_assegnato.json()["dati"][0]
+        assert contatore_non_assegnato["problema_id"] == problema["id"]
+        assert (
+            contatore_non_assegnato["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["ha_jolly"]
+            is None
+        )
+        assert (
+            contatore_non_assegnato["per_squadra"][
+                str(squadra_assegnata["id"])
+            ]["jolly_utilizzato"]
+            is False
+        )
+        contatori_a_istante = await client_assegnato.post(
+            f"/api/gare/{gara['id']}/contatori-problemi/incrementale",
+            json={
+                "punto_finale": {
+                    "tempo": risposta_corrente.json()["punto_corrente"]["tempo"]
+                }
+            },
+        )
+        assert contatori_a_istante.status_code == 200
+        assert (
+            contatori_a_istante.json()["punto_corrente"]["sequenza"] is not None
+        )
+        contatore_a_istante = contatori_a_istante.json()["dati"][0]
+        assert contatore_a_istante["problema_id"] == problema["id"]
+        assert (
+            contatore_a_istante["per_squadra"][str(squadra_assegnata["id"])][
+                "ha_jolly"
+            ]
+            is True
+        )
+        assert (
+            contatore_a_istante["per_squadra"][str(squadra_assegnata["id"])][
+                "jolly_utilizzato"
+            ]
+            is False
+        )
+        incrementale_non_assegnato = await client_non_assegnato.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={"punto_finale": {}},
+        )
+        assert incrementale_non_assegnato.status_code == 200
+        assert incrementale_non_assegnato.json()["dati"] == []
+        incrementale_pubblico = await client_pubblico.post(
+            f"/api/gare/{gara['id']}/jolly/incrementale",
+            json={"punto_finale": {}},
+        )
+        assert incrementale_pubblico.status_code == 200
+        assert incrementale_pubblico.json()["dati"] == []
         assert (
             await client_assegnato.get(f"/api/gare/{gara['id']}/jolly")
         ).json()["dati"]

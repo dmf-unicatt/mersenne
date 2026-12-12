@@ -659,7 +659,7 @@ def calcola_punteggi_risposte_corrette(
     risultati: dict[int, list[int]] = {}
     ultima_chiave = max(prime_risposte_per_punto)
     indice = 0
-    while indice < len(consegne_ordinate):
+    while True:
         chiave = (
             consegne_ordinate[indice].tempo_gara,
             consegne_ordinate[indice].sequenza,

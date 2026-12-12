@@ -196,6 +196,88 @@ def test_premio_ignora_contributo_senza_tempo() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("candidato_precedente", "candidato_successivo", "atteso"),
+    (
+        ((2, 10, 10, 10), (3, 5, 20, 20), (2, 10)),
+        ((2, 10, 10, 10), (3, 20, 20, 20), (3, 20)),
+        ((2, 20, 20, 20), (3, 20, 30, 30), (2, 20)),
+        ((2, 20, 20, 20), (3, 20, 10, 10), (3, 20)),
+        ((2, 20, 10, 10), (3, 20, 10, 20), (2, 20)),
+        ((2, 20, 10, 20), (3, 20, 10, 10), (3, 20)),
+    ),
+)
+def test_premio_confronta_criteri_e_scarta_prima_squadra(
+    candidato_precedente: tuple[int, int, int, int],
+    candidato_successivo: tuple[int, int, int, int],
+    atteso: tuple[int, int],
+) -> None:
+    """Il premio confronta punteggio, tempo e sequenza in modo indipendente."""
+
+    def contributo(
+        punti: int, secondi: int, sequenza: int
+    ) -> mersenne_backend.dominio.punteggio.ContributiSquadraProblema:
+        return mersenne_backend.dominio.punteggio.ContributiSquadraProblema(
+            contatori=mersenne_backend.dominio.punteggio.ContatoriProblema(
+                risposte_corrette=1,
+                tempo_prima_risposta_corretta=dt.timedelta(seconds=secondi),
+                sequenza_prima_risposta_corretta=sequenza,
+            ),
+            punti_problema=punti,
+            penalita_punti_per_risposte_errate=0,
+            bonus_punti_per_ordine_risposte_corrette=0,
+        )
+
+    (
+        problema_precedente,
+        punti_precedenti,
+        tempo_precedente,
+        sequenza_precedente,
+    ) = candidato_precedente
+    (
+        problema_successivo,
+        punti_successivi,
+        tempo_successivo,
+        sequenza_successivo,
+    ) = candidato_successivo
+    contributi = {
+        1: {1: contributo(100, 1, 1)},
+        problema_precedente: {
+            2: contributo(
+                punti_precedenti, tempo_precedente, sequenza_precedente
+            )
+        },
+        problema_successivo: {
+            2: contributo(
+                punti_successivi, tempo_successivo, sequenza_successivo
+            )
+        },
+    }
+    classifica = [
+        (
+            squadra_id,
+            mersenne_backend.dominio.punteggio.ContributiSquadraGara(
+                punti_iniziali=0,
+                punti_problemi=0,
+                penalita_punti_per_risposte_errate=0,
+                bonus_punti_per_ordine_risposte_corrette=0,
+                bonus_punti_per_soluzione_completa=0,
+                bonus_manuali=0,
+            ),
+        )
+        for squadra_id in (1, 2, 3)
+    ]
+
+    assert (
+        mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(
+            classifica,
+            contributi,
+            "migliore_risposta_esclusa_prima_classificata",
+        )
+        == {2: atteso}
+    )
+
+
 def test_bonus_per_risposta_corretta_segue_ordine_e_ospiti() -> None:
     """Gli ospiti ricevono il bonus senza consumare una posizione ufficiale."""
     consegne = [

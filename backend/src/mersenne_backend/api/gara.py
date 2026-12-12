@@ -611,20 +611,10 @@ async def revisiona_parametri_gara(
                 riferimento_esplicito
                 and dati.revisione_precedente_id is not None
             ):
-                precedente = await (
-                    mersenne_backend.persistenza.gara.RevisioneGara.filter(
-                        id=dati.revisione_precedente_id, gara_id=gara_id
-                    )
-                    .using_db(connessione)
-                    .get_or_none()
+                raise fastapi.HTTPException(
+                    status_code=404,
+                    detail="La revisione precedente non appartiene alla gara",
                 )
-                if precedente is None:
-                    raise fastapi.HTTPException(
-                        status_code=404,
-                        detail=(
-                            "La revisione precedente non appartiene alla gara"
-                        ),
-                    )
             revisione_precedente_id = None
         else:
             if riferimento_esplicito and dati.revisione_precedente_id is None:
