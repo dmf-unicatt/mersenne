@@ -55,6 +55,7 @@ packages = ["src/mersenne_backend"]
 
 [tool.coverage.run]
 source = ["mersenne_backend", "main"]
+branch = true
 
 [tool.ruff]
 line-length = 80

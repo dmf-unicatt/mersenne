@@ -9,6 +9,7 @@ import importlib
 import importlib.util
 import pathlib
 
+import coverage
 import fastapi.testclient
 import pydantic
 import pytest
@@ -21,6 +22,29 @@ if spec is None or spec.loader is None:
     raise ImportError("Impossibile caricare il modulo principale")
 main = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(main)
+
+
+def test_configurazione_coverage_include_tutto_il_backend() -> None:
+    """La coverage attiva misura tutto il codice applicativo del backend."""
+    percorso_backend = pathlib.Path(__file__).parents[1]
+    percorso_pyproject = percorso_backend / "pyproject.toml"
+    istanza = coverage.Coverage.current()
+    if istanza is None:
+        istanza = coverage.Coverage(config_file=percorso_pyproject)
+
+    assert istanza.config.config_file is not None
+    assert (
+        pathlib.Path(istanza.config.config_file).resolve()
+        == percorso_pyproject.resolve()
+    )
+    assert istanza.get_option("run:branch") is True
+    assert istanza.get_option("run:source") == ["mersenne_backend", "main"]
+    assert istanza.get_option("run:include") == []
+    assert istanza.get_option("run:omit") == []
+    assert istanza.get_option("report:include") is None
+    assert istanza.get_option("report:omit") is None
+    assert (percorso_backend / "main.py").is_file()
+    assert (percorso_backend / "src" / "mersenne_backend").is_dir()
 
 
 def test_health() -> None:

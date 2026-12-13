@@ -4458,26 +4458,54 @@ considerare soltanto test dell'interfaccia HTML.
 
 ### Controllo obbligatorio della suite
 
-Dopo ogni modifica al backend bisogna eseguire la suite completa usando il venv
-del progetto e verificare la coverage di tutto il codice applicativo del
-backend, comprendente il pacchetto `mersenne_backend` e `backend/main.py`.
-Il perimetro è definito centralmente in `backend/pyproject.toml`. Il controllo
-richiesto, da eseguire fuori dal sandbox di Codex, è:
+Dopo ogni modifica al backend completare formattazione, Prek e controlli
+statici prima della certificazione definitiva. Prek deve terminare senza errori,
+warning o modifiche ai file; verificare inoltre Ruff, Ruff format, Ty,
+`uv lock --check` e i controlli Git pertinenti.
+
+La certificazione locale usa Python 3.14, il venv ufficiale, la directory di
+lavoro `backend`, SQLite esplicito e, quando richiesto dall'ambiente, viene
+eseguita fuori dal sandbox. Il perimetro comprende tutto il codice applicativo
+Python del backend: il pacchetto `mersenne_backend` e `backend/main.py`. È
+definito centralmente in `backend/pyproject.toml`; i comandi locali e CI non
+devono ridefinirlo o restringerlo.
+
+Statement coverage e branch coverage sono obbligatorie e vengono raccolte
+insieme in un'unica esecuzione della suite completa. La configurazione
+centralizzata abilita i rami; non aggiungere `--branch` ai comandi di
+certificazione:
 
 ```text
-coverage run -m pytest
+coverage run -m pytest --database sqlite
 coverage report --fail-under=100 --show-missing --skip-covered
 ```
 
-La modifica può essere committata soltanto se tutti i test passano e la
-coverage raggiunge il 100%. L'esecuzione di una sola sottocartella non è
-sufficiente per dichiarare concluso il controllo; se la suite richiede più di
-alcuni secondi bisogna attenderne il completamento senza interpretare l'assenza
-di un riepilogo intermedio come un blocco.
+Entrambe le misure devono raggiungere esattamente il 100%. Non accettare una
+percentuale arrotondata a 100% se restano statement o rami mancanti. La CI
+verifica inoltre che Coverage.py stia usando il perimetro centralizzato, che
+comprende `main.py` e l'intero pacchetto applicativo, e che non siano presenti
+filtri che lo restringano.
 
-I test di persistenza condividono la fixture in
-`backend/tests/persistenza/conftest.py`. I singoli moduli non devono creare
-connessioni Tortoise o imporre SQLite in memoria: la fixture applica la scelta
+Non introdurre pragma `no cover` o `no branch`, filtri, skip o xfail al solo
+scopo di raggiungere la soglia. Ogni nuova esclusione esplicita richiede una
+motivazione tecnica autonoma e l'approvazione dell'utente. Le esclusioni
+automatiche per il codice destinato soltanto all'analisi statica sono distinte
+da quelle esplicite. Le esclusioni preesistenti non sono considerate
+approvate: il loro riesame deve essere completato separatamente.
+
+La coverage completa non sostituisce verifiche funzionali discriminanti. I
+test devono controllare risultati, proprietà matematiche, rifiuto degli input
+invalidi e invarianti applicativi, non soltanto attraversare l'implementazione.
+Non sostituire la suite con una sottocartella o una soglia inferiore e
+attendere il completamento anche se l'esecuzione dura più di alcuni secondi.
+Se il contenuto cambia dopo la certificazione, ripetere i controlli necessari
+sul contenuto definitivo. Per modifiche esclusivamente documentali, non
+ripetere la suite completa quando il contenuto applicativo certificato è
+identico.
+
+I test di persistenza condividono la fixture `database` definita in
+`backend/tests/conftest.py`. I singoli moduli non devono creare connessioni
+Tortoise o imporre SQLite in memoria: la fixture applica la scelta
 `--database=auto|postgres|sqlite` all'intera sottosuite e usa SQLite in memoria
 soltanto come fallback automatico.
 
