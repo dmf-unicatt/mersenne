@@ -47,6 +47,8 @@ jobs:
         run: uv sync --frozen --python "$(command -v python)"
       - name: Esegui prek senza correzioni automatiche
         run: uv run prek --all-files --show-diff-on-failure
+      - name: Verifica i test degli strumenti della skill
+        run: uv run pytest skills/mersenne-backend/tests
 
   prek-dependabot:
     if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'

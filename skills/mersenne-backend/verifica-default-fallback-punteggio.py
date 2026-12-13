@@ -39,16 +39,28 @@ def controlla_file(percorso: pathlib.Path) -> list[str]:
                 "deve essere obbligatorio e non può avere un default"
             )
         if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            argomenti = [
-                *nodo.args.posonlyargs,
-                *nodo.args.args,
-                *nodo.args.kwonlyargs,
-            ]
-            valori = [
-                *([None] * (len(argomenti) - len(nodo.args.defaults))),
+            argomenti_posizionali = [*nodo.args.posonlyargs, *nodo.args.args]
+            numero_default = len(nodo.args.defaults)
+            numero_senza_default = len(argomenti_posizionali) - numero_default
+            valori_posizionali = [
+                *([None] * numero_senza_default),
                 *nodo.args.defaults,
             ]
-            for argomento, valore in zip(argomenti, valori, strict=True):
+            for argomento, valore in zip(
+                argomenti_posizionali, valori_posizionali, strict=True
+            ):
+                if (
+                    valore is not None
+                    and e_nome_contributo(argomento.arg)
+                    and e_default_vietato(valore)
+                ):
+                    errori.append(
+                        f"{percorso}:{argomento.lineno}: default vietato per "
+                        f"il contributo '{argomento.arg}'"
+                    )
+            for argomento, valore in zip(
+                nodo.args.kwonlyargs, nodo.args.kw_defaults, strict=True
+            ):
                 if (
                     valore is not None
                     and e_nome_contributo(argomento.arg)
@@ -80,7 +92,7 @@ def main() -> int:
         if percorso.name in ("punteggio.py", "problema.py"):
             errori.extend(controlla_file(percorso))
     if errori:
-        print("\n".join(errori))
+        sys.stdout.write("\n".join(errori) + "\n")
         return 1
     return 0
 

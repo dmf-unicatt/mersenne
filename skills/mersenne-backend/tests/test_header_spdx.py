@@ -1,0 +1,248 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+"""Testa l'entry SPDX e il perimetro dei file tracciati da Git."""
+
+import os
+import pathlib
+import subprocess
+
+import pytest
+
+
+def crea_repository(radice: pathlib.Path) -> pathlib.Path:
+    """Inizializza un repository sintetico per il controllo reale."""
+    radice.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=radice, check=True)
+    return radice
+
+
+def aggiungi(radice: pathlib.Path, *nomi: str) -> None:
+    """Aggiunge i percorsi sintetici all'indice Git."""
+    subprocess.run(["git", "add", "--", *nomi], cwd=radice, check=True)
+
+
+def esegui_spdx(esegui_script, radice, env=None):
+    """Invoca l'entrypoint SPDX reale sul repository sintetico."""
+    return esegui_script(
+        "verifica-header-spdx.py",
+        "--repository-root",
+        str(radice),
+        env=env,
+    )
+
+
+def test_header_alla_settima_riga_e_perimetro_escluso(esegui_script, tmp_path):
+    """Accetta l'header alla riga sette e conta il file escluso."""
+    radice = crea_repository(tmp_path / "repo")
+    righe = ("uno", "due", "tre", "quattro", "cinque", "sei")
+    (radice / "valido.txt").write_text(
+        "\n".join((*righe, "# SPDX-License-Identifier: MIT", "")),
+        encoding="utf-8",
+    )
+    (radice / "config.toml").write_text("senza header\n", encoding="utf-8")
+    aggiungi(radice, "valido.txt", "config.toml")
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 0, risultato.stderr
+    assert "controllati=1" in risultato.stdout
+    assert "esclusi=1" in risultato.stdout
+    assert "mancanti=0" in risultato.stdout
+
+
+def test_header_mancante_e_oltre_la_settima_riga(esegui_script, tmp_path):
+    """Rifiuta un header assente o posizionato dopo il limite dichiarato."""
+    radice = crea_repository(tmp_path / "repo")
+    (radice / "manca.txt").write_text("senza header\n", encoding="utf-8")
+    (radice / "tardi.txt").write_text(
+        "uno\ndue\ntre\nquattro\ncinque\nsei\nsette\n# SPDX-License-Identifier: MIT\n",
+        encoding="utf-8",
+    )
+    aggiungi(radice, "manca.txt", "tardi.txt")
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 1
+    assert "SPDX mancante: 'manca.txt'" in risultato.stdout
+    assert "SPDX mancante: 'tardi.txt'" in risultato.stdout
+    assert "mancanti=2" in risultato.stdout
+
+
+def test_repository_senza_file_soggetti(esegui_script, tmp_path):
+    """Accetta un repository i cui soli file tracciati sono esclusi."""
+    radice = crea_repository(tmp_path / "repo")
+    (radice / "soltanto.lock").write_text("lock\n", encoding="utf-8")
+    aggiungi(radice, "soltanto.lock")
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 0, risultato.stderr
+    assert "controllati=0" in risultato.stdout
+    assert "esclusi=1" in risultato.stdout
+
+
+def test_categorie_escluse_invariate_e_yaml_controllato(esegui_script, tmp_path):
+    """Mantiene le esclusioni attuali e non esclude la variante .yaml."""
+    radice = crea_repository(tmp_path / "repo")
+    esclusi = (
+        ".dockerignore",
+        ".env",
+        ".gitignore",
+        "dipendenze.lock",
+        "config.toml",
+        "config.typed",
+        "config.yml",
+        "AUTHORS",
+        "LICENSE",
+        "backend/tests/data/storico.journal",
+        "backend/tests/data/storico.extended_journal",
+    )
+    for nome in esclusi:
+        percorso = radice / nome
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        percorso.write_text("contenuto sintetico senza header\n", encoding="utf-8")
+    (radice / "config.yaml").write_text(
+        "contenuto sintetico senza header\n", encoding="utf-8"
+    )
+    aggiungi(radice, *esclusi, "config.yaml")
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 1
+    assert "controllati=1" in risultato.stdout
+    assert "esclusi=11" in risultato.stdout
+    assert "SPDX mancante: 'config.yaml'" in risultato.stdout
+
+
+def test_nomi_con_newline(esegui_script, tmp_path):
+    """Enumera senza ambiguità i percorsi Git con newline."""
+    radice = crea_repository(tmp_path / "repo")
+    nome = "file\ncon newline.txt"
+    (radice / nome).write_text("senza header\n", encoding="utf-8")
+    aggiungi(radice, nome)
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 1
+    assert repr(nome) in risultato.stdout
+
+
+def test_file_rimossi_e_link_non_regolari(esegui_script, tmp_path):
+    """Distingue assenti e non regolari senza saltare i file regolari."""
+    radice = crea_repository(tmp_path / "repo")
+    (radice / "target.txt").write_text(
+        "# SPDX-License-Identifier: MIT\n", encoding="utf-8"
+    )
+    (radice / "directory-target").mkdir()
+    (radice / "alias.txt").symlink_to("target.txt")
+    (radice / "directory-link").symlink_to("directory-target")
+    (radice / "dangling.txt").symlink_to("manca.txt")
+    (radice / "cancellato.txt").write_text("temporaneo\n", encoding="utf-8")
+    aggiungi(
+        radice,
+        "target.txt",
+        "alias.txt",
+        "directory-link",
+        "dangling.txt",
+        "cancellato.txt",
+    )
+    (radice / "cancellato.txt").unlink()
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 0, risultato.stderr
+    assert "controllati=2" in risultato.stdout
+    assert "assenti=2" in risultato.stdout
+    assert "non_regolari=1" in risultato.stdout
+
+
+def test_errore_git_senza_repository(esegui_script, tmp_path):
+    """Propaga il fallimento di Git se la radice non è un repository."""
+    risultato = esegui_spdx(esegui_script, tmp_path)
+    assert risultato.returncode != 0
+    assert "Errore Git ls-files" in risultato.stderr
+    assert "not a git repository" in risultato.stderr
+
+
+def test_errore_git_con_exit_nonzero_iniettato(esegui_script, tmp_path):
+    """Propaga anche un exit code Git simulato diverso da zero."""
+    radice = crea_repository(tmp_path / "repo")
+    directory_bin = tmp_path / "bin"
+    directory_bin.mkdir()
+    git_falso = directory_bin / "git"
+    git_falso.write_text(
+        "#!/bin/sh\necho 'errore Git simulato' >&2\nexit 23\n",
+        encoding="utf-8",
+    )
+    git_falso.chmod(0o755)
+    ambiente = os.environ.copy()
+    ambiente["PATH"] = f"{directory_bin}{os.pathsep}{ambiente['PATH']}"
+
+    risultato = esegui_spdx(esegui_script, radice, ambiente)
+
+    assert risultato.returncode != 0
+    assert "exit 23" in risultato.stderr
+    assert "errore Git simulato" in risultato.stderr
+
+
+def test_errore_operativo_di_lettura(esegui_script, tmp_path):
+    """Propaga PermissionError simulato senza dipendere dai permessi utente."""
+    radice = crea_repository(tmp_path / "repo")
+    file = radice / "leggibile.txt"
+    file.write_text("# SPDX-License-Identifier: MIT\n", encoding="utf-8")
+    aggiungi(radice, "leggibile.txt")
+    fault = tmp_path / "fault"
+    fault.mkdir()
+    (fault / "sitecustomize.py").write_text(
+        "import io, os\n"
+        "_apri = io.open\n"
+        "def _apri_con_errore(file, *args, **kwargs):\n"
+        "    valido = isinstance(file, (str, bytes, os.PathLike))\n"
+        "    percorso = os.path.abspath(os.fspath(file)) if valido else None\n"
+        "    if percorso == os.environ['SPDX_FAULT_READ']:\n"
+        "        raise PermissionError('errore di lettura simulato')\n"
+        "    return _apri(file, *args, **kwargs)\n"
+        "io.open = _apri_con_errore\n",
+        encoding="utf-8",
+    )
+    ambiente = os.environ.copy()
+    ambiente["PYTHONPATH"] = str(fault)
+    ambiente["SPDX_FAULT_READ"] = str(file)
+
+    risultato = esegui_spdx(esegui_script, radice, ambiente)
+
+    assert risultato.returncode != 0
+    assert "Errore lettura" in risultato.stderr
+    assert "errore di lettura simulato" in risultato.stderr
+
+
+@pytest.mark.parametrize(
+    "tipo", ["symlink-directory", "symlink-regolare", "symlink-dangling"]
+)
+def test_path_non_regolari_sono_contati_senza_errori(esegui_script, tmp_path, tipo):
+    """Verifica il trattamento previsto delle tre forme non regolari."""
+    radice = crea_repository(tmp_path / "repo")
+    if tipo == "symlink-directory":
+        (radice / "target").mkdir()
+        (radice / "oggetto").symlink_to("target")
+    elif tipo == "symlink-regolare":
+        (radice / "target").write_text(
+            "# SPDX-License-Identifier: MIT\n", encoding="utf-8"
+        )
+        (radice / "oggetto").symlink_to("target")
+    else:
+        (radice / "oggetto").symlink_to("non-esistente")
+    aggiungi(radice, "oggetto")
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 0
+    if tipo == "symlink-directory":
+        assert "non_regolari=1" in risultato.stdout
+    elif tipo == "symlink-regolare":
+        assert "controllati=1" in risultato.stdout
+    else:
+        assert "assenti=1" in risultato.stdout

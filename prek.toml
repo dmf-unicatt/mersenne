@@ -26,7 +26,7 @@ hooks = [
     {
         id = "vocabolario-esiti-risposte",
         name = "Rifiuta sinonimi vietati per gli esiti delle risposte",
-        entry = '''bash -c 'if grep -nH -I -E "\\b(giust[[:alnum:]_]*|sbagliat[[:alnum:]_]*)\\b" "$@"; then exit 1; fi' --''',
+        entry = '''bash -c 'grep -nH -I -E "\\b(giust[[:alnum:]_]*|sbagliat[[:alnum:]_]*)\\b" -- "$@"; risultato=$?; case "$risultato" in 0) exit 1 ;; 1) exit 0 ;; *) exit "$risultato" ;; esac' --''',
         language = "system",
         types = ["text"],
         exclude = "^(prek.toml|skills/mersenne-backend/SKILL.md|backend/tests/data/.*\\.journal$)"
@@ -34,7 +34,7 @@ hooks = [
     {
         id = "grafia-mersenne-minuscola",
         name = "Rifiuta la grafia maiuscola di mersenne",
-        entry = '''bash -c 'if grep -nH -I -E "\\bMersenne\\b" "$@"; then exit 1; fi' --''',
+        entry = '''bash -c 'grep -nH -I -E "\\bMersenne\\b" -- "$@"; risultato=$?; case "$risultato" in 0) exit 1 ;; 1) exit 0 ;; *) exit "$risultato" ;; esac' --''',
         language = "system",
         types = ["text"],
         exclude = "^prek.toml$"
@@ -82,7 +82,7 @@ hooks = [
         entry = "python skills/mersenne-backend/verifica-default-fallback-punteggio.py",
         language = "system",
         types = ["python"],
-        files = "^backend/src/mersenne_backend/dominio/punteggio\\.py$"
+        files = "^backend/src/mersenne_backend/dominio/(punteggio|problema)\\.py$"
     },
     {
         id = "ordine-modelli-database",
@@ -118,7 +118,7 @@ hooks = [
     {
         id = "spdx",
         name = "Verifica presenza header SPDX",
-        entry = '''bash -lc 'set -euo pipefail; git ls-files | grep -vE "\.dockerignore$|\.env$|\.gitignore$|\.lock$|\.toml$|\.typed$|\.yml$|^AUTHORS$|^LICENSE$|^backend/tests/data/.*\.(journal|extended_journal)$" | while read -r f; do if [ -f "$f" ]; then head -n 7 "$f" | grep -q "SPDX-License-Identifier:" || echo "SPDX mancante: $f"; fi; done | grep "SPDX mancante:" && exit 1 || exit 0' ''',
+        entry = "python skills/mersenne-backend/verifica-header-spdx.py",
         pass_filenames = false,
         language = "system",
         types = ["text"]
