@@ -695,7 +695,7 @@ async def _elenca_classifica_squadre_gara(
 ) -> list[ClassificaSquadraRisposta]:
     """Restituisce la classifica pubblica calcolata dal dominio."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:  # pragma: no cover
+    if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     risultato = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
         gara_id, punto_proiezione

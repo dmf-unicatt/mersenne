@@ -124,10 +124,18 @@ async def test_leggi_gara_restituisce_la_configurazione_effettiva(
 async def test_leggi_gara_inesistente_restituisce_not_found(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
-    """La lettura singola rifiuta un identificativo inesistente."""
+    """Le letture ordinaria e incrementale rifiutano gare inesistenti."""
     risposta = await client_amministratore.get("/api/gare/999999")
 
     assert risposta.status_code == 404
+    assert risposta.json()["detail"] == "Gara non trovata"
+
+    incrementale = await client_amministratore.post(
+        "/api/gare/999999/incrementale", json={"punto_finale": {}}
+    )
+
+    assert incrementale.status_code == 404
+    assert incrementale.json()["detail"] == "Gara inesistente"
 
 
 @pytest.mark.anyio
@@ -2755,6 +2763,10 @@ async def test_lettura_consegne_usa_il_tempo_di_gara(
     assert [consegna["sequenza"] for consegna in elenco.json()["dati"]] == [
         2,
         3,
+    ]
+    assert [consegna["corretta"] for consegna in elenco.json()["dati"]] == [
+        True,
+        False,
     ]
 
 

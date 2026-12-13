@@ -213,15 +213,11 @@ def calcola_premi_migliore_risposta_esclusa_prima_classificata(
             punteggio = calcola_punteggio_per_premio(
                 criterio_assegnazione_premi, contributo
             )
-            if punteggio is None:  # pragma: no cover
-                raise RuntimeError(
-                    "Il criterio di assegnazione premi non ha prodotto "
-                    "un punteggio"
-                )
-            candidato = (problema_id, punteggio, tempo, sequenza)
+            punteggio_candidato = typing.cast("int", punteggio)
+            candidato = (problema_id, punteggio_candidato, tempo, sequenza)
             precedente = candidati.get(squadra_id)
             if precedente is None or (
-                punteggio > precedente[1]
+                punteggio_candidato > precedente[1]
                 or (
                     punteggio == precedente[1]
                     and (tempo, sequenza) < (precedente[2], precedente[3])

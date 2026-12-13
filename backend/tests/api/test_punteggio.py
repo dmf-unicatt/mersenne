@@ -1306,14 +1306,31 @@ async def test_classifica_ordina_i_problemi_con_i_numeri_revisionati(
 
 @pytest.mark.anyio
 async def test_classifica_rifiuta_gara_inesistente(
-    client_amministratore: httpx.AsyncClient,
+    client_amministratore: httpx.AsyncClient, client_pubblico: httpx.AsyncClient
 ) -> None:
-    """La classifica segnala una gara inesistente."""
+    """Le letture ordinarie e incrementali rifiutano gare inesistenti."""
     risposta = await client_amministratore.get(
         "/api/gare/999999/classifica-squadre"
     )
 
     assert risposta.status_code == 404
+    assert risposta.json()["detail"] == "Gara non trovata"
+
+    incrementale_pubblica = await client_pubblico.post(
+        "/api/gare/999999/classifica-squadre/incrementale",
+        json={"punto_finale": {}},
+    )
+
+    assert incrementale_pubblica.status_code == 404
+    assert incrementale_pubblica.json()["detail"] == "Gara non trovata"
+
+    incrementale_amministrativa = await client_amministratore.post(
+        "/api/gare/999999/classifica-squadre/incrementale",
+        json={"punto_finale": {}},
+    )
+
+    assert incrementale_amministrativa.status_code == 404
+    assert incrementale_amministrativa.json()["detail"] == "Gara non trovata"
 
 
 @pytest.mark.anyio

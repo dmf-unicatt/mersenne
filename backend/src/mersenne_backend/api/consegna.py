@@ -243,8 +243,6 @@ async def crea_consegna(
         )
         if consegna_proiettata.id == consegna.id
     )
-    if consegna_effettiva.corretta is None:  # pragma: no cover
-        raise RuntimeError("La proiezione ha prodotto una consegna senza esito")
     return ConsegnaRisposta(
         id=consegna.id,
         gara_id=gara_id,
@@ -252,7 +250,7 @@ async def crea_consegna(
         problema_id=problema.id,
         inseritore_id=utente.id,
         risposta_consegnata=consegna.risposta_consegnata,
-        corretta=consegna_effettiva.corretta,
+        corretta=typing.cast("bool", consegna_effettiva.corretta),
         tempo_gara=dt.timedelta(milliseconds=consegna.tempo_gara_millisecondi),
         sequenza=consegna.sequenza,
         consegnata_il=consegna.consegnata_il,
@@ -310,10 +308,6 @@ async def _elenca_consegne(
             or consegna_effettiva.squadra_id not in squadre_attive
         ):
             continue
-        if consegna_effettiva.corretta is None:  # pragma: no cover
-            raise RuntimeError(
-                "La proiezione ha prodotto una consegna senza esito"
-            )
         risultato.append(
             ConsegnaRisposta(
                 id=consegna.id,
@@ -330,7 +324,7 @@ async def _elenca_consegne(
                     if mostra_dati_riservati
                     else None
                 ),
-                corretta=consegna_effettiva.corretta,
+                corretta=typing.cast("bool", consegna_effettiva.corretta),
                 tempo_gara=consegna_effettiva.tempo_gara,
                 sequenza=consegna_effettiva.sequenza,
                 consegnata_il=consegna.consegnata_il,

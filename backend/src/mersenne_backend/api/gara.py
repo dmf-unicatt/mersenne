@@ -44,7 +44,7 @@ async def _verifica_oscuramento_pubblico(
     }:
         return
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:  # pragma: no cover
+    if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
     configurazione = await mersenne_backend.persistenza.gara.proietta_gara(
         gara, punto_proiezione
@@ -392,7 +392,7 @@ async def _leggi_gara(
 ) -> GaraRisposta:
     """Legge una gara con la configurazione effettiva corrente."""
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:  # pragma: no cover
+    if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara inesistente")
     await _verifica_oscuramento_pubblico(gara_id, utente, punto_proiezione)
     configurazione = await mersenne_backend.persistenza.gara.proietta_gara(

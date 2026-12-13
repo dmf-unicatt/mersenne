@@ -260,11 +260,7 @@ async def risolvi_punto_gara(
             sequenza=punto_gara.sequenza, tempo=tempo_calcolato
         )
     cronologia = await cronologia_dominio(gara_id, connessione=connessione)
-    tempo = punto_gara.tempo
-    if tempo is None:  # pragma: no cover
-        raise RuntimeError(
-            "Il punto di gara senza sequenza deve avere un tempo"
-        )
+    tempo = typing.cast("dt.timedelta", punto_gara.tempo)
     istante = mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(
         cronologia, tempo
     )

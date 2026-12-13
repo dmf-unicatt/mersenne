@@ -33,7 +33,9 @@ class DatiContributiProiettati:
     ``jolly`` contiene soltanto le scelte divenute efficaci dopo la chiusura
     storica degli inserimenti, non tutte le scelte registrate. Tutte le
     consegne e i jolly appartengono a una delle squadre e dei problemi nelle
-    rispettive tuple; il costruttore applicativo mantiene questo contratto.
+    rispettive tuple. Le consegne sono prodotte dalla proiezione, che calcola
+    sempre ``corretta`` come valore booleano; il costruttore applicativo
+    mantiene questi contratti.
     """
 
     configurazione: mersenne_backend.dominio.gara.Gara
@@ -486,10 +488,6 @@ def calcola_contributi_squadre_problemi(
         int, list[mersenne_backend.dominio.consegna.Consegna]
     ] = {problema.id: [] for problema in problemi}
     for consegna in consegne:
-        if consegna.corretta is None:  # pragma: no cover
-            raise RuntimeError(
-                "La proiezione ha prodotto una consegna senza esito"
-            )
         consegne_per_problema[consegna.problema_id].append(consegna)
     contributi: dict[
         int,
@@ -565,10 +563,6 @@ async def _calcola_risultato_classifica(
         int, list[mersenne_backend.dominio.consegna.Consegna]
     ] = {problema.id: [] for problema in problemi}
     for consegna in consegne:
-        if consegna.corretta is None:  # pragma: no cover
-            raise RuntimeError(
-                "La proiezione ha prodotto una consegna senza esito"
-            )
         consegne_per_problema[consegna.problema_id].append(consegna)
     superbonus = mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa_squadre(  # noqa: E501
         configurazione, consegne_per_problema, squadre
