@@ -850,8 +850,8 @@ def _verifica_predecessore_locale(
     sequenze_precedenti: set[int],
     punto_iniziale: PuntoRisposta | None,
     consenti_definizione: bool,
-    risorsa: object | None = None,
-    sequenze_per_risorsa: dict[int, set[object]] | None = None,
+    risorsa: object,
+    sequenze_per_risorsa: dict[int, set[object]],
 ) -> None:
     """Verifica forma, ordine e base locale di un predecessore."""
     numero = _numero_predecessore(predecessore)
@@ -862,10 +862,7 @@ def _verifica_predecessore_locale(
     if numero >= sequenza:
         raise ValueError("Il predecessore deve precedere la revisione")
     if numero in sequenze_precedenti:
-        if risorsa is not None and sequenze_per_risorsa is not None:
-            _verifica_predecessore_risorsa(
-                predecessore, risorsa, sequenze_per_risorsa
-            )
+        _verifica_predecessore_risorsa(numero, risorsa, sequenze_per_risorsa)
         return
     if (
         punto_iniziale is None
@@ -876,15 +873,11 @@ def _verifica_predecessore_locale(
 
 
 def _verifica_predecessore_risorsa(
-    predecessore: str,
-    risorsa: object,
-    sequenze_per_risorsa: dict[int, set[object]],
+    numero: int, risorsa: object, sequenze_per_risorsa: dict[int, set[object]]
 ) -> None:
     """Verifica che una sequenza nota appartenga alla stessa risorsa."""
-    numero = _numero_predecessore(predecessore)
-    if numero is not None and numero in sequenze_per_risorsa:
-        if risorsa not in sequenze_per_risorsa[numero]:
-            raise ValueError("Il predecessore appartiene a un'altra risorsa")
+    if risorsa not in sequenze_per_risorsa[numero]:
+        raise ValueError("Il predecessore appartiene a un'altra risorsa")
 
 
 class ContatoriSquadra(ModelloJson):
@@ -1893,16 +1886,15 @@ def _verifica_metadati_creazione_completi(
                 tempo,
                 f"creazione di {definizione.riferimento}",
             )
-        if documento.punto_finale.sequenza is not None:
-            if (
-                tempo is not None
-                and tempo_finale is not None
-                and tempo > tempo_finale
-            ):
-                raise ValueError(
-                    f"La creazione di {definizione.riferimento} "
-                    "segue il punto finale"
-                )
+        if (
+            tempo is not None
+            and tempo_finale is not None
+            and tempo > tempo_finale
+        ):
+            raise ValueError(
+                f"La creazione di {definizione.riferimento} "
+                "segue il punto finale"
+            )
         if any(
             sequenza_evento <= sequenza
             for sequenza_evento in usi.get(definizione.riferimento, [])

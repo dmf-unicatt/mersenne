@@ -1066,10 +1066,16 @@ def _confronta_punti_export(
     primo: mersenne_backend.persistenza.punto_gara.PuntoGara,
     secondo: mersenne_backend.persistenza.punto_gara.PuntoGara,
 ) -> int:
-    """Confronta punti per la selezione della cronologia esportata."""
-    if primo.sequenza is not None and secondo.sequenza is not None:
-        if primo.sequenza != secondo.sequenza:
-            return -1 if primo.sequenza < secondo.sequenza else 1
+    """Confronta punti risolti per la selezione della cronologia esportata.
+
+    I chiamanti risolvono entrambi i punti prima di arrivare a questo
+    confronto. Gli eventi virtuali conservano una sequenza nel punto di gara,
+    distinta dalla loro sequenza persistente nulla.
+    """
+    primo_sequenza = typing.cast("int", primo.sequenza)
+    secondo_sequenza = typing.cast("int", secondo.sequenza)
+    if primo_sequenza != secondo_sequenza:
+        return -1 if primo_sequenza < secondo_sequenza else 1
     if primo.tempo is None or secondo.tempo is None:
         return 0
     if primo.tempo == secondo.tempo:

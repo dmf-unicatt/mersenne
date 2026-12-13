@@ -300,41 +300,52 @@ def _mappa_riferimenti_eventi(
         if not evento.persistente or not hasattr(evento, "riferimento"):
             continue
         evento_importato = eventi_importati.get(evento.sequenza)
-        if evento_importato is not None and hasattr(
-            evento_importato, "riferimento"
-        ):
-            mappa[typing.cast("str", evento.riferimento)] = typing.cast(
-                "str", evento_importato.riferimento
+        if evento_importato is None:
+            raise ValueError(
+                "Le cronologie non contengono gli stessi eventi persistenti"
             )
-            elementi_importati = getattr(evento_importato, "elementi", ())
-            elementi_esportati = getattr(evento, "elementi", ())
-            mappa_locale: dict[str, str] = {}
-            for elemento_esportato in elementi_esportati:
-                campo_risorsa = (
-                    "problema"
-                    if hasattr(elemento_esportato, "problema")
-                    else "squadra"
+        if type(evento_importato) is not type(evento):
+            raise ValueError(
+                "Gli eventi persistenti appartengono a famiglie differenti"
+            )
+        mappa[typing.cast("str", evento.riferimento)] = typing.cast(
+            "str",
+            typing.cast(
+                "dict[str, object]", evento_importato.model_dump(mode="json")
+            )["riferimento"],
+        )
+        elementi_importati = getattr(evento_importato, "elementi", ())
+        elementi_esportati = getattr(evento, "elementi", ())
+        mappa_locale: dict[str, str] = {}
+        for elemento_esportato in elementi_esportati:
+            campo_risorsa = (
+                "problema"
+                if hasattr(elemento_esportato, "problema")
+                else "squadra"
+            )
+            riferimento_risorsa = getattr(elemento_esportato, campo_risorsa)
+            riferimento_importato = mappa.get(
+                riferimento_risorsa, riferimento_risorsa
+            )
+            elemento_importato = next(
+                (
+                    candidato
+                    for candidato in elementi_importati
+                    if getattr(candidato, campo_risorsa)
+                    == riferimento_importato
+                ),
+                None,
+            )
+            if elemento_importato is None:
+                raise ValueError(
+                    "Gli elementi delle revisioni multiarie non coincidono"
                 )
-                riferimento_risorsa = getattr(elemento_esportato, campo_risorsa)
-                riferimento_importato = mappa.get(
-                    riferimento_risorsa, riferimento_risorsa
-                )
-                elemento_importato = next(
-                    (
-                        candidato
-                        for candidato in elementi_importati
-                        if getattr(candidato, campo_risorsa)
-                        == riferimento_importato
-                    ),
-                    None,
-                )
-                if elemento_importato is not None:
-                    mappa_locale[elemento_esportato.riferimento] = mappa.get(
-                        elemento_esportato.riferimento_evento_originale,
-                        elemento_importato.riferimento_evento_originale,
-                    )
-            if mappa_locale:
-                mappa_elementi[evento.sequenza] = mappa_locale
+            mappa_locale[elemento_esportato.riferimento] = mappa.get(
+                elemento_esportato.riferimento_evento_originale,
+                elemento_importato.riferimento_evento_originale,
+            )
+        if mappa_locale:
+            mappa_elementi[evento.sequenza] = mappa_locale
     return mappa, mappa_elementi
 
 
@@ -422,36 +433,32 @@ def _normalizza_evento_riferimenti(
             if mappa_elementi is None or not isinstance(sequenza, int)
             else mappa_elementi.get(sequenza, {})
         )
-        for elemento in elementi:
-            if not isinstance(elemento, dict):
-                continue
-            if isinstance(elemento.get("riferimento"), str):
-                elemento["riferimento"] = mappa_locale.get(
-                    elemento["riferimento"], elemento["riferimento"]
-                )
+        for elemento_oggetto in elementi:
+            elemento = typing.cast("dict[str, object]", elemento_oggetto)
+            riferimento = typing.cast("str", elemento["riferimento"])
+            elemento["riferimento"] = mappa_locale.get(riferimento, riferimento)
             for campo in (
                 "riferimento_evento_originale",
                 "squadra",
                 "problema",
             ):
                 _normalizza_campo_riferimento(elemento, campo, mappa)
-            elemento_snapshot = elemento.get("snapshot")
-            if isinstance(elemento_snapshot, dict):
-                if isinstance(elemento_snapshot.get("riferimento"), str):
-                    elemento_snapshot["riferimento"] = mappa_locale.get(
-                        elemento_snapshot["riferimento"],
-                        elemento_snapshot["riferimento"],
-                    )
-                for campo in ("squadra", "problema"):
-                    _normalizza_campo_riferimento(
-                        elemento_snapshot, campo, mappa
-                    )
-            elemento_modificati = elemento.get("campi_modificati")
-            if isinstance(elemento_modificati, dict):
-                for campo in ("squadra", "problema"):
-                    _normalizza_campo_riferimento(
-                        elemento_modificati, campo, mappa
-                    )
+            elemento_snapshot = typing.cast(
+                "dict[str, object]", elemento["snapshot"]
+            )
+            riferimento_snapshot = typing.cast(
+                "str", elemento_snapshot["riferimento"]
+            )
+            elemento_snapshot["riferimento"] = mappa_locale.get(
+                riferimento_snapshot, riferimento_snapshot
+            )
+            for campo in ("squadra", "problema"):
+                _normalizza_campo_riferimento(elemento_snapshot, campo, mappa)
+            elemento_modificati = typing.cast(
+                "dict[str, object]", elemento["campi_modificati"]
+            )
+            for campo in ("squadra", "problema"):
+                _normalizza_campo_riferimento(elemento_modificati, campo, mappa)
     return risultato
 
 

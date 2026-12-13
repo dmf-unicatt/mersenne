@@ -44,6 +44,41 @@ def documento_canonico() -> dict[str, object]:
     return typing.cast("dict[str, object]", json.loads(testo[inizio:fine]))
 
 
+def documento_canonico_prefisso(ultima_sequenza: int) -> dict[str, object]:
+    """Restituisce un prefisso coerente del documento canonico."""
+    documento = copy.deepcopy(documento_canonico())
+    cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
+    prefisso: list[dict[str, object]] = []
+    for elemento in cronologia:
+        evento = typing.cast("dict[str, object]", elemento["evento"])
+        sequenza_evento = typing.cast("int | None", evento.get("sequenza"))
+        punto = typing.cast("dict[str, object]", evento["punto"])
+        sequenza_punto = typing.cast("int", punto["sequenza"])
+        sequenza = (
+            sequenza_punto if sequenza_evento is None else sequenza_evento
+        )
+        if sequenza <= ultima_sequenza:
+            prefisso.append(elemento)
+    documento["cronologia"] = prefisso
+    ultimo_evento = evento_per_sequenza(documento, ultima_sequenza)
+    documento["punto_finale"] = copy.deepcopy(ultimo_evento["punto"])
+    return documento
+
+
+def documento_sorgente(
+    documento: dict[str, object],
+) -> mersenne_backend.io.json.DocumentoJsonSorgenteModello:
+    """Valida un documento sorgente privo delle viste derivate."""
+    sorgente = copy.deepcopy(documento)
+    cronologia = typing.cast("list[dict[str, object]]", sorgente["cronologia"])
+    sorgente["cronologia"] = [
+        {"evento": elemento["evento"]} for elemento in cronologia
+    ]
+    return mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(
+        sorgente
+    )
+
+
 def persistenti(documento: dict[str, object]) -> list[dict[str, object]]:
     """Restituisce gli elementi persistenti della cronologia."""
     cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
@@ -454,6 +489,143 @@ def test_utilita_importazione_confronta_revisioni_semanticamente() -> None:
     )
 
 
+def test_utilita_importazione_rifiuta_cronologie_differenti() -> None:
+    """Rifiuta cronologie di documenti validi ma semanticamente differenti."""
+    importato_corto = documento_sorgente(documento_canonico_prefisso(9))
+    esportato_lungo = documento_sorgente(documento_canonico_prefisso(10))
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            importato_corto, esportato_lungo
+        )
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            esportato_lungo, importato_corto
+        )
+
+    documento_consegna = documento_canonico_prefisso(4)
+    documento_stato = documento_canonico_prefisso(4)
+    evento_consegna = evento_per_sequenza(documento_consegna, 4)
+    evento_stato = copy.deepcopy(evento_per_sequenza(documento_canonico(), 8))
+    evento_stato.update(
+        {
+            "sequenza": 4,
+            "punto": copy.deepcopy(evento_consegna["punto"]),
+            "tempo_registrazione": evento_consegna["tempo_registrazione"],
+            "tempo_gara": evento_consegna["tempo_gara"],
+            "creato_il": evento_consegna["consegnata_il"],
+            "avvenuto_il": evento_consegna["consegnata_il"],
+        }
+    )
+    for elemento in typing.cast(
+        "list[dict[str, object]]", documento_stato["cronologia"]
+    ):
+        if evento_per_sequenza(documento_stato, 4) is elemento["evento"]:
+            elemento["evento"] = evento_stato
+            break
+    modello_consegna = documento_sorgente(documento_consegna)
+    modello_stato = documento_sorgente(documento_stato)
+    with pytest.raises(ValueError, match="famiglie differenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            modello_stato, modello_consegna
+        )
+    with pytest.raises(ValueError, match="eventi persistenti riesportati"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            modello_consegna, modello_stato
+        )
+
+    importato = documento_canonico_prefisso(9)
+    modello_esportato = documento_sorgente(documento_canonico_prefisso(9))
+    evento_bonus = copy.deepcopy(evento_per_sequenza(documento_canonico(), 10))
+    evento_bonus.update(
+        {
+            "sequenza": 4,
+            "punto": {"sequenza": 4, "tempo": "00:01:10.000"},
+            "tempo_registrazione": "00:01:10.000",
+            "creato_il": "2030-01-01T00:01:40Z",
+            "riferimento": "bonus-manuale:PROT:4",
+            "riferimento_evento_originale": "bonus-manuale:PROT:4",
+            "tempo_gara": "00:01:10.000",
+        }
+    )
+    for elemento in typing.cast(
+        "list[dict[str, object]]", importato["cronologia"]
+    ):
+        if (
+            typing.cast("dict[str, object]", elemento["evento"]).get("sequenza")
+            == 4
+        ):
+            elemento["evento"] = evento_bonus
+            break
+    with pytest.raises(ValueError, match="famiglie differenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            documento_sorgente(importato), modello_esportato
+        )
+
+
+def test_utilita_importazione_rifiuta_famiglie_multiarie_differenti() -> None:
+    """Rifiuta revisioni multiarie di famiglie diverse alla stessa sequenza."""
+    documento_problemi = documento_canonico_prefisso(23)
+    documento_squadre = documento_canonico_prefisso(23)
+    evento_problemi = evento_per_sequenza(documento_problemi, 23)
+    evento_squadre = copy.deepcopy(
+        evento_per_sequenza(documento_canonico(), 25)
+    )
+    evento_squadre.update(
+        {
+            "sequenza": evento_problemi["sequenza"],
+            "punto": copy.deepcopy(evento_problemi["punto"]),
+            "tempo_registrazione": evento_problemi["tempo_registrazione"],
+            "creata_il": evento_problemi["creata_il"],
+            "riferimento": "revisione-multiaria-squadre:PROT:23",
+        }
+    )
+    for elemento in typing.cast(
+        "list[dict[str, object]]", documento_squadre["cronologia"]
+    ):
+        if evento_per_sequenza(documento_squadre, 23) is elemento["evento"]:
+            elemento["evento"] = evento_squadre
+            break
+
+    modello_problemi = documento_sorgente(documento_problemi)
+    modello_squadre = documento_sorgente(documento_squadre)
+    with pytest.raises(ValueError, match="famiglie differenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            modello_problemi, modello_squadre
+        )
+    with pytest.raises(ValueError, match="famiglie differenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            modello_squadre, modello_problemi
+        )
+
+
+def test_utilita_importazione_rifiuta_elementi_multiarî_differenti() -> None:
+    """Rifiuta revisioni multiarie valide ma riferite a risorse differenti."""
+    importato = documento_canonico_prefisso(25)
+    evento = evento_per_sequenza(importato, 25)
+    elemento = typing.cast("list[dict[str, object]]", evento["elementi"])[1]
+    elemento.update(
+        {
+            "riferimento": "squadra:origine:3",
+            "squadra": "squadra:origine:3",
+            "predecessore": "DEF:3",
+            "riferimento_evento_originale": "squadra:origine:3",
+            "campi_modificati": {},
+            "snapshot": {
+                "riferimento": "squadra:origine:3",
+                "num_originario": 3,
+                "num": 3,
+                "nome": "Squadra Ospite",
+                "ospite": True,
+            },
+        }
+    )
+    with pytest.raises(ValueError, match=r"elementi.*non coincidono"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            documento_sorgente(importato),
+            documento_sorgente(documento_canonico_prefisso(25)),
+        )
+
+
 def test_utilita_importazione_conserva_tempo_consegna() -> None:
     """Una modifica esplicita invariata della consegna resta significativa."""
     importato = documento_canonico()
@@ -540,12 +712,13 @@ def test_utilita_importazione_copre_rami_difensivi_dei_predecessori() -> None:
     documento = mersenne_backend.io.json.valida_documento_json(
         json.dumps(documento_canonico())
     )
-    risultato = (
-        mersenne_backend.io.importazione_json._normalizza_evento_riferimenti(
-            {"elementi": [1]}, {}
+    documento_non_valido = documento_canonico()
+    evento_multiario = evento_per_sequenza(documento_non_valido, 23)
+    evento_multiario["elementi"] = [1]
+    with pytest.raises(pydantic.ValidationError, match="elementi"):
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento_non_valido)
         )
-    )
-    assert risultato == {"elementi": [1]}
 
     evento_originario = evento_per_sequenza(documento_canonico(), 4)
     riferimento = typing.cast("str", evento_originario["riferimento"])
@@ -633,14 +806,15 @@ def test_utilita_importazione_copre_rami_difensivi_dei_predecessori() -> None:
 
 def test_utilita_importazione_rifiuta_lunghezza_eventi_differente() -> None:
     """Rifiuta una cronologia persistente con lunghezza diversa."""
-    documento = mersenne_backend.io.json.valida_documento_json(
-        json.dumps(documento_canonico())
-    )
-    cronologia = list(documento.cronologia[:-1])
-    esportato = documento.model_copy(update={"cronologia": cronologia})
+    importato = documento_sorgente(documento_canonico_prefisso(9))
+    esportato = documento_sorgente(documento_canonico_prefisso(10))
     with pytest.raises(ValueError, match="eventi persistenti"):
         mersenne_backend.io.importazione_json._verifica_dati_sorgente(
-            documento, esportato
+            importato, esportato
+        )
+    with pytest.raises(ValueError, match="eventi persistenti"):
+        mersenne_backend.io.importazione_json._verifica_dati_sorgente(
+            esportato, importato
         )
 
 

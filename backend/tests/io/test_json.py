@@ -1699,12 +1699,16 @@ def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
             )
 
     with pytest.raises(ValueError, match="predecessore"):
-        schema._verifica_predecessore_locale("DEF:1", 2, set(), None, False)
+        schema._verifica_predecessore_locale(
+            "DEF:1", 2, set(), None, False, "squadra:origine:1", {}
+        )
     with pytest.raises(ValueError, match="presente"):
-        schema._verifica_predecessore_locale("PROT:1", 2, set(), None, True)
+        schema._verifica_predecessore_locale(
+            "PROT:1", 2, set(), None, True, "squadra:origine:1", {}
+        )
     with pytest.raises(ValueError, match="altra risorsa"):
         schema._verifica_predecessore_risorsa(
-            "PROT:1", "squadra:origine:2", {1: {"squadra:origine:1"}}
+            1, "squadra:origine:2", {1: {"squadra:origine:1"}}
         )
     assert (
         schema._confronta_punti(
