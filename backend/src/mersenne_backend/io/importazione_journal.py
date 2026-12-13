@@ -272,6 +272,8 @@ def _scomponi_riga_evento(riga: str) -> RigaJournal:
     tempo = _tempo(corrispondenza["tempo"])
     codice = corrispondenza["codice"]
     corpo = corrispondenza["resto"]
+    if codice == "101":
+        raise ValueError("Evento 101 non canonico")
     protocollo = re.search(r"\s(PROT:[1-9]\d*)\Z", corpo)
     if protocollo is None:
         raise ValueError("Riga incrementale priva di protocollo")
@@ -482,23 +484,20 @@ def _valida_payload_evento(codice: str, corpo: str) -> None:
         if len(parti) != 1 or _PROTOCOLLO.fullmatch(parti[0]) is None:
             raise ValueError("Eliminazione incrementale non valida")
         return
-    if codice in {"111", "122", "131"}:
-        quantita = {"111": 5, "122": 4, "131": 4}[codice]
-        if len(parti) != quantita or _PROTOCOLLO.fullmatch(parti[0]) is None:
-            raise ValueError("Revisione operativa incrementale non valida")
-        if not all(_intero(parte) for parte in parti[2:]):
-            raise ValueError("Payload operativo incrementale non valido")
-        if codice == "111" and not 0 <= int(parti[4]) <= 9999:
-            raise ValueError("Risposta consegnata non rappresentabile")
-        if codice in {"111", "122"} and (
-            int(parti[2]) < 1 or int(parti[3]) < 1
-        ):
-            raise ValueError("Numero della risorsa non valido")
-        if codice == "131" and int(parti[2]) < 1:
-            raise ValueError("Numero della squadra non valido")
-        if _tempo(parti[1]) is None:
-            raise ValueError("Il tempo effettivo non può essere nullo")
-        return
+    quantita = {"111": 5, "122": 4, "131": 4}[codice]
+    if len(parti) != quantita or _PROTOCOLLO.fullmatch(parti[0]) is None:
+        raise ValueError("Revisione operativa incrementale non valida")
+    if not all(_intero(parte) for parte in parti[2:]):
+        raise ValueError("Payload operativo incrementale non valido")
+    if codice == "111" and not 0 <= int(parti[4]) <= 9999:
+        raise ValueError("Risposta consegnata non rappresentabile")
+    if codice in {"111", "122"} and (int(parti[2]) < 1 or int(parti[3]) < 1):
+        raise ValueError("Numero della risorsa non valido")
+    if codice == "131" and int(parti[2]) < 1:
+        raise ValueError("Numero della squadra non valido")
+    if _tempo(parti[1]) is None:
+        raise ValueError("Il tempo effettivo non può essere nullo")
+    return
 
 
 def _valida_riga_incrementale(riga: str) -> RigaJournal:
@@ -506,51 +505,50 @@ def _valida_riga_incrementale(riga: str) -> RigaJournal:
     risultato = _scomponi_riga_evento(riga)
     if risultato.codice != "101":
         _valida_payload_evento(risultato.codice, risultato.corpo)
-        if risultato.protocollo is not None:
-            parti = risultato.corpo.split()
-            if risultato.codice in {
-                "032",
-                "033",
-                "034",
-                "035",
-                "036",
-                "037",
-                "111",
-                "112",
-                "122",
-                "123",
-                "131",
-                "132",
-            }:
-                predecessori: list[str]
-                if risultato.codice in {"033", "036"}:
-                    segmenti = _parti_pipe(risultato.corpo)[1:]
-                    predecessori = [
-                        segmento.strip().split(maxsplit=1)[0]
-                        for segmento in segmenti
-                        if segmento.strip()
-                    ]
-                else:
-                    predecessori = [parti[0]] if parti else []
-                for predecessore in predecessori:
-                    if predecessore.startswith("PROT:") and (
-                        _protocollo(predecessore) >= risultato.protocollo
-                    ):
-                        raise ValueError(
-                            "Il predecessore deve precedere la revisione"
-                        )
-                    if risultato.codice in {
-                        "111",
-                        "112",
-                        "122",
-                        "123",
-                        "131",
-                        "132",
-                    } and not predecessore.startswith("PROT:"):
-                        raise ValueError(
-                            "La revisione operativa richiede "
-                            "un predecessore PROT"
-                        )
+        parti = risultato.corpo.split()
+        if risultato.codice in {
+            "032",
+            "033",
+            "034",
+            "035",
+            "036",
+            "037",
+            "111",
+            "112",
+            "122",
+            "123",
+            "131",
+            "132",
+        }:
+            predecessori: list[str]
+            if risultato.codice in {"033", "036"}:
+                segmenti = _parti_pipe(risultato.corpo)[1:]
+                predecessori = [
+                    segmento.strip().split(maxsplit=1)[0]
+                    for segmento in segmenti
+                    if segmento.strip()
+                ]
+            else:
+                predecessori = [parti[0]] if parti else []
+            for predecessore in predecessori:
+                if predecessore.startswith("PROT:") and (
+                    _protocollo(predecessore)
+                    >= typing.cast("int", risultato.protocollo)
+                ):
+                    raise ValueError(
+                        "Il predecessore deve precedere la revisione"
+                    )
+                if risultato.codice in {
+                    "111",
+                    "112",
+                    "122",
+                    "123",
+                    "131",
+                    "132",
+                } and not predecessore.startswith("PROT:"):
+                    raise ValueError(
+                        "La revisione operativa richiede un predecessore PROT"
+                    )
     return risultato
 
 
@@ -1120,7 +1118,7 @@ class _Parser:
             )
             # alias-riferimento-qualificato-consentito
             evento_cls = mersenne_backend.io.json.EventoRevisioneBonusManuale
-        originario, precedente = self._origine_predecessore(pred)
+        originario, precedente = self._origine_predecessore(pred, famiglia)
         precedente_snapshot = (
             self.snapshot_protocollo.get(_protocollo(pred))
             if pred.startswith("PROT:")
@@ -1174,12 +1172,16 @@ class _Parser:
         return self.origini[self._origine_predecessore(predecessore)[0]][2]
 
     def _snapshot_predecessore(
-        self, predecessore: str, famiglia: str, numero: int | None = None
+        self, predecessore: str, famiglia: str, numero: int
     ) -> tuple[str, dict[str, typing.Any]]:
         """Risolve origine e snapshot di una revisione strutturale."""
         if predecessore.startswith("DEF:"):
-            numero = int(predecessore[4:])
-            origine = _origine(famiglia, numero)
+            numero_predecessore = int(predecessore[4:])
+            if numero_predecessore != numero:
+                raise ValueError(
+                    "Il predecessore strutturale ha un'identità incompatibile"
+                )
+            origine = _origine(famiglia, numero_predecessore)
             try:
                 return origine, copy.deepcopy(self.origini[origine][1])
             except KeyError as errore:
@@ -1187,14 +1189,9 @@ class _Parser:
                     "Definizione predecessore inesistente"
                 ) from errore
         sequenza = _protocollo(predecessore)
-        if numero is not None:
-            origine = _origine(famiglia, numero)
-            snapshot = self.snapshot_risorsa_protocollo.get((sequenza, origine))
-            if snapshot is not None:
-                return origine, copy.deepcopy(snapshot)
-        origine = self.originario_protocollo.get(sequenza)
-        snapshot = self.snapshot_protocollo.get(sequenza)
-        if origine is None or snapshot is None:
+        origine = _origine(famiglia, numero)
+        snapshot = self.snapshot_risorsa_protocollo.get((sequenza, origine))
+        if snapshot is None:
             raise ValueError("Snapshot predecessore inesistente")
         return origine, copy.deepcopy(snapshot)
 
@@ -1204,7 +1201,7 @@ class _Parser:
         predecessore: str,
         valori: dict[str, typing.Any],
         eliminazione: bool,
-        numero: int | None = None,
+        numero: int,
     ) -> tuple[str, dict[str, typing.Any], dict[str, typing.Any]]:
         origine, precedente = self._snapshot_predecessore(
             predecessore, famiglia, numero
@@ -1465,7 +1462,7 @@ class _Parser:
                     configurazione["bonus_punti_per_ordine_risposte_corrette"]
                 )
             }
-        elif codice == "042":
+        else:
             campi = {
                 "bonus_punti_per_soluzione_completa": copy.deepcopy(
                     configurazione["bonus_punti_per_soluzione_completa"]
@@ -1488,23 +1485,35 @@ class _Parser:
         self.ultimo_protocollo_configurazione = sequenza
         return evento
 
-    def _origine_predecessore(self, predecessore: str) -> tuple[str, str]:
+    def _origine_predecessore(
+        self, predecessore: str, famiglia: str | None = None
+    ) -> tuple[str, str]:
+        def verifica_famiglia(originario: str) -> tuple[str, str]:
+            if famiglia is not None and not originario.startswith(
+                f"{famiglia}:"
+            ):
+                raise ValueError(
+                    "Il predecessore operativo appartiene a una famiglia "
+                    "incompatibile"
+                )
+            return originario, predecessore
+
         if not _PROTOCOLLO.fullmatch(predecessore):
             raise ValueError("Predecessore non valido")
         if predecessore.startswith("DEF:"):
             numero = int(predecessore[4:])
             if numero in self.problemi:
-                return _origine("problema", numero), predecessore
+                return verifica_famiglia(_origine("problema", numero))
             if numero in self.squadre:
-                return _origine("squadra", numero), predecessore
+                return verifica_famiglia(_origine("squadra", numero))
             raise ValueError("Definizione predecessore inesistente")
         sequenza = int(predecessore[5:])
         riferimento = self.riferimento_protocollo.get(sequenza)
         if riferimento is not None:
             originario = self.originario_protocollo.get(sequenza)
             if isinstance(originario, str):
-                return originario, predecessore
-            return riferimento, predecessore
+                return verifica_famiglia(originario)
+            return verifica_famiglia(riferimento)
         raise ValueError("Predecessore inesistente")
 
     def parse(
@@ -1608,75 +1617,66 @@ class _Parser:
                     identita,
                 ) in _predecessori_con_identita_incrementali(evento):
                     if predecessore.startswith("DEF:"):
-                        if (
-                            identita is not None
-                            and predecessore[4:] != identita[-1]
-                        ):
+                        identita_strutturale = typing.cast(
+                            "tuple[str, ...]", identita
+                        )
+                        if predecessore[4:] != identita_strutturale[-1]:
                             raise ValueError(
                                 "Il predecessore strutturale ha "
                                 "un'identità incompatibile"
                             )
-                        if identita is not None:
-                            if identita in identita_eliminate:
-                                raise ValueError(
-                                    "Il predecessore strutturale appartiene "
-                                    "a una catena eliminata"
-                                )
-                            if identita in teste_identita:
-                                raise ValueError(
-                                    "Il predecessore strutturale non è più "
-                                    "testa della catena"
-                                )
+                        if identita_strutturale in identita_eliminate:
+                            raise ValueError(
+                                "Il predecessore strutturale appartiene "
+                                "a una catena eliminata"
+                            )
+                        if identita_strutturale in teste_identita:
+                            raise ValueError(
+                                "Il predecessore strutturale non è più "
+                                "testa della catena"
+                            )
                         continue
                     protocollo_predecessore = _protocollo(predecessore)
                     identita_predecessore = identita_protocollo.get(
                         protocollo_predecessore
                     )
                     if identita_predecessore is None:
-                        famiglia_predecessore = None
-                        if identita is not None:
-                            famiglia_predecessore = identita[0]
-                        elif famiglia_attesa in {"consegna", "jolly", "bonus"}:
-                            famiglia_predecessore = famiglia_attesa
-                        if famiglia_predecessore is not None:
-                            famiglia_nota = (
-                                famiglie_predecessori_sconosciuti.get(
-                                    protocollo_predecessore
-                                )
+                        famiglia_predecessore = (
+                            identita[0]
+                            if identita is not None
+                            else typing.cast("str", famiglia_attesa)
+                        )
+                        famiglia_nota = famiglie_predecessori_sconosciuti.get(
+                            protocollo_predecessore
+                        )
+                        if (
+                            famiglia_nota is not None
+                            and famiglia_nota != famiglia_predecessore
+                        ):
+                            raise ValueError(
+                                "Il predecessore incrementale ha un tipo "
+                                "incompatibile"
                             )
-                            if (
-                                famiglia_nota is not None
-                                and famiglia_nota != famiglia_predecessore
-                            ):
-                                raise ValueError(
-                                    "Il predecessore incrementale ha un tipo "
-                                    "incompatibile"
-                                )
-                            famiglie_predecessori_sconosciuti[
-                                protocollo_predecessore
-                            ] = famiglia_predecessore
+                        famiglie_predecessori_sconosciuti[
+                            protocollo_predecessore
+                        ] = famiglia_predecessore
                         identita_simbolica = identita
-                        if identita_simbolica is None and famiglia_attesa in {
-                            "consegna",
-                            "jolly",
-                            "bonus",
-                        }:
+                        if identita_simbolica is None:
                             identita_simbolica = (famiglia_attesa, predecessore)
-                        if identita_simbolica is not None:
-                            if identita_simbolica in identita_eliminate:
-                                raise ValueError(
-                                    "Il predecessore incrementale appartiene "
-                                    "a una catena eliminata"
-                                )
-                            testa = teste_identita.get(identita_simbolica)
-                            if (
-                                testa is not None
-                                and testa != protocollo_predecessore
-                            ):
-                                raise ValueError(
-                                    "Il predecessore incrementale non è più "
-                                    "testa della catena"
-                                )
+                        if identita_simbolica in identita_eliminate:
+                            raise ValueError(
+                                "Il predecessore incrementale appartiene "
+                                "a una catena eliminata"
+                            )
+                        testa = teste_identita.get(identita_simbolica)
+                        if (
+                            testa is not None
+                            and testa != protocollo_predecessore
+                        ):
+                            raise ValueError(
+                                "Il predecessore incrementale non è più "
+                                "testa della catena"
+                            )
                         continue
                     identita_verificata = identita
                     if identita_verificata is None:
@@ -1869,8 +1869,9 @@ class _Parser:
                     protocolli.add(evento.protocollo)
                     ultimo_protocollo = evento.protocollo
                     famiglia = _famiglia_riga_incrementale(evento.codice)
-                    if famiglia is not None:
-                        famiglie_protocollo[evento.protocollo] = famiglia
+                    famiglie_protocollo[evento.protocollo] = typing.cast(
+                        "str", famiglia
+                    )
                     if evento.codice in {"120", "122", "123"}:
                         parti = evento.corpo.split()
                         if evento.codice == "120":
@@ -1912,16 +1913,16 @@ class _Parser:
                         "131",
                         "132",
                     }:
-                        predecessori = _predecessori_riga_incrementale(evento)
-                        if predecessori and predecessori[0].startswith("PROT:"):
-                            predecessore = predecessori[0]
-                            protocollo_predecessore = _protocollo(predecessore)
-                            identita.update(
-                                identita_protocollo.get(
-                                    protocollo_predecessore,
-                                    {(famiglia or "operazione", predecessore)},
-                                )
+                        predecessore = _predecessori_riga_incrementale(evento)[
+                            0
+                        ]
+                        protocollo_predecessore = _protocollo(predecessore)
+                        identita.update(
+                            identita_protocollo.get(
+                                protocollo_predecessore,
+                                {(famiglia or "operazione", predecessore)},
                             )
+                        )
                     identita_protocollo[evento.protocollo] = identita
                     eliminazione = evento.codice in {
                         "112",
@@ -1954,20 +1955,14 @@ class _Parser:
                 raise ValueError(
                     "Y non coincide con il tempo congelato della sospensione"
                 )
-            if (
-                punto_iniziale.sequenza is not None
-                and punto_finale.sequenza is not None
-            ):
-                attesi = set(
-                    range(
-                        punto_iniziale.sequenza + 1, punto_finale.sequenza + 1
-                    )
+            sequenza_iniziale = typing.cast("int", punto_iniziale.sequenza)
+            sequenza_finale = punto_finale.sequenza
+            attesi = set(range(sequenza_iniziale + 1, sequenza_finale + 1))
+            if protocolli != attesi:
+                raise ValueError(
+                    "I protocolli incrementali non coprono "
+                    "esattamente l'intervallo"
                 )
-                if protocolli != attesi:
-                    raise ValueError(
-                        "I protocolli incrementali non coprono "
-                        "esattamente l'intervallo"
-                    )
             return AnalisiJournalIncrementale(
                 chiave_sorteggio,
                 punto_iniziale,
@@ -2158,7 +2153,9 @@ class _Parser:
             pred = corpo.split()
             if len(pred) != 1:
                 raise ValueError("Eliminazione operativa non valida")
-            originario, precedente = self._origine_predecessore(pred[0])
+            originario, precedente = self._origine_predecessore(
+                pred[0], famiglia
+            )
             precedente_snapshot = self.snapshot_protocollo.get(
                 _protocollo(pred[0])
             )
@@ -2167,14 +2164,11 @@ class _Parser:
             snapshot = copy.deepcopy(precedente_snapshot)
             snapshot["attiva"] = False
             if famiglia == "consegna":
-                riferimento_problema = snapshot.get("problema")
-                if isinstance(riferimento_problema, str):
-                    numero_problema = int(
-                        riferimento_problema.rsplit(":", 1)[1]
-                    )
-                    snapshot["corretta"] = snapshot.get(
-                        "risposta_consegnata"
-                    ) == self._risposta_problema(numero_problema)
+                riferimento_problema = typing.cast("str", snapshot["problema"])
+                numero_problema = int(riferimento_problema.rsplit(":", 1)[1])
+                snapshot["corretta"] = snapshot.get(
+                    "risposta_consegnata"
+                ) == self._risposta_problema(numero_problema)
             modello_cls = {
                 "consegna": mersenne_backend.io.json.SnapshotConsegna,
                 "jolly": mersenne_backend.io.json.SnapshotJolly,
@@ -2649,6 +2643,10 @@ def _firma_documento_legacy(
                     numeri_squadre[evento.squadra],
                     evento.punti,
                 )
+            )
+        else:
+            raise ValueError(
+                f"Evento non rappresentabile nel journal legacy: {evento.tipo}"
             )
     return (
         squadre,

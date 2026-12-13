@@ -1000,6 +1000,90 @@ def test_grammatica_estesa_copre_tutti_gli_eventi_canonici() -> None:
     assert "revisione_multiaria_squadre" in tipi
 
 
+@pytest.mark.parametrize(
+    ("bonus_ordine", "superbonus"),
+    [([7, 9], [30, 40]), ([], [30, 40]), ([7, 9], []), ([], [])],
+)
+def test_serializzazione_revisione_gara_con_liste_vuote(
+    bonus_ordine: list[int], superbonus: list[int]
+) -> None:
+    """Una revisione generale conserva le liste anche quando una è vuota."""
+    completo, _ = test_json.documenti_canonici()
+    elementi = typing.cast("list[dict[str, object]]", completo["cronologia"])
+    elemento = copy.deepcopy(
+        next(
+            elemento
+            for elemento in elementi
+            if typing.cast("dict[str, object]", elemento["evento"])["tipo"]
+            == "revisione_gara"
+        )
+    )
+    evento = typing.cast("dict[str, object]", elemento["evento"])
+    snapshot = typing.cast("dict[str, object]", evento["snapshot"])
+    snapshot["bonus_punti_per_ordine_risposte_corrette"] = bonus_ordine
+    snapshot["bonus_punti_per_soluzione_completa"] = superbonus
+    squadre = typing.cast("list[dict[str, object]]", completo["squadre"])
+    problemi = typing.cast("list[dict[str, object]]", completo["problemi"])
+
+    linea = mersenne_backend.io.esportazione_journal._linea_evento_esteso(
+        elemento, elementi, squadre, problemi
+    )
+
+    assert linea.endswith(
+        " "
+        + " ".join(
+            [
+                str(len(bonus_ordine)),
+                *map(str, bonus_ordine),
+                str(len(superbonus)),
+                *map(str, superbonus),
+                f"PROT:{evento['sequenza']}",
+            ]
+        )
+    )
+    assert (
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+            linea
+        ).codice
+        == "031"
+    )
+
+    percorso_inventario = (
+        pathlib.Path(__file__).parents[3]
+        / "docs"
+        / "inventario-funzionalita-migrazione.md"
+    )
+    testo_inventario = percorso_inventario.read_text(encoding="utf-8")
+    inizio = testo_inventario.index(
+        "--- 001 inizializzazione simulatore, formato mersenne esteso "
+        "completo CHIAVE:101"
+    )
+    fine = testo_inventario.index("--- 999 fine simulatore", inizio) + len(
+        "--- 999 fine simulatore"
+    )
+    testo = testo_inventario[inizio:fine]
+    linea_originale = next(
+        riga for riga in testo.splitlines() if " 031 " in riga
+    )
+    testo = testo.replace(linea_originale, linea)
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        testo
+    )
+    assert isinstance(analisi, mersenne_backend.io.json.DocumentoJsonSorgente)
+    revisione = next(
+        elemento.evento
+        for elemento in analisi.documento.cronologia
+        if elemento.evento.tipo == "revisione_gara"
+        and elemento.evento.sequenza == evento["sequenza"]
+    )
+    assert (
+        revisione.snapshot.bonus_punti_per_ordine_risposte_corrette
+        == bonus_ordine
+    )
+    assert revisione.snapshot.bonus_punti_per_soluzione_completa == superbonus
+    assert revisione.snapshot.model_dump(mode="python") == snapshot
+
+
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     ("tipo", "codice"),

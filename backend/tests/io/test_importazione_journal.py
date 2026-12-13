@@ -1006,12 +1006,12 @@ def test_parser_rifiuta_catene_e_definizioni_incoerenti() -> None:
         p._origine_predecessore("DEF:99")
     assert p._origine_predecessore("DEF:1") == ("squadra:origine:1", "DEF:1")
     with pytest.raises(ValueError, match="inesistente"):
-        p._snapshot_predecessore("DEF:99", "squadra")
+        p._snapshot_predecessore("DEF:99", "squadra", 99)
     with pytest.raises(ValueError, match="inesistente"):
-        p._snapshot_predecessore("PROT:99", "squadra")
+        p._snapshot_predecessore("PROT:99", "squadra", 99)
     p.originario_protocollo[1] = "squadra:origine:1"
-    p.snapshot_protocollo[1] = {"nome": "A"}
-    assert p._snapshot_predecessore("PROT:1", "squadra") == (
+    p.snapshot_risorsa_protocollo[(1, "squadra:origine:1")] = {"nome": "A"}
+    assert p._snapshot_predecessore("PROT:1", "squadra", 1) == (
         "squadra:origine:1",
         {"nome": "A"},
     )
@@ -1485,6 +1485,8 @@ def test_parser_scambio_problemi_consegna_cancellazione() -> None:
     )
     assert cancellazione.operazione == "ELIMINAZIONE"
     assert cancellazione.corretta is False
+    with pytest.raises(ValueError, match="famiglia incompatibile"):
+        p._parse_evento("00:00:50.000 123 PROT:3 PROT:6")
 
 
 def test_parser_scambio_multiario_mantiene_le_due_origini() -> None:
@@ -1559,7 +1561,7 @@ def test_parser_preserva_spazi_unari_e_multiari() -> None:
     p._parse_evento("00:00:10.000 032 DEF:1 1 1 20 1234  Nome  PROT:2")
     p._parse_evento(
         "00:00:11.000 033 2 | "
-        "DEF:1 1 1 20 1234  Nome  | "
+        "DEF:1 1 1 20 1234  Nome  |"
         r"DEF:2 2 1 20 2345 Nome\| \\Unicode  | PROT:3"
     )
     unaria = typing.cast(
@@ -1652,6 +1654,11 @@ def test_parser_rifiuta_documenti_completi_malformati() -> None:
     with pytest.raises(ValueError, match="protocollo"):
         parser.analizza_journal_esteso(
             con_liste + "00:00:00.000 200 inizio gara\n--- 999 fine simulatore"
+        )
+    with pytest.raises(ValueError, match="non canonico"):
+        parser.analizza_journal_esteso(
+            con_liste + "00:00:00.000 101 aggiorna punteggio esercizi PROT:1\n"
+            "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="aggiornamento 101"):
         parser.analizza_journal_esteso(
@@ -1908,6 +1915,144 @@ def test_parser_incrementale_verifica_jolly_con_base_esterna() -> None:
         analisi,
         mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
     )
+    non_canonico = (
+        "--- 001 inizializzazione simulatore, formato mersenne esteso "
+        "incrementale CHIAVE:1 X=0@NULL Y=1@00:00:01.000\n"
+        "00:00:00.000 101 aggiorna punteggio esercizi PROT:1\n"
+        "--- 999 fine simulatore"
+    )
+    with pytest.raises(ValueError, match="non canonico"):
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            non_canonico
+        )
+
+
+def test_parser_esteso_rifiuta_cancellazione_di_famiglia_diversa() -> None:
+    """Una cancellazione operativa deve riferire la famiglia corretta."""
+    casi = [
+        ("112 PROT:12 PROT:13", "112 PROT:7 PROT:13"),
+        ("112 PROT:12 PROT:13", "112 PROT:10 PROT:13"),
+    ]
+    for originale, sostituita in casi:
+        testo = _journal_canonico().replace(originale, sostituita)
+        assert testo != _journal_canonico()
+        with pytest.raises(ValueError, match="famiglia incompatibile"):
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                testo
+            )
+
+
+def test_parser_esteso_rifiuta_revisione_di_famiglia_diversa() -> None:
+    """Una revisione operativa deve riferire la famiglia corretta."""
+    testo = _journal_canonico().replace(
+        "111 PROT:4 00:01:10.000 1 1 1234 PROT:11",
+        "111 PROT:7 00:01:10.000 1 1 1234 PROT:11",
+    )
+    assert testo != _journal_canonico()
+    with pytest.raises(ValueError, match="famiglia incompatibile"):
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
+
+
+@pytest.mark.parametrize(
+    ("originale", "sostituita"),
+    [
+        (
+            "032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:18",
+            "032 DEF:1 99 1 20 1234 Problema 1 revisionato PROT:18",
+        ),
+        (
+            "DEF:2 2 1 20 2345 Problema 2 | PROT:23",
+            "DEF:2 99 1 20 2345 Problema 2 | PROT:23",
+        ),
+        (
+            "035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:19",
+            "035 DEF:1 99 1 0 Squadra Alfa revisionata (--) PROT:19",
+        ),
+        ("034 PROT:23 1 PROT:24", "034 DEF:1 99 PROT:24"),
+    ],
+)
+def test_parser_esteso_rifiuta_identita_def_incompatibile(
+    originale: str, sostituita: str
+) -> None:
+    """DEF deve coincidere con l'identità dichiarata nella riga."""
+    testo = _journal_canonico().replace(originale, sostituita)
+    assert testo != _journal_canonico()
+    with pytest.raises(ValueError, match="identità incompatibile"):
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
+
+
+@pytest.mark.parametrize(
+    ("riga", "origine", "numero", "nome"),
+    [
+        (
+            "00:03:40.000 032 PROT:23 1 2 20 4321 Primo aggiornato PROT:24",
+            "problema:origine:1",
+            2,
+            "Primo aggiornato",
+        ),
+        (
+            "00:03:40.000 032 PROT:23 2 1 20 4321 Secondo aggiornato PROT:24",
+            "problema:origine:2",
+            1,
+            "Secondo aggiornato",
+        ),
+    ],
+)
+def test_parser_esteso_risolve_snapshot_multiario(
+    riga: str, origine: str, numero: int, nome: str
+) -> None:
+    """PROT multiario risolve la risorsa originaria richiesta."""
+    testo = _journal_canonico().replace(
+        "00:03:40.000 034 PROT:23 1 PROT:24", riga
+    )
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        testo
+    )
+    assert isinstance(analisi, mersenne_backend.io.json.DocumentoJsonSorgente)
+    documento = analisi.documento
+    evento = typing.cast(
+        "mersenne_backend.io.json.EventoRevisioneProblema",
+        next(
+            elemento.evento
+            for elemento in documento.cronologia
+            if getattr(elemento.evento, "riferimento", None)
+            == "revisione-problema:PROT:24"
+        ),
+    )
+    assert evento.riferimento_evento_originale == origine
+    assert evento.snapshot.num_originario == int(origine.rsplit(":", 1)[1])
+    assert evento.snapshot.num == numero
+    assert evento.snapshot.nome == nome
+    assert evento.snapshot.risposta_corretta == 4321
+    assert evento.predecessore == "PROT:23"
+    assert set(evento.campi_modificati) == {"nome", "risposta_corretta"}
+    multiaria = typing.cast(
+        "mersenne_backend.io.json.EventoRevisioneMultiariaProblemi",
+        next(
+            elemento.evento
+            for elemento in documento.cronologia
+            if getattr(elemento.evento, "riferimento", None)
+            == "revisione-multiaria-problemi:PROT:23"
+        ),
+    )
+    altro = next(
+        elemento
+        for elemento in multiaria.elementi
+        if elemento.riferimento_evento_originale != origine
+    )
+    assert altro.snapshot.num_originario == (2 if numero == 2 else 1)
+    assert altro.snapshot.num == (1 if numero == 2 else 2)
+
+
+def test_parser_esteso_rifiuta_risorsa_assente_nella_multiaria() -> None:
+    """PROT multiario non può riferire una risorsa diversa dalle sue."""
+    testo = _journal_canonico().replace(
+        "00:03:40.000 034 PROT:23 1 PROT:24",
+        "00:03:40.000 032 PROT:23 3 1 20 4321 Terzo aggiornato PROT:24",
+    )
+    assert testo != _journal_canonico()
+    with pytest.raises(ValueError, match="Snapshot predecessore inesistente"):
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
 
 
 @pytest.mark.parametrize(
@@ -1935,6 +2080,13 @@ def test_parser_incrementale_verifica_jolly_con_base_esterna() -> None:
         (
             "predecessore non in testa",
             lambda testo: testo.replace("033 2 | PROT:18", "033 2 | DEF:1"),
+        ),
+        (
+            "predecessore unario con risorsa incoerente",
+            lambda testo: testo.replace(
+                "033 2 | PROT:18 1 2 20 1234 Problema 1 revisionato",
+                "033 2 | PROT:18 3 2 20 1234 Problema 1 revisionato",
+            ),
         ),
     ],
 )
@@ -2777,6 +2929,10 @@ def test_parser_journal_esteso_canonico_valida_tutte_le_famiglie() -> None:
         )
     )
     assert len(validato.cronologia) == 27
+    with pytest.raises(ValueError, match="non rappresentabile"):
+        mersenne_backend.io.importazione_journal._firma_documento_legacy(
+            validato
+        )
 
 
 def test_parser_journal_esteso_rifiuta_grammatica_incompleta() -> None:

@@ -1060,11 +1060,10 @@ def _linea_operativa_legacy(
             f"squadra {squadra_numero} sceglie Problema {problema_numero} "
             "come jolly"
         )
-    if tipo == "bonus_manuale":
-        return (
-            f"{tempo} 130 {squadra_numero} {evento['punti']} {protocollo} "
-            f"squadra {squadra_numero} bonus manuale"
-        )
+    return (
+        f"{tempo} 130 {squadra_numero} {evento['punti']} {protocollo} "
+        f"squadra {squadra_numero} bonus manuale"
+    )
 
 
 def _verifica_numerazione_legacy(
