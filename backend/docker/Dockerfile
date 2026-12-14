@@ -3,7 +3,7 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-FROM ghcr.io/astral-sh/uv:0.13.13-python3.15-trixie
+FROM ghcr.io/astral-sh/uv:0.13.15-python3.15-trixie
 
 WORKDIR /mersenne/
 
