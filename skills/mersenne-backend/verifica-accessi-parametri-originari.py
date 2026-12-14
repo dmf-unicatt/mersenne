@@ -6,8 +6,11 @@
 """Rifiuta l'accesso ai parametri originari fuori dalla loro proiezione."""
 
 import ast
+import io
+import os
 import pathlib
 import sys
+import tokenize
 
 CAMPI_REVISIONABILI = {
     "Gara": {
@@ -67,6 +70,19 @@ FUNZIONI_PROIEZIONE_PARAMETRI = {
     "Squadra": "proietta_squadra",
 }
 
+MARCATORE_ACCESSO_ORIGINALE = "accesso-parametro-originario-consentito"
+PERCORSO_TEST_API = pathlib.Path("backend/tests/api")
+ISTRUZIONI_SEMPLICI = (
+    ast.Assert,
+    ast.Assign,
+    ast.AnnAssign,
+    ast.AugAssign,
+    ast.Delete,
+    ast.Expr,
+    ast.Raise,
+    ast.Return,
+)
+
 RELAZIONI = {
     ("Problema", "gara"): "Gara",
     ("Squadra", "gara"): "Gara",
@@ -99,13 +115,161 @@ def modello_da_chiamata(nodo: ast.AST) -> str | None:
     return None
 
 
+def radice_repository() -> pathlib.Path:
+    """Individua la radice dalla posizione effettiva del checker."""
+    return pathlib.Path(__file__).resolve().parents[2]
+
+
+def commento_autorizzativo_valido(commento: str) -> bool:
+    """Riconosce il marker autonomo e l'eventuale motivazione esplicita."""
+    contenuto = commento.removeprefix("#").strip()
+    if contenuto == MARCATORE_ACCESSO_ORIGINALE:
+        return True
+    prefisso = f"{MARCATORE_ACCESSO_ORIGINALE}:"
+    return contenuto.startswith(prefisso) and bool(
+        contenuto.removeprefix(prefisso).strip()
+    )
+
+
+def percorso_nel_perimetro_test_api(
+    percorso_lessicale: pathlib.Path,
+    percorso_reale: pathlib.Path,
+    radice: pathlib.Path,
+) -> bool:
+    """Richiede che sia il percorso indicato sia il target siano test API."""
+    try:
+        relativo_lessicale = percorso_lessicale.relative_to(radice)
+        relativo_reale = percorso_reale.relative_to(radice)
+    except ValueError:
+        return False
+    return relativo_lessicale.is_relative_to(
+        PERCORSO_TEST_API
+    ) and relativo_reale.is_relative_to(PERCORSO_TEST_API)
+
+
+def attributi_istruzione_semplice(istruzione: ast.stmt) -> set[int]:
+    """Raccoglie attributi di un'istruzione senza scendere nei blocchi."""
+    attributi: set[int] = set()
+    da_visitare = list(ast.iter_child_nodes(istruzione))
+    while da_visitare:
+        nodo = da_visitare.pop()
+        if isinstance(nodo, ast.stmt):
+            continue
+        if isinstance(nodo, ast.Attribute):
+            attributi.add(id(nodo))
+        da_visitare.extend(ast.iter_child_nodes(nodo))
+    return attributi
+
+
+def istruzioni_autorizzate(
+    sorgente: str,
+    albero: ast.Module,
+    tokens: list[tokenize.TokenInfo],
+    percorso_lessicale: pathlib.Path,
+    percorso_reale: pathlib.Path,
+    radice: pathlib.Path,
+) -> tuple[dict[int, int], dict[int, str], list[str]]:
+    """Associa il commento alla sola istruzione immediatamente seguente."""
+    righe = sorgente.splitlines()
+    istruzioni_per_posizione = {
+        (nodo.lineno, nodo.col_offset): nodo
+        for nodo in ast.walk(albero)
+        if isinstance(nodo, ast.stmt)
+    }
+    istruzioni_per_riga: dict[int, list[ast.stmt]] = {}
+    for nodo in ast.walk(albero):
+        if isinstance(nodo, ast.stmt):
+            istruzioni_per_riga.setdefault(nodo.lineno, []).append(nodo)
+    righe_con_marker = {
+        token.start[0]
+        for token in tokens
+        if token.type == tokenize.COMMENT
+        and MARCATORE_ACCESSO_ORIGINALE in token.string
+    }
+
+    perimetro_consentito = percorso_nel_perimetro_test_api(
+        percorso_lessicale, percorso_reale, radice
+    )
+    autorizzazioni: dict[int, int] = {}
+    righe_marker: dict[int, str] = {}
+    errori: list[str] = []
+    for token in tokens:
+        if token.type != tokenize.COMMENT:
+            continue
+        if MARCATORE_ACCESSO_ORIGINALE not in token.string:
+            continue
+
+        numero_riga = token.start[0]
+        if not perimetro_consentito:
+            errori.append(
+                f"{percorso_reale}:{numero_riga}: commento autorizzativo "
+                "fuori dal perimetro backend/tests/api"
+            )
+            continue
+        if not commento_autorizzativo_valido(token.string):
+            errori.append(
+                f"{percorso_reale}:{numero_riga}: commento autorizzativo "
+                "non conforme alla formulazione prevista"
+            )
+            continue
+
+        prefisso_riga = righe[numero_riga - 1][: token.start[1]]
+        if prefisso_riga.strip():
+            errori.append(
+                f"{percorso_reale}:{numero_riga}: il commento autorizzativo "
+                "deve essere autonomo"
+            )
+            continue
+
+        posizione_istruzione = (numero_riga + 1, token.start[1])
+        istruzione = istruzioni_per_posizione.get(posizione_istruzione)
+        if istruzione is None:
+            istruzioni_riga_successiva = istruzioni_per_riga.get(
+                numero_riga + 1, []
+            )
+            if numero_riga + 1 in righe_con_marker:
+                dettaglio = (
+                    "duplicato prima del marker associato all'istruzione"
+                )
+            elif istruzioni_riga_successiva:
+                dettaglio = "con indentazione diversa"
+            else:
+                dettaglio = "senza un'istruzione immediatamente successiva"
+            errori.append(
+                f"{percorso_reale}:{numero_riga}: commento autorizzativo "
+                f"{dettaglio}"
+            )
+            continue
+        if not isinstance(istruzione, ISTRUZIONI_SEMPLICI):
+            errori.append(
+                f"{percorso_reale}:{numero_riga}: il commento autorizzativo "
+                "non può precedere un blocco di istruzioni"
+            )
+            continue
+
+        attributi = attributi_istruzione_semplice(istruzione)
+        if not attributi:
+            errori.append(
+                f"{percorso_reale}:{numero_riga}: commento autorizzativo "
+                "orfano, l'istruzione successiva non contiene accessi"
+            )
+            continue
+        for identificativo in attributi:
+            autorizzazioni[identificativo] = numero_riga
+        righe_marker[numero_riga] = str(percorso_reale)
+    return autorizzazioni, righe_marker, errori
+
+
 class ControlloAccessi(ast.NodeVisitor):
     """Controlla gli accessi con una semplice inferenza dei tipi locali."""
 
-    def __init__(self, percorso: pathlib.Path) -> None:
+    def __init__(
+        self, percorso: pathlib.Path, autorizzazioni: dict[int, int]
+    ) -> None:
         """Inizializza il controllo per un file Python."""
         self.percorso = percorso
-        self.righe = percorso.read_text(encoding="utf-8").splitlines()
+        self.autorizzazioni = autorizzazioni
+        self.marker_utilizzati: set[int] = set()
         self.modelli: dict[str, str] = {}
         self.collezioni: dict[str, str] = {}
         self.creati: set[str] = set()
@@ -256,12 +420,10 @@ class ControlloAccessi(ast.NodeVisitor):
                 accesso_consentito = accesso_consentito or (
                     node.value.id in self.creati
                 )
-                accesso_consentito = accesso_consentito or (
-                    self.percorso.parent.name == "api"
-                    and node.lineno > 1
-                    and "accesso-parametro-originario-consentito"
-                    in self.righe[node.lineno - 2]
-                )
+                riga_marker = self.autorizzazioni.get(id(node))
+                if riga_marker is not None and not accesso_consentito:
+                    self.marker_utilizzati.add(riga_marker)
+                    accesso_consentito = True
                 if not accesso_consentito:
                     self.errori.append(
                         f"{self.percorso}:{node.lineno}: accesso al campo "
@@ -271,15 +433,58 @@ class ControlloAccessi(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def main(percorso: str) -> int:
-    """Controlla un file Python."""
-    file = pathlib.Path(percorso)
-    albero = ast.parse(file.read_text(encoding="utf-8"), str(file))
-    controllo = ControlloAccessi(file)
+def controlla_file(percorso: str, radice: pathlib.Path) -> list[str]:
+    """Analizza un file e restituisce le violazioni o gli errori operativi."""
+    radice = radice.resolve()
+    fornito = pathlib.Path(percorso)
+    if not fornito.is_absolute():
+        fornito = radice / fornito
+    percorso_lessicale = pathlib.Path(os.path.normpath(fornito))
+    try:
+        percorso_reale = fornito.resolve(strict=True)
+        sorgente = percorso_reale.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as errore:
+        return [
+            f"{percorso_lessicale}: errore di lettura: "
+            f"{type(errore).__name__}: {errore}"
+        ]
+
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(sorgente).readline))
+    except (IndentationError, tokenize.TokenError) as errore:
+        return [
+            f"{percorso_reale}: errore di tokenizzazione: "
+            f"{type(errore).__name__}: {errore}"
+        ]
+    try:
+        albero = ast.parse(sorgente, str(percorso_reale))
+    except SyntaxError as errore:
+        return [
+            f"{percorso_reale}: errore di sintassi: "
+            f"{type(errore).__name__}: {errore}"
+        ]
+
+    autorizzazioni, righe_marker, errori_marker = istruzioni_autorizzate(
+        sorgente, albero, tokens, percorso_lessicale, percorso_reale, radice
+    )
+    controllo = ControlloAccessi(percorso_reale, autorizzazioni)
     controllo.visit(albero)
-    for errore in controllo.errori:
+    errori = [*errori_marker, *controllo.errori]
+    for riga_marker, percorso_marker in righe_marker.items():
+        if riga_marker not in controllo.marker_utilizzati:
+            errori.append(
+                f"{percorso_marker}:{riga_marker}: commento autorizzativo "
+                "orfano, nessun accesso originario è stato autorizzato"
+            )
+    return errori
+
+
+def main(percorso: str) -> int:
+    """Controlla un file Python dalla radice individuata dal checker."""
+    errori = controlla_file(percorso, radice_repository())
+    for errore in errori:
         print(errore)  # noqa: T201
-    return 1 if controllo.errori else 0
+    return 1 if errori else 0
 
 
 if __name__ == "__main__":

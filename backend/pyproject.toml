@@ -1,3 +1,8 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
 [project]
 name = "mersenne-backend"
 version = "0.0.0.dev1"
@@ -60,6 +65,3 @@ branch = true
 [tool.ruff]
 extend = "../pyproject.toml"
 src = [".", "src"]
-
-[tool.ruff.lint.per-file-ignores]
-"src/mersenne_backend/**/__init__.py" = ["F401"]

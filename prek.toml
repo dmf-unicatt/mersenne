@@ -1,3 +1,8 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
 [[repos]]
 repo = "https://github.com/pre-commit/pre-commit-hooks"
 rev = "3e8a8703264a2f4a69428a0aa4dcb512790b2c8c"  # v6.0.0
@@ -166,7 +171,7 @@ hooks = [
     {
         id = "yamllint",
         name = "Esegui yamllint in seguito a modifiche nei file yaml",
-        entry = "uv run yamllint --strict -d '{extends: default, rules: {document-start: {present: false}, line-length: disable, truthy: {check-keys: false}}}'",
+        entry = "uv run --project backend --locked --no-sync yamllint --strict -d '{extends: default, rules: {document-start: {present: true}, line-length: {max: 80}, truthy: {check-keys: true}}}'",
         language = "unsupported",
         types = ["text"],
         files = "\\.(yml|yaml)$"

@@ -41,27 +41,29 @@ def esegui_spdx(
     )
 
 
-def test_header_alla_settima_riga_e_perimetro_escluso(
+def test_header_alla_settima_riga_ed_estensione_toml_controllata(
     esegui_script: collections.abc.Callable[
         ..., subprocess.CompletedProcess[str]
     ],
     tmp_path: pathlib.Path,
 ) -> None:
-    """Accetta l'header alla riga sette e conta il file escluso."""
+    """Accetta l'header alla riga sette e il TOML con intestazione."""
     radice = crea_repository(tmp_path / "repo")
     righe = ("uno", "due", "tre", "quattro", "cinque", "sei")
     (radice / "valido.txt").write_text(
         "\n".join((*righe, "# SPDX-License-Identifier: MIT", "")),
         encoding="utf-8",
     )
-    (radice / "config.toml").write_text("senza header\n", encoding="utf-8")
+    (radice / "config.toml").write_text(
+        "# SPDX-License-Identifier: MIT\n", encoding="utf-8"
+    )
     aggiungi(radice, "valido.txt", "config.toml")
 
     risultato = esegui_spdx(esegui_script, radice)
 
     assert risultato.returncode == 0, risultato.stderr
-    assert "controllati=1" in risultato.stdout
-    assert "esclusi=1" in risultato.stdout
+    assert "controllati=2" in risultato.stdout
+    assert "esclusi=0" in risultato.stdout
     assert "mancanti=0" in risultato.stdout
 
 
@@ -89,16 +91,16 @@ def test_header_mancante_e_oltre_la_settima_riga(
     assert "mancanti=2" in risultato.stdout
 
 
-def test_repository_senza_file_soggetti(
+def test_uv_lock_escluso_esattamente(
     esegui_script: collections.abc.Callable[
         ..., subprocess.CompletedProcess[str]
     ],
     tmp_path: pathlib.Path,
 ) -> None:
-    """Accetta un repository i cui soli file tracciati sono esclusi."""
+    """Mantiene l'esclusione puntuale per il lock rigenerato da uv."""
     radice = crea_repository(tmp_path / "repo")
-    (radice / "soltanto.lock").write_text("lock\n", encoding="utf-8")
-    aggiungi(radice, "soltanto.lock")
+    (radice / "uv.lock").write_text("lock\n", encoding="utf-8")
+    aggiungi(radice, "uv.lock")
 
     risultato = esegui_spdx(esegui_script, radice)
 
@@ -107,22 +109,44 @@ def test_repository_senza_file_soggetti(
     assert "esclusi=1" in risultato.stdout
 
 
-def test_categorie_escluse_invariate_e_yaml_controllato(
+def test_header_yaml_con_document_start_accettato(
     esegui_script: collections.abc.Callable[
         ..., subprocess.CompletedProcess[str]
     ],
     tmp_path: pathlib.Path,
 ) -> None:
-    """Mantiene le esclusioni attuali e non esclude la variante .yaml."""
+    """Accetta l'intestazione SPDX completa di un file YAML."""
+    radice = crea_repository(tmp_path / "repo")
+    (radice / "config.yml").write_text(
+        "# Copyright (C) 2026 degli autori di mersenne\n"
+        "#\n"
+        "# Questo file fa parte di mersenne.\n"
+        "#\n"
+        "# SPDX-License-Identifier: MIT\n"
+        "---\n"
+        "version: 1\n",
+        encoding="utf-8",
+    )
+    aggiungi(radice, "config.yml")
+
+    risultato = esegui_spdx(esegui_script, radice)
+
+    assert risultato.returncode == 0, risultato.stderr
+    assert "controllati=1" in risultato.stdout
+    assert "mancanti=0" in risultato.stdout
+
+
+def test_esclusioni_puntuali_e_formati_di_configurazione_controllati(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Esclude solo eccezioni motivate, non intere estensioni."""
     radice = crea_repository(tmp_path / "repo")
     esclusi = (
-        ".dockerignore",
-        ".env",
-        ".gitignore",
-        "dipendenze.lock",
-        "config.toml",
-        "config.typed",
-        "config.yml",
+        "uv.lock",
+        "backend/src/mersenne_backend/py.typed",
         "AUTHORS",
         "LICENSE",
         "backend/tests/data/storico.journal",
@@ -134,17 +158,29 @@ def test_categorie_escluse_invariate_e_yaml_controllato(
         percorso.write_text(
             "contenuto sintetico senza header\n", encoding="utf-8"
         )
-    (radice / "config.yaml").write_text(
-        "contenuto sintetico senza header\n", encoding="utf-8"
+    controllati = (
+        ".dockerignore",
+        ".env",
+        ".gitignore",
+        "dipendenze.lock",
+        "config.toml",
+        "config.typed",
+        "config.yml",
+        "config.yaml",
     )
-    aggiungi(radice, *esclusi, "config.yaml")
+    for nome in controllati:
+        percorso = radice / nome
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        percorso.write_text("senza header\n", encoding="utf-8")
+    aggiungi(radice, *esclusi, *controllati)
 
     risultato = esegui_spdx(esegui_script, radice)
 
     assert risultato.returncode == 1
-    assert "controllati=1" in risultato.stdout
-    assert "esclusi=11" in risultato.stdout
-    assert "SPDX mancante: 'config.yaml'" in risultato.stdout
+    assert "controllati=8" in risultato.stdout
+    assert "esclusi=6" in risultato.stdout
+    for nome in controllati:
+        assert f"SPDX mancante: {nome!r}" in risultato.stdout
 
 
 def test_nomi_con_newline(

@@ -14,9 +14,8 @@ import subprocess
 import sys
 
 ESCLUSIONI = re.compile(
-    r"\.dockerignore$|\.env$|\.gitignore$|\.lock$|\.toml$|\.typed$|"
-    r"\.yml$|^AUTHORS$|^LICENSE$|"
-    r"^backend/tests/data/.*\.(journal|extended_journal)$"
+    r"^(?:uv\.lock|backend/src/mersenne_backend/py\.typed|AUTHORS|LICENSE|"
+    r"backend/tests/data/.*\.(?:journal|extended_journal))$"
 )
 IDENTIFICATIVO_SPDX = b"SPDX-License-Identifier:"
 

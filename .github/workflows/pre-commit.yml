@@ -1,6 +1,12 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+---
 name: Esegui pre-commit
 
-on:
+"on":
   push:
     branches:
       - "**"
@@ -24,22 +30,26 @@ jobs:
     steps:
       - name: Checkout del repository
         if: github.event_name != 'pull_request'
+        # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Checkout del pull request
         if: github.event_name == 'pull_request'
+        # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
           persist-credentials: false
       - name: Installa Python
+        # yamllint disable-line rule:line-length
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.14"
       - name: Installa uv
+        # yamllint disable-line rule:line-length
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.13.13"
@@ -57,6 +67,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout del pull request di Dependabot
+        # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.head_ref }}
@@ -64,10 +75,12 @@ jobs:
           token: ${{ secrets.PRE_COMMIT_TOKEN }}
           persist-credentials: true
       - name: Installa Python
+        # yamllint disable-line rule:line-length
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.14"
       - name: Installa uv
+        # yamllint disable-line rule:line-length
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.13.13"
@@ -91,9 +104,14 @@ jobs:
 
   controllo-disabilitazione-workflow-periodico:
     runs-on: ubuntu-latest
-    if: github.repository == 'dmf-unicatt/mersenne' && github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    if: >-
+      github.repository == 'dmf-unicatt/mersenne' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'schedule'
+
     steps:
       - name: Avvisa se il workflow periodico sta per essere disabilitato
+        # yamllint disable-line rule:line-length
         uses: fem-on-colab/warn-workflow-about-to-be-disabled-action@58c6022d9aeb22accfa8df9bf5b58c3d8867208c  # v1.0.0
         with:
           workflow-filename: pre-commit.yml

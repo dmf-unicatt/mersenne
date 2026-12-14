@@ -158,7 +158,7 @@ def test_default_env_file_costruisce_impostazioni_correttamente(
 
 
 @pytest.mark.parametrize(
-    "IN_DOCKER, sovrascrivi_env_file",
+    "in_docker, sovrascrivi_env_file",
     [
         (None, False),
         (None, True),
@@ -171,7 +171,7 @@ def test_default_env_file_costruisce_impostazioni_correttamente(
 def test_impostazioni_variabili_ambiente(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
-    IN_DOCKER: str | None,  # noqa: N803
+    in_docker: str | None,
     sovrascrivi_env_file: bool,
 ) -> None:
     """Verifica che le variabili d'ambiente abbiano la precedenza."""
@@ -193,15 +193,15 @@ def test_impostazioni_variabili_ambiente(
         else:
             raise ValueError(f"Tipo {attributi.annotation} non supportato")
 
-    if IN_DOCKER is not None:
-        monkeypatch.setenv("IN_DOCKER", IN_DOCKER)
+    if in_docker is not None:
+        monkeypatch.setenv("IN_DOCKER", in_docker)
     if sovrascrivi_env_file:
-        ENV_FILE = tmp_path / ".env"  # noqa: N806
+        env_file = tmp_path / ".env"
         contenuto = ""
         for campo, valore in errato.items():
             contenuto += f"{campo}={valore}\n"
-        ENV_FILE.write_text(contenuto)
-        monkeypatch.setenv("ENV_FILE", str(ENV_FILE))
+        env_file.write_text(contenuto)
+        monkeypatch.setenv("ENV_FILE", str(env_file))
 
     for campo, valore in corretto.items():
         monkeypatch.setenv(campo, str(valore))
@@ -212,7 +212,7 @@ def test_impostazioni_variabili_ambiente(
 
 
 @pytest.mark.parametrize(
-    "IN_DOCKER, sovrascrivi_env, mancante_o_vuoto",
+    "in_docker, sovrascrivi_env, mancante_o_vuoto",
     [
         ("false", None, "mancante"),
         ("false", None, "vuoto"),
@@ -231,7 +231,7 @@ def test_impostazioni_variabili_ambiente(
 def test_impostazioni_campo_mancante(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
-    IN_DOCKER: str | None,  # noqa: N803
+    in_docker: str | None,
     sovrascrivi_env: str,
     mancante_o_vuoto: str,
 ) -> None:
@@ -245,16 +245,16 @@ def test_impostazioni_campo_mancante(
     for campo in campi:
         monkeypatch.delenv(campo, raising=False)
 
-    if IN_DOCKER is not None:
-        monkeypatch.setenv("IN_DOCKER", IN_DOCKER)
+    if in_docker is not None:
+        monkeypatch.setenv("IN_DOCKER", in_docker)
     if sovrascrivi_env == "file":
-        ENV_FILE = tmp_path / ".env"  # noqa: N806
+        env_file = tmp_path / ".env"
         if mancante_o_vuoto == "vuoto":
             for campo in campi:
-                ENV_FILE.write_text(f"{campo}=\n")
+                env_file.write_text(f"{campo}=\n")
         else:
             assert mancante_o_vuoto == "mancante"
-        monkeypatch.setenv("ENV_FILE", str(ENV_FILE))
+        monkeypatch.setenv("ENV_FILE", str(env_file))
     elif sovrascrivi_env == "ambiente":
         if mancante_o_vuoto == "vuoto":
             for campo in campi:
@@ -267,7 +267,7 @@ def test_impostazioni_campo_mancante(
 
     atteso_errore = True
     if (
-        IN_DOCKER != "true"
+        in_docker != "true"
         and sovrascrivi_env is None
         and ENV_FILE_DEFAULT.exists()
     ):

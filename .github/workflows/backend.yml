@@ -1,6 +1,12 @@
+# Copyright (C) 2026 degli autori di mersenne
+#
+# Questo file fa parte di mersenne.
+#
+# SPDX-License-Identifier: MIT
+---
 name: CI per il backend
 
-on:
+"on":
   push:
     branches:
       - "**"
@@ -35,28 +41,38 @@ jobs:
         python-version: ["3.14", "3.15"]
     steps:
       - name: Checkout del repository
+        # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Installa Python
+        # yamllint disable-line rule:line-length
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Installa uv
+        # yamllint disable-line rule:line-length
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.13.13"
       - name: Verifica l'interprete selezionato
         run: |
           python --version
-          test "$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" = "${{ matrix.python-version }}"
+          test "$(
+            python -c '
+          import sys
+          print(f"{sys.version_info.major}.{sys.version_info.minor}")
+          '
+          )" = "${{ matrix.python-version }}"
       - name: Installa le dipendenze bloccate
         run: uv sync --frozen --python "$(command -v python)"
       - name: Esegui suite SQLite e coverage
         working-directory: backend
         run: |
-          uv run --frozen --python "$(command -v python)" coverage run -m pytest --database sqlite
-          uv run --frozen --python "$(command -v python)" coverage report --fail-under=100 --show-missing --skip-covered
+          uv run --frozen --python "$(command -v python)" \
+          coverage run -m pytest --database sqlite
+          uv run --frozen --python "$(command -v python)" \
+          coverage report --fail-under=100 --show-missing --skip-covered
 
   test-postgres-redis:
     name: test-postgres-redis (Python ${{ matrix.python-version }})
@@ -67,21 +83,29 @@ jobs:
         python-version: ["3.14", "3.15"]
     steps:
       - name: Checkout del repository
+        # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Installa Python
+        # yamllint disable-line rule:line-length
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Installa uv
+        # yamllint disable-line rule:line-length
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.13.13"
       - name: Verifica l'interprete selezionato
         run: |
           python --version
-          test "$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" = "${{ matrix.python-version }}"
+          test "$(
+            python -c '
+          import sys
+          print(f"{sys.version_info.major}.{sys.version_info.minor}")
+          '
+          )" = "${{ matrix.python-version }}"
       - name: Installa le dipendenze bloccate
         run: uv sync --frozen --python "$(command -v python)"
       - name: Prepara il progetto Compose isolato
@@ -91,7 +115,11 @@ jobs:
           printf 'COMPOSE_PROJECT_NAME=%s\n' "$project" >> "$GITHUB_ENV"
       - name: Avvia PostgreSQL e Redis e attende gli health check
         run: |
-          cat <<'EOF' | docker compose -p "$COMPOSE_PROJECT_NAME" -f compose.yml -f - up --detach --wait --wait-timeout 60 postgres redis
+          cat <<'EOF' | docker compose \
+          -p "$COMPOSE_PROJECT_NAME" \
+          -f compose.yml \
+          -f - \
+          up --detach --wait --wait-timeout 60 postgres redis
           services:
             postgres:
               ports:
@@ -100,8 +128,12 @@ jobs:
               ports:
                 - "127.0.0.1::6379"
           EOF
-          postgres_port="$(docker compose -p "$COMPOSE_PROJECT_NAME" port postgres 5432 | sed 's/.*://')"
-          redis_port="$(docker compose -p "$COMPOSE_PROJECT_NAME" port redis 6379 | sed 's/.*://')"
+          postgres_port="$(docker compose \
+          -p "$COMPOSE_PROJECT_NAME" port postgres 5432 \
+          | sed 's/.*://')"
+          redis_port="$(docker compose \
+          -p "$COMPOSE_PROJECT_NAME" port redis 6379 \
+          | sed 's/.*://')"
           {
             printf 'POSTGRES_HOST=127.0.0.1\n'
             printf 'POSTGRES_PORT=%s\n' "$postgres_port"
@@ -109,16 +141,26 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Verifica le connessioni e le versioni dei servizi
         run: |
-          docker compose -p "$COMPOSE_PROJECT_NAME" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SHOW server_version;"
-          test "$(docker compose -p "$COMPOSE_PROJECT_NAME" exec -T redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping)" = "PONG"
+          docker compose -p "$COMPOSE_PROJECT_NAME" exec -T postgres \
+          psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+          -c "SHOW server_version;"
+          test "$(docker compose \
+          -p "$COMPOSE_PROJECT_NAME" exec -T redis \
+          redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping)" \
+          = "PONG"
       - name: Esegui suite PostgreSQL e coverage
         working-directory: backend
         run: |
-          uv run --frozen --python "$(command -v python)" coverage run -m pytest --database postgres
-          uv run --frozen --python "$(command -v python)" coverage report --fail-under=100 --show-missing --skip-covered
+          uv run --frozen --python "$(command -v python)" \
+          coverage run -m \
+          pytest --database postgres
+          uv run --frozen --python "$(command -v python)" \
+          coverage report --fail-under=100 --show-missing --skip-covered
       - name: Ferma i servizi isolati
         if: always()
-        run: docker compose -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
+        run: >-
+          docker compose -p "$COMPOSE_PROJECT_NAME" down
+          --volumes --remove-orphans
 
   test-docker:
     name: test-docker
@@ -126,6 +168,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout del repository
+        # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -134,26 +177,40 @@ jobs:
           project="mersenne-ci-docker-$(date +%s)-${RANDOM}"
           printf 'COMPOSE_PROJECT_NAME=%s\n' "$project" >> "$GITHUB_ENV"
       - name: Avvia PostgreSQL e Redis e attende gli health check
-        run: docker compose -p "$COMPOSE_PROJECT_NAME" up --detach --wait --wait-timeout 60 postgres redis
+        run: >-
+          docker compose -p "$COMPOSE_PROJECT_NAME" up
+          --detach --wait --wait-timeout 60 postgres redis
       - name: Costruisci l'immagine del backend
         run: docker compose -p "$COMPOSE_PROJECT_NAME" build backend
       - name: Verifica l'interprete dell'immagine
         run: |
-          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps backend python --version
-          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps backend uv --version
+          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+          backend python --version
+          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+          backend uv --version
       - name: Esegui suite PostgreSQL e coverage nell'immagine
         run: >-
-          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps backend sh -c
-          'coverage erase && coverage run -m pytest --database postgres && coverage report --fail-under=100 --show-missing --skip-covered'
+          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps
+          backend sh -c
+          'coverage erase && coverage run -m pytest
+          --database postgres && coverage report --fail-under=100
+          --show-missing --skip-covered'
       - name: Ferma i servizi isolati
         if: always()
-        run: docker compose -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
+        run: >-
+          docker compose -p "$COMPOSE_PROJECT_NAME" down
+          --volumes --remove-orphans
 
   controllo-disabilitazione-workflow-periodico:
     runs-on: ubuntu-latest
-    if: github.repository == 'dmf-unicatt/mersenne' && github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    if: >-
+      github.repository == 'dmf-unicatt/mersenne' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'schedule'
+
     steps:
       - name: Avvisa se il workflow periodico sta per essere disabilitato
+        # yamllint disable-line rule:line-length
         uses: fem-on-colab/warn-workflow-about-to-be-disabled-action@58c6022d9aeb22accfa8df9bf5b58c3d8867208c  # v1.0.0
         with:
           workflow-filename: backend.yml
