@@ -51,7 +51,7 @@ def riferisce_oggetto_importato(
         return False
     percorso_completo = (*modulo_locale, *percorso[1:])
 
-    # Un prefisso di un modulo importato è un riferimento al package o al modulo.
+    # Un prefisso importato è un riferimento al package o al modulo.
     if any(
         len(percorso_completo) <= len(modulo)
         and modulo[: len(percorso_completo)] == percorso_completo
@@ -60,7 +60,7 @@ def riferisce_oggetto_importato(
         return True
 
     # Un solo attributo oltre il modulo importato è un riferimento diretto a un
-    # simbolo. Gli accessi più profondi rappresentano valori o membri di oggetti.
+    # simbolo. Gli accessi profondi rappresentano valori o membri di oggetti.
     return any(
         len(percorso_completo) == len(modulo) + 1
         and percorso_completo[: len(modulo)] == modulo
@@ -80,7 +80,9 @@ def importazioni_modulo(
         for importazione in nodo.names:
             percorso = tuple(importazione.name.split("."))
             nome_locale = importazione.asname or percorso[0]
-            percorso_locale = percorso if importazione.asname else (percorso[0],)
+            percorso_locale = (
+                percorso if importazione.asname else (percorso[0],)
+            )
             nomi_importati[nome_locale] = percorso_locale
             moduli_importati.add(percorso)
             moduli_importati.add(percorso_locale)
@@ -95,7 +97,9 @@ def obiettivi_nome(obiettivo: ast.expr) -> list[ast.Name]:
         return obiettivi_nome(obiettivo.value)
     if isinstance(obiettivo, (ast.Tuple, ast.List)):
         return [
-            nome for elemento in obiettivo.elts for nome in obiettivi_nome(elemento)
+            nome
+            for elemento in obiettivo.elts
+            for nome in obiettivi_nome(elemento)
         ]
     return []
 
@@ -109,11 +113,15 @@ def riferimenti_unpacked(
     """Abbina ricorsivamente gli elementi di un unpacking letterale."""
     valore = valore_senza_attesa(valore)
     if isinstance(obiettivo, ast.Starred):
-        elementi = valore.elts if isinstance(valore, (ast.Tuple, ast.List)) else []
+        elementi = (
+            valore.elts if isinstance(valore, (ast.Tuple, ast.List)) else []
+        )
         return [
             nome
             for elemento in elementi
-            if riferisce_oggetto_importato(elemento, nomi_importati, moduli_importati)
+            if riferisce_oggetto_importato(
+                elemento, nomi_importati, moduli_importati
+            )
             for nome in obiettivi_nome(obiettivo.value)
         ]
     if isinstance(obiettivo, (ast.Tuple, ast.List)):
@@ -133,9 +141,14 @@ def riferimenti_unpacked(
                 return []
             return [
                 nome
-                for parte_obiettivo, parte_valore in zip(obiettivi, valori, strict=True)
+                for parte_obiettivo, parte_valore in zip(
+                    obiettivi, valori, strict=True
+                )
                 for nome in riferimenti_unpacked(
-                    parte_obiettivo, parte_valore, nomi_importati, moduli_importati
+                    parte_obiettivo,
+                    parte_valore,
+                    nomi_importati,
+                    moduli_importati,
                 )
             ]
         indice_star = indici_star[0]
@@ -155,7 +168,9 @@ def riferimenti_unpacked(
         fine_dopo = len(valori) - len(elementi_dopo)
         obiettivo_star = obiettivi[indice_star]
         if isinstance(obiettivo_star, ast.Starred) and any(
-            riferisce_oggetto_importato(elemento, nomi_importati, moduli_importati)
+            riferisce_oggetto_importato(
+                elemento, nomi_importati, moduli_importati
+            )
             for elemento in valori[len(elementi_prima) : fine_dopo]
         ):
             risultati.extend(obiettivi_nome(obiettivo_star.value))
@@ -208,7 +223,9 @@ def righe_autorizzative(
     """Trova commenti standalone effettivi con il marcatore esatto."""
     righe = sorgente.splitlines()
     autorizzazioni: set[tuple[int, int]] = set()
-    for token in commenti if commenti is not None else commenti_autorizzativi(sorgente):
+    for token in (
+        commenti if commenti is not None else commenti_autorizzativi(sorgente)
+    ):
         prefisso = righe[token.start[0] - 1][: token.start[1]]
         if prefisso.strip():
             continue
@@ -228,7 +245,8 @@ def analizza_sorgente(
         riga = getattr(errore, "lineno", None)
         posizione = f":{riga}" if riga is not None else ""
         return [], [
-            f"{percorso}{posizione}: errore di sintassi o tokenizzazione: {errore}"
+            f"{percorso}{posizione}: errore di sintassi o "
+            f"tokenizzazione: {errore}"
         ]
 
     nomi_importati, moduli_importati = importazioni_modulo(albero)
@@ -253,7 +271,8 @@ def analizza_sorgente(
             obiettivo, valore, nomi_importati, moduli_importati
         ):
             errori.append(
-                f"{percorso}:{nome.lineno}: alias locale di riferimento qualificato "
+                f"{percorso}:{nome.lineno}: alias locale di "
+                "riferimento qualificato "
                 f"non consentito: {nome.id}"
             )
 
@@ -262,7 +281,8 @@ def analizza_sorgente(
             for obiettivo in nodo.targets:
                 controlla(nodo, obiettivo, nodo.value)
         elif (
-            isinstance(nodo, (ast.AnnAssign, ast.NamedExpr)) and nodo.value is not None
+            isinstance(nodo, (ast.AnnAssign, ast.NamedExpr))
+            and nodo.value is not None
         ):
             controlla(nodo, nodo.target, nodo.value)
 
@@ -279,7 +299,10 @@ def main(percorso: str) -> int:
         codifica, _ = tokenize.detect_encoding(io.BytesIO(contenuto).readline)
         sorgente = contenuto.decode(codifica)
     except (OSError, SyntaxError, UnicodeDecodeError) as errore:
-        print(f"{file}: errore operativo durante la lettura: {errore}", file=sys.stderr)
+        print(  # noqa: T201
+            f"{file}: errore operativo durante la lettura: {errore}",
+            file=sys.stderr,
+        )
         return 1
 
     violazioni, errori = analizza_sorgente(sorgente, file)

@@ -6,8 +6,13 @@
 """Regressioni degli entrypoint grep usati realmente da Prek."""
 
 import subprocess
+import typing
 
 import pytest
+
+if typing.TYPE_CHECKING:
+    import collections.abc
+    import pathlib
 
 
 @pytest.mark.parametrize(
@@ -18,8 +23,12 @@ import pytest
     ],
 )
 def test_entry_grep_propaga_match_ed_errori_operativi(
-    hook, termine_vietato, termine_conforme, entry_hook, tmp_path
-):
+    hook: str,
+    termine_vietato: str,
+    termine_conforme: str,
+    entry_hook: collections.abc.Callable[[str], list[str]],
+    tmp_path: pathlib.Path,
+) -> None:
     """Distingue conformità, match e errori anche con file speciali."""
     entry = entry_hook(hook)
     file_spazi = tmp_path / "file conforme con spazi.txt"
@@ -99,8 +108,11 @@ def test_entry_grep_propaga_match_ed_errori_operativi(
     ],
 )
 def test_entry_grep_conserva_tipo_e_perimetro(
-    hook, esclusione, blocco_hook, campo_stringa_hook
-):
+    hook: str,
+    esclusione: str,
+    blocco_hook: collections.abc.Callable[[str], str],
+    campo_stringa_hook: collections.abc.Callable[[str, str], str],
+) -> None:
     """Protegge il filtro di file e l'esclusione esistente di ciascun hook."""
     blocco = blocco_hook(hook)
     assert 'types = ["text"]' in blocco

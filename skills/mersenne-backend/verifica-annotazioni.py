@@ -40,13 +40,15 @@ def main() -> int:
             and any(alias.name == "annotations" for alias in nodo.names)
             for nodo in albero.body
         ):
-            print(f"{percorso}: future import annotations non consentito")
+            print(  # noqa: T201
+                f"{percorso}: future import annotations non consentito"
+            )
             errore = True
         for annotazione in _annotazioni(percorso):
             if isinstance(annotazione, ast.Constant) and isinstance(
                 annotazione.value, str
             ):
-                print(
+                print(  # noqa: T201
                     f"{percorso}:{annotazione.lineno}:"
                     " annotazione tra virgolette non consentita"
                 )

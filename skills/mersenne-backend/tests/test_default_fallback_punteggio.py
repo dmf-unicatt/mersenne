@@ -6,15 +6,30 @@
 """Verifica i default AST e il selettore Prek del controllo punteggio."""
 
 import re
+import typing
 
 import pytest
 
+if typing.TYPE_CHECKING:
+    import collections.abc
+    import pathlib
+    import subprocess
 
-def controlla_sorgente(esegui_script, tmp_path, sorgente, nome="punteggio.py"):
+
+def controlla_sorgente(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+    sorgente: str,
+    nome: str = "punteggio.py",
+) -> subprocess.CompletedProcess[str]:
     """Passa al checker reale un modulo Python temporaneo."""
     percorso = tmp_path / nome
     percorso.write_text(sorgente, encoding="utf-8")
-    return esegui_script("verifica-default-fallback-punteggio.py", str(percorso))
+    return esegui_script(
+        "verifica-default-fallback-punteggio.py", str(percorso)
+    )
 
 
 @pytest.mark.parametrize(
@@ -28,8 +43,12 @@ def controlla_sorgente(esegui_script, tmp_path, sorgente, nome="punteggio.py"):
     ],
 )
 def test_default_zero_o_none_sui_contributi_rifiutato(
-    sorgente, esegui_script, tmp_path
-):
+    sorgente: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Rifiuta i default vietati in parametri posizionali e keyword-only."""
     risultato = controlla_sorgente(esegui_script, tmp_path, sorgente)
     assert risultato.returncode != 0
@@ -47,8 +66,12 @@ def test_default_zero_o_none_sui_contributi_rifiutato(
     ],
 )
 def test_parametri_obbligatori_e_default_non_vietati_accettati(
-    sorgente, esegui_script, tmp_path
-):
+    sorgente: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Non associa al parametro contributo il default di un altro parametro."""
     risultato = controlla_sorgente(esegui_script, tmp_path, sorgente)
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
@@ -68,8 +91,13 @@ def test_parametri_obbligatori_e_default_non_vietati_accettati(
     ],
 )
 def test_fallback_get_esplicito_zero_o_none_rifiutato(
-    sorgente, diagnostica, esegui_script, tmp_path
-):
+    sorgente: str,
+    diagnostica: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Rifiuta i fallback posizionali espliciti già vietati."""
     risultato = controlla_sorgente(esegui_script, tmp_path, sorgente)
     assert risultato.returncode != 0
@@ -91,8 +119,12 @@ def test_fallback_get_esplicito_zero_o_none_rifiutato(
     ],
 )
 def test_checker_accetta_lookup_senza_fallback_o_con_keyword(
-    sorgente, esegui_script, tmp_path
-):
+    sorgente: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Non interpreta una keyword come argomento posizionale del lookup."""
     risultato = controlla_sorgente(esegui_script, tmp_path, sorgente)
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
@@ -100,9 +132,13 @@ def test_checker_accetta_lookup_senza_fallback_o_con_keyword(
 
 @pytest.mark.parametrize("default", ["0", "None"])
 def test_metodo_get_personalizzato_accetta_default_keyword(
-    default, esegui_script, tmp_path
-):
-    """La keyword default non è interpretata come secondo argomento posizionale."""
+    default: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """La keyword default non è interpretata come fallback posizionale."""
     sorgente = f"""\
 class Archivio:
     def get(self, chiave, *, default):
@@ -115,7 +151,7 @@ def leggi(dati, chiave):
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
 
     class Archivio:
-        def get(self, chiave: str, *, default: object) -> object:
+        def get(self, _chiave: str, *, default: int | None) -> int | None:
             return default
 
     valore_atteso = 0 if default == "0" else None
@@ -126,17 +162,27 @@ def leggi(dati, chiave):
     ("sorgente", "atteso"),
     [("num: int\n", 0), ("num: int = 0\n", 1), ("num: int | None = None\n", 1)],
 )
-def test_campo_num_obbligatorio(sorgente, atteso, esegui_script, tmp_path):
+def test_campo_num_obbligatorio(
+    sorgente: str,
+    atteso: int,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Il campo num passa senza default e diagnostica un default assegnato."""
-    risultato = controlla_sorgente(esegui_script, tmp_path, sorgente, "problema.py")
+    risultato = controlla_sorgente(
+        esegui_script, tmp_path, sorgente, "problema.py"
+    )
     assert (risultato.returncode == 0) is (atteso == 0)
     if atteso:
         assert "il campo num del dominio" in risultato.stdout
 
 
 def test_selettore_prek_include_esattamente_i_due_moduli(
-    blocco_hook, campo_stringa_hook
-):
+    blocco_hook: collections.abc.Callable[[str], str],
+    campo_stringa_hook: collections.abc.Callable[[str, str], str],
+) -> None:
     """Il filtro esegue il controllo su punteggio.py e problema.py soltanto."""
     blocco = blocco_hook("default-fallback-punteggio")
     selettore = re.compile(campo_stringa_hook(blocco, "files"))

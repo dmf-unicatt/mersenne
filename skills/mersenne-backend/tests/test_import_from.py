@@ -5,7 +5,14 @@
 # SPDX-License-Identifier: MIT
 """Testa il rifiuto degli import nella forma from-import."""
 
+import typing
+
 import pytest
+
+if typing.TYPE_CHECKING:
+    import collections.abc
+    import pathlib
+    import subprocess
 
 
 @pytest.mark.parametrize(
@@ -17,7 +24,14 @@ import pytest
         ("from .modulo import funzione\n", 1),
     ],
 )
-def test_entry_import_from(sorgente, atteso, esegui_script, tmp_path):
+def test_entry_import_from(
+    sorgente: str,
+    atteso: int,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Accetta import assoluti e diagnostica ogni forma from-import."""
     percorso = tmp_path / "modulo.py"
     percorso.write_text(sorgente, encoding="utf-8")
@@ -28,7 +42,12 @@ def test_entry_import_from(sorgente, atteso, esegui_script, tmp_path):
         assert ":1:" in risultato.stdout
 
 
-def test_entry_controlla_tutti_i_file_ricevuti(esegui_script, tmp_path):
+def test_entry_controlla_tutti_i_file_ricevuti(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Non perde una violazione quando un altro file è conforme."""
     conforme = tmp_path / "conforme.py"
     non_conforme = tmp_path / "non_conforme.py"

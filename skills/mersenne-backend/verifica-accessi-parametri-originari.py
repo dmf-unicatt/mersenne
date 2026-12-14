@@ -29,11 +29,7 @@ CAMPI_REVISIONABILI = {
     },
     "Problema": {"num", "nome", "risposta_corretta", "valore_iniziale"},
     "Squadra": {"num", "nome", "ospite"},
-    "Consegna": {
-        "risposta_consegnata",
-        "corretta",
-        "tempo_gara_millisecondi",
-    },
+    "Consegna": {"risposta_consegnata", "corretta", "tempo_gara_millisecondi"},
     "Jolly": {"problema_id", "tempo_gara_millisecondi"},
     "BonusManuale": {"punti", "tempo_gara_millisecondi"},
 }
@@ -125,7 +121,9 @@ class ControlloAccessi(ast.NodeVisitor):
         """Visita una funzione asincrona."""
         self._visita_funzione(node)
 
-    def _visita_funzione(self, nodo: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+    def _visita_funzione(
+        self, nodo: ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> None:
         modelli_precedenti = self.modelli
         collezioni_precedenti = self.collezioni
         creati_precedenti = self.creati
@@ -153,7 +151,9 @@ class ControlloAccessi(ast.NodeVisitor):
                         for nome in CAMPI_REVISIONABILI
                         if (
                             "persistenza." in testo_nodo(argomento.annotation)
-                            and testo_nodo(argomento.annotation).endswith(f".{nome}")
+                            and testo_nodo(argomento.annotation).endswith(
+                                f".{nome}"
+                            )
                         )
                     ),
                     None,
@@ -201,7 +201,9 @@ class ControlloAccessi(ast.NodeVisitor):
                 self.modelli[obiettivo.id] = self.modelli[valore.id]
             if valore.id in self.collezioni:
                 self.collezioni[obiettivo.id] = self.collezioni[valore.id]
-        elif isinstance(valore, ast.Attribute) and isinstance(valore.value, ast.Name):
+        elif isinstance(valore, ast.Attribute) and isinstance(
+            valore.value, ast.Name
+        ):
             modello_origine = self.modelli.get(valore.value.id)
             modello_relazione = RELAZIONI.get((modello_origine, valore.attr))
             if modello_relazione is not None:
@@ -229,7 +231,9 @@ class ControlloAccessi(ast.NodeVisitor):
         }
         modelli_precedenti = self.modelli
         self.modelli = {
-            nome: modello for nome, modello in self.modelli.items() if nome not in nomi
+            nome: modello
+            for nome, modello in self.modelli.items()
+            if nome not in nomi
         }
         self.generic_visit(node)
         self.modelli = modelli_precedenti
@@ -238,7 +242,10 @@ class ControlloAccessi(ast.NodeVisitor):
         """Controlla l'accesso a un attributo di un modello persistente."""
         if isinstance(node.value, ast.Name):
             modello = self.modelli.get(node.value.id)
-            if modello is not None and node.attr in CAMPI_REVISIONABILI[modello]:
+            if (
+                modello is not None
+                and node.attr in CAMPI_REVISIONABILI[modello]
+            ):
                 file_proiezione = self.percorso.name == FILE_REVISIONI[modello]
                 funzione_proiezione = FUNZIONI_PROIEZIONE_PARAMETRI.get(modello)
                 accesso_consentito = (
@@ -271,7 +278,7 @@ def main(percorso: str) -> int:
     controllo = ControlloAccessi(file)
     controllo.visit(albero)
     for errore in controllo.errori:
-        print(errore)
+        print(errore)  # noqa: T201
     return 1 if controllo.errori else 0
 
 

@@ -101,7 +101,7 @@ hooks = [
     },
     {
         id = "ruff-check",
-        name = "Esegui ruff check in seguito a modifiche nel backend",
+        name = "Verifica Ruff sul codice Python",
         entry = "uv run ruff check --force-exclude --fix --exit-non-zero-on-fix",
         require_serial = true,
         language = "unsupported",
@@ -109,11 +109,27 @@ hooks = [
     },
     {
         id = "ruff-format",
-        name = "Esegui ruff format in seguito a modifiche nel backend",
+        name = "Formatta il codice Python con Ruff",
         entry = "uv run ruff format --force-exclude --exit-non-zero-on-format",
         require_serial = true,
         language = "unsupported",
         types = ["python"]
+    },
+    {
+        id = "ruff-config-check",
+        name = "Esegui Ruff check globale dopo modifiche alla configurazione",
+        entry = "uv run --project backend --locked --no-sync ruff check --force-exclude .",
+        pass_filenames = false,
+        language = "unsupported",
+        files = "^(pyproject\\.toml|backend/pyproject\\.toml)$"
+    },
+    {
+        id = "ruff-config-format-check",
+        name = "Verifica il formatter Ruff globale dopo modifiche alla configurazione",
+        entry = "uv run --project backend --locked --no-sync ruff format --check --force-exclude .",
+        pass_filenames = false,
+        language = "unsupported",
+        files = "^(pyproject\\.toml|backend/pyproject\\.toml)$"
     },
     {
         id = "spdx",
@@ -125,11 +141,27 @@ hooks = [
     },
     {
         id = "ty-check",
-        name = "Esegui ty check in seguito a modifiche nel backend",
+        name = "Verifica i tipi del codice Python con Ty",
         entry = "uv run ty check --error-on-warning",
         require_serial = true,
         language = "unsupported",
         types = ["python"]
+    },
+    {
+        id = "ty-config-check",
+        name = "Verifica Ty sull'intero codice Python dopo modifiche alla configurazione",
+        entry = "uv run --project backend --locked --no-sync ty check --project . --python .venv --error-on-warning",
+        pass_filenames = false,
+        language = "unsupported",
+        files = "^(pyproject\\.toml|backend/pyproject\\.toml)$"
+    },
+    {
+        id = "prek-config-check",
+        name = "Valida prek.toml dopo modifiche alla configurazione degli hook",
+        entry = "uv run --project backend --locked --no-sync prek validate-config prek.toml",
+        pass_filenames = false,
+        language = "unsupported",
+        files = "^prek\\.toml$"
     },
     {
         id = "yamllint",

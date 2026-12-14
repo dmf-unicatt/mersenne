@@ -3,18 +3,28 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Verifica i riferimenti qualificati e l'ambito dell'eccezione autorizzativa."""
+"""Verifica riferimenti qualificati e ambito dell'eccezione autorizzativa."""
 
 import importlib.util
 import pathlib
 import tokenize
+import typing
 
 import pytest
 
+if typing.TYPE_CHECKING:
+    import collections.abc
+    import subprocess
+    import types
+
 
 @pytest.fixture
-def checker_qualificati(radice_repository, monkeypatch, tmp_path):
-    """Carica il checker reale con una radice temporanea per i test di percorso."""
+def checker_qualificati(
+    radice_repository: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> types.ModuleType:
+    """Carica il checker reale con una radice temporanea per i test."""
     script = (
         radice_repository
         / "skills/mersenne-backend/verifica-riferimenti-qualificati.py"
@@ -27,7 +37,10 @@ def checker_qualificati(radice_repository, monkeypatch, tmp_path):
     return checker
 
 
-def scrivi_sorgente(checker, percorso, sorgente):
+def scrivi_sorgente(
+    checker: types.ModuleType, percorso: pathlib.Path, sorgente: str
+) -> pathlib.Path:
+    """Scrive il sorgente sintetico nella radice configurata del checker."""
     file = checker.RADICE_REPOSITORY / percorso
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(sorgente, encoding="utf-8")
@@ -43,8 +56,13 @@ def scrivi_sorgente(checker, percorso, sorgente):
     ],
 )
 def test_alias_diretti_di_modulo_classe_e_funzione_rifiutati(
-    nome, riferimento, esegui_script, tmp_path
-):
+    nome: str,
+    riferimento: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Rifiuta alias che riprendono un modulo importato o un suo simbolo."""
     percorso = tmp_path / "controllo.py"
     percorso.write_text(
@@ -52,11 +70,14 @@ def test_alias_diretti_di_modulo_classe_e_funzione_rifiutati(
         encoding="utf-8",
     )
 
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+    risultato = esegui_script(
+        "verifica-riferimenti-qualificati.py", str(percorso)
+    )
 
     assert risultato.returncode == 1
-    assert f"alias locale di riferimento qualificato non consentito: {nome}" in (
-        risultato.stdout
+    assert (
+        f"alias locale di riferimento qualificato non consentito: {nome}"
+        in (risultato.stdout)
     )
     assert ":2:" in risultato.stdout
 
@@ -97,8 +118,13 @@ def test_alias_diretti_di_modulo_classe_e_funzione_rifiutati(
     ],
 )
 def test_chained_e_unpacking_rilevano_i_nomi_che_ricevono_riferimenti(
-    assegnazione, nomi_attesi, esegui_script, tmp_path
-):
+    assegnazione: str,
+    nomi_attesi: tuple[str, ...],
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Abbina target e valori anche nelle assegnazioni composte e annidate."""
     percorso = tmp_path / "unpacking.py"
     percorso.write_text(
@@ -106,26 +132,26 @@ def test_chained_e_unpacking_rilevano_i_nomi_che_ricevono_riferimenti(
         encoding="utf-8",
     )
 
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+    risultato = esegui_script(
+        "verifica-riferimenti-qualificati.py", str(percorso)
+    )
 
     assert risultato.returncode == 1
     assert ":2:" in risultato.stdout
     for nome in nomi_attesi:
-        assert f"alias locale di riferimento qualificato non consentito: {nome}" in (
-            risultato.stdout
+        assert (
+            f"alias locale di riferimento qualificato non consentito: {nome}"
+            in (risultato.stdout)
         )
-    assert risultato.stdout.count("alias locale di riferimento qualificato") == len(
-        nomi_attesi
-    )
+    assert risultato.stdout.count(
+        "alias locale di riferimento qualificato"
+    ) == len(nomi_attesi)
 
 
 @pytest.mark.parametrize(
     ("assegnazione", "nome_atteso"),
     [
-        (
-            "modulo: object = mersenne_backend.dominio.punteggio",
-            "modulo",
-        ),
+        ("modulo: object = mersenne_backend.dominio.punteggio", "modulo"),
         (
             "classe: object = mersenne_backend.dominio.punteggio.Calcolo",
             "classe",
@@ -135,37 +161,48 @@ def test_chained_e_unpacking_rilevano_i_nomi_che_ricevono_riferimenti(
             "funzione",
         ),
         (
-            "funzione: object; funzione = mersenne_backend.dominio.punteggio.calcola",
+            "funzione: object; funzione = "
+            "mersenne_backend.dominio.punteggio.calcola",
             "funzione",
         ),
+        ("funzione = (mersenne_backend.dominio.punteggio.calcola)", "funzione"),
         (
-            "funzione = (mersenne_backend.dominio.punteggio.calcola)",
-            "funzione",
-        ),
-        (
-            "risultato = (funzione := mersenne_backend.dominio.punteggio.calcola)",
+            "risultato = (funzione := "
+            "mersenne_backend.dominio.punteggio.calcola)",
             "funzione",
         ),
     ],
 )
 def test_assegnazioni_annotate_e_equivalenti_rilevate(
-    assegnazione, nome_atteso, esegui_script, tmp_path
-):
-    """Rileva AnnAssign e forme equivalenti che associano direttamente un alias."""
+    assegnazione: str,
+    nome_atteso: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Rileva AnnAssign e forme che assegnano direttamente un alias."""
     percorso = tmp_path / "annotato.py"
     percorso.write_text(
         "import mersenne_backend.dominio.punteggio\n" + assegnazione + "\n",
         encoding="utf-8",
     )
 
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+    risultato = esegui_script(
+        "verifica-riferimenti-qualificati.py", str(percorso)
+    )
 
     assert risultato.returncode == 1
     assert ":2:" in risultato.stdout
     assert f"non consentito: {nome_atteso}" in risultato.stdout
 
 
-def test_alias_da_import_con_nome_locale_rifiutato(esegui_script, tmp_path):
+def test_alias_da_import_con_nome_locale_rifiutato(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Tiene conto del nome assegnato a un modulo importato con as."""
     percorso = tmp_path / "import_alias.py"
     percorso.write_text(
@@ -174,7 +211,9 @@ def test_alias_da_import_con_nome_locale_rifiutato(esegui_script, tmp_path):
         encoding="utf-8",
     )
 
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+    risultato = esegui_script(
+        "verifica-riferimenti-qualificati.py", str(percorso)
+    )
 
     assert risultato.returncode == 1
     assert ":2:" in risultato.stdout
@@ -209,13 +248,19 @@ def test_alias_da_import_con_nome_locale_rifiutato(esegui_script, tmp_path):
     ],
 )
 def test_usi_diretti_valori_e_dati_applicativi_ammessi(
-    sorgente, esegui_script, tmp_path
-):
+    sorgente: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Non segnala usi diretti, valori di attributo, chiamate o dati normali."""
     percorso = tmp_path / "conforme.py"
     percorso.write_text(sorgente, encoding="utf-8")
 
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+    risultato = esegui_script(
+        "verifica-riferimenti-qualificati.py", str(percorso)
+    )
 
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
 
@@ -229,11 +274,11 @@ def test_usi_diretti_valori_e_dati_applicativi_ammessi(
         ("skills/mersenne-backend/tests/nested/test_patch.py", False),
     ],
 )
-def test_commento_python_esatto_immediatamente_precedente_autorizza_solo_nell_ambito_test(
-    percorso_relativo,
-    usa_percorso_assoluto,
-    checker_qualificati,
-):
+def test_commento_adiacente_autorizzato_nei_test(
+    percorso_relativo: str,
+    usa_percorso_assoluto: bool,
+    checker_qualificati: types.ModuleType,
+) -> None:
     """Accetta il riferimento originale solo nei percorsi di test previsti."""
     percorso = scrivi_sorgente(
         checker_qualificati,
@@ -271,13 +316,13 @@ def test_commento_python_esatto_immediatamente_precedente_autorizza_solo_nell_am
     ],
 )
 @pytest.mark.parametrize("usa_percorso_assoluto", [False, True])
-def test_commento_autorizzativo_fuori_dai_test_viene_rifiutato_anche_senza_alias(
-    percorso_relativo,
-    usa_percorso_assoluto,
-    checker_qualificati,
-    capsys,
-):
-    """Il marcatore fuori ambito è rifiutato anche senza un alias riconosciuto."""
+def test_commento_fuori_perimetro_rifiutato_senza_alias(
+    percorso_relativo: str,
+    usa_percorso_assoluto: bool,
+    checker_qualificati: types.ModuleType,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Rifiuta il marcatore fuori ambito anche senza alias riconosciuti."""
     percorso = scrivi_sorgente(
         checker_qualificati,
         pathlib.Path(percorso_relativo),
@@ -294,9 +339,13 @@ def test_commento_autorizzativo_fuori_dai_test_viene_rifiutato_anche_senza_alias
 
     assert risultato == 1
     assert (
-        "commento autorizzativo fuori dal perimetro dei test consentito" in cattura.out
+        "commento autorizzativo fuori dal perimetro dei test consentito"
+        in cattura.out
     )
-    assert "alias locale di riferimento qualificato non consentito" not in cattura.out
+    assert (
+        "alias locale di riferimento qualificato non consentito"
+        not in cattura.out
+    )
 
 
 @pytest.mark.parametrize(
@@ -313,8 +362,12 @@ def test_commento_autorizzativo_fuori_dai_test_viene_rifiutato_anche_senza_alias
     ],
 )
 def test_stringhe_commenti_inline_o_non_adiacenti_non_autorizzano(
-    separatore, esegui_script, tmp_path
-):
+    separatore: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Solo un token commento standalone, esatto e adiacente può autorizzare."""
     percorso = tmp_path / "commento.py"
     prefisso = "import mersenne_backend.dominio.punteggio\n"
@@ -325,13 +378,17 @@ def test_stringhe_commenti_inline_o_non_adiacenti_non_autorizzano(
     )
     percorso.write_text(sorgente, encoding="utf-8")
 
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+    risultato = esegui_script(
+        "verifica-riferimenti-qualificati.py", str(percorso)
+    )
 
     assert risultato.returncode == 1
     assert "riferimento" in risultato.stdout
 
 
-def test_un_commento_non_autorizza_assegnazioni_successive(checker_qualificati, capsys):
+def test_un_commento_non_autorizza_assegnazioni_successive(
+    checker_qualificati: types.ModuleType, capsys: pytest.CaptureFixture[str]
+) -> None:
     """L'autorizzazione vale per una sola istruzione di assegnazione."""
     percorso = scrivi_sorgente(
         checker_qualificati,
@@ -360,8 +417,13 @@ def test_un_commento_non_autorizza_assegnazioni_successive(checker_qualificati, 
     ],
 )
 def test_errori_operativi_e_di_analisi_non_risultano_conformi(
-    scenario, errore, esegui_script, tmp_path
-):
+    scenario: str,
+    errore: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Propaga errori di accesso, decodifica e sintassi con esito negativo."""
     percorso = tmp_path / "non_valido.py"
     if scenario == "directory":
@@ -371,15 +433,20 @@ def test_errori_operativi_e_di_analisi_non_risultano_conformi(
     elif scenario == "codifica":
         percorso.write_bytes(b"\xff")
 
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+    risultato = esegui_script(
+        "verifica-riferimenti-qualificati.py", str(percorso)
+    )
 
     assert risultato.returncode == 1
     assert errore in risultato.stderr
 
 
 def test_errore_di_tokenizzazione_non_risulta_conforme(
-    radice_repository, monkeypatch, tmp_path, capsys
-):
+    radice_repository: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Propaga TokenError attraverso la funzione main effettiva del checker."""
     script = (
         radice_repository
@@ -390,7 +457,9 @@ def test_errore_di_tokenizzazione_non_risulta_conforme(
     checker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checker)
 
-    def token_error(_):
+    def token_error(
+        _readline: collections.abc.Callable[[], str],
+    ) -> typing.NoReturn:
         raise tokenize.TokenError("errore simulato", (1, 1))
 
     monkeypatch.setattr(checker.tokenize, "generate_tokens", token_error)
@@ -406,9 +475,12 @@ def test_errore_di_tokenizzazione_non_risulta_conforme(
 
 
 def test_script_reale_esamina_tutti_i_file_e_propaga_il_risultato(
-    esegui_script, tmp_path
-):
-    """Restituisce esito negativo se uno dei file passati contiene un alias vietato."""
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Fallisce se almeno un file contiene un alias vietato."""
     conforme = tmp_path / "conforme.py"
     non_conforme = tmp_path / "non_conforme.py"
     conforme.write_text("valore = 1\n", encoding="utf-8")

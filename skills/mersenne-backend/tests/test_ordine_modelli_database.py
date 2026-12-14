@@ -7,15 +7,24 @@
 
 import importlib.util
 import sys
+import typing
+
+if typing.TYPE_CHECKING:
+    import pathlib
+    import types
+
+    import pytest
 
 
-def carica_checker(radice_repository):
+def carica_checker(radice_repository: pathlib.Path) -> types.ModuleType:
     """Carica il modulo reale per sostituire solo il percorso di input."""
     percorso = (
         radice_repository
         / "skills/mersenne-backend/verifica-ordine-modelli-database.py"
     )
-    specifica = importlib.util.spec_from_file_location("checker_ordine", percorso)
+    specifica = importlib.util.spec_from_file_location(
+        "checker_ordine", percorso
+    )
     assert specifica is not None
     assert specifica.loader is not None
     modulo = importlib.util.module_from_spec(specifica)
@@ -24,7 +33,11 @@ def carica_checker(radice_repository):
     return modulo
 
 
-def test_elenco_ordinato_accettato(radice_repository, tmp_path, monkeypatch):
+def test_elenco_ordinato_accettato(
+    radice_repository: pathlib.Path,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Accetta un elenco alfabetico letto dal sorgente temporaneo."""
     modulo = carica_checker(radice_repository)
     database = tmp_path / "database.py"
@@ -37,8 +50,11 @@ def test_elenco_ordinato_accettato(radice_repository, tmp_path, monkeypatch):
 
 
 def test_elenco_fuori_ordine_rifiutato_con_lista_diagnostica(
-    radice_repository, tmp_path, monkeypatch, capsys
-):
+    radice_repository: pathlib.Path,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Mostra l'ordine presente e quello alfabetico richiesto."""
     modulo = carica_checker(radice_repository)
     database = tmp_path / "database.py"
@@ -54,8 +70,11 @@ def test_elenco_fuori_ordine_rifiutato_con_lista_diagnostica(
 
 
 def test_elenco_assente_fallisce_con_diagnostica(
-    radice_repository, tmp_path, monkeypatch, capsys
-):
+    radice_repository: pathlib.Path,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Non tratta come positivo un database senza la lista models."""
     modulo = carica_checker(radice_repository)
     database = tmp_path / "database.py"

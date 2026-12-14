@@ -5,15 +5,18 @@
 # SPDX-License-Identifier: MIT
 """Fixture infrastrutturali per i test degli strumenti della skill."""
 
-import collections.abc
 import json
 import pathlib
 import re
 import shlex
 import subprocess
 import sys
+import typing
 
 import pytest
+
+if typing.TYPE_CHECKING:
+    import collections.abc
 
 RADICE_REPOSITORY = pathlib.Path(__file__).resolve().parents[3]
 
@@ -56,7 +59,9 @@ def blocco_hook(
     """Estrae il blocco effettivo di un hook dalla configurazione Prek."""
 
     def estrai(identificativo: str) -> str:
-        contenuto = (radice_repository / "prek.toml").read_text(encoding="utf-8")
+        contenuto = (radice_repository / "prek.toml").read_text(
+            encoding="utf-8"
+        )
         posizione = contenuto.index(f'id = "{identificativo}"')
         inizio = contenuto.rfind("    {", 0, posizione)
         fine = contenuto.index("\n    },", posizione) + len("\n    },")
@@ -66,7 +71,7 @@ def blocco_hook(
 
 
 @pytest.fixture
-def campo_stringa_hook():
+def campo_stringa_hook() -> collections.abc.Callable[[str, str], str]:
     """Decodifica un campo stringa TOML del blocco di un hook."""
 
     def estrai(blocco: str, nome: str) -> str:
@@ -80,7 +85,9 @@ def campo_stringa_hook():
 
 
 @pytest.fixture
-def entry_hook(blocco_hook) -> collections.abc.Callable[[str], list[str]]:
+def entry_hook(
+    blocco_hook: collections.abc.Callable[[str], str],
+) -> collections.abc.Callable[[str], list[str]]:
     """Restituisce i token dell'entry shell realmente dichiarato in Prek."""
 
     def estrai(identificativo: str) -> list[str]:

@@ -5,7 +5,14 @@
 # SPDX-License-Identifier: MIT
 """Verifica le regole sulle annotazioni statiche."""
 
+import typing
+
 import pytest
+
+if typing.TYPE_CHECKING:
+    import collections.abc
+    import pathlib
+    import subprocess
 
 
 @pytest.mark.parametrize(
@@ -28,9 +35,16 @@ import pytest
     ],
 )
 def test_entry_annotazioni(
-    nome, sorgente, atteso, diagnostica, esegui_script, tmp_path
-):
-    """Rifiuta annotazioni testuali e future import, ignorando file non Python."""
+    nome: str,
+    sorgente: str,
+    atteso: int,
+    diagnostica: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Rifiuta annotazioni testuali e future import; ignora file non Python."""
     percorso = tmp_path / nome
     percorso.write_text(sorgente, encoding="utf-8")
     risultato = esegui_script("verifica-annotazioni.py", str(percorso))
@@ -47,8 +61,13 @@ def test_entry_annotazioni(
     ],
 )
 def test_annotazioni_quoted_identificano_la_riga(
-    sorgente, riga, esegui_script, tmp_path
-):
+    sorgente: str,
+    riga: int,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """La diagnostica individua la riga dell'annotazione non conforme."""
     percorso = tmp_path / "modulo.py"
     percorso.write_text(sorgente, encoding="utf-8")

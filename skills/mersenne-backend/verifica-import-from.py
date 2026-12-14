@@ -26,7 +26,7 @@ def main() -> int:
     for nome in sys.argv[1:]:
         errori.extend(controlla_file(pathlib.Path(nome)))
     if errori:
-        print("\n".join(errori))
+        print("\n".join(errori))  # noqa: T201
         return 1
     return 0
 

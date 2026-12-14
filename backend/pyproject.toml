@@ -58,27 +58,8 @@ source = ["mersenne_backend", "main"]
 branch = true
 
 [tool.ruff]
-line-length = 80
-
-[tool.ruff.format]
-skip-magic-trailing-comma = true
-
-[tool.ruff.lint]
-select = [
-    "ANN", "ARG", "B", "C4", "D", "E", "F", "FLY", "I", "ICN", "N", "PTH", "Q",
-    "RUF", "T20", "TC", "UP", "W"
-]
-extend-select = ["UP037"]
-ignore = []
-
-[tool.ruff.lint.isort]
-split-on-trailing-comma = false
+extend = "../pyproject.toml"
+src = [".", "src"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/mersenne_backend/**/__init__.py" = ["F401"]
-
-[tool.ruff.lint.pycodestyle]
-max-doc-length = 80
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"

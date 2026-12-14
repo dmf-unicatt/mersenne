@@ -11,7 +11,9 @@ import ast
 import pathlib
 import sys
 
-PERCORSO_DATABASE = pathlib.Path("backend/src/mersenne_backend/persistenza/database.py")
+PERCORSO_DATABASE = pathlib.Path(
+    "backend/src/mersenne_backend/persistenza/database.py"
+)
 
 
 def main() -> int:
@@ -36,20 +38,22 @@ def main() -> int:
                 ]
 
     if modelli is None:
-        print(
+        print(  # noqa: T201
             f"Non è stato trovato l'elenco dei modelli in {PERCORSO_DATABASE}",
             file=sys.stderr,
         )
         return 1
 
     if modelli != sorted(modelli):
-        print(
+        print(  # noqa: T201
             "I modelli persistenti in "
             f"{PERCORSO_DATABASE} non sono in ordine alfabetico.",
             file=sys.stderr,
         )
-        print("Ordine attuale:", *modelli, sep="\n  ", file=sys.stderr)
-        print("Ordine richiesto:", *sorted(modelli), sep="\n  ", file=sys.stderr)
+        print("Ordine attuale:", *modelli, sep="\n  ", file=sys.stderr)  # noqa: T201
+        print(  # noqa: T201
+            "Ordine richiesto:", *sorted(modelli), sep="\n  ", file=sys.stderr
+        )
         return 1
 
     return 0

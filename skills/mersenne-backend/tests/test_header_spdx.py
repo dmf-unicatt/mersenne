@@ -6,10 +6,14 @@
 """Testa l'entry SPDX e il perimetro dei file tracciati da Git."""
 
 import os
-import pathlib
 import subprocess
+import typing
 
 import pytest
+
+if typing.TYPE_CHECKING:
+    import collections.abc
+    import pathlib
 
 
 def crea_repository(radice: pathlib.Path) -> pathlib.Path:
@@ -24,17 +28,25 @@ def aggiungi(radice: pathlib.Path, *nomi: str) -> None:
     subprocess.run(["git", "add", "--", *nomi], cwd=radice, check=True)
 
 
-def esegui_spdx(esegui_script, radice, env=None):
+def esegui_spdx(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    radice: pathlib.Path,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     """Invoca l'entrypoint SPDX reale sul repository sintetico."""
     return esegui_script(
-        "verifica-header-spdx.py",
-        "--repository-root",
-        str(radice),
-        env=env,
+        "verifica-header-spdx.py", "--repository-root", str(radice), env=env
     )
 
 
-def test_header_alla_settima_riga_e_perimetro_escluso(esegui_script, tmp_path):
+def test_header_alla_settima_riga_e_perimetro_escluso(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Accetta l'header alla riga sette e conta il file escluso."""
     radice = crea_repository(tmp_path / "repo")
     righe = ("uno", "due", "tre", "quattro", "cinque", "sei")
@@ -53,12 +65,18 @@ def test_header_alla_settima_riga_e_perimetro_escluso(esegui_script, tmp_path):
     assert "mancanti=0" in risultato.stdout
 
 
-def test_header_mancante_e_oltre_la_settima_riga(esegui_script, tmp_path):
+def test_header_mancante_e_oltre_la_settima_riga(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Rifiuta un header assente o posizionato dopo il limite dichiarato."""
     radice = crea_repository(tmp_path / "repo")
     (radice / "manca.txt").write_text("senza header\n", encoding="utf-8")
     (radice / "tardi.txt").write_text(
-        "uno\ndue\ntre\nquattro\ncinque\nsei\nsette\n# SPDX-License-Identifier: MIT\n",
+        "uno\ndue\ntre\nquattro\ncinque\nsei\nsette\n"
+        "# SPDX-License-Identifier: MIT\n",
         encoding="utf-8",
     )
     aggiungi(radice, "manca.txt", "tardi.txt")
@@ -71,7 +89,12 @@ def test_header_mancante_e_oltre_la_settima_riga(esegui_script, tmp_path):
     assert "mancanti=2" in risultato.stdout
 
 
-def test_repository_senza_file_soggetti(esegui_script, tmp_path):
+def test_repository_senza_file_soggetti(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Accetta un repository i cui soli file tracciati sono esclusi."""
     radice = crea_repository(tmp_path / "repo")
     (radice / "soltanto.lock").write_text("lock\n", encoding="utf-8")
@@ -84,7 +107,12 @@ def test_repository_senza_file_soggetti(esegui_script, tmp_path):
     assert "esclusi=1" in risultato.stdout
 
 
-def test_categorie_escluse_invariate_e_yaml_controllato(esegui_script, tmp_path):
+def test_categorie_escluse_invariate_e_yaml_controllato(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Mantiene le esclusioni attuali e non esclude la variante .yaml."""
     radice = crea_repository(tmp_path / "repo")
     esclusi = (
@@ -103,7 +131,9 @@ def test_categorie_escluse_invariate_e_yaml_controllato(esegui_script, tmp_path)
     for nome in esclusi:
         percorso = radice / nome
         percorso.parent.mkdir(parents=True, exist_ok=True)
-        percorso.write_text("contenuto sintetico senza header\n", encoding="utf-8")
+        percorso.write_text(
+            "contenuto sintetico senza header\n", encoding="utf-8"
+        )
     (radice / "config.yaml").write_text(
         "contenuto sintetico senza header\n", encoding="utf-8"
     )
@@ -117,7 +147,12 @@ def test_categorie_escluse_invariate_e_yaml_controllato(esegui_script, tmp_path)
     assert "SPDX mancante: 'config.yaml'" in risultato.stdout
 
 
-def test_nomi_con_newline(esegui_script, tmp_path):
+def test_nomi_con_newline(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Enumera senza ambiguità i percorsi Git con newline."""
     radice = crea_repository(tmp_path / "repo")
     nome = "file\ncon newline.txt"
@@ -130,7 +165,12 @@ def test_nomi_con_newline(esegui_script, tmp_path):
     assert repr(nome) in risultato.stdout
 
 
-def test_file_rimossi_e_link_non_regolari(esegui_script, tmp_path):
+def test_file_rimossi_e_link_non_regolari(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Distingue assenti e non regolari senza saltare i file regolari."""
     radice = crea_repository(tmp_path / "repo")
     (radice / "target.txt").write_text(
@@ -159,7 +199,12 @@ def test_file_rimossi_e_link_non_regolari(esegui_script, tmp_path):
     assert "non_regolari=1" in risultato.stdout
 
 
-def test_errore_git_senza_repository(esegui_script, tmp_path):
+def test_errore_git_senza_repository(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Propaga il fallimento di Git se la radice non è un repository."""
     risultato = esegui_spdx(esegui_script, tmp_path)
     assert risultato.returncode != 0
@@ -167,15 +212,19 @@ def test_errore_git_senza_repository(esegui_script, tmp_path):
     assert "not a git repository" in risultato.stderr
 
 
-def test_errore_git_con_exit_nonzero_iniettato(esegui_script, tmp_path):
+def test_errore_git_con_exit_nonzero_iniettato(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Propaga anche un exit code Git simulato diverso da zero."""
     radice = crea_repository(tmp_path / "repo")
     directory_bin = tmp_path / "bin"
     directory_bin.mkdir()
     git_falso = directory_bin / "git"
     git_falso.write_text(
-        "#!/bin/sh\necho 'errore Git simulato' >&2\nexit 23\n",
-        encoding="utf-8",
+        "#!/bin/sh\necho 'errore Git simulato' >&2\nexit 23\n", encoding="utf-8"
     )
     git_falso.chmod(0o755)
     ambiente = os.environ.copy()
@@ -188,7 +237,12 @@ def test_errore_git_con_exit_nonzero_iniettato(esegui_script, tmp_path):
     assert "errore Git simulato" in risultato.stderr
 
 
-def test_errore_operativo_di_lettura(esegui_script, tmp_path):
+def test_errore_operativo_di_lettura(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
     """Propaga PermissionError simulato senza dipendere dai permessi utente."""
     radice = crea_repository(tmp_path / "repo")
     file = radice / "leggibile.txt"
@@ -222,7 +276,13 @@ def test_errore_operativo_di_lettura(esegui_script, tmp_path):
 @pytest.mark.parametrize(
     "tipo", ["symlink-directory", "symlink-regolare", "symlink-dangling"]
 )
-def test_path_non_regolari_sono_contati_senza_errori(esegui_script, tmp_path, tipo):
+def test_path_non_regolari_sono_contati_senza_errori(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+    tipo: str,
+) -> None:
     """Verifica il trattamento previsto delle tre forme non regolari."""
     radice = crea_repository(tmp_path / "repo")
     if tipo == "symlink-directory":
