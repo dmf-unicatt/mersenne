@@ -278,12 +278,23 @@ async def elenca_gare() -> list[GaraRisposta]:
                     "incremento_punti_problema_per_intervallo": (
                         configurazione.incremento_punti_problema_per_intervallo
                     ),
-                    "blocco_incremento_punti_problema_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,  # noqa: E501
+                    (
+                        "blocco_incremento_punti_problema_dopo_"
+                        "soluzioni_corrette"
+                    ): (
+                        configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+                    ),
                     "incremento_punti_problema_per_risposta_errata": (
                         configurazione.incremento_punti_problema_per_risposta_errata
                     ),
-                    "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,  # noqa: E501
-                    "max_risposte_errate_per_squadra_per_incremento_punti_problema": (  # noqa: E501
+                    (
+                        "blocco_incremento_punti_problema_per_risposta_errata_"
+                        "dopo_soluzioni_corrette"
+                    ): (
+                        configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+                    ),
+                    "max_risposte_errate_per_squadra_per_"
+                    "incremento_punti_problema": (
                         configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
                     ),
                     "penalita_punti_squadra_per_risposta_errata": (
@@ -354,12 +365,23 @@ async def elenca_gare_assegnate(
                     "incremento_punti_problema_per_intervallo": (
                         configurazione.incremento_punti_problema_per_intervallo
                     ),
-                    "blocco_incremento_punti_problema_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,  # noqa: E501
+                    (
+                        "blocco_incremento_punti_problema_dopo_"
+                        "soluzioni_corrette"
+                    ): (
+                        configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+                    ),
                     "incremento_punti_problema_per_risposta_errata": (
                         configurazione.incremento_punti_problema_per_risposta_errata
                     ),
-                    "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,  # noqa: E501
-                    "max_risposte_errate_per_squadra_per_incremento_punti_problema": (  # noqa: E501
+                    (
+                        "blocco_incremento_punti_problema_per_risposta_errata_"
+                        "dopo_soluzioni_corrette"
+                    ): (
+                        configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+                    ),
+                    "max_risposte_errate_per_squadra_per_"
+                    "incremento_punti_problema": (
                         configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
                     ),
                     "penalita_punti_squadra_per_risposta_errata": (
@@ -411,11 +433,18 @@ async def _leggi_gara(
             "incremento_punti_problema_per_intervallo": (
                 configurazione.incremento_punti_problema_per_intervallo
             ),
-            "blocco_incremento_punti_problema_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,  # noqa: E501
+            ("blocco_incremento_punti_problema_dopo_soluzioni_corrette"): (
+                configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+            ),
             "incremento_punti_problema_per_risposta_errata": (
                 configurazione.incremento_punti_problema_per_risposta_errata
             ),
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_per_risposta_errata_"
+                "dopo_soluzioni_corrette"
+            ): (
+                configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            ),
             "max_risposte_errate_per_squadra_per_incremento_punti_problema": (
                 configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
             ),

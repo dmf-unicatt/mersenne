@@ -539,9 +539,9 @@ async def elimina_squadra(
                 gara_id=gara_id, squadra_id=squadra_id
             ).using_db(connessione)
         )
-        query_revisioni_multiarie = mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter(  # noqa: E501
-            gara_id=gara_id
-        )
+        query_revisioni_multiarie = (
+            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter
+        )(gara_id=gara_id)
         revisioni_multiarie = await query_revisioni_multiarie.using_db(
             connessione
         )

@@ -115,9 +115,7 @@ def test_revisione_multiaria_rifiuta_numeri_duplicati() -> None:
         )
 
 
-def test_revisione_unaria_successiva_a_multiaria_usa_predecessore_tipizzato() -> (  # noqa: E501
-    None
-):
+def test_revisione_unaria_dopo_multiaria_usa_predecessore_tipizzato() -> None:
     """Conserva i valori multiari nella revisione unaria successiva."""
     problemi = [
         mersenne_backend.dominio.problema.Problema(
@@ -155,7 +153,9 @@ def test_revisione_unaria_successiva_a_multiaria_usa_predecessore_tipizzato() ->
             revisioni_precedenti_id=(None, None, None),
         )
     )
-    revisione_unaria = mersenne_backend.dominio.problema.RevisioneUnariaProblema(  # noqa: E501
+    revisione_unaria = (
+        mersenne_backend.dominio.problema.RevisioneUnariaProblema
+    )(
         id=11,
         problema_id=2,
         num=None,

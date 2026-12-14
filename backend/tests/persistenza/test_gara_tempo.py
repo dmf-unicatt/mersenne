@@ -597,14 +597,16 @@ async def test_consegne_effettive_applicano_una_revisione(
     assert not consegne_storiche[0].corretta
     assert consegne_storiche[0].tempo_gara == dt.timedelta(milliseconds=1_000)
 
-    contributi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(  # noqa: E501
-        gara.id,
-        [
-            await mersenne_backend.persistenza.problema.proietta_problema(
-                problema, punto_proiezione=punto_gara_corrente
-            )
-        ],
-        punto_proiezione=punto_gara_corrente,
+    contributi = await (
+        mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(
+            gara.id,
+            [
+                await mersenne_backend.persistenza.problema.proietta_problema(
+                    problema, punto_proiezione=punto_gara_corrente
+                )
+            ],
+            punto_proiezione=punto_gara_corrente,
+        )
     )
 
     contributi_problema = contributi[problema.id]
@@ -681,7 +683,9 @@ async def test_revisione_bonus_manuale_persistita_separatamente(
         )
     )
 
-    revisione = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+    revisione = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+    )(
         gara=gara,
         bonus=bonus,
         inseritore=utente,

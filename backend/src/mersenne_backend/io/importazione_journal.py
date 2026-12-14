@@ -1086,8 +1086,6 @@ class _Parser:
                 True,
                 self._protocollo_origine(pred),
             )
-            # alias-riferimento-qualificato-consentito
-            evento_cls = mersenne_backend.io.json.EventoRevisioneConsegna
         elif codice == "122":
             squadra, problema = int(parti[2]), int(parti[3])
             famiglia, tipo = "jolly", "revisione_jolly"
@@ -1101,8 +1099,6 @@ class _Parser:
                 True,
                 self._protocollo_origine(pred),
             )
-            # alias-riferimento-qualificato-consentito
-            evento_cls = mersenne_backend.io.json.EventoRevisioneJolly
         else:
             squadra, punti = int(parti[2]), int(parti[3])
             famiglia, tipo = "bonus-manuale", "revisione_bonus_manuale"
@@ -1116,8 +1112,6 @@ class _Parser:
                 True,
                 self._protocollo_origine(pred),
             )
-            # alias-riferimento-qualificato-consentito
-            evento_cls = mersenne_backend.io.json.EventoRevisioneBonusManuale
         originario, precedente = self._origine_predecessore(pred, famiglia)
         precedente_snapshot = (
             self.snapshot_protocollo.get(_protocollo(pred))
@@ -1146,23 +1140,36 @@ class _Parser:
                     modificati["tempo_gara"]
                 )
             )
-        evento = evento_cls.model_construct(
+        argomenti_evento = {
             **self._evento_base(sequenza, tempo),
-            tipo=tipo,
-            riferimento=_riferimento(f"revisione-{famiglia}", sequenza),
-            riferimento_evento_originale=originario,
-            riferimento_revisione_precedente=precedente,
-            creata_il=self._timestamp_evento(tempo),
-            operazione="MODIFICA",
-            campi_modificati=modificati,
-            snapshot=modello,
-            tempo_gara=effettivo,
-            **(
-                {"corretta": bool(snapshot.get("corretta", False))}
-                if codice == "111"
-                else {}
-            ),
-        )
+            "tipo": tipo,
+            "riferimento": _riferimento(f"revisione-{famiglia}", sequenza),
+            "riferimento_evento_originale": originario,
+            "riferimento_revisione_precedente": precedente,
+            "creata_il": self._timestamp_evento(tempo),
+            "operazione": "MODIFICA",
+            "campi_modificati": modificati,
+            "snapshot": modello,
+            "tempo_gara": effettivo,
+        }
+        if codice == "111":
+            evento = (
+                mersenne_backend.io.json.EventoRevisioneConsegna.model_construct
+            )(
+                _fields_set=None,
+                **argomenti_evento,
+                corretta=bool(snapshot.get("corretta", False)),
+            )
+        elif codice == "122":
+            evento = (
+                mersenne_backend.io.json.EventoRevisioneJolly.model_construct(
+                    _fields_set=None, **argomenti_evento
+                )
+            )
+        else:
+            evento = (
+                mersenne_backend.io.json.EventoRevisioneBonusManuale.model_construct
+            )(_fields_set=None, **argomenti_evento)
         self.snapshot_protocollo[sequenza] = snapshot
         return evento
 
@@ -2046,7 +2053,9 @@ class _Parser:
                 "configurazione_iniziale": configurazione_iniziale,
             }
         )
-        documento = mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(  # noqa: E501
+        documento = (
+            mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate
+        )(
             {
                 "formato": "mersenne",
                 "versione_formato": 1,
@@ -2169,35 +2178,49 @@ class _Parser:
                 snapshot["corretta"] = snapshot.get(
                     "risposta_consegnata"
                 ) == self._risposta_problema(numero_problema)
-            modello_cls = {
-                "consegna": mersenne_backend.io.json.SnapshotConsegna,
-                "jolly": mersenne_backend.io.json.SnapshotJolly,
-                "bonus-manuale": mersenne_backend.io.json.SnapshotBonusManuale,
-            }[famiglia]
-            evento_cls = {
-                "consegna": mersenne_backend.io.json.EventoRevisioneConsegna,
-                "jolly": mersenne_backend.io.json.EventoRevisioneJolly,
-                "bonus-manuale": (
-                    mersenne_backend.io.json.EventoRevisioneBonusManuale
-                ),
-            }[famiglia]
-            evento = evento_cls.model_construct(
+            if famiglia == "consegna":
+                snapshot_costruito = (
+                    mersenne_backend.io.json.SnapshotConsegna.model_construct(
+                        **snapshot
+                    )
+                )
+            elif famiglia == "jolly":
+                snapshot_costruito = (
+                    mersenne_backend.io.json.SnapshotJolly.model_construct(
+                        **snapshot
+                    )
+                )
+            else:
+                snapshot_costruito = (
+                    mersenne_backend.io.json.SnapshotBonusManuale
+                ).model_construct(**snapshot)
+            argomenti_evento = {
                 **self._evento_base(sequenza, tempo),
-                tipo=f"eliminazione_{famiglia.replace('-', '_')}",
-                riferimento=_riferimento(f"revisione-{famiglia}", sequenza),
-                riferimento_evento_originale=originario,
-                riferimento_revisione_precedente=precedente,
-                creata_il=self._timestamp_evento(tempo),
-                operazione="ELIMINAZIONE",
-                campi_modificati={},
-                snapshot=modello_cls.model_construct(**snapshot),
-                tempo_gara=snapshot["tempo_gara"],
-                **(
-                    {"corretta": bool(snapshot.get("corretta", False))}
-                    if famiglia == "consegna"
-                    else {}
-                ),
-            )
+                "tipo": f"eliminazione_{famiglia.replace('-', '_')}",
+                "riferimento": _riferimento(f"revisione-{famiglia}", sequenza),
+                "riferimento_evento_originale": originario,
+                "riferimento_revisione_precedente": precedente,
+                "creata_il": self._timestamp_evento(tempo),
+                "operazione": "ELIMINAZIONE",
+                "campi_modificati": {},
+                "snapshot": snapshot_costruito,
+                "tempo_gara": snapshot["tempo_gara"],
+            }
+            if famiglia == "consegna":
+                argomenti_evento["corretta"] = bool(
+                    snapshot.get("corretta", False)
+                )
+                evento = (
+                    mersenne_backend.io.json.EventoRevisioneConsegna
+                ).model_construct(_fields_set=None, **argomenti_evento)
+            elif famiglia == "jolly":
+                evento = (
+                    mersenne_backend.io.json.EventoRevisioneJolly
+                ).model_construct(_fields_set=None, **argomenti_evento)
+            else:
+                evento = (
+                    mersenne_backend.io.json.EventoRevisioneBonusManuale
+                ).model_construct(_fields_set=None, **argomenti_evento)
             self.snapshot_protocollo[sequenza] = snapshot
             self.originario_protocollo[sequenza] = originario
             self._registra(evento, sequenza)
@@ -2949,9 +2972,9 @@ def analizza_journal_legacy_completo(
                 seconds=configurazione_model.durata_crescita_secondi
             ):
                 continue
-            periodo = mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali(  # noqa: E501
-                dt.timedelta(), tempo, intervallo
-            )
+            periodo = (
+                mersenne_backend.dominio.tempo.calcola_numero_incrementi_temporali
+            )(dt.timedelta(), tempo, intervallo)
             if periodo < 1:
                 raise ValueError("Aggiornamento virtuale legacy non valido")
             virtuale = (
@@ -3117,9 +3140,9 @@ async def importa_journal_legacy_completo(
             mersenne_backend.io.json.DocumentoJsonSorgenteModello
         ),
     ) -> None:
-        riesportato = await mersenne_backend.io.esportazione_journal._esporta_journal_legacy_da_documento(  # noqa: E501
-            gara.id, documento_esportato.model_dump(mode="json")
-        )
+        riesportato = await (
+            mersenne_backend.io.esportazione_journal._esporta_journal_legacy_da_documento
+        )(gara.id, documento_esportato.model_dump(mode="json"))
         riesportata = analizza_journal_legacy_completo(
             riesportato,
             nome_gara,
@@ -3301,9 +3324,9 @@ async def importa_journal_esteso_completo(
         ),
     ) -> None:
         del gara
-        riesportato = mersenne_backend.io.esportazione_journal._esporta_journal_esteso_da_documento(  # noqa: E501
-            documento_esportato.model_dump(mode="json")
-        )
+        riesportato = (
+            mersenne_backend.io.esportazione_journal._esporta_journal_esteso_da_documento
+        )(documento_esportato.model_dump(mode="json"))
         _verifica_roundtrip_journal(
             documento, riesportato, nome_gara, documento_esportato
         )

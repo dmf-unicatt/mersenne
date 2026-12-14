@@ -132,9 +132,9 @@ async def test_classifica_calcola_solo_i_punteggi_storici_richiesti(
     )
     chiamate = 0
     punteggi_catturati: list[dict[int, tuple[int, ...]]] = []
-    funzione_originale = getattr(
-        mersenne_backend.dominio.punteggio,
-        "calcola_" + "punteggi_risposte_corrette",
+    # alias-riferimento-qualificato-consentito
+    funzione_originale = (
+        mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette
     )
 
     def cattura_punteggi(
@@ -255,15 +255,15 @@ async def test_revisione_storica_dei_criteri_con_contesti_condivisi(
     punto_prima = mersenne_backend.persistenza.punto_gara.PuntoGara(
         4, dt.timedelta(seconds=10)
     )
-    contesto_prima = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara.id, punto_prima
-    )
-    operativo_prima = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
-        contesto_prima, punto_prima
-    )
-    classifica_prima = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
-        gara.id, punto_prima, contesto_operativo=operativo_prima
-    )
+    contesto_prima = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara.id, punto_prima)
+    operativo_prima = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+    )(contesto_prima, punto_prima)
+    classifica_prima = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara
+    )(gara.id, punto_prima, contesto_operativo=operativo_prima)
     assert [squadra_id for squadra_id, _ in classifica_prima.classifica] == [
         1,
         2,
@@ -287,23 +287,37 @@ async def test_revisione_storica_dei_criteri_con_contesti_condivisi(
     punto_dopo = mersenne_backend.persistenza.punto_gara.PuntoGara(
         5, dt.timedelta(seconds=10)
     )
-    contesto_dopo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara.id, punto_dopo
-    )
-    operativo_dopo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
-        contesto_dopo, punto_dopo
-    )
+    contesto_dopo = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara.id, punto_dopo)
+    operativo_dopo = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+    )(contesto_dopo, punto_dopo)
     chiamate = 0
     punteggi_catturati: list[dict[int, tuple[int, ...]]] = []
-    funzione_originale = getattr(
-        mersenne_backend.dominio.punteggio,
-        "calcola_" + "punteggi_risposte_corrette",
+    # alias-riferimento-qualificato-consentito
+    funzione_originale = (
+        mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette
     )
 
-    def cattura_punteggi(*args: object, **kwargs: object) -> object:
+    def cattura_punteggi(
+        configurazione: mersenne_backend.dominio.gara.Gara,
+        consegne: typing.Iterable[mersenne_backend.dominio.consegna.Consegna],
+        squadre: typing.Sequence[mersenne_backend.dominio.squadra.Squadra],
+        valore_iniziale: int,
+        jolly_per_squadra: typing.Mapping[
+            int, mersenne_backend.dominio.jolly.Jolly
+        ],
+    ) -> dict[int, tuple[int, ...]]:
         nonlocal chiamate
         chiamate += 1
-        risultato = funzione_originale(*args, **kwargs)
+        risultato = funzione_originale(
+            configurazione,
+            consegne,
+            squadre,
+            valore_iniziale,
+            jolly_per_squadra,
+        )
         punteggi_catturati.append(risultato)
         return risultato
 
@@ -312,12 +326,12 @@ async def test_revisione_storica_dei_criteri_con_contesti_condivisi(
         "calcola_punteggi_risposte_corrette",
         cattura_punteggi,
     )
-    classifica_dopo = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
-        gara.id, punto_dopo, contesto_operativo=operativo_dopo
-    )
-    classifica_precedente = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
-        gara.id, punto_prima, contesto_operativo=operativo_dopo
-    )
+    classifica_dopo = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara
+    )(gara.id, punto_dopo, contesto_operativo=operativo_dopo)
+    classifica_precedente = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara
+    )(gara.id, punto_prima, contesto_operativo=operativo_dopo)
     assert revisione.sequenza == 5
     assert [squadra_id for squadra_id, _ in classifica_dopo.classifica] == [
         2,
@@ -1245,8 +1259,10 @@ async def test_classifica_gara_non_iniziata_usa_i_valori_iniziali(
             problema, punto_proiezione=punto_proiezione
         )
     )
-    dati = await mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi(  # noqa: E501
-        gara.id, [problema_proiettato], punto_proiezione
+    dati = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi(
+            gara.id, [problema_proiettato], punto_proiezione
+        )
     )
     classifica = (
         await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
@@ -1422,11 +1438,15 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
             gara.id, punto_successivo
         )
     )
-    contributi_precedenti = await mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(  # noqa: E501
-        gara.id, problemi_precedenti, punto_precedente
+    contributi_precedenti = await (
+        mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(
+            gara.id, problemi_precedenti, punto_precedente
+        )
     )
-    contributi_successivi = await mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(  # noqa: E501
-        gara.id, problemi_successivi, punto_successivo
+    contributi_successivi = await (
+        mersenne_backend.persistenza.punteggio.contributi_squadre_problemi(
+            gara.id, problemi_successivi, punto_successivo
+        )
     )
     problema_precedente_a = [
         problema
@@ -1468,12 +1488,12 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
     ) == (consegna_a.id,)
     assert dati_successivi_solo_a.jolly_registrati == ()
     assert dati_successivi_solo_a.jolly == ()
-    contributi_precedenti_solo_a = mersenne_backend.persistenza.punteggio.calcola_contributi_squadre_problemi(  # noqa: E501
-        dati_precedenti_solo_a
-    )
-    contributi_successivi_solo_a = mersenne_backend.persistenza.punteggio.calcola_contributi_squadre_problemi(  # noqa: E501
-        dati_successivi_solo_a
-    )
+    contributi_precedenti_solo_a = (
+        mersenne_backend.persistenza.punteggio.calcola_contributi_squadre_problemi
+    )(dati_precedenti_solo_a)
+    contributi_successivi_solo_a = (
+        mersenne_backend.persistenza.punteggio.calcola_contributi_squadre_problemi
+    )(dati_successivi_solo_a)
     assert tuple(contributi_precedenti_solo_a) == (problema_a.id,)
     assert tuple(contributi_successivi_solo_a) == (problema_a.id,)
     assert (
@@ -1484,12 +1504,12 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
         contributi_successivi_solo_a[problema_a.id][squadra.id].punti_problema
         == 10
     )
-    contatori_precedenti_solo_a = mersenne_backend.persistenza.punteggio.calcola_dati_contatori_da_proiezione(  # noqa: E501
-        dati_precedenti_solo_a
-    )
-    contatori_successivi_solo_a = mersenne_backend.persistenza.punteggio.calcola_dati_contatori_da_proiezione(  # noqa: E501
-        dati_successivi_solo_a
-    )
+    contatori_precedenti_solo_a = (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_da_proiezione
+    )(dati_precedenti_solo_a)
+    contatori_successivi_solo_a = (
+        mersenne_backend.persistenza.punteggio.calcola_dati_contatori_da_proiezione
+    )(dati_successivi_solo_a)
     assert tuple(contatori_precedenti_solo_a) == (problema_a.id,)
     assert tuple(contatori_successivi_solo_a) == (problema_a.id,)
     assert (

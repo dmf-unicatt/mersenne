@@ -132,10 +132,14 @@ async def _viste(
     riferimenti_squadre: dict[int, str],
     riferimenti_problemi: dict[int, str],
     *,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> dict[str, object]:
     dati_punteggio = await (
         mersenne_backend.persistenza.punteggio.proietta_dati_punteggio(
@@ -206,8 +210,10 @@ async def _snapshot_problema(
     riferimento: str,
     num_originario: int,
     *,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
 ) -> dict[str, object]:
     problemi = await mersenne_backend.persistenza.problema.proietta_problemi(
         gara_id,
@@ -236,8 +242,10 @@ async def _snapshot_squadra(
     riferimento: str,
     num_originario: int,
     *,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
 ) -> dict[str, object]:
     squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
         gara_id,
@@ -264,10 +272,14 @@ async def _eventi(
     riferimenti_squadre: dict[int, str],
     riferimenti_problemi: dict[int, str],
     cronologia: mersenne_backend.dominio.tempo.CronologiaGara,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> list[dict[str, object]]:
     gara_id = gara.id
     limite = punto_finale.sequenza
@@ -284,13 +296,13 @@ async def _eventi(
     elif contesto_strutturale is not None:
         contesto_strutturale.verifica_punto(gara_id, punto_finale)
     if contesto_strutturale is None:
-        contesto_strutturale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-            gara_id, punto_finale
-        )
+        contesto_strutturale = await (
+            mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+        )(gara_id, punto_finale)
     if contesto_operativo is None:
-        contesto_operativo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
-            contesto_strutturale, punto_finale
-        )
+        contesto_operativo = await (
+            mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+        )(contesto_strutturale, punto_finale)
     stati = contesto_operativo.stati
     consegne = contesto_operativo.consegne
     revisioni_consegne = contesto_operativo.revisioni_consegne
@@ -679,7 +691,9 @@ async def _eventi(
                         )
                     )
                 else:
-                    effettive_precedenti = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
+                    effettive_precedenti = await (
+                        mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali
+                    )(
                         gara_id,
                         punto_precedente,
                         contesto_operativo=contesto_operativo,
@@ -717,7 +731,9 @@ async def _eventi(
                         )
                     )
                     if record.tipo.value == "eliminazione":
-                        effettive = await mersenne_backend.persistenza.jolly.proietta_jolly(  # noqa: E501
+                        effettive = await (
+                            mersenne_backend.persistenza.jolly.proietta_jolly
+                        )(
                             gara_id,
                             mersenne_backend.persistenza.punto_gara.PuntoGara(
                                 sequenza=sequenza - 1, tempo=None
@@ -768,13 +784,17 @@ async def _eventi(
                         }
                     )
                 else:
-                    effettive = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
+                    effettive = await (
+                        mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali
+                    )(
                         gara_id,
                         punto_stato,
                         contesto_operativo=contesto_operativo,
                     )
                     if record.tipo.value == "eliminazione":
-                        effettive = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
+                        effettive = await (
+                            mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali
+                        )(
                             gara_id,
                             mersenne_backend.persistenza.punto_gara.PuntoGara(
                                 sequenza=sequenza - 1, tempo=None
@@ -1182,10 +1202,14 @@ async def _eventi_virtuali(
     gara: mersenne_backend.persistenza.gara.Gara,
     eventi_persistenti: list[dict[str, object]],
     punto_finale: mersenne_backend.persistenza.punto_gara.PuntoGara,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> list[dict[str, object]]:
     """Materializza aggiornamenti temporali senza record persistenti."""
     if contesto_operativo is not None:
@@ -1201,9 +1225,9 @@ async def _eventi_virtuali(
     elif contesto_strutturale is not None:
         contesto_strutturale.verifica_punto(gara.id, punto_finale)
     if contesto_strutturale is None:
-        contesto_strutturale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-            gara.id, punto_finale
-        )
+        contesto_strutturale = await (
+            mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+        )(gara.id, punto_finale)
     risultato: list[dict[str, object]] = []
     precedente_tempo: dt.timedelta | None = None
     precedente_sequenza = 0
@@ -1280,12 +1304,12 @@ async def _costruisci_documento(
     mersenne_backend.io.json.DocumentoJsonNativo
     | mersenne_backend.io.json.DocumentoJsonSorgenteModello
 ):
-    contesto_strutturale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara_id, punto_finale
-    )
-    contesto_operativo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
-        contesto_strutturale, punto_finale
-    )
+    contesto_strutturale = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara_id, punto_finale)
+    contesto_operativo = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+    )(contesto_strutturale, punto_finale)
     gara = contesto_strutturale.gara
     squadre = list(contesto_strutturale.squadre)
     problemi = list(contesto_strutturale.problemi)

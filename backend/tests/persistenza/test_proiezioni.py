@@ -285,7 +285,9 @@ async def test_proiezione_bonus_manuali_rispetta_il_limite_di_sequenza(
             sequenza=1,
         )
     )
-    await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+    await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+    )(
         gara=gara,
         bonus=bonus,
         inseritore=utente,
@@ -398,7 +400,9 @@ async def test_proiezione_gara_rispetta_il_limite_di_sequenza(
         gara_salvata.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
         == 1
     )
-    prima_revisione = await mersenne_backend.persistenza.gara.RevisioneGara.create(  # noqa: E501
+    prima_revisione = await (
+        mersenne_backend.persistenza.gara.RevisioneGara.create
+    )(
         gara=gara,
         inseritore=utente,
         durata_crescita_secondi=3_600,
@@ -543,14 +547,16 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
-    revisione_iniziale = await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(  # noqa: E501
-        gara=gara,
-        squadra=squadra,
-        amministratore=utente,
-        nome="Squadra revisionata",
-        sequenza=2,
-        revisione_precedente_tipo=None,
-        revisione_precedente_id=None,
+    revisione_iniziale = await (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
+            gara=gara,
+            squadra=squadra,
+            amministratore=utente,
+            nome="Squadra revisionata",
+            sequenza=2,
+            revisione_precedente_tipo=None,
+            revisione_precedente_id=None,
+        )
     )
     await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
         gara=gara,
@@ -562,9 +568,9 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
         revisione_precedente_id=None,
     )
     punto_finale = mersenne_backend.persistenza.punto_gara.PuntoGara(2, None)
-    contesto_strutturale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara.id, punto_finale
-    )
+    contesto_strutturale = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara.id, punto_finale)
     assert contesto_strutturale.gara.id == gara.id
     assert tuple(elemento.id for elemento in contesto_strutturale.squadre) == (
         squadra.id,
@@ -656,9 +662,9 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
     nome_squadra_originario = squadra.nome
     risposta_problema_originaria = problema.risposta_corretta
 
-    contesto_strutturale_senza_limite = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None)
-    )
+    contesto_strutturale_senza_limite = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None))
     assert contesto_strutturale_senza_limite.limite_sequenza is None
     assert len(contesto_strutturale_senza_limite.revisioni_unarie_squadre) == 1
     assert len(contesto_strutturale_senza_limite.revisioni_unarie_problemi) == 1
@@ -679,13 +685,15 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
     assert squadre_senza_limite[0].nome == "Squadra revisionata"
     assert problemi_senza_limite[0].risposta_corretta == 43
 
-    contesto_operativo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
-        contesto_strutturale, punto_finale
-    )
-    contesto_strutturale_ampio = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(10, None)
-    )
-    contesto_operativo_limitato = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
+    contesto_operativo = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+    )(contesto_strutturale, punto_finale)
+    contesto_strutturale_ampio = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(10, None))
+    contesto_operativo_limitato = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+    )(
         contesto_strutturale_ampio,
         mersenne_backend.persistenza.punto_gara.PuntoGara(3, None),
     )
@@ -803,7 +811,9 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
 
     with pytest.raises(RuntimeError, match="rollback di prova"):
         async with tortoise.transactions.in_transaction() as connessione:
-            revisione_transazionale = await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(  # noqa: E501
+            revisione_transazionale = await (
+                mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create
+            )(
                 gara=gara,
                 squadra=squadra,
                 amministratore=utente,
@@ -813,7 +823,9 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
                 revisione_precedente_id=revisione_iniziale.id,
                 using_db=connessione,
             )
-            contesto_transazionale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
+            contesto_transazionale = await (
+                mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+            )(
                 gara.id,
                 mersenne_backend.persistenza.punto_gara.PuntoGara(3, None),
                 connessione=connessione,
@@ -827,12 +839,16 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
             )
             assert revisione_transazionale.id is not None
             assert squadre_transazionali[0].nome == "Squadra transazionale"
-            await mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi(  # noqa: E501
+            await (
+                mersenne_backend.persistenza.punteggio.calcola_dati_contatori_problemi
+            )(
                 gara.id,
                 problemi_condivisi,
                 punto_iniziale,
                 contesto_operativo=(
-                    await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
+                    await (
+                        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+                    )(
                         contesto_transazionale,
                         mersenne_backend.persistenza.punto_gara.PuntoGara(
                             3, None
@@ -842,9 +858,11 @@ async def test_contesto_strutturale_conserva_le_proiezioni_e_il_limite(
                 ),
             )
             raise RuntimeError("rollback di prova")
-    assert not await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(  # noqa: E501
-        gara_id=gara.id, sequenza=3
-    ).exists()
+    assert not await (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
+            gara_id=gara.id, sequenza=3
+        ).exists()
+    )
     assert squadra.nome == nome_squadra_originario
     assert problema.risposta_corretta == risposta_problema_originaria
     cronologia = mersenne_backend.dominio.tempo.CronologiaGara()
@@ -900,7 +918,9 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
         sequenza=1,
         tempo_gara_millisecondi=3_000,
     )
-    revisione_consegna = await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(  # noqa: E501
+    revisione_consegna = await (
+        mersenne_backend.persistenza.consegna.RevisioneConsegna.create
+    )(
         gara=gara,
         consegna=consegna,
         inseritore=utente,
@@ -945,7 +965,9 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
         tempo_gara_millisecondi=5_000,
         sequenza=6,
     )
-    revisione_bonus = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+    revisione_bonus = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+    )(
         gara=gara,
         bonus=bonus,
         inseritore=utente,
@@ -967,7 +989,9 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
             tempo_gara_millisecondi=8_000,
         )
     )
-    revisione_consegna_successiva = await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(  # noqa: E501
+    revisione_consegna_successiva = await (
+        mersenne_backend.persistenza.consegna.RevisioneConsegna.create
+    )(
         gara=gara,
         consegna=consegna,
         inseritore=utente,
@@ -1005,7 +1029,9 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
             sequenza=8,
         )
     )
-    revisione_bonus_successiva = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+    revisione_bonus_successiva = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+    )(
         gara=gara,
         bonus=bonus,
         inseritore=utente,
@@ -1019,12 +1045,12 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
     punto = mersenne_backend.persistenza.punto_gara.PuntoGara(
         7, dt.timedelta(seconds=5)
     )
-    contesto_strutturale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara.id, punto
-    )
-    contesto_operativo = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
-        contesto_strutturale, punto
-    )
+    contesto_strutturale = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara.id, punto)
+    contesto_operativo = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+    )(contesto_strutturale, punto)
     assert tuple(elemento.id for elemento in contesto_operativo.consegne) == (
         consegna.id,
     )
@@ -1044,10 +1070,12 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
         elemento.id for elemento in contesto_operativo.revisioni_bonus_manuali
     ) == (revisione_bonus.id,)
 
-    contesto_strutturale_senza_limite = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
-        gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None)
-    )
-    contesto_operativo_senza_limite = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
+    contesto_strutturale_senza_limite = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+    )(gara.id, mersenne_backend.persistenza.punto_gara.PuntoGara(None, None))
+    contesto_operativo_senza_limite = await (
+        mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+    )(
         contesto_strutturale_senza_limite,
         mersenne_backend.persistenza.punto_gara.PuntoGara(None, None),
     )
@@ -1124,12 +1152,16 @@ async def test_contesto_operativo_conserva_e_filtra_le_famiglie_operativamente(
                 tempo_gara_millisecondi=10_000,
                 using_db=connessione,
             )
-            contesto_strutturale_transazionale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali(  # noqa: E501
+            contesto_strutturale_transazionale = await (
+                mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_strutturali
+            )(
                 gara.id,
                 mersenne_backend.persistenza.punto_gara.PuntoGara(10, None),
                 connessione=connessione,
             )
-            contesto_operativo_transazionale = await mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi(  # noqa: E501
+            contesto_operativo_transazionale = await (
+                mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
+            )(
                 contesto_strutturale_transazionale,
                 mersenne_backend.persistenza.punto_gara.PuntoGara(10, None),
                 connessione=connessione,

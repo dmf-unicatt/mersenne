@@ -188,8 +188,10 @@ async def _proietta_problemi(
                 revisione_precedente_tipo=(
                     None
                     if revisione.revisione_precedente_tipo is None
-                    else mersenne_backend.dominio.problema.TipoRevisioneProblema(  # noqa: E501
-                        revisione.revisione_precedente_tipo
+                    else (
+                        mersenne_backend.dominio.problema.TipoRevisioneProblema(
+                            revisione.revisione_precedente_tipo
+                        )
                     )
                 ),
                 revisione_precedente_id=revisione.revisione_precedente_id,
@@ -211,8 +213,10 @@ async def _proietta_problemi(
                 revisioni_precedenti_tipo=tuple(
                     None
                     if tipo is None
-                    else mersenne_backend.dominio.problema.TipoRevisioneProblema(  # noqa: E501
-                        tipo
+                    else (
+                        mersenne_backend.dominio.problema.TipoRevisioneProblema(
+                            tipo
+                        )
                     )
                     for tipo in revisione.revisioni_precedenti_tipo
                 ),

@@ -2788,9 +2788,9 @@ async def test_esporta_json_conforme_scenario_canonico(
         ),
     ) as viste_sorgente:
         sorgente_completo = (
-            await mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo(  # noqa: E501
-                gara_id, punto_completo
-            )
+            await (
+                mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
+            )(gara_id, punto_completo)
         ).model_dump(mode="json")
         assert viste_sorgente.call_count == 0
 
@@ -2819,16 +2819,16 @@ async def test_esporta_json_conforme_scenario_canonico(
         ),
     ) as viste_sorgente:
         sorgente_incrementale = (
-            await mersenne_backend.io.esportazione_json._esporta_json_sorgente_incrementale(  # noqa: E501
-                gara_id, punto_iniziale, punto_finale
-            )
+            await (
+                mersenne_backend.io.esportazione_json._esporta_json_sorgente_incrementale
+            )(gara_id, punto_iniziale, punto_finale)
         ).model_dump(mode="json")
         assert viste_sorgente.call_count == 0
 
         arricchito_incrementale = (
-            await mersenne_backend.io.esportazione_json.esporta_json_incrementale(  # noqa: E501
-                gara_id, punto_iniziale, punto_finale
-            )
+            await (
+                mersenne_backend.io.esportazione_json.esporta_json_incrementale
+            )(gara_id, punto_iniziale, punto_finale)
         ).model_dump(mode="json")
         assert viste_sorgente.call_count == len(
             arricchito_incrementale["cronologia"]

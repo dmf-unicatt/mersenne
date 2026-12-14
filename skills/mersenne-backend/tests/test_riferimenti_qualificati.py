@@ -3,34 +3,182 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Verifica la policy di alias e l'eccezione di riferimento originale."""
+"""Verifica i riferimenti qualificati e l'ambito dell'eccezione autorizzativa."""
+
+import importlib.util
+import pathlib
+import tokenize
 
 import pytest
 
 
+@pytest.fixture
+def checker_qualificati(radice_repository, monkeypatch, tmp_path):
+    """Carica il checker reale con una radice temporanea per i test di percorso."""
+    script = (
+        radice_repository
+        / "skills/mersenne-backend/verifica-riferimenti-qualificati.py"
+    )
+    spec = importlib.util.spec_from_file_location("checker_riferimenti", script)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    monkeypatch.setattr(checker, "RADICE_REPOSITORY", tmp_path / "repository")
+    return checker
+
+
+def scrivi_sorgente(checker, percorso, sorgente):
+    file = checker.RADICE_REPOSITORY / percorso
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(sorgente, encoding="utf-8")
+    return file
+
+
 @pytest.mark.parametrize(
-    ("alias", "espressione"),
+    ("nome", "riferimento"),
     [
-        ("modulo_locale", "mersenne_backend.dominio"),
+        ("modulo_locale", "mersenne_backend.dominio.punteggio"),
         ("classe_locale", "mersenne_backend.dominio.punteggio.Calcolo"),
         ("funzione_locale", "mersenne_backend.dominio.punteggio.calcola"),
     ],
 )
-def test_alias_locali_di_modulo_classe_e_funzione_rifiutati(
-    alias, espressione, esegui_script, tmp_path
+def test_alias_diretti_di_modulo_classe_e_funzione_rifiutati(
+    nome, riferimento, esegui_script, tmp_path
 ):
-    """Rifiuta assegnazioni di riferimenti qualificati importati."""
+    """Rifiuta alias che riprendono un modulo importato o un suo simbolo."""
     percorso = tmp_path / "controllo.py"
     percorso.write_text(
-        f"import mersenne_backend.dominio.punteggio\n{alias} = {espressione}\n",
+        f"import mersenne_backend.dominio.punteggio\n{nome} = {riferimento}\n",
         encoding="utf-8",
     )
+
     risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+
     assert risultato.returncode == 1
-    assert f"alias locale di riferimento qualificato non consentito: {alias}" in (
+    assert f"alias locale di riferimento qualificato non consentito: {nome}" in (
         risultato.stdout
     )
     assert ":2:" in risultato.stdout
+
+
+@pytest.mark.parametrize(
+    ("assegnazione", "nomi_attesi"),
+    [
+        (
+            "primo = secondo = mersenne_backend.dominio.punteggio.calcola",
+            ("primo", "secondo"),
+        ),
+        (
+            (
+                "primo, (secondo, terzo) = ("
+                "mersenne_backend.dominio.punteggio.calcola, "
+                "(1, mersenne_backend.dominio.punteggio.Calcolo))"
+            ),
+            ("primo", "terzo"),
+        ),
+        (
+            "primo, secondo = [mersenne_backend.dominio.punteggio.calcola, 1]",
+            ("primo",),
+        ),
+        (
+            (
+                "primo, *resto, ultimo = (1, "
+                "mersenne_backend.dominio.punteggio.calcola, 2)"
+            ),
+            ("resto",),
+        ),
+        (
+            (
+                "primo, (*resto, ultimo) = (1, ("
+                "mersenne_backend.dominio.punteggio.Calcolo, 2))"
+            ),
+            ("resto",),
+        ),
+    ],
+)
+def test_chained_e_unpacking_rilevano_i_nomi_che_ricevono_riferimenti(
+    assegnazione, nomi_attesi, esegui_script, tmp_path
+):
+    """Abbina target e valori anche nelle assegnazioni composte e annidate."""
+    percorso = tmp_path / "unpacking.py"
+    percorso.write_text(
+        "import mersenne_backend.dominio.punteggio\n" + assegnazione + "\n",
+        encoding="utf-8",
+    )
+
+    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+
+    assert risultato.returncode == 1
+    assert ":2:" in risultato.stdout
+    for nome in nomi_attesi:
+        assert f"alias locale di riferimento qualificato non consentito: {nome}" in (
+            risultato.stdout
+        )
+    assert risultato.stdout.count("alias locale di riferimento qualificato") == len(
+        nomi_attesi
+    )
+
+
+@pytest.mark.parametrize(
+    ("assegnazione", "nome_atteso"),
+    [
+        (
+            "modulo: object = mersenne_backend.dominio.punteggio",
+            "modulo",
+        ),
+        (
+            "classe: object = mersenne_backend.dominio.punteggio.Calcolo",
+            "classe",
+        ),
+        (
+            "funzione: object = mersenne_backend.dominio.punteggio.calcola",
+            "funzione",
+        ),
+        (
+            "funzione: object; funzione = mersenne_backend.dominio.punteggio.calcola",
+            "funzione",
+        ),
+        (
+            "funzione = (mersenne_backend.dominio.punteggio.calcola)",
+            "funzione",
+        ),
+        (
+            "risultato = (funzione := mersenne_backend.dominio.punteggio.calcola)",
+            "funzione",
+        ),
+    ],
+)
+def test_assegnazioni_annotate_e_equivalenti_rilevate(
+    assegnazione, nome_atteso, esegui_script, tmp_path
+):
+    """Rileva AnnAssign e forme equivalenti che associano direttamente un alias."""
+    percorso = tmp_path / "annotato.py"
+    percorso.write_text(
+        "import mersenne_backend.dominio.punteggio\n" + assegnazione + "\n",
+        encoding="utf-8",
+    )
+
+    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+
+    assert risultato.returncode == 1
+    assert ":2:" in risultato.stdout
+    assert f"non consentito: {nome_atteso}" in risultato.stdout
+
+
+def test_alias_da_import_con_nome_locale_rifiutato(esegui_script, tmp_path):
+    """Tiene conto del nome assegnato a un modulo importato con as."""
+    percorso = tmp_path / "import_alias.py"
+    percorso.write_text(
+        "import mersenne_backend.dominio.punteggio as punteggio\n"
+        "funzione = punteggio.calcola\n",
+        encoding="utf-8",
+    )
+
+    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+
+    assert risultato.returncode == 1
+    assert ":2:" in risultato.stdout
+    assert "non consentito: funzione" in risultato.stdout
 
 
 @pytest.mark.parametrize(
@@ -41,72 +189,238 @@ def test_alias_locali_di_modulo_classe_e_funzione_rifiutati(
             "def calcola():\n"
             "    return mersenne_backend.dominio.punteggio.Calcolo\n"
         ),
-        ("import mersenne_backend.dominio.punteggio\nvalore = 1\n"),
-        ("import mersenne_backend.dominio.punteggio\nvalore = costruisci()\n"),
+        "import mersenne_backend.dominio.punteggio\nvalore = 1\n",
+        "import mersenne_backend.dominio.punteggio\nvalore: int = 1\n",
+        "import mersenne_backend.dominio.punteggio\nvalore = costruisci()\n",
+        (
+            "import mersenne_backend.dominio.punteggio\n"
+            "stato = mersenne_backend.dominio.punteggio.Stato.APERTO\n"
+            "campo = mersenne_backend.dominio.punteggio.Configurazione.valore\n"
+        ),
+        (
+            "import mersenne_backend.persistenza.utente\n"
+            "ruolo: mersenne_backend.persistenza.utente.RuoloUtente = "
+            "mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE\n"
+        ),
+        (
+            "import mersenne_backend.dominio.punteggio\n"
+            "contenitore.alias = mersenne_backend.dominio.punteggio.calcola\n"
+        ),
     ],
 )
-def test_riferimento_diretto_e_dati_applicativi_ammessi(
+def test_usi_diretti_valori_e_dati_applicativi_ammessi(
     sorgente, esegui_script, tmp_path
 ):
-    """Non confonde l'uso diretto o un dato con un alias di riferimento."""
+    """Non segnala usi diretti, valori di attributo, chiamate o dati normali."""
     percorso = tmp_path / "conforme.py"
     percorso.write_text(sorgente, encoding="utf-8")
+
     risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
 
 
-def test_commento_autorizza_la_conservazione_del_riferimento_originale(
-    esegui_script, tmp_path
+@pytest.mark.parametrize(
+    ("percorso_relativo", "usa_percorso_assoluto"),
+    [
+        ("backend/tests/io/test_patch.py", False),
+        ("backend/tests/persistenza/nested/test_patch.py", True),
+        ("skills/mersenne-backend/tests/test_patch.py", True),
+        ("skills/mersenne-backend/tests/nested/test_patch.py", False),
+    ],
+)
+def test_commento_python_esatto_immediatamente_precedente_autorizza_solo_nell_ambito_test(
+    percorso_relativo,
+    usa_percorso_assoluto,
+    checker_qualificati,
 ):
-    """Accetta il riferimento originale col commento subito sopra l'alias."""
-    percorso = tmp_path / "test_patch.py"
-    percorso.write_text(
+    """Accetta il riferimento originale solo nei percorsi di test previsti."""
+    percorso = scrivi_sorgente(
+        checker_qualificati,
+        pathlib.Path(percorso_relativo),
         "import mersenne_backend.dominio.punteggio\n"
-        "# alias-riferimento-qualificato-consentito\n"
-        "funzione_originale = mersenne_backend.dominio.punteggio.calcola\n"
         "def test_sostituzione(monkeypatch):\n"
+        "    # alias-riferimento-qualificato-consentito\n"
+        "    funzione_originale = (\n"
+        "        mersenne_backend.dominio.punteggio.calcola\n"
+        "    )\n"
         "    monkeypatch.setattr(\n"
         "        mersenne_backend.dominio.punteggio, 'calcola', lambda: None\n"
         "    )\n"
         "    assert funzione_originale is not "
         "mersenne_backend.dominio.punteggio.calcola\n",
-        encoding="utf-8",
     )
-    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
-    assert risultato.returncode == 0, risultato.stdout + risultato.stderr
+
+    argomento = (
+        str(percorso)
+        if usa_percorso_assoluto
+        else str(percorso.relative_to(checker_qualificati.RADICE_REPOSITORY))
+    )
+    risultato = checker_qualificati.main(argomento)
+
+    assert risultato == 0
 
 
 @pytest.mark.parametrize(
-    "commento",
-    ["# alias-riferimento-qualificato-consentito\n# separatore\n"],
+    "percorso_relativo",
+    [
+        "backend/src/mersenne_backend/modulo.py",
+        "backend/src/tests_ingannevole/modulo.py",
+        "benchmarks/tests/modulo.py",
+        "docs/tests/esempio.py",
+    ],
 )
-def test_commento_fuori_dalla_riga_precedente_non_autorizza(
-    commento, esegui_script, tmp_path
+@pytest.mark.parametrize("usa_percorso_assoluto", [False, True])
+def test_commento_autorizzativo_fuori_dai_test_viene_rifiutato_anche_senza_alias(
+    percorso_relativo,
+    usa_percorso_assoluto,
+    checker_qualificati,
+    capsys,
 ):
-    """L'eccezione ha effetto soltanto se il commento è sulla riga precedente."""
-    percorso = tmp_path / "test_patch.py"
-    percorso.write_text(
-        "import mersenne_backend.dominio.punteggio\n"
-        + commento
-        + "funzione_originale = mersenne_backend.dominio.punteggio.calcola\n",
-        encoding="utf-8",
+    """Il marcatore fuori ambito è rifiutato anche senza un alias riconosciuto."""
+    percorso = scrivi_sorgente(
+        checker_qualificati,
+        pathlib.Path(percorso_relativo),
+        "# alias-riferimento-qualificato-consentito\nvalore = costruisci()\n",
     )
+    argomento = (
+        str(percorso)
+        if usa_percorso_assoluto
+        else str(percorso.relative_to(checker_qualificati.RADICE_REPOSITORY))
+    )
+
+    risultato = checker_qualificati.main(argomento)
+    cattura = capsys.readouterr()
+
+    assert risultato == 1
+    assert (
+        "commento autorizzativo fuori dal perimetro dei test consentito" in cattura.out
+    )
+    assert "alias locale di riferimento qualificato non consentito" not in cattura.out
+
+
+@pytest.mark.parametrize(
+    "separatore",
+    [
+        '"# alias-riferimento-qualificato-consentito"\n',
+        "'''\n# alias-riferimento-qualificato-consentito\n'''\n",
+        "if True: # alias-riferimento-qualificato-consentito\n    ",
+        "# alias-riferimento-qualificato-consentito con spiegazione\n",
+        "# altro_alias-riferimento-qualificato-consentito\n",
+        "# alias-riferimento-qualificato-consentito_altro\n",
+        "# alias-riferimento-qualificato-consentito\n\n",
+        "if True:\n# alias-riferimento-qualificato-consentito\n    ",
+    ],
+)
+def test_stringhe_commenti_inline_o_non_adiacenti_non_autorizzano(
+    separatore, esegui_script, tmp_path
+):
+    """Solo un token commento standalone, esatto e adiacente può autorizzare."""
+    percorso = tmp_path / "commento.py"
+    prefisso = "import mersenne_backend.dominio.punteggio\n"
+    sorgente = (
+        prefisso
+        + separatore
+        + "riferimento = mersenne_backend.dominio.punteggio.calcola\n"
+    )
+    percorso.write_text(sorgente, encoding="utf-8")
+
     risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+
     assert risultato.returncode == 1
-    assert "funzione_originale" in risultato.stdout
+    assert "riferimento" in risultato.stdout
 
 
-def test_script_reale_esamina_piu_file(esegui_script, tmp_path):
-    """Restituisce errore se uno dei file passati contiene un alias vietato."""
+def test_un_commento_non_autorizza_assegnazioni_successive(checker_qualificati, capsys):
+    """L'autorizzazione vale per una sola istruzione di assegnazione."""
+    percorso = scrivi_sorgente(
+        checker_qualificati,
+        pathlib.Path("backend/tests/una_autorizzazione.py"),
+        "import mersenne_backend.dominio.punteggio\n"
+        "# alias-riferimento-qualificato-consentito\n"
+        "prima = mersenne_backend.dominio.punteggio.calcola\n"
+        "seconda = mersenne_backend.dominio.punteggio.Calcolo\n",
+    )
+
+    risultato = checker_qualificati.main(str(percorso))
+    output = capsys.readouterr().out
+
+    assert risultato == 1
+    assert "seconda" in output
+    assert "prima" not in output
+
+
+@pytest.mark.parametrize(
+    ("scenario", "errore"),
+    [
+        ("inesistente", "errore operativo durante la lettura"),
+        ("directory", "errore operativo durante la lettura"),
+        ("sintassi", "errore di sintassi o tokenizzazione"),
+        ("codifica", "errore operativo durante la lettura"),
+    ],
+)
+def test_errori_operativi_e_di_analisi_non_risultano_conformi(
+    scenario, errore, esegui_script, tmp_path
+):
+    """Propaga errori di accesso, decodifica e sintassi con esito negativo."""
+    percorso = tmp_path / "non_valido.py"
+    if scenario == "directory":
+        percorso.mkdir()
+    elif scenario == "sintassi":
+        percorso.write_text("import\n", encoding="utf-8")
+    elif scenario == "codifica":
+        percorso.write_bytes(b"\xff")
+
+    risultato = esegui_script("verifica-riferimenti-qualificati.py", str(percorso))
+
+    assert risultato.returncode == 1
+    assert errore in risultato.stderr
+
+
+def test_errore_di_tokenizzazione_non_risulta_conforme(
+    radice_repository, monkeypatch, tmp_path, capsys
+):
+    """Propaga TokenError attraverso la funzione main effettiva del checker."""
+    script = (
+        radice_repository
+        / "skills/mersenne-backend/verifica-riferimenti-qualificati.py"
+    )
+    spec = importlib.util.spec_from_file_location("checker_riferimenti", script)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+
+    def token_error(_):
+        raise tokenize.TokenError("errore simulato", (1, 1))
+
+    monkeypatch.setattr(checker.tokenize, "generate_tokens", token_error)
+    percorso = tmp_path / "valido.py"
+    percorso.write_text("valore = 1\n", encoding="utf-8")
+
+    risultato = checker.main(str(percorso))
+    cattura = capsys.readouterr()
+
+    assert risultato == 1
+    assert "errore di sintassi o tokenizzazione" in cattura.err
+    assert str(percorso) in cattura.err
+
+
+def test_script_reale_esamina_tutti_i_file_e_propaga_il_risultato(
+    esegui_script, tmp_path
+):
+    """Restituisce esito negativo se uno dei file passati contiene un alias vietato."""
     conforme = tmp_path / "conforme.py"
     non_conforme = tmp_path / "non_conforme.py"
     conforme.write_text("valore = 1\n", encoding="utf-8")
     non_conforme.write_text(
-        "import mersenne_backend.dominio\nalias_locale = mersenne_backend.dominio\n",
+        "import mersenne_backend.dominio.punteggio\n"
+        "alias_locale = mersenne_backend.dominio.punteggio\n",
         encoding="utf-8",
     )
+
     risultato = esegui_script(
         "verifica-riferimenti-qualificati.py", str(conforme), str(non_conforme)
     )
+
     assert risultato.returncode == 1
     assert "non_conforme.py:2" in risultato.stdout

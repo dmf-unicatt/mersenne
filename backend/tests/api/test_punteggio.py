@@ -1495,7 +1495,10 @@ async def test_contatori_usano_incremento_persistito_della_gara(
     revisione = await client_amministratore.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 1,  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_"
+                "per_risposta_errata_dopo_soluzioni_corrette"
+            ): 1,
             "incremento_punti_problema_per_risposta_errata": 5,
         },
     )
@@ -1632,7 +1635,9 @@ async def test_contatori_bloccano_la_crescita_al_limite_configurato(
     gara = await client_amministratore.post(
         "/api/gare",
         json={
-            "nome": "Gara blocco_incremento_punti_problema_dopo_soluzioni_corrette"  # noqa: E501
+            "nome": (
+                "Gara blocco_incremento_punti_problema_dopo_soluzioni_corrette"
+            )
         },
     )
     gara_id = gara.json()["id"]
@@ -1652,7 +1657,10 @@ async def test_contatori_bloccano_la_crescita_al_limite_configurato(
     problema = await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
         json={
-            "nome": "Problema blocco_incremento_punti_problema_dopo_soluzioni_corrette",  # noqa: E501
+            "nome": (
+                "Problema blocco_incremento_punti_problema_"
+                "dopo_soluzioni_corrette"
+            ),
             "risposta_corretta": 42,
         },
     )

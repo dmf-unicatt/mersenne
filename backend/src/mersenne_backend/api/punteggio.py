@@ -655,7 +655,9 @@ def _classifica_da_risultato(
 ) -> list[ClassificaSquadraRisposta]:
     """Converte un risultato autorevole nella risposta pubblica."""
     classifica = risultato.classifica
-    premi = mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata(  # noqa: E501
+    premi = (
+        mersenne_backend.dominio.punteggio.calcola_premi_migliore_risposta_esclusa_prima_classificata
+    )(
         classifica,
         risultato.contributi_per_problema,
         risultato.criterio_assegnazione_premi,
@@ -697,9 +699,9 @@ async def _elenca_classifica_squadre_gara(
     gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
     if gara is None:
         raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    risultato = await mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara(  # noqa: E501
-        gara_id, punto_proiezione
-    )
+    risultato = await (
+        mersenne_backend.persistenza.punteggio.calcola_dati_classifica_squadre_gara
+    )(gara_id, punto_proiezione)
     return _classifica_da_risultato(risultato)
 
 

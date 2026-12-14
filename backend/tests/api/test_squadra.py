@@ -457,9 +457,9 @@ async def test_revisione_squadra_rifiuta_nome_di_solispazi(
 
     assert revisione.status_code == 422
     assert (
-        await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(  # noqa: E501
-            gara_id=gara_id
-        ).count()
+        await (
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter
+        )(gara_id=gara_id).count()
         == 0
     )
     squadre_effettive = await client_amministratore.get(

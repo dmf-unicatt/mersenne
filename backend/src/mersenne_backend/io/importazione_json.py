@@ -847,9 +847,9 @@ async def importa_json_completo(
             "Un documento sorgente non può essere usato per verificare le viste"
         )
     if sorgente_interno:
-        documento_validato = mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(  # noqa: E501
-            documento.documento.model_dump(mode="python")
-        )
+        documento_validato = (
+            mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate
+        )(documento.documento.model_dump(mode="python"))
     elif isinstance(documento, (str, bytes)):
         documento_validato = mersenne_backend.io.json.valida_documento_json(
             documento
@@ -1843,9 +1843,9 @@ async def importa_json_completo(
                         mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
                     )(gara.id, punto_verifica)
                 else:
-                    documento_esportato_sorgente = mersenne_backend.io.json._documento_sorgente_da_arricchito(  # noqa: E501
-                        documento_esportato
-                    )
+                    documento_esportato_sorgente = (
+                        mersenne_backend.io.json._documento_sorgente_da_arricchito
+                    )(documento_esportato)
             await verifica_in_transazione_sorgente(
                 gara, documento_esportato_sorgente
             )

@@ -235,9 +235,9 @@ async def risolvi_punto_gara(
             if tempo_calcolato is None:
                 raise ValueError("Una gara non iniziata non ha tempo di gara")
             else:
-                istante_richiesto = mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara(  # noqa: E501
-                    cronologia, tempo_richiesto
-                )
+                istante_richiesto = (
+                    mersenne_backend.dominio.tempo.calcola_istante_da_tempo_di_gara
+                )(cronologia, tempo_richiesto)
                 timestamp_successivo = await _timestamp_successivo(
                     gara_id, punto_gara.sequenza, istante_richiesto, connessione
                 )

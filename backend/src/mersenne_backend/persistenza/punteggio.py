@@ -82,10 +82,14 @@ async def proietta_dati_contributi(
     *,
     includi_jolly_registrati: bool = True,
     includi_chiavi_sorteggio_squadre: bool = True,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> DatiContributiProiettati:
     """Carica una volta i dati proiettati necessari ai contributi."""
     if contesto_operativo is not None:
@@ -253,7 +257,9 @@ def calcola_dati_contatori_da_proiezione(
     ] = {}
     for problema in problemi:
         consegne_problema = consegne_per_problema[problema.id]
-        contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
+        contatori = (
+            mersenne_backend.dominio.punteggio.calcola_contatori_problema
+        )(
             consegne_problema,
             squadre,
             configurazione.durata_crescita_secondi,
@@ -264,12 +270,16 @@ def calcola_dati_contatori_da_proiezione(
                 configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
             ),
         )
-        tempo_blocco = mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema(  # noqa: E501
+        tempo_blocco = (
+            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema
+        )(
             consegne_problema,
             squadre,
             configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
         )
-        contributi_valore = mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(  # noqa: E501
+        contributi_valore = (
+            mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema
+        )(
             configurazione,
             contatori,
             problema.valore_iniziale,
@@ -299,7 +309,9 @@ def calcola_dati_contatori_da_proiezione(
             <= len(configurazione.bonus_punti_per_ordine_risposte_corrette)
             else 0
         )
-        crescita_massima = mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema(  # noqa: E501
+        crescita_massima = (
+            mersenne_backend.dominio.punteggio.calcola_incremento_temporale_problema
+        )(
             configurazione,
             dt.timedelta(seconds=configurazione.durata_crescita_secondi),
         )
@@ -327,9 +339,13 @@ def calcola_dati_contatori_da_proiezione(
                 bloccato=(
                     (
                         contatori.risposte_corrette
-                        >= configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette  # noqa: E501
-                        if configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette  # noqa: E501
-                        is not None
+                        >= (
+                            configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+                        )
+                        if (
+                            configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+                            is not None
+                        )
                         else False
                     )
                     or contributi_valore.crescita_punti_per_tempo
@@ -347,10 +363,14 @@ async def calcola_dati_contatori_problemi(
     problemi: list[mersenne_backend.dominio.problema.Problema],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     *,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> dict[int, mersenne_backend.dominio.punteggio.DatiContatoriProblema]:
     """Calcola i contatori mantenendo il contratto del consumatore esistente."""
     if contesto_operativo is not None:
@@ -387,10 +407,14 @@ async def proietta_dati_punteggio(
     *,
     includi_jolly_registrati: bool = True,
     includi_chiavi_sorteggio_squadre: bool = True,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> DatiPunteggioProiettati:
     """Prepara una sola proiezione per classifica e viste dei problemi."""
     if contesto_operativo is not None:
@@ -448,10 +472,14 @@ async def contributi_squadre_problemi(
     problemi: list[mersenne_backend.dominio.problema.Problema],
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     *,
-    contesto_strutturale: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali  # noqa: E501
-    | None = None,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_strutturale: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+        | None
+    ) = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> dict[
     int, dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema]
 ]:
@@ -495,7 +523,9 @@ def calcola_contributi_squadre_problemi(
     ] = {}
     for problema in problemi:
         consegne_problema = consegne_per_problema[problema.id]
-        contatori = mersenne_backend.dominio.punteggio.calcola_contatori_problema(  # noqa: E501
+        contatori = (
+            mersenne_backend.dominio.punteggio.calcola_contatori_problema
+        )(
             consegne_problema,
             squadre,
             configurazione.durata_crescita_secondi,
@@ -506,12 +536,16 @@ def calcola_contributi_squadre_problemi(
                 configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
             ),
         )
-        tempo_blocco = mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema(  # noqa: E501
+        tempo_blocco = (
+            mersenne_backend.dominio.punteggio.calcola_tempo_blocco_crescita_problema
+        )(
             consegne_problema,
             squadre,
             configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
         )
-        contributi_valore = mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(  # noqa: E501
+        contributi_valore = (
+            mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema
+        )(
             configurazione,
             contatori,
             problema.valore_iniziale,
@@ -543,16 +577,20 @@ async def _calcola_risultato_classifica(
         int,
         dict[int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema],
     ],
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> RisultatoClassificaSquadre:
     """Completa la classifica da dati e contributi già calcolati."""
     problemi = list(dati.problemi)
     configurazione = dati.configurazione
     squadre = list(dati.squadre)
     punti_iniziali = {
-        squadra.id: mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(  # noqa: E501
-            len(problemi), configurazione.punti_iniziali_squadra
+        squadra.id: (
+            mersenne_backend.dominio.punteggio.calcola_punti_iniziali_squadra(
+                len(problemi), configurazione.punti_iniziali_squadra
+            )
         )
         for squadra in squadre
     }
@@ -564,17 +602,21 @@ async def _calcola_risultato_classifica(
     ] = {problema.id: [] for problema in problemi}
     for consegna in consegne:
         consegne_per_problema[consegna.problema_id].append(consegna)
-    superbonus = mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa_squadre(  # noqa: E501
-        configurazione, consegne_per_problema, squadre
-    )
+    superbonus = (
+        mersenne_backend.dominio.punteggio.calcola_bonus_per_soluzione_completa_squadre
+    )(configurazione, consegne_per_problema, squadre)
     bonus_manuali = {squadra.id: 0 for squadra in squadre}
     if contesto_operativo is None:
-        bonus_proiettati = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
-            gara_id, punto_proiezione
+        bonus_proiettati = await (
+            mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
+                gara_id, punto_proiezione
+            )
         )
     else:
-        bonus_proiettati = await mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(  # noqa: E501
-            gara_id, punto_proiezione, contesto_operativo=contesto_operativo
+        bonus_proiettati = await (
+            mersenne_backend.persistenza.bonus_manuale.proietta_bonus_manuali(
+                gara_id, punto_proiezione, contesto_operativo=contesto_operativo
+            )
         )
     for bonus in bonus_proiettati:
         if bonus.squadra_id in bonus_manuali:
@@ -605,7 +647,9 @@ async def _calcola_risultato_classifica(
         punteggi_risposte_corrette = {squadra.id: [] for squadra in squadre}
         for problema in problemi:
             jolly_problema_per_squadra = jolly_per_problema[problema.id]
-            punteggi_problema = mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette(  # noqa: E501
+            punteggi_problema = (
+                mersenne_backend.dominio.punteggio.calcola_punteggi_risposte_corrette
+            )(
                 configurazione,
                 consegne_per_problema[problema.id],
                 squadre,
@@ -695,8 +739,10 @@ async def calcola_dati_classifica_squadre_gara(
     punto_proiezione: mersenne_backend.persistenza.punto_gara.PuntoGara,
     dati_punteggio: DatiPunteggioProiettati | None = None,
     *,
-    contesto_operativo: mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi  # noqa: E501
-    | None = None,
+    contesto_operativo: (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi
+        | None
+    ) = None,
 ) -> RisultatoClassificaSquadre:
     """Calcola la classifica usando il percorso leggero o quello condiviso."""
     if dati_punteggio is None:

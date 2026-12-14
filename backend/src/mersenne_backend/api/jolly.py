@@ -745,7 +745,9 @@ async def revisiona_jolly(
                 gara_id, connessione
             )
         )
-        revisione = await mersenne_backend.persistenza.jolly.RevisioneJolly.create(  # noqa: E501
+        revisione = await (
+            mersenne_backend.persistenza.jolly.RevisioneJolly.create
+        )(
             using_db=connessione,
             gara_id=gara_id,
             jolly_id=jolly_id,

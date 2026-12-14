@@ -414,7 +414,9 @@ async def revisiona_parametri_problema(
             )
         )
         if altro_problema is not None:
-            revisione = await mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.create(  # noqa: E501
+            revisione = await (
+                mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.create
+            )(
                 using_db=connessione,
                 gara_id=gara_id,
                 inseritore_id=amministratore.id,
@@ -434,7 +436,9 @@ async def revisiona_parametri_problema(
                 ],
             )
         else:
-            revisione = await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(  # noqa: E501
+            revisione = await (
+                mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create
+            )(
                 using_db=connessione,
                 gara_id=gara_id,
                 problema_id=problema_id,
@@ -511,13 +515,13 @@ async def elimina_problema(
         )
         if all(elemento.id != problema_id for elemento in problemi_effettivi):
             raise fastapi.HTTPException(409, "Problema già eliminato")
-        query_revisioni_unarie = mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(  # noqa: E501
-            gara_id=gara_id, problema_id=problema_id
-        )
+        query_revisioni_unarie = (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter
+        )(gara_id=gara_id, problema_id=problema_id)
         revisioni_unarie = await query_revisioni_unarie.using_db(connessione)
-        query_revisioni_multiarie = mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter(  # noqa: E501
-            gara_id=gara_id
-        )
+        query_revisioni_multiarie = (
+            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter
+        )(gara_id=gara_id)
         revisioni_multiarie = await query_revisioni_multiarie.using_db(
             connessione
         )

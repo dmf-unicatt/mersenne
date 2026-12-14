@@ -12,6 +12,7 @@ import pytest
 import tortoise
 
 import mersenne_backend.persistenza.database
+import mersenne_backend.persistenza.utente
 
 
 def test_configurazione_database_rifiuta_protocollo_non_supportato() -> None:
@@ -79,7 +80,7 @@ async def test_inizializzazione_applicazione_protegge_schema_e_amministratore(
         genera_schema,
     )
     monkeypatch.setattr(
-        mersenne_backend.persistenza.database.mersenne_backend.persistenza.utente,
+        mersenne_backend.persistenza.utente,
         "crea_amministratore_se_mancante",
         crea_amministratore,
     )
@@ -197,7 +198,7 @@ async def test_inizializzazione_applicazione_sqlite_non_usa_il_lock(
         genera_schema,
     )
     monkeypatch.setattr(
-        mersenne_backend.persistenza.database.mersenne_backend.persistenza.utente,
+        mersenne_backend.persistenza.utente,
         "crea_amministratore_se_mancante",
         crea_amministratore,
     )

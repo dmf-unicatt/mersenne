@@ -660,7 +660,9 @@ async def test_prosecuzione_api_bonus_con_tempo_predecessore_nullo(
             tempo_gara_millisecondi=135_000,
         )
     )
-    prima_revisione = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+    prima_revisione = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+    )(
         gara_id=gara.id,
         bonus_id=bonus.id,
         inseritore_id=amministratore.id,

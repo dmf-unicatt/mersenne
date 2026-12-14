@@ -611,7 +611,9 @@ def test_valore_statico_del_problema_dipende_dagli_errori() -> None:
 
 def test_contributi_valore_problema_restano_separati() -> None:
     """La proiezione conserva distinti valore iniziale, errori e tempo."""
-    contributi = mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema(  # noqa: E501
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema
+    )(
         mersenne_backend.dominio.gara.Gara(
             incremento_punti_problema_per_intervallo=1,
             incremento_punti_problema_per_risposta_errata=2,
@@ -671,7 +673,9 @@ def test_valore_problema_al_tempo_ignora_consegne_successive() -> None:
         ),
     ]
 
-    valore = mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(  # noqa: E501
+    valore = (
+        mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo
+    )(
         mersenne_backend.dominio.gara.Gara(
             incremento_punti_problema_per_intervallo=1,
             incremento_punti_problema_per_risposta_errata=2,
@@ -771,7 +775,9 @@ def test_valore_al_tempo_ignora_consegne_successive_con_stesso_tempo() -> None:
         ),
     ]
 
-    valore = mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo(  # noqa: E501
+    valore = (
+        mersenne_backend.dominio.punteggio.calcola_valore_problema_al_tempo
+    )(
         mersenne_backend.dominio.gara.Gara(
             incremento_punti_problema_per_intervallo=1,
             incremento_punti_problema_per_risposta_errata=2,
@@ -1125,7 +1131,9 @@ def test_stesso_tempo_usa_la_sequenza_per_le_soglie() -> None:
 
 def test_penalita_include_errori_dopo_risposta_corretta() -> None:
     """La penalità comprende ogni risposta errata della squadra."""
-    penalita = mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate(  # noqa: E501
+    penalita = (
+        mersenne_backend.dominio.punteggio.calcola_penalita_punti_squadra_per_risposte_errate
+    )(
         mersenne_backend.dominio.gara.Gara(
             penalita_punti_squadra_per_risposta_errata=10
         ),

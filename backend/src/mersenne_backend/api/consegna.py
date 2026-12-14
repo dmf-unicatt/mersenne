@@ -229,17 +229,19 @@ async def crea_consegna(
         )
     consegna_effettiva = next(
         consegna_proiettata
-        for consegna_proiettata in await mersenne_backend.persistenza.consegna.proietta_consegne(  # noqa: E501
+        for consegna_proiettata in await (
+            mersenne_backend.persistenza.consegna.proietta_consegne
+        )(
             gara_id,
             await mersenne_backend.persistenza.problema.proietta_problemi(
                 gara_id,
-                punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                    gara_id, mersenne_backend.dominio.punto_gara.PuntoGara()
-                ),
+                punto_proiezione=await (
+                    mersenne_backend.persistenza.tempo.risolvi_punto_gara
+                )(gara_id, mersenne_backend.dominio.punto_gara.PuntoGara()),
             ),
-            punto_proiezione=await mersenne_backend.persistenza.tempo.risolvi_punto_gara(  # noqa: E501
-                gara_id, mersenne_backend.dominio.punto_gara.PuntoGara()
-            ),
+            punto_proiezione=await (
+                mersenne_backend.persistenza.tempo.risolvi_punto_gara
+            )(gara_id, mersenne_backend.dominio.punto_gara.PuntoGara()),
         )
         if consegna_proiettata.id == consegna.id
     )
@@ -639,18 +641,20 @@ async def revisiona_consegna(
                 gara_id, connessione
             )
         )
-        revisione = await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(  # noqa: E501
-            using_db=connessione,
-            gara_id=gara_id,
-            consegna_id=consegna_id,
-            inseritore_id=inseritore.id,
-            tipo=dati.tipo,
-            squadra_id=dati.squadra_id,
-            problema_id=dati.problema_id,
-            risposta_consegnata=dati.risposta_consegnata,
-            sequenza=sequenza,
-            tempo_gara_millisecondi=tempo_gara_millisecondi,
-            revisione_precedente=ultima_revisione,
+        revisione = await (
+            mersenne_backend.persistenza.consegna.RevisioneConsegna.create(
+                using_db=connessione,
+                gara_id=gara_id,
+                consegna_id=consegna_id,
+                inseritore_id=inseritore.id,
+                tipo=dati.tipo,
+                squadra_id=dati.squadra_id,
+                problema_id=dati.problema_id,
+                risposta_consegnata=dati.risposta_consegnata,
+                sequenza=sequenza,
+                tempo_gara_millisecondi=tempo_gara_millisecondi,
+                revisione_precedente=ultima_revisione,
+            )
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
 

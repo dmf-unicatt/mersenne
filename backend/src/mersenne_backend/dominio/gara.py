@@ -81,7 +81,9 @@ class Gara:
         if (
             self.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
             is not None
-            and self.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette  # noqa: E501
+            and (
+                self.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            )
             < 0
         ):
             raise ValueError(
@@ -90,8 +92,10 @@ class Gara:
         if (
             self.max_risposte_errate_per_squadra_per_incremento_punti_problema
             is not None
-            and self.max_risposte_errate_per_squadra_per_incremento_punti_problema  # noqa: E501
-            < 0
+            and (
+                self.max_risposte_errate_per_squadra_per_incremento_punti_problema
+                < 0
+            )
         ):
             raise ValueError(
                 "Il limite delle risposte errate per squadra non può essere "

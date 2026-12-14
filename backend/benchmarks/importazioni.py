@@ -150,7 +150,9 @@ def _punto_finale_sorgente(
     testo: str, tipo: str
 ) -> mersenne_backend.dominio.punto_gara.PuntoGara:
     if tipo == "legacy":
-        analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
+        analisi = (
+            mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+        )(
             testo,
             "Benchmark journal legacy",
             riferimento_temporale=RIFERIMENTO_IMPORTAZIONE,

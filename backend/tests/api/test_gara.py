@@ -202,12 +202,16 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
     assert not await mersenne_backend.persistenza.tempo.StatoGara.filter(
         gara_id=gara["id"]
     ).exists()
-    assert await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(  # noqa: E501
-        id=revisione_problema.json()["id"]
-    ).exists()
-    assert await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(  # noqa: E501
-        id=revisione_squadra.json()["id"]
-    ).exists()
+    assert await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(
+            id=revisione_problema.json()["id"]
+        ).exists()
+    )
+    assert await (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
+            id=revisione_squadra.json()["id"]
+        ).exists()
+    )
     assert (
         await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
             gara_id=gara["id"]
@@ -1960,15 +1964,15 @@ async def test_revisione_multiaria_squadre_invalida_annulla_tutto(
 
     assert revisione.status_code == 422
     assert (
-        await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(  # noqa: E501
-            gara_id=gara_id
-        ).count()
+        await (
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter
+        )(gara_id=gara_id).count()
         == 0
     )
     assert (
-        await mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter(  # noqa: E501
-            gara_id=gara_id
-        ).count()
+        await (
+            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra.filter
+        )(gara_id=gara_id).count()
         == 0
     )
     monkeypatch.undo()
@@ -2036,14 +2040,14 @@ async def test_revisione_multiaria_invalida_annulla_revisione_e_sequenza(
 
     assert revisione.status_code == 422
     assert (
-        await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(  # noqa: E501
-            gara_id=gara_id
-        ).count()
+        await (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter
+        )(gara_id=gara_id).count()
     ) == 0
     assert (
-        await mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter(  # noqa: E501
-            gara_id=gara_id
-        ).count()
+        await (
+            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.filter
+        )(gara_id=gara_id).count()
     ) == 0
 
     monkeypatch.undo()
@@ -2158,7 +2162,10 @@ async def test_amministratore_revisiona_parametri_durante_la_gara(
     revisione = await client_amministratore.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_"
+                "per_risposta_errata_dopo_soluzioni_corrette"
+            ): 3
         },
     )
 
@@ -2190,7 +2197,10 @@ async def test_revisiona_parametri_in_sospensione_e_dopo_termine(
     durante_sospensione = await client_amministratore.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 4  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_"
+                "per_risposta_errata_dopo_soluzioni_corrette"
+            ): 4
         },
     )
     assert durante_sospensione.status_code == 201
@@ -2205,7 +2215,10 @@ async def test_revisiona_parametri_in_sospensione_e_dopo_termine(
     dopo_termine = await client_amministratore.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 5  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_"
+                "per_risposta_errata_dopo_soluzioni_corrette"
+            ): 5
         },
     )
     assert dopo_termine.status_code == 201
@@ -2237,7 +2250,10 @@ async def test_inseritore_non_revisiona_parametri_gara(
     risposta = await client_inseritore.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 3  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_"
+                "per_risposta_errata_dopo_soluzioni_corrette"
+            ): 3
         },
     )
 
@@ -2257,7 +2273,10 @@ async def test_revisione_parametri_gara_conserva_i_campi_presenti(
     revisione = await client_amministratore.post(
         f"/api/gare/{gara_id}/revisioni-parametri",
         json={
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": None,  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_"
+                "per_risposta_errata_dopo_soluzioni_corrette"
+            ): None,
             "moltiplicatore_jolly": 3,
         },
     )
@@ -2434,7 +2453,10 @@ async def test_revisione_gara_supporta_tutti_i_parametri_configurabili(
         "durata_oscuramento_secondi": 60,
         "incremento_punti_problema_per_intervallo": 4,
         "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 3,
-        "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": 2,  # noqa: E501
+        (
+            "blocco_incremento_punti_problema_"
+            "per_risposta_errata_dopo_soluzioni_corrette"
+        ): 2,
         "incremento_punti_problema_per_risposta_errata": 7,
         "penalita_punti_squadra_per_risposta_errata": 11,
         "bonus_punti_per_ordine_risposte_corrette": [30, 20],
@@ -2560,7 +2582,10 @@ async def test_creazione_gara_accetta_derive_senza_limite(
         json={
             "nome": "Gara senza limite",
             "blocco_incremento_punti_problema_dopo_soluzioni_corrette": None,
-            "blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette": None,  # noqa: E501
+            (
+                "blocco_incremento_punti_problema_"
+                "per_risposta_errata_dopo_soluzioni_corrette"
+            ): None,
         },
     )
 

@@ -744,77 +744,114 @@ async def test_importazioni_complete_usano_una_sola_esportazione_autorevole(
 
 def test_parser_valida_token_e_payload_incrementali() -> None:
     """I token non rappresentabili vengono rifiutati prima della persistenza."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    assert parser._protocollo("DEF:1") == 1
-    assert parser._protocollo("PROT:4") == 4
-    assert parser._non_escapa(r"A\|B\\C") == "A|B\\C"
-    assert parser._parti_pipe(r"A\|B|C\\D") == [r"A\|B", r"C\\D"]
+    assert mersenne_backend.io.importazione_journal._protocollo("DEF:1") == 1
+    assert mersenne_backend.io.importazione_journal._protocollo("PROT:4") == 4
+    assert (
+        mersenne_backend.io.importazione_journal._non_escapa(r"A\|B\\C")
+        == "A|B\\C"
+    )
+    assert mersenne_backend.io.importazione_journal._parti_pipe(
+        r"A\|B|C\\D"
+    ) == [r"A\|B", r"C\\D"]
 
     casi = [
-        ("Protocollo", lambda: parser._protocollo("ALT:1")),
-        ("Escaping", lambda: parser._non_escapa("A\\q")),
-        ("Escaping", lambda: parser._non_escapa("A\\")),
-        ("Escaping", lambda: parser._parti_pipe("A\\")),
-        ("cardinalità", lambda: parser._configurazione_base(["0"])),
+        (
+            "Protocollo",
+            lambda: mersenne_backend.io.importazione_journal._protocollo(
+                "ALT:1"
+            ),
+        ),
+        (
+            "Escaping",
+            lambda: mersenne_backend.io.importazione_journal._non_escapa(
+                "A\\q"
+            ),
+        ),
+        (
+            "Escaping",
+            lambda: mersenne_backend.io.importazione_journal._non_escapa("A\\"),
+        ),
+        (
+            "Escaping",
+            lambda: mersenne_backend.io.importazione_journal._parti_pipe("A\\"),
+        ),
+        (
+            "cardinalità",
+            lambda: (
+                mersenne_backend.io.importazione_journal._configurazione_base(
+                    ["0"]
+                )
+            ),
+        ),
         (
             "Prefisso",
-            lambda: parser._configurazione_base(
-                [
-                    "non valida",
-                    "0:0",
-                    "NULL.NULL;NULL",
-                    "600-600",
-                    "0",
-                    "60",
-                    "1",
-                    "0",
-                    "10",
-                    "2",
-                    "[]",
-                    "NULL",
-                ]
+            lambda: (
+                mersenne_backend.io.importazione_journal._configurazione_base(
+                    [
+                        "non valida",
+                        "0:0",
+                        "NULL.NULL;NULL",
+                        "600-600",
+                        "0",
+                        "60",
+                        "1",
+                        "0",
+                        "10",
+                        "2",
+                        "[]",
+                        "NULL",
+                    ]
+                )
             ),
         ),
         (
             "Blocco",
-            lambda: parser._configurazione_base(
-                [
-                    "0:NULL",
-                    "0:0",
-                    "non valida",
-                    "600-600",
-                    "0",
-                    "60",
-                    "1",
-                    "0",
-                    "10",
-                    "2",
-                    "[]",
-                    "NULL",
-                ]
+            lambda: (
+                mersenne_backend.io.importazione_journal._configurazione_base(
+                    [
+                        "0:NULL",
+                        "0:0",
+                        "non valida",
+                        "600-600",
+                        "0",
+                        "60",
+                        "1",
+                        "0",
+                        "10",
+                        "2",
+                        "[]",
+                        "NULL",
+                    ]
+                )
             ),
         ),
         (
             "Criterio",
-            lambda: parser._configurazione_base(
-                [
-                    "0:NULL",
-                    "0:0",
-                    "NULL.NULL;NULL",
-                    "600-600",
-                    "0",
-                    "60",
-                    "1",
-                    "0",
-                    "10",
-                    "2",
-                    "uno||due",
-                    "NULL",
-                ]
+            lambda: (
+                mersenne_backend.io.importazione_journal._configurazione_base(
+                    [
+                        "0:NULL",
+                        "0:0",
+                        "NULL.NULL;NULL",
+                        "600-600",
+                        "0",
+                        "60",
+                        "1",
+                        "0",
+                        "10",
+                        "2",
+                        "uno||due",
+                        "NULL",
+                    ]
+                )
             ),
         ),
-        ("Metadato", lambda: parser._creazione("CREAZIONE:1@non-tempo")),
+        (
+            "Metadato",
+            lambda: mersenne_backend.io.importazione_journal._creazione(
+                "CREAZIONE:1@non-tempo"
+            ),
+        ),
     ]
     for messaggio, funzione in casi:
         with pytest.raises(ValueError, match=messaggio):
@@ -838,50 +875,58 @@ def test_parser_valida_token_e_payload_incrementali() -> None:
     ]
     for messaggio, riga in righe:
         with pytest.raises(ValueError, match=messaggio):
-            parser._valida_riga_incrementale(riga)
+            mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+                riga
+            )
     with pytest.raises(ValueError, match="aggiornamento 101"):
-        parser._valida_riga_incrementale("NULL 101 aggiorna punteggio esercizi")
-    parser._valida_riga_incrementale("00:00:00.000 200 inizio gara PROT:1")
-    parser._valida_riga_incrementale("00:00:01.000 112 PROT:1 PROT:2")
-    parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+            "NULL 101 aggiorna punteggio esercizi"
+        )
+    mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+        "00:00:00.000 200 inizio gara PROT:1"
+    )
+    mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+        "00:00:01.000 112 PROT:1 PROT:2"
+    )
+    mersenne_backend.io.importazione_journal._valida_riga_incrementale(
         "00:00:01.000 111 PROT:1 00:00:00.000 1 1 1 PROT:2"
     )
 
 
 def test_parser_incrementale_verifica_invarianti_locali_residue() -> None:
     """Le invarianti locali non dipendono dalla gara di destinazione."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     with pytest.raises(ValueError, match="delimitatore finale"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:00.000 033 2 | DEF:1 1 1 1 Nome PROT:1"
         )
     with pytest.raises(ValueError, match="precedere"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:00.000 111 PROT:2 00:00:00.000 1 1 1 PROT:1"
         )
     with pytest.raises(ValueError, match="Risposta"):
-        parser._valida_riga_incrementale("00:00:00.000 110 1 1 10000 PROT:1")
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+            "00:00:00.000 110 1 1 10000 PROT:1"
+        )
     with pytest.raises(ValueError, match="Risposta"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:00.000 111 PROT:1 00:00:00.000 1 1 10000 PROT:2"
         )
     with pytest.raises(ValueError, match="precedere"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:00.000 033 2 | PROT:1 1 1 20 1 Uno "
             "| PROT:999 2 2 20 2 Due | PROT:3"
         )
     with pytest.raises(ValueError, match="operativa"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:00.000 111 DEF:1 00:00:00.000 1 1 1 PROT:2"
         )
     with pytest.raises(ValueError, match="Configurazione"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:00.000 031 0:NULL 0:0 NULL.NULL;NULL 600-600 "
             "0 0 1 0 10 2 [] NULL 0 0 PROT:1"
         )
     with pytest.raises(ValueError, match="Riga incrementale"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:00.000 EXTRA 101 aggiorna punteggio esercizi"
         )
     base = (
@@ -889,29 +934,29 @@ def test_parser_incrementale_verifica_invarianti_locali_residue() -> None:
         "incrementale CHIAVE:1 X=8@00:01:55.000 Y=9@00:02:10.000\n"
     )
     with pytest.raises(ValueError, match="X deve avere"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base.replace("X=8@00:01:55.000", "X=NULL@NULL")
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="Chiave"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base.replace("CHIAVE:1", "CHIAVE:2147483648")
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="non supera X"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base
             + "00:01:55.000 101 aggiorna punteggio esercizi\n"
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="coprono esattamente"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base.replace("Y=9@", "Y=10@")
             + "00:02:10.000 130 1 -5 PROT:9\n"
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="tipo incompatibile"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "incrementale CHIAVE:1 X=0@NULL Y=3@00:00:00.000\n"
             "00:00:00.000 200 inizio gara PROT:1\n"
@@ -920,7 +965,7 @@ def test_parser_incrementale_verifica_invarianti_locali_residue() -> None:
             "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="pre-avvio"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "incrementale CHIAVE:1 X=0@NULL Y=2@NULL\n"
             "00:00:00.000 110 1 1 1 PROT:1\n"
@@ -928,14 +973,14 @@ def test_parser_incrementale_verifica_invarianti_locali_residue() -> None:
             "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="compatibile con Y"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "incrementale CHIAVE:1 X=0@NULL Y=1@00:00:01.000\n"
             "NULL 110 1 1 1 PROT:1\n"
             "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="pre-avvio"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "incrementale CHIAVE:1 X=0@NULL Y=3@00:00:02.000\n"
             "NULL 032 DEF:1 1 1 20 1234 Prima PROT:1\n"
@@ -944,36 +989,61 @@ def test_parser_incrementale_verifica_invarianti_locali_residue() -> None:
             "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="operativo pre-avvio"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "incrementale CHIAVE:1 X=0@NULL Y=1@NULL\n"
             "NULL 110 1 1 1 PROT:1\n"
             "--- 999 fine simulatore"
         )
-    assert parser._predecessori_riga_incrementale(
-        parser._valida_riga_incrementale(
-            "00:00:00.000 032 PROT:1 1 1 20 1 Nome PROT:2"
+    assert (
+        mersenne_backend.io.importazione_journal._predecessori_riga_incrementale(
+            mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+                "00:00:00.000 032 PROT:1 1 1 20 1 Nome PROT:2"
+            )
         )
-    ) == ["PROT:1"]
-    riga_multiaria = parser._valida_riga_incrementale(
-        "00:00:00.000 033 2 | PROT:1 1 1 20 1 Uno "
-        "| PROT:2 2 2 20 2 Due | PROT:3"
+        == ["PROT:1"]
     )
-    assert parser._predecessori_riga_incrementale(riga_multiaria) == [
-        "PROT:1",
-        "PROT:2",
-    ]
-    assert parser._famiglia_riga_incrementale("122") == "jolly"
-    assert parser._famiglia_riga_incrementale("032") == "problema"
-    assert parser._famiglia_riga_incrementale("035") == "squadra"
-    assert parser._famiglia_riga_incrementale("101") is None
+    riga_multiaria = (
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+            "00:00:00.000 033 2 | PROT:1 1 1 20 1 Uno "
+            "| PROT:2 2 2 20 2 Due | PROT:3"
+        )
+    )
+    assert (
+        mersenne_backend.io.importazione_journal._predecessori_riga_incrementale(
+            riga_multiaria
+        )
+        == ["PROT:1", "PROT:2"]
+    )
+    assert (
+        mersenne_backend.io.importazione_journal._famiglia_riga_incrementale(
+            "122"
+        )
+        == "jolly"
+    )
+    assert (
+        mersenne_backend.io.importazione_journal._famiglia_riga_incrementale(
+            "032"
+        )
+        == "problema"
+    )
+    assert (
+        mersenne_backend.io.importazione_journal._famiglia_riga_incrementale(
+            "035"
+        )
+        == "squadra"
+    )
+    assert (
+        mersenne_backend.io.importazione_journal._famiglia_riga_incrementale(
+            "101"
+        )
+        is None
+    )
 
 
 def test_parser_rifiuta_catene_e_definizioni_incoerenti() -> None:
     """Le definizioni e i predecessori devono appartenere alla stessa catena."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     with pytest.raises(ValueError, match="originaria"):
         p._inizializza_configurazione("--- 011 0")
     with pytest.raises(ValueError, match="Definizione 004"):
@@ -985,7 +1055,7 @@ def test_parser_rifiuta_catene_e_definizioni_incoerenti() -> None:
     p._registra(object(), 1)
     with pytest.raises(ValueError, match="duplicato"):
         p._registra(object(), 1)
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._registra(object(), 1)
     with pytest.raises(ValueError, match="consecutivi"):
         p._registra(object(), 3)
@@ -994,7 +1064,7 @@ def test_parser_rifiuta_catene_e_definizioni_incoerenti() -> None:
     p._parse_definizione(definizione)
     with pytest.raises(ValueError, match="duplicata"):
         p._parse_definizione(definizione)
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 005 1 1 0 CREAZIONE:0@NULL A (--)")
     with pytest.raises(ValueError, match="duplicata"):
         p._parse_definizione("--- 005 1 2 0 CREAZIONE:0@NULL B (--)")
@@ -1021,7 +1091,7 @@ def test_parser_rifiuta_catene_e_definizioni_incoerenti() -> None:
         )
     with pytest.raises(ValueError, match="tempo effettivo"):
         p._revisione_operativa("111", "DEF:1 NULL 1 1 1", 1, dt.timedelta())
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema")
     assert p._origine_predecessore("DEF:1") == ("problema:origine:1", "DEF:1")
     p.origini["consegna:PROT:1"] = ("consegna", {}, 1)
@@ -1038,9 +1108,7 @@ def test_parser_rifiuta_payload_strutturali_e_configurazioni_incomplete() -> (
     None
 ):
     """Revisioni strutturali e configurazioni rispettano le cardinalità."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema")
     con_errori = [
         ("Eliminazione strutturale", "034", "DEF:1"),
@@ -1063,7 +1131,9 @@ def test_parser_rifiuta_payload_strutturali_e_configurazioni_incomplete() -> (
         ("033", "2 | DEF:1 1 1 20 1234 Uno | ", "Elemento multiario vuoto"),
     ):
         with pytest.raises(ValueError, match=messaggio):
-            parser._valida_strutturale(codice, corpo)
+            mersenne_backend.io.importazione_journal._valida_strutturale(
+                codice, corpo
+            )
     with pytest.raises(ValueError, match="due elementi"):
         p._evento_strutturale(
             "033", "1 | DEF:1 1 20 1234 999 Nome", 1, dt.timedelta()
@@ -1083,7 +1153,7 @@ def test_parser_rifiuta_payload_strutturali_e_configurazioni_incomplete() -> (
         "[]",
         "NULL",
     ]
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     with pytest.raises(ValueError, match="Revisione della gara"):
         p._evento_configurazione("031", " ".join(tokens[:3]), 1, None)
     with pytest.raises(ValueError, match="Lista superbonus"):
@@ -1092,7 +1162,9 @@ def test_parser_rifiuta_payload_strutturali_e_configurazioni_incomplete() -> (
         p._evento_configurazione(
             "031", " ".join([*tokens, "0", "0", "999"]), 1, None
         )
-    p.snapshot_configurazione = parser._configurazione_base(tokens)
+    p.snapshot_configurazione = (
+        mersenne_backend.io.importazione_journal._configurazione_base(tokens)
+    )
     with pytest.raises(ValueError, match="Lista bonus"):
         p._evento_configurazione("041", "", 1, None)
     with pytest.raises(ValueError, match="Cardinalità della lista"):
@@ -1105,8 +1177,6 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Le validazioni locali coprono anche i payload non rappresentabili."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     configurazione = (
         "0:NULL 0:0 NULL.NULL;NULL 600-600 0 60 1 0 10 2 [] NULL"
     ).split()
@@ -1122,7 +1192,9 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
         (con_payload_extra, "Payload della revisione"),
     ):
         with pytest.raises(ValueError, match=messaggio):
-            parser._valida_configurazione_generale(" ".join(tokens))
+            mersenne_backend.io.importazione_journal._valida_configurazione_generale(
+                " ".join(tokens)
+            )
 
     casi_strutturali = (
         ("032", "DEF:1 1", "Revisione strutturale"),
@@ -1134,16 +1206,20 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
     )
     for codice, corpo, messaggio in casi_strutturali:
         with pytest.raises(ValueError, match=messaggio):
-            parser._valida_strutturale(codice, corpo)
+            mersenne_backend.io.importazione_journal._valida_strutturale(
+                codice, corpo
+            )
     for corpo, messaggio in (
         ("", "Lista bonus"),
         ("2 5", "Cardinalità della lista"),
         ("1 X", "Valore della lista"),
     ):
         with pytest.raises(ValueError, match=messaggio):
-            parser._valida_payload_evento("041", corpo)
+            mersenne_backend.io.importazione_journal._valida_payload_evento(
+                "041", corpo
+            )
 
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._verifica_cardinalita(0)
     p.cardinalita_iniziale = (1, 0, 0)
     with pytest.raises(ValueError, match="ufficiali"):
@@ -1167,11 +1243,15 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
     with pytest.raises(ValueError, match="problemi"):
         p._verifica_cardinalita(0)
 
-    configurazione_modello = parser._configurazione(
-        typing.cast("list[str]", configurazione)
+    configurazione_modello = (
+        mersenne_backend.io.importazione_journal._configurazione(
+            typing.cast("list[str]", configurazione)
+        )
     )
     monkeypatch.setattr(
-        parser, "_configurazione", lambda _: configurazione_modello
+        mersenne_backend.io.importazione_journal,
+        "_configurazione",
+        lambda _: configurazione_modello,
     )
     with pytest.raises(ValueError, match="Prefisso"):
         p._inizializza_configurazione(
@@ -1179,7 +1259,9 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
             "2 [] NULL"
         )
     monkeypatch.setattr(
-        parser, "_valida_configurazione_generale", lambda _: None
+        mersenne_backend.io.importazione_journal,
+        "_valida_configurazione_generale",
+        lambda _: None,
     )
     with pytest.raises(ValueError, match="Prefisso"):
         p._evento_configurazione(
@@ -1189,7 +1271,7 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
             None,
         )
 
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     with pytest.raises(ValueError, match="Sospensione"):
         p._evento_stato("201", 1, dt.timedelta())
     with pytest.raises(ValueError, match="Ripresa"):
@@ -1199,7 +1281,9 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
     assert evento_termine.stato == "termine"
 
     monkeypatch.setattr(
-        parser, "_valida_configurazione_generale", lambda _: None
+        mersenne_backend.io.importazione_journal,
+        "_valida_configurazione_generale",
+        lambda _: None,
     )
     with pytest.raises(ValueError, match="Lista superbonus"):
         p._evento_configurazione(
@@ -1224,9 +1308,9 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
 
 def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
     """Il confronto del round-trip copre cronologia e virtuali."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    sorgente = parser.analizza_journal_esteso(_journal_canonico())
+    sorgente = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        _journal_canonico()
+    )
     assert isinstance(sorgente, mersenne_backend.io.json.DocumentoJsonSorgente)
     documento_vuoto = types.SimpleNamespace(cronologia=[])
     incrementale = (
@@ -1235,16 +1319,18 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="richiede un journal completo"):
-        parser._firme_righe_journal(tuple(incrementale.splitlines()), "test")
+        mersenne_backend.io.importazione_journal._firme_righe_journal(
+            tuple(incrementale.splitlines()), "test"
+        )
     with pytest.raises(ValueError, match="intestazione"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             sorgente,
             _journal_canonico().replace("CHIAVE:101", "CHIAVE:102", 1),
             "test",
             sorgente.documento,
         )
     with pytest.raises(ValueError, match="chiusura"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             sorgente,
             _journal_canonico().replace(
                 "--- 999 fine simulatore", "--- 999 fine simulatore alterata"
@@ -1253,7 +1339,7 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
             sorgente.documento,
         )
     with pytest.raises(ValueError, match="modifica la cronologia"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             sorgente,
             _journal_canonico().replace("Squadra Alfa", "Squadra Alterata", 1),
             "test",
@@ -1264,8 +1350,12 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
         tipo="avanzamento_tempo",
         persistente=False,
         sequenza=None,
-        punto=parser._punto(8, dt.timedelta(seconds=120)),
-        punto_richiesto=parser._punto(8, dt.timedelta(seconds=120)),
+        punto=mersenne_backend.io.importazione_journal._punto(
+            8, dt.timedelta(seconds=120)
+        ),
+        punto_richiesto=mersenne_backend.io.importazione_journal._punto(
+            8, dt.timedelta(seconds=120)
+        ),
         operazione="avanzamento_tempo",
         tempo_gara=dt.timedelta(seconds=120),
         periodo_incremento=0,
@@ -1274,7 +1364,7 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
         cronologia=[types.SimpleNamespace(evento=virtuale)]
     )
     with pytest.raises(ValueError, match="periodo"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             sorgente,
             _journal_canonico(),
             "test",
@@ -1286,7 +1376,7 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
     virtuale.periodo_incremento = 1
     virtuale.tempo_gara = dt.timedelta(seconds=119)
     with pytest.raises(ValueError, match="tempo"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             sorgente,
             _journal_canonico(),
             "test",
@@ -1296,7 +1386,7 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
             ),
         )
     with pytest.raises(ValueError, match="non coincide con il calendario"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             sorgente,
             _journal_canonico(),
             "test",
@@ -1315,7 +1405,11 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
         "00:01:00.000 101 aggiorna punteggio esercizi\n"
         "--- 999 fine simulatore"
     )
-    analisi_ordinata = parser.analizza_journal_esteso(journal_virtuali)
+    analisi_ordinata = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            journal_virtuali
+        )
+    )
     assert isinstance(
         analisi_ordinata, mersenne_backend.io.json.DocumentoJsonSorgente
     )
@@ -1328,8 +1422,10 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
                         tipo="avanzamento_tempo",
                         persistente=False,
                         sequenza=None,
-                        punto=parser._punto(1, dt.timedelta(seconds=30)),
-                        punto_richiesto=parser._punto(
+                        punto=mersenne_backend.io.importazione_journal._punto(
+                            1, dt.timedelta(seconds=30)
+                        ),
+                        punto_richiesto=mersenne_backend.io.importazione_journal._punto(
                             1, dt.timedelta(seconds=30)
                         ),
                         operazione="avanzamento_tempo",
@@ -1342,8 +1438,10 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
                         tipo="avanzamento_tempo",
                         persistente=False,
                         sequenza=None,
-                        punto=parser._punto(1, dt.timedelta(seconds=60)),
-                        punto_richiesto=parser._punto(
+                        punto=mersenne_backend.io.importazione_journal._punto(
+                            1, dt.timedelta(seconds=60)
+                        ),
+                        punto_richiesto=mersenne_backend.io.importazione_journal._punto(
                             1, dt.timedelta(seconds=60)
                         ),
                         operazione="avanzamento_tempo",
@@ -1354,20 +1452,22 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
             ]
         ),
     )
-    parser._verifica_roundtrip_journal(
+    mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
         analisi_ordinata, journal_virtuali, "test", documento_virtuali
     )
     senza_virtuale_interno = journal_virtuali.replace(
         "00:01:00.000 101 aggiorna punteggio esercizi\n", ""
     )
-    analisi_senza_virtuale = parser.analizza_journal_esteso(
-        senza_virtuale_interno
+    analisi_senza_virtuale = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            senza_virtuale_interno
+        )
     )
     assert isinstance(
         analisi_senza_virtuale, mersenne_backend.io.json.DocumentoJsonSorgente
     )
     with pytest.raises(ValueError, match="calendario virtuale completo"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             analisi_senza_virtuale,
             senza_virtuale_interno,
             "test",
@@ -1379,7 +1479,7 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
         "00:01:00.000 101 aggiorna punteggio esercizi\n",
     )
     with pytest.raises(ValueError, match="calendario virtuale completo"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             analisi_ordinata,
             con_virtuale_non_autorevole,
             "test",
@@ -1396,16 +1496,14 @@ def test_roundtrip_journal_rifiuta_le_incoerenze_residue() -> None:
         analisi_invertita, mersenne_backend.io.json.DocumentoJsonSorgente
     )
     with pytest.raises(ValueError, match="virtuale"):
-        parser._verifica_roundtrip_journal(
+        mersenne_backend.io.importazione_journal._verifica_roundtrip_journal(
             analisi_invertita, journal_virtuali, "test", documento_virtuali
         )
 
 
 def test_parser_eliminazione_usa_lo_snapshot_originario() -> None:
     """Una cancellazione può riferirsi all'evento originario senza revisione."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     snapshot = p._snapshot_operativo(
         "jolly", 1, 1, dt.timedelta(), None, None, True, 1
     )
@@ -1421,9 +1519,7 @@ def test_parser_eliminazione_usa_lo_snapshot_originario() -> None:
 
 def test_parser_rifiuta_problema_operativo_inesistente() -> None:
     """Un'operazione non può riferirsi a un problema assente."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     with pytest.raises(ValueError, match="Problema operativo"):
         p._snapshot_operativo(
             "consegna", 1, 999, dt.timedelta(), 1, None, True, 1
@@ -1432,9 +1528,7 @@ def test_parser_rifiuta_problema_operativo_inesistente() -> None:
 
 def test_parser_consegna_usa_la_risposta_del_problema_revisionato() -> None:
     """La correttezza deriva dallo snapshot strutturale effettivo."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema 1")
     p._parse_definizione("--- 005 1 1 0 CREAZIONE:0@NULL Squadra 1 (--)")
     p._inizializza_configurazione(
@@ -1453,9 +1547,7 @@ def test_parser_consegna_usa_la_risposta_del_problema_revisionato() -> None:
 
 def test_parser_scambio_problemi_consegna_cancellazione() -> None:
     """Le risposte seguono l'origine anche dopo scambi e revisioni."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema 1")
     p._parse_definizione("--- 004 2 20 2345 CREAZIONE:0@NULL Problema 2")
     p._parse_definizione("--- 005 1 1 0 CREAZIONE:0@NULL Squadra 1 (--)")
@@ -1491,11 +1583,9 @@ def test_parser_scambio_problemi_consegna_cancellazione() -> None:
 
 def test_parser_scambio_multiario_mantiene_le_due_origini() -> None:
     """La correttezza non dipende dall'ordine degli elementi multiari."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
 
     def correttezze(segmenti: str) -> tuple[bool, bool]:
-        p = parser._Parser([], "test")
+        p = mersenne_backend.io.importazione_journal._Parser([], "test")
         p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema 1")
         p._parse_definizione("--- 004 2 20 2345 CREAZIONE:0@NULL Problema 2")
         p._parse_definizione("--- 005 1 1 0 CREAZIONE:0@NULL Squadra 1 (--)")
@@ -1530,9 +1620,7 @@ def test_parser_scambio_multiario_mantiene_le_due_origini() -> None:
 
 def test_parser_preserva_gli_spazi_significativi_dei_nomi() -> None:
     """Il separatore del protocollo non tronca il nome dell'elemento."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema")
     p._parse_definizione("--- 005 1 1 0 CREAZIONE:0@NULL Squadra (--)")
     p._inizializza_configurazione(
@@ -1549,9 +1637,7 @@ def test_parser_preserva_gli_spazi_significativi_dei_nomi() -> None:
 
 def test_parser_preserva_spazi_unari_e_multiari() -> None:
     """Gli spazi dei nomi sopravvivono ai separatori della grammatica."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema")
     p._parse_definizione("--- 004 2 20 2345 CREAZIONE:0@NULL Problema 2")
     p._parse_definizione("--- 005 1 1 0 CREAZIONE:0@NULL Squadra (--)")
@@ -1579,9 +1665,7 @@ def test_parser_preserva_spazi_unari_e_multiari() -> None:
 
 def test_parser_031_verifica_le_cardinalita_dichiarate() -> None:
     """Una 031 valida le cardinalità della propria configurazione."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     p._parse_definizione("--- 004 1 20 1234 CREAZIONE:0@NULL Problema 1")
     p._parse_definizione("--- 005 1 1 0 CREAZIONE:0@NULL Squadra 1 (--)")
     p._parse_definizione(
@@ -1604,69 +1688,75 @@ def test_parser_031_verifica_le_cardinalita_dichiarate() -> None:
 
 def test_parser_rifiuta_documenti_completi_malformati() -> None:
     """Il completo rifiuta intestazioni, sezioni ed eventi incompleti."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     with pytest.raises(TypeError, match="testuale"):
-        parser.analizza_journal_esteso(typing.cast("str", None))
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            typing.cast("str", None)
+        )
     with pytest.raises(ValueError, match="righe vuote"):
-        parser.analizza_journal_esteso("\n")
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso("\n")
     with pytest.raises(ValueError, match="Intestazione"):
-        parser.analizza_journal_esteso("non valida\n--- 999 fine simulatore")
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            "non valida\n--- 999 fine simulatore"
+        )
     base = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "completo CHIAVE:1 Y=0@NULL\n"
     )
     with pytest.raises(ValueError, match="configurazione"):
-        parser.analizza_journal_esteso(base + "--- 999 fine simulatore")
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            base + "--- 999 fine simulatore"
+        )
     configurazione = (
         "--- 002 0:NULL 0:0 NULL.NULL;NULL 600-600 0 60 1 0 10 2 [] NULL\n"
     )
     with pytest.raises(ValueError, match="011"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base + configurazione + "--- 999 fine simulatore"
         )
     lista = "--- 011 0\n"
     with pytest.raises(ValueError, match="012"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base + configurazione + lista + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="Cardinalità 011"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base
             + configurazione
             + "--- 011 1\n--- 012 0\n--- 999 fine simulatore"
         )
     base_con_avvio = base.replace("Y=0@NULL", "Y=1@00:00:00.000")
     con_liste = base_con_avvio + configurazione + "--- 011 0\n--- 012 0\n"
-    documento_vuoto = parser.analizza_journal_esteso(
-        con_liste
-        + "00:00:00.000 200 inizio gara PROT:1\n"
-        + "--- 999 fine simulatore"
+    documento_vuoto = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            con_liste
+            + "00:00:00.000 200 inizio gara PROT:1\n"
+            + "--- 999 fine simulatore"
+        )
     )
     assert isinstance(
         documento_vuoto, mersenne_backend.io.json.DocumentoJsonSorgente
     )
     assert documento_vuoto.documento.squadre == []
     with pytest.raises(ValueError, match="Riga incrementale"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             con_liste + "non evento\n--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="protocollo"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             con_liste + "00:00:00.000 200 inizio gara\n--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="non canonico"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             con_liste + "00:00:00.000 101 aggiorna punteggio esercizi PROT:1\n"
             "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="aggiornamento 101"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             con_liste
             + "NULL 101 aggiorna punteggio esercizi\n--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="Codice incrementale"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             con_liste
             + "00:00:00.000 999 evento PROT:1\n--- 999 fine simulatore"
         )
@@ -1676,9 +1766,7 @@ def test_parser_copre_rami_di_validazione_secondari(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Copre rami di validazione non attraversati dai completi canonici."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    p = parser._Parser([], "test")
+    p = mersenne_backend.io.importazione_journal._Parser([], "test")
     assert p._protocollo_origine("DEF:1") == 0
     p.riferimento_protocollo[1] = "consegna:PROT:1"
     with pytest.raises(ValueError, match="Predecessore inesistente"):
@@ -1695,7 +1783,9 @@ def test_parser_copre_rami_di_validazione_secondari(
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="negativa"):
-        parser.analizza_journal_esteso(testo_negativo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            testo_negativo
+        )
 
     configurazione = (
         "--- 002 0:NULL 0:0 NULL.NULL;NULL 600-600 0 60 1 0 10 2 [] NULL\n"
@@ -1707,18 +1797,22 @@ def test_parser_copre_rami_di_validazione_secondari(
         + "--- 011 0\n--- 012 1\n--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="Cardinalità 012"):
-        parser.analizza_journal_esteso(testo_lista_errata)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            testo_lista_errata
+        )
 
-    parser_senza_configurazione = parser._Parser(
-        [
-            "--- 001 inizializzazione simulatore, formato mersenne esteso "
-            "completo CHIAVE:1 Y=0@NULL",
-            configurazione.rstrip("\n"),
-            "--- 011 0",
-            "--- 012 0",
-            "--- 999 fine simulatore",
-        ],
-        "test",
+    parser_senza_configurazione = (
+        mersenne_backend.io.importazione_journal._Parser(
+            [
+                "--- 001 inizializzazione simulatore, formato mersenne esteso "
+                "completo CHIAVE:1 Y=0@NULL",
+                configurazione.rstrip("\n"),
+                "--- 011 0",
+                "--- 012 0",
+                "--- 999 fine simulatore",
+            ],
+            "test",
+        )
     )
     monkeypatch.setattr(
         parser_senza_configurazione,
@@ -1728,7 +1822,7 @@ def test_parser_copre_rami_di_validazione_secondari(
     with pytest.raises(ValueError, match="configurazione originaria"):
         parser_senza_configurazione.parse()
 
-    parser_protocollo = parser._Parser(
+    parser_protocollo = mersenne_backend.io.importazione_journal._Parser(
         [
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "completo CHIAVE:1 Y=1@00:00:00.000",
@@ -1806,16 +1900,18 @@ def test_parser_journal_esteso_incrementale_canonico_valida_righe() -> None:
 
 def test_parser_incrementale_accetta_intervalli_del_completo_canonico() -> None:
     """Gli intervalli rappresentabili del completo restano validi in memoria."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    completo = parser.analizza_journal_esteso(_journal_canonico())
+    completo = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        _journal_canonico()
+    )
     assert isinstance(completo, mersenne_backend.io.json.DocumentoJsonSorgente)
     righe = _journal_canonico().splitlines()
     eventi = [riga for riga in righe[1:-1] if not riga.startswith("---")]
     punti_eventi: list[tuple[int, dt.timedelta]] = []
     ultimo_protocollo = 0
     for riga in eventi:
-        evento = parser._scomponi_riga_evento(riga)
+        evento = mersenne_backend.io.importazione_journal._scomponi_riga_evento(
+            riga
+        )
         if evento.protocollo is not None:
             ultimo_protocollo = evento.protocollo
         punti_eventi.append(
@@ -1875,8 +1971,15 @@ def test_parser_incrementale_accetta_intervalli_del_completo_canonico() -> None:
     assert len(intervalli) == 406
     for indice_x, indice_y in intervalli:
         testo, righe_delta = frammento(indice_x, indice_y)
-        analisi = parser.analizza_journal_esteso(testo)
-        assert isinstance(analisi, parser.AnalisiJournalIncrementale)
+        analisi = (
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                testo
+            )
+        )
+        assert isinstance(
+            analisi,
+            mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+        )
         assert [evento.testo for evento in analisi.eventi] == righe_delta
         assert all(
             re.search(r"(?:PROT:\d+|101)", riga) is not None
@@ -2219,64 +2322,70 @@ def test_parser_rifiuta_grammatica_completa_incoerente() -> None:
 
 def test_parser_incrementale_conserva_righe_e_verifica_intervallo() -> None:
     """L'incrementale conserva gli eventi e verifica i limiti locali."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     base = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:101 X=8@00:01:55.000 Y=9@00:02:10.000\n"
     )
     evento = "00:02:10.000 130 1 -5 PROT:9\n"
-    analisi = parser.analizza_journal_esteso(
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
         base + evento + "--- 999 fine simulatore"
     )
-    assert isinstance(analisi, parser.AnalisiJournalIncrementale)
+    assert isinstance(
+        analisi,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     assert [riga.testo for riga in analisi.eventi] == [evento.rstrip("\n")]
     assert analisi.eventi[0].protocollo == 9
     with pytest.raises(ValueError, match="deve contenere X"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base.replace(" X=8@00:01:55.000", "")
             + evento
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="duplicato"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base
             + evento
             + evento.replace("130 1 -5", "130 1 4")
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="non può seguire Y"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base.replace("X=8@", "X=10@").replace("Y=9@", "Y=8@")
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="non sono ordinati"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base
             + evento
             + evento.replace("PROT:9", "PROT:8")
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="coprono esattamente"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base
             + evento.replace("PROT:9", "PROT:8")
             + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="supera Y"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base
             + evento.replace("PROT:9", "PROT:10")
             + "--- 999 fine simulatore"
         )
-    simultaneo = parser.analizza_journal_esteso(
-        base
-        + evento.replace("00:02:10.000", "00:01:55.000")
-        + "--- 999 fine simulatore"
+    simultaneo = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            base
+            + evento.replace("00:02:10.000", "00:01:55.000")
+            + "--- 999 fine simulatore"
+        )
     )
-    assert isinstance(simultaneo, parser.AnalisiJournalIncrementale)
+    assert isinstance(
+        simultaneo,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     with pytest.raises(ValueError, match="supera Y"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base
             + evento.replace("00:02:10.000", "00:02:11.000")
             + "--- 999 fine simulatore"
@@ -2285,8 +2394,6 @@ def test_parser_incrementale_conserva_righe_e_verifica_intervallo() -> None:
 
 def test_parser_incrementale_verifica_tempo_ordine_e_virtuali() -> None:
     """I controlli locali distinguono sequenza, tempo e ordine dei virtuali."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     base = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:101 X=8@00:01:55.000 Y=10@00:02:10.000\n"
@@ -2298,8 +2405,13 @@ def test_parser_incrementale_verifica_tempo_ordine_e_virtuali() -> None:
         + "00:02:10.000 110 1 2 2345 PROT:10\n"
         + "--- 999 fine simulatore"
     )
-    analisi = parser.analizza_journal_esteso(valido)
-    assert isinstance(analisi, parser.AnalisiJournalIncrementale)
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        valido
+    )
+    assert isinstance(
+        analisi,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     casi_negativi = (
         ("00:01:54.000 110 1 2 2345 PROT:9", "precede temporalmente"),
         ("00:02:11.000 110 1 2 2345 PROT:9", "supera temporalmente"),
@@ -2317,11 +2429,11 @@ def test_parser_incrementale_verifica_tempo_ordine_e_virtuali() -> None:
     )
     for righe, messaggio in casi_negativi:
         with pytest.raises(ValueError, match=messaggio):
-            parser.analizza_journal_esteso(
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
                 base + righe + "\n--- 999 fine simulatore"
             )
     with pytest.raises(ValueError, match="Y deve avere"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             base.replace("Y=10@00:02:10.000", "Y=NULL@00:02:10.000")
             + "--- 999 fine simulatore"
         )
@@ -2329,8 +2441,6 @@ def test_parser_incrementale_verifica_tempo_ordine_e_virtuali() -> None:
 
 def test_parser_incrementale_attraversa_l_avvio() -> None:
     """Un frammento può iniziare prima dell'avvio e terminarvi dopo."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     testo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@NULL Y=3@00:00:10.000\n"
@@ -2338,8 +2448,13 @@ def test_parser_incrementale_attraversa_l_avvio() -> None:
         "00:00:00.000 200 inizio gara PROT:3\n"
         "--- 999 fine simulatore"
     )
-    analisi = parser.analizza_journal_esteso(testo)
-    assert isinstance(analisi, parser.AnalisiJournalIncrementale)
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        testo
+    )
+    assert isinstance(
+        analisi,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     assert [evento.tempo for evento in analisi.eventi] == [None, dt.timedelta()]
     casi_negativi = (
         (testo.replace("X=1@NULL", "X=1@00:00:01.000"), "pre-avvio"),
@@ -2360,9 +2475,11 @@ def test_parser_incrementale_attraversa_l_avvio() -> None:
     )
     for caso, messaggio in casi_negativi:
         with pytest.raises(ValueError, match=messaggio):
-            parser.analizza_journal_esteso(caso)
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                caso
+            )
     with pytest.raises(ValueError, match="richiede un avvio"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             testo.replace(
                 "NULL 032 DEF:1 1 1 20 1234 Nome PROT:2\n"
                 "00:00:00.000 200 inizio gara PROT:3",
@@ -2370,7 +2487,7 @@ def test_parser_incrementale_attraversa_l_avvio() -> None:
             )
         )
     with pytest.raises(ValueError, match="richiede un avvio"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             testo.replace(
                 "NULL 032 DEF:1 1 1 20 1234 Nome PROT:2\n"
                 "00:00:00.000 200 inizio gara PROT:3",
@@ -2378,7 +2495,7 @@ def test_parser_incrementale_attraversa_l_avvio() -> None:
             )
         )
     with pytest.raises(ValueError, match="già un avvio"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "incrementale CHIAVE:1 X=0@NULL Y=2@00:00:00.000\n"
             "00:00:00.000 200 inizio gara PROT:1\n"
@@ -2386,7 +2503,7 @@ def test_parser_incrementale_attraversa_l_avvio() -> None:
             "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="già un avvio"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             "--- 001 inizializzazione simulatore, formato mersenne esteso "
             "incrementale CHIAVE:1 X=1@00:00:00.000 "
             "Y=2@00:00:10.000\n"
@@ -2397,8 +2514,6 @@ def test_parser_incrementale_attraversa_l_avvio() -> None:
 
 def test_parser_incrementale_rifiuta_predecessori_incompatibili() -> None:
     """Gli stati e le eliminazioni delimitano le catene locali."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     base = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=0@NULL Y=4@00:00:10.000\n"
@@ -2423,37 +2538,43 @@ def test_parser_incrementale_rifiuta_predecessori_incompatibili() -> None:
     )
     for testo in casi:
         with pytest.raises(ValueError, match=r"incompatibile|eliminata|testa"):
-            parser.analizza_journal_esteso(testo)
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                testo
+            )
 
     with pytest.raises(ValueError, match="Numero della risorsa"):
-        parser._valida_riga_incrementale("00:00:01.000 110 -1 1 1 PROT:1")
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+            "00:00:01.000 110 -1 1 1 PROT:1"
+        )
     with pytest.raises(ValueError, match="Numero della risorsa"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:01.000 032 DEF:1 -1 1 20 1234 Nome PROT:1"
         )
     with pytest.raises(ValueError, match="duplicata"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:01.000 033 2 | DEF:1 1 1 20 1234 Uno | "
             "DEF:1 1 2 20 2345 Due | PROT:1"
         )
     with pytest.raises(ValueError, match="Numero della squadra"):
-        parser._valida_riga_incrementale("00:00:01.000 130 0 -2 PROT:1")
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
+            "00:00:01.000 130 0 -2 PROT:1"
+        )
     with pytest.raises(ValueError, match="Numero della risorsa"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:01.000 122 PROT:1 00:00:01.000 0 1 PROT:2"
         )
     with pytest.raises(ValueError, match="Numero della squadra"):
-        parser._valida_riga_incrementale(
+        mersenne_backend.io.importazione_journal._valida_riga_incrementale(
             "00:00:01.000 131 PROT:1 00:00:01.000 0 -2 PROT:2"
         )
     with pytest.raises(ValueError, match="Elemento multiario"):
-        parser._valida_strutturale("033", "2 | DEF:1 | DEF:2")
+        mersenne_backend.io.importazione_journal._valida_strutturale(
+            "033", "2 | DEF:1 | DEF:2"
+        )
 
 
 def test_parser_incrementale_rispetta_le_identita_multiarie() -> None:
     """Un'eliminazione multiaria chiude una sola identità originaria."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     base = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 "
@@ -2466,8 +2587,13 @@ def test_parser_incrementale_rispetta_le_identita_multiarie() -> None:
         + "00:00:30.000 032 PROT:2 2 1 20 2345 Due revisionato PROT:4\n"
         + "--- 999 fine simulatore"
     )
-    analisi = parser.analizza_journal_esteso(positivo)
-    assert isinstance(analisi, parser.AnalisiJournalIncrementale)
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        positivo
+    )
+    assert isinstance(
+        analisi,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     assert [evento.protocollo for evento in analisi.eventi] == [2, 3, 4]
     negativi = (
         positivo.replace("032 PROT:2 2 1 20 2345", "032 PROT:2 1 1 20 1234"),
@@ -2475,7 +2601,9 @@ def test_parser_incrementale_rispetta_le_identita_multiarie() -> None:
     )
     for testo in negativi:
         with pytest.raises(ValueError, match=r"identità|eliminata"):
-            parser.analizza_journal_esteso(testo)
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                testo
+            )
 
     squadre = (
         base + "00:00:10.000 036 2 | DEF:1 1 1 0 Uno (--) | "
@@ -2484,10 +2612,17 @@ def test_parser_incrementale_rispetta_le_identita_multiarie() -> None:
         + "00:00:30.000 035 PROT:2 2 2 0 Due revisionato (--) PROT:4\n"
         + "--- 999 fine simulatore"
     )
-    analisi_squadre = parser.analizza_journal_esteso(squadre)
-    assert isinstance(analisi_squadre, parser.AnalisiJournalIncrementale)
+    analisi_squadre = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            squadre
+        )
+    )
+    assert isinstance(
+        analisi_squadre,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     with pytest.raises(ValueError, match=r"identità|eliminata"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             squadre.replace(
                 "035 PROT:2 2 2 0 Due revisionato",
                 "035 PROT:2 1 1 0 Uno revisionato",
@@ -2497,8 +2632,6 @@ def test_parser_incrementale_rispetta_le_identita_multiarie() -> None:
 
 def test_parser_esteso_ammette_stati_amministrativi_pre_avvio() -> None:
     """121 e TERMINE possono essere registrati prima dell'avvio."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     completo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "completo CHIAVE:1 Y=2@NULL\n"
@@ -2509,14 +2642,16 @@ def test_parser_esteso_ammette_stati_amministrativi_pre_avvio() -> None:
         "NULL 210 fine gara PROT:2\n"
         "--- 999 fine simulatore"
     )
-    analisi = parser.analizza_journal_esteso(completo)
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        completo
+    )
     assert isinstance(analisi, mersenne_backend.io.json.DocumentoJsonSorgente)
     assert [evento.evento.tipo for evento in analisi.documento.cronologia] == [
         "fine_inserimento_jolly",
         "termine",
     ]
     with pytest.raises(ValueError, match="Termine non valido"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             completo.replace(
                 "NULL 210 fine gara PROT:2",
                 "NULL 210 fine gara PROT:2\nNULL 210 fine gara PROT:3",
@@ -2600,8 +2735,6 @@ async def test_importa_journal_esteso_roundtrip_preserva_pre_avvio(
 
 def test_parser_completo_e_incrementale_allineano_termine_e_avvio() -> None:
     """Una gara terminata prima dell'avvio conserva l'ordine nativo."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     completo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "completo CHIAVE:1 Y=2@00:00:00.000\n"
@@ -2612,7 +2745,11 @@ def test_parser_completo_e_incrementale_allineano_termine_e_avvio() -> None:
         "00:00:00.000 200 inizio gara PROT:2\n"
         "--- 999 fine simulatore"
     )
-    analisi_completa = parser.analizza_journal_esteso(completo)
+    analisi_completa = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            completo
+        )
+    )
     assert isinstance(
         analisi_completa, mersenne_backend.io.json.DocumentoJsonSorgente
     )
@@ -2625,8 +2762,15 @@ def test_parser_completo_e_incrementale_allineano_termine_e_avvio() -> None:
         "--- 012 0\n",
         "",
     )
-    analisi_incrementale = parser.analizza_journal_esteso(incrementale)
-    assert isinstance(analisi_incrementale, parser.AnalisiJournalIncrementale)
+    analisi_incrementale = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            incrementale
+        )
+    )
+    assert isinstance(
+        analisi_incrementale,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     assert [evento.codice for evento in analisi_incrementale.eventi] == [
         "210",
         "200",
@@ -2635,8 +2779,6 @@ def test_parser_completo_e_incrementale_allineano_termine_e_avvio() -> None:
 
 def test_parser_incrementale_ammette_stati_amministrativi_pre_avvio() -> None:
     """121 e TERMINE nulli sono ammessi anche nel delta pre-avvio."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     testo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=0@NULL Y=2@NULL\n"
@@ -2644,11 +2786,16 @@ def test_parser_incrementale_ammette_stati_amministrativi_pre_avvio() -> None:
         "NULL 210 fine gara PROT:2\n"
         "--- 999 fine simulatore"
     )
-    analisi = parser.analizza_journal_esteso(testo)
-    assert isinstance(analisi, parser.AnalisiJournalIncrementale)
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+        testo
+    )
+    assert isinstance(
+        analisi,
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
+    )
     assert [evento.codice for evento in analisi.eventi] == ["121", "210"]
     with pytest.raises(ValueError, match="già un termine"):
-        parser.analizza_journal_esteso(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
             testo.replace(
                 "NULL 210 fine gara PROT:2",
                 "NULL 210 fine gara PROT:2\nNULL 210 fine gara PROT:3",
@@ -2658,8 +2805,6 @@ def test_parser_incrementale_ammette_stati_amministrativi_pre_avvio() -> None:
 
 def test_parser_incrementale_registra_le_teste_delle_configurazioni() -> None:
     """Un predecessore 041 presente non può essere usato da una 111."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     testo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=0@NULL Y=3@00:00:10.000\n"
@@ -2669,13 +2814,11 @@ def test_parser_incrementale_registra_le_teste_delle_configurazioni() -> None:
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match=r"tipo incompatibile|testa"):
-        parser.analizza_journal_esteso(testo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
 
 
 def test_parser_incrementale_distingue_le_catene_operativa() -> None:
     """Eventi omogenei indipendenti mantengono teste e identità separate."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     consegne = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 Y=4@00:00:30.000\n"
@@ -2685,8 +2828,10 @@ def test_parser_incrementale_distingue_le_catene_operativa() -> None:
         "--- 999 fine simulatore"
     )
     assert isinstance(
-        parser.analizza_journal_esteso(consegne),
-        parser.AnalisiJournalIncrementale,
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            consegne
+        ),
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
     )
     bonus = consegne.replace(
         "00:00:10.000 110 1 1 1111 PROT:2\n"
@@ -2697,7 +2842,8 @@ def test_parser_incrementale_distingue_le_catene_operativa() -> None:
         "00:00:30.000 131 PROT:2 00:00:10.000 1 3 PROT:4",
     )
     assert isinstance(
-        parser.analizza_journal_esteso(bonus), parser.AnalisiJournalIncrementale
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(bonus),
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
     )
     jolly = consegne.replace(
         "00:00:10.000 110 1 1 1111 PROT:2\n"
@@ -2708,7 +2854,8 @@ def test_parser_incrementale_distingue_le_catene_operativa() -> None:
         "00:00:30.000 122 PROT:2 00:00:10.000 1 2 PROT:4",
     )
     assert isinstance(
-        parser.analizza_journal_esteso(jolly), parser.AnalisiJournalIncrementale
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(jolly),
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
     )
     testa_superata = consegne.replace(
         "00:00:10.000 110 1 1 1111 PROT:2\n"
@@ -2719,7 +2866,9 @@ def test_parser_incrementale_distingue_le_catene_operativa() -> None:
         "00:00:30.000 111 PROT:2 00:00:10.000 1 1 3333 PROT:4",
     )
     with pytest.raises(ValueError, match="non è più testa"):
-        parser.analizza_journal_esteso(testa_superata)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            testa_superata
+        )
     testa_nota_superata = consegne.replace(
         "00:00:10.000 110 1 1 1111 PROT:2\n"
         "00:00:20.000 110 1 1 2222 PROT:3\n"
@@ -2729,13 +2878,13 @@ def test_parser_incrementale_distingue_le_catene_operativa() -> None:
         "00:00:30.000 111 PROT:2 00:00:10.000 1 1 3333 PROT:4",
     )
     with pytest.raises(ValueError, match="non è più testa"):
-        parser.analizza_journal_esteso(testa_nota_superata)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            testa_nota_superata
+        )
 
 
 def test_parser_incrementale_rifiuta_teste_strutturali_superate() -> None:
     """DEF e PROT già superati non possono riaprire una catena locale."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     base = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 Y=3@00:00:30.000\n"
@@ -2749,15 +2898,13 @@ def test_parser_incrementale_rifiuta_teste_strutturali_superate() -> None:
         "00:00:20.000 111 PROT:1 00:00:00.000 1 1 2345 PROT:3\n",
     ):
         with pytest.raises(ValueError, match=r"testa|eliminata"):
-            parser.analizza_journal_esteso(
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
                 base + corpo + "--- 999 fine simulatore"
             )
 
 
 def test_parser_incrementale_verifica_la_sospensione_locale() -> None:
     """Una sospensione nota congela gli eventi e il punto finale."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     positivo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 Y=3@00:00:10.000\n"
@@ -2766,8 +2913,10 @@ def test_parser_incrementale_verifica_la_sospensione_locale() -> None:
         "--- 999 fine simulatore"
     )
     assert isinstance(
-        parser.analizza_journal_esteso(positivo),
-        parser.AnalisiJournalIncrementale,
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            positivo
+        ),
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
     )
     con_evento_fuori_tempo = positivo.replace(
         "Y=3@00:00:10.000", "Y=3@00:00:20.000"
@@ -2776,23 +2925,31 @@ def test_parser_incrementale_verifica_la_sospensione_locale() -> None:
         "00:00:20.000 121 fine inserimenti jolly",
     )
     with pytest.raises(ValueError, match="tempo congelato"):
-        parser.analizza_journal_esteso(con_evento_fuori_tempo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            con_evento_fuori_tempo
+        )
     con_punto_finale_fuori_tempo = positivo.replace(
         "Y=3@00:00:10.000", "Y=3@00:00:30.000"
     ).replace("\n00:00:10.000 202 ripresa gara PROT:3", "")
     with pytest.raises(ValueError, match="tempo congelato"):
-        parser.analizza_journal_esteso(con_punto_finale_fuori_tempo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            con_punto_finale_fuori_tempo
+        )
     sospensione_duplicata = positivo.replace(
         "00:00:10.000 202 ripresa gara PROT:3",
         "00:00:10.000 201 sospensione gara PROT:3",
     )
     with pytest.raises(ValueError, match="Sospensione incrementale"):
-        parser.analizza_journal_esteso(sospensione_duplicata)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            sospensione_duplicata
+        )
     ripresa_fuori_tempo = positivo.replace(
         "00:00:10.000 202 ripresa gara", "00:00:11.000 202 ripresa gara"
     ).replace("Y=3@00:00:10.000", "Y=3@00:00:11.000")
     with pytest.raises(ValueError, match="tempo congelato"):
-        parser.analizza_journal_esteso(ripresa_fuori_tempo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            ripresa_fuori_tempo
+        )
     due_riprese = positivo.replace(
         "X=1@00:00:00.000 Y=3@00:00:10.000", "X=1@00:00:10.000 Y=3@00:00:10.000"
     ).replace(
@@ -2802,33 +2959,33 @@ def test_parser_incrementale_verifica_la_sospensione_locale() -> None:
         "00:00:10.000 202 ripresa gara PROT:3",
     )
     with pytest.raises(ValueError, match="senza sospensione"):
-        parser.analizza_journal_esteso(due_riprese)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            due_riprese
+        )
 
 
 def test_parser_incrementale_verifica_lo_stato_finale_di_y() -> None:
     """Y temporizzato richiede un avvio anche quando il delta è vuoto."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     testo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=0@NULL Y=0@00:00:30.000\n"
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="Y temporizzato"):
-        parser.analizza_journal_esteso(testo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
     tempo_nullo = testo.replace(
         "X=0@NULL Y=0@00:00:30.000", "X=1@00:00:00.000 Y=2@NULL"
     )
     with pytest.raises(ValueError, match="Y pre-avvio"):
-        parser.analizza_journal_esteso(tempo_nullo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            tempo_nullo
+        )
 
 
 def test_parser_incrementale_rifiuta_famiglie_incompatibili_nella_base() -> (
     None
 ):
     """Un protocollo esterno non può cambiare famiglia nel frammento."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     testo = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 Y=3@00:00:20.000\n"
@@ -2837,13 +2994,11 @@ def test_parser_incrementale_rifiuta_famiglie_incompatibili_nella_base() -> (
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="tipo incompatibile"):
-        parser.analizza_journal_esteso(testo)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
 
 
 def test_parser_incrementale_ripresa_della_sospensione_della_base() -> None:
     """Una ripresa esterna deve coincidere con il tempo di X."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
     valido = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 Y=2@00:00:00.000\n"
@@ -2851,24 +3006,31 @@ def test_parser_incrementale_ripresa_della_sospensione_della_base() -> None:
         "--- 999 fine simulatore"
     )
     assert isinstance(
-        parser.analizza_journal_esteso(valido),
-        parser.AnalisiJournalIncrementale,
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            valido
+        ),
+        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
     )
     invalido = valido.replace("Y=2@00:00:00.000", "Y=2@00:00:10.000").replace(
         "00:00:00.000 202", "00:00:10.000 202"
     )
     with pytest.raises(ValueError, match="tempo di X"):
-        parser.analizza_journal_esteso(invalido)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            invalido
+        )
 
 
 def test_parser_incrementale_copre_i_rami_delle_identita_locali() -> None:
     """Le identità simboliche coprono anche eliminazioni e catene ambigue."""
-    # alias-riferimento-qualificato-consentito
-    parser = mersenne_backend.io.importazione_journal
-    riga_incompleta = parser.RigaJournal(
+    riga_incompleta = mersenne_backend.io.importazione_journal.RigaJournal(
         testo="", tempo=None, codice="032", corpo="DEF:1", protocollo=1
     )
-    assert parser._identita_righe_incrementali(riga_incompleta) == []
+    assert (
+        mersenne_backend.io.importazione_journal._identita_righe_incrementali(
+            riga_incompleta
+        )
+        == []
+    )
     eliminata = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 Y=4@00:00:30.000\n"
@@ -2878,7 +3040,9 @@ def test_parser_incrementale_copre_i_rami_delle_identita_locali() -> None:
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="catena eliminata"):
-        parser.analizza_journal_esteso(eliminata)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            eliminata
+        )
     ambigua = (
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:1 X=1@00:00:00.000 Y=4@00:00:30.000\n"
@@ -2889,7 +3053,9 @@ def test_parser_incrementale_copre_i_rami_delle_identita_locali() -> None:
         "--- 999 fine simulatore"
     )
     with pytest.raises(ValueError, match="identità incompatibile"):
-        parser.analizza_journal_esteso(ambigua)
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            ambigua
+        )
 
 
 def test_parser_journal_esteso_canonico_valida_tutte_le_famiglie() -> None:
@@ -3167,21 +3333,17 @@ async def test_importa_journal_esteso_canonico_completo(
     gara_importata = typing.cast(
         "mersenne_backend.persistenza.gara.Gara", importata
     )
-    # alias-riferimento-qualificato-consentito
-    squadre_persistenti = mersenne_backend.persistenza.squadra.Squadra
-    # alias-riferimento-qualificato-consentito
-    problemi_persistenti = mersenne_backend.persistenza.problema.Problema
     riferimenti_squadre = {
         f"squadra:origine:{squadra.num}": squadra.id
-        for squadra in await squadre_persistenti.filter(
-            gara_id=gara_importata.id
-        )
+        for squadra in await (
+            mersenne_backend.persistenza.squadra.Squadra
+        ).filter(gara_id=gara_importata.id)
     }
     riferimenti_problemi = {
         f"problema:origine:{problema.num}": problema.id
-        for problema in await problemi_persistenti.filter(
-            gara_id=gara_importata.id
-        )
+        for problema in await (
+            mersenne_backend.persistenza.problema.Problema
+        ).filter(gara_id=gara_importata.id)
     }
 
     def vista_endpoint(vista: dict[str, typing.Any]) -> dict[str, typing.Any]:
@@ -3329,21 +3491,17 @@ async def test_gara_importata_in_corso_prosegue_via_api(
     reimportata_gara = typing.cast(
         "mersenne_backend.persistenza.gara.Gara", reimportata
     )
-    # alias-riferimento-qualificato-consentito
-    squadre_persistenti = mersenne_backend.persistenza.squadra.Squadra
-    # alias-riferimento-qualificato-consentito
-    problemi_persistenti = mersenne_backend.persistenza.problema.Problema
     assert {
         squadra.nome
-        for squadra in await squadre_persistenti.filter(
-            gara_id=reimportata_gara.id
-        )
+        for squadra in await (
+            mersenne_backend.persistenza.squadra.Squadra
+        ).filter(gara_id=reimportata_gara.id)
     } >= {"Squadra iniziale", "Squadra successiva"}
     assert {
         problema.nome
-        for problema in await problemi_persistenti.filter(
-            gara_id=reimportata_gara.id
-        )
+        for problema in await (
+            mersenne_backend.persistenza.problema.Problema
+        ).filter(gara_id=reimportata_gara.id)
     } >= {"Problema iniziale", "Problema successivo"}
 
 
@@ -3613,9 +3771,9 @@ def test_parser_legacy_rifiuta_jolly_duplicati(problema_secondo: int) -> None:
 def test_parser_legacy_completo_conserva_dati_e_spazi_significativi() -> None:
     """Il parser legacy ricostruisce setup, eventi e nomi senza modificarli."""
     testo = _journal_legacy_minimo(" Squadra  1 ")
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, riferimento_temporale=dt.datetime(2040, 1, 1, tzinfo=dt.UTC)
-    )
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo, riferimento_temporale=dt.datetime(2040, 1, 1, tzinfo=dt.UTC))
     documento = analisi.documento.documento
     assert documento.modalita == "completo"
     assert documento.punto_finale.sequenza == 2
@@ -3672,9 +3830,9 @@ def test_parser_legacy_conserva_precisione_e_ordine() -> None:
     testo = _journal_legacy_minimo()
     testo = testo.replace("00:01:00.000 101", "00:01:00.000 101")
     testo = testo.replace("00:01:00.000 110", "00:01:10.000 110")
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC)
-    )
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo, riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC))
     eventi = analisi.documento.documento.cronologia
     virtuale = typing.cast(
         "mersenne_backend.io.json.EventoAvanzamentoTempo", eventi[1].evento
@@ -3690,9 +3848,9 @@ def test_parser_legacy_conserva_precisione_e_ordine() -> None:
         "00:01:10.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta\n"
         "00:01:10.000 110 1 1 0 PROT:6 squadra 1, Problema 1: errata",
     )
-    duplicata = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        duplicato
-    ).documento.documento.cronologia
+    duplicata = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(duplicato).documento.documento.cronologia
     prima_consegna = typing.cast(
         "mersenne_backend.io.json.EventoConsegna", duplicata[2].evento
     )
@@ -3708,11 +3866,11 @@ def test_parser_legacy_conserva_precisione_e_ordine() -> None:
         "--- 999 fine simulatore",
         "00:01:10.000 121 fine inserimenti jolly\n--- 999 fine simulatore",
     )
-    # alias-riferimento-qualificato-consentito
-    parser_legacy = mersenne_backend.io.importazione_journal
-    cronologia_con_chiusura = parser_legacy.analizza_journal_legacy_completo(
-        con_chiusura_jolly
-    ).documento.documento.cronologia
+    cronologia_con_chiusura = (
+        (mersenne_backend.io.importazione_journal)
+        .analizza_journal_legacy_completo(con_chiusura_jolly)
+        .documento.documento.cronologia
+    )
     chiusura_jolly = typing.cast(
         "mersenne_backend.io.json.EventoStato",
         cronologia_con_chiusura[-1].evento,
@@ -3740,9 +3898,9 @@ def test_parser_legacy_conserva_precisione_e_ordine() -> None:
     senza_101 = testo.replace(
         "00:01:00.000 101 aggiorna punteggio esercizi\n", ""
     )
-    analisi_senza_101 = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        senza_101
-    )
+    analisi_senza_101 = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(senza_101)
     assert (
         analisi_senza_101.documento.documento.punto_finale.tempo
         == dt.timedelta(seconds=70)
@@ -3796,11 +3954,14 @@ def test_parser_legacy_conserva_simultanei_al_primo_tempo() -> None:
             "Problema 1 come jolly",
         )
     )
-    # alias-riferimento-qualificato-consentito
-    parser_legacy = mersenne_backend.io.importazione_journal
-    cronologia = parser_legacy.analizza_journal_legacy_completo(
-        testo, riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC)
-    ).documento.documento.cronologia
+    cronologia = (
+        (mersenne_backend.io.importazione_journal)
+        .analizza_journal_legacy_completo(
+            testo,
+            riferimento_temporale=dt.datetime(2026, 12, 7, 9, tzinfo=dt.UTC),
+        )
+        .documento.documento.cronologia
+    )
     jolly = [
         elemento.evento
         for elemento in cronologia
@@ -3987,9 +4148,9 @@ async def test_importa_journal_legacy_riesporta_precisione_temporale(
     assert "corretta" in righe_consegne[0]
     assert "errata" in righe_consegne[1]
     assert "00:01:10.128 110" not in riesportato
-    # alias-riferimento-qualificato-consentito
-    parser_legacy = mersenne_backend.io.importazione_journal
-    riesportata = parser_legacy.analizza_journal_legacy_completo(riesportato)
+    riesportata = (
+        mersenne_backend.io.importazione_journal
+    ).analizza_journal_legacy_completo(riesportato)
     assert riesportata.documento.documento.punto_finale.tempo == tempo_atteso
     eventi = [
         elemento.evento
@@ -4123,9 +4284,9 @@ def test_parser_legacy_accetta_jolly_senza_101() -> None:
         "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
         "00:00:20.000 120 1 1 PROT:5 squadra 1 sceglie Problema 1 come jolly",
     )
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo
-    )
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo)
     assert analisi.documento.documento.punto_finale.tempo == dt.timedelta(
         seconds=20
     )
@@ -4177,9 +4338,9 @@ def test_parser_legacy_non_applica_offset_al_primo_101() -> None:
         .replace("00:01:00.000 101", "00:02:00.000 101")
         .replace("00:01:00.000 110", "00:02:10.127 110")
     )
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo
-    )
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo)
     virtuale = typing.cast(
         "mersenne_backend.io.json.EventoAvanzamentoTempo",
         analisi.documento.documento.cronologia[1].evento,
@@ -4218,9 +4379,9 @@ def test_parser_legacy_completo_accetta_setup_senza_eventi() -> None:
         "--- 012 0\n"
         "--- 999 fine simulatore"
     )
-    documento = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo
-    ).documento.documento
+    documento = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo).documento.documento
     assert documento.punto_finale.sequenza == 0
     assert documento.punto_finale.tempo is None
 
@@ -4249,9 +4410,9 @@ def test_parser_legacy_accetta_varianti_r25013() -> None:
         "00:02:00.000 210 termine gara\n"
         "--- 999 fine simulatore"
     )
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo
-    )
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo)
     documento = analisi.documento.documento
     configurazione = documento.gara.configurazione_iniziale
     assert len(documento.squadre) == 1
@@ -4337,9 +4498,9 @@ def test_parser_legacy_ignora_101_oltre_la_crescita() -> None:
         "--- 999 fine simulatore",
         "00:11:40.000 101 aggiorna punteggio esercizi\n--- 999 fine simulatore",
     )
-    documento = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo
-    ).documento.documento
+    documento = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo).documento.documento
     assert documento.punto_finale.tempo == dt.timedelta(seconds=700)
     assert all(
         elemento.evento.tipo != "avanzamento_tempo"
@@ -4760,9 +4921,9 @@ async def test_importa_journal_legacy_completo_e_riesporta_semanticamente(
     )(gara["id"])
     assert "00:01:00.000 101 aggiorna punteggio esercizi" in testo
     assert "00:02:00.000 101 aggiorna punteggio esercizi" in testo
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        testo, riferimento_temporale=dt.datetime(2040, 1, 1, tzinfo=dt.UTC)
-    )
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo, riferimento_temporale=dt.datetime(2040, 1, 1, tzinfo=dt.UTC))
     protocolli = [
         evento.protocollo
         for evento in analisi.eventi
@@ -4826,13 +4987,9 @@ async def test_importa_journal_legacy_completo_e_riesporta_semanticamente(
     assert "00:01:00.000 101 aggiorna punteggio esercizi" in (
         riesportato_senza_virtuale
     )
-    # alias-riferimento-qualificato-consentito
-    parser_legacy_senza_virtuale = mersenne_backend.io.importazione_journal
     analisi_senza_virtuale = (
-        parser_legacy_senza_virtuale.analizza_journal_legacy_completo(
-            riesportato_senza_virtuale
-        )
-    )
+        mersenne_backend.io.importazione_journal
+    ).analizza_journal_legacy_completo(riesportato_senza_virtuale)
     assert mersenne_backend.io.importazione_journal._firma_persistente_legacy(
         analisi.documento.documento
     ) == mersenne_backend.io.importazione_journal._firma_persistente_legacy(
@@ -4841,7 +4998,9 @@ async def test_importa_journal_legacy_completo_e_riesporta_semanticamente(
     riesportato = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
     )(typing.cast("mersenne_backend.persistenza.gara.Gara", importata).id)
-    riesportata = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
+    riesportata = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(
         riesportato,
         riferimento_temporale=analisi.documento.documento.esportato_il,
     )
@@ -4910,21 +5069,17 @@ async def test_importa_journal_legacy_completo_e_riesporta_semanticamente(
             default=lambda valore: valore.model_dump(mode="json"),
         )
     )
-    # alias-riferimento-qualificato-consentito
-    squadre_persistenti = mersenne_backend.persistenza.squadra.Squadra
     riferimenti_squadre_proseguite = {
         f"squadra:origine:{squadra.num}": squadra.id
-        for squadra in await squadre_persistenti.filter(
-            gara_id=gara_importata.id
-        )
+        for squadra in await (
+            mersenne_backend.persistenza.squadra.Squadra
+        ).filter(gara_id=gara_importata.id)
     }
-    # alias-riferimento-qualificato-consentito
-    problemi_persistenti = mersenne_backend.persistenza.problema.Problema
     riferimenti_problemi_proseguite = {
         f"problema:origine:{problema.num}": problema.id
-        for problema in await problemi_persistenti.filter(
-            gara_id=gara_importata.id
-        )
+        for problema in await (
+            mersenne_backend.persistenza.problema.Problema
+        ).filter(gara_id=gara_importata.id)
     }
     for voce in attesa_classifica:
         voce["squadra_id"] = riferimenti_squadre_proseguite.pop(
@@ -4971,9 +5126,9 @@ async def test_importa_journal_legacy_gestisce_sospensione_aperta_e_termine(
     journal_aperto = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
     )(gara_aperta)
-    analisi_aperta = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        journal_aperto
-    )
+    analisi_aperta = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(journal_aperto)
     assert analisi_aperta.documento.documento.cronologia[-1].evento.tipo == (
         "sospensione"
     )
@@ -4989,9 +5144,9 @@ async def test_importa_journal_legacy_gestisce_sospensione_aperta_e_termine(
     journal_terminato = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
     )(gara_terminata)
-    analisi_terminata = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        journal_terminato
-    )
+    analisi_terminata = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(journal_terminato)
     assert analisi_terminata.documento.documento.cronologia[-1].evento.tipo == (
         "termine"
     )
@@ -5090,7 +5245,7 @@ def test_parser_legacy_esercita_grammatica_e_validazioni_locali() -> None:
     assert con_configurazione.startswith("--- 002")
 
 
-def test_parser_legacy_rifiuta_virtuali_duplicati_fuori_calendario_o_posizione() -> (  # noqa: E501
+def test_legacy_rifiuta_virtuali_duplicati_fuori_calendario_o_posizione() -> (
     None
 ):
     """I virtuali presenti devono appartenere al calendario e all'ordine."""
@@ -5116,9 +5271,9 @@ def test_parser_legacy_rifiuta_virtuali_duplicati_fuori_calendario_o_posizione()
                     testo
                 )
             )
-    documento_fuori_crescita = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        fuori_crescita
-    ).documento.documento
+    documento_fuori_crescita = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(fuori_crescita).documento.documento
     assert all(
         elemento.evento.tipo != "avanzamento_tempo"
         for elemento in documento_fuori_crescita.cronologia
@@ -5196,9 +5351,9 @@ def test_parser_legacy_esercita_validazioni_del_documento() -> None:
         "00:01:00.000 110 1 1 1 PROT:5 squadra 1, Problema 1: corretta",
         "00:00:10.000 201 sospensione gara",
     )
-    analisi_aperta = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        aperta
-    )
+    analisi_aperta = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(aperta)
     assert (
         analisi_aperta.documento.documento.punto_finale.tempo
         == dt.timedelta(seconds=10)
@@ -5210,9 +5365,9 @@ def test_parser_legacy_esercita_validazioni_del_documento() -> None:
         "Problema 1: corretta\n"
         "00:00:10.000 202 ripresa gara",
     )
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(  # noqa: E501
-        sospesa
-    )
+    analisi = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(sospesa)
     assert len(analisi.documento.documento.cronologia) == 5
     assert mersenne_backend.io.importazione_journal._firma_documento_legacy(
         analisi.documento.documento

@@ -589,9 +589,9 @@ async def test_revisione_problema_invalida_annulla_revisione_e_sequenza(
 
     assert revisione_invalida.status_code == 422
     assert (
-        await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(  # noqa: E501
-            gara_id=gara_id
-        ).count()
+        await (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter
+        )(gara_id=gara_id).count()
         == 0
     )
 
@@ -627,9 +627,9 @@ async def test_revisione_problema_rifiuta_nome_di_solispazi(
 
     assert revisione.status_code == 422
     assert (
-        await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter(  # noqa: E501
-            gara_id=gara_id
-        ).count()
+        await (
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema.filter
+        )(gara_id=gara_id).count()
     ) == 0
     problemi_effettivi = (
         await mersenne_backend.persistenza.problema.proietta_problemi(

@@ -27,8 +27,10 @@ import mersenne_backend.io.esportazione_journal
 import mersenne_backend.io.esportazione_json
 import mersenne_backend.io.importazione_journal
 import mersenne_backend.io.json
+import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.sequenza_gara
@@ -275,24 +277,24 @@ async def test_journal_esteso_importa_stati_amministrativi_pre_avvio(
     )
     assert fine_jolly.status_code == 204
     assert termine.status_code == 204
-    # alias-riferimento-qualificato-consentito
-    esportatore = mersenne_backend.io.esportazione_journal
-    esporta_esteso = esportatore.esporta_journal_esteso_completo
-    esportato = await esporta_esteso(gara["id"])
+    esportato = await (
+        mersenne_backend.io.esportazione_journal
+    ).esporta_journal_esteso_completo(gara["id"])
     assert "NULL 121 fine inserimenti jolly" in esportato
     assert "NULL 210 fine gara" in esportato
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
         esportato
     )
     assert isinstance(analisi, mersenne_backend.io.json.DocumentoJsonSorgente)
-    # alias-riferimento-qualificato-consentito
-    importatore = mersenne_backend.io.importazione_journal
-    importa_esteso = importatore.importa_journal_esteso_completo
-    importata = await importa_esteso(esportato, 1, "Stati pre-avvio importati")
+    importata = await (
+        mersenne_backend.io.importazione_journal
+    ).importa_journal_esteso_completo(esportato, 1, "Stati pre-avvio importati")
     importata_gara = typing.cast(
         "mersenne_backend.persistenza.gara.Gara", importata
     )
-    riesportato = await esporta_esteso(importata_gara.id)
+    riesportato = await (
+        mersenne_backend.io.esportazione_journal
+    ).esporta_journal_esteso_completo(importata_gara.id)
     assert [
         riga for riga in riesportato.splitlines() if riga.startswith("NULL ")
     ] == ["NULL 121 fine inserimenti jolly PROT:1", "NULL 210 fine gara PROT:2"]
@@ -798,9 +800,9 @@ async def test_legacy_incrementale_reale_revisioni_e_composizione(
     legacy_assorbito = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
     )(gara["id"], punto_y_eliminata)
-    # alias-riferimento-qualificato-consentito
-    parser_legacy = mersenne_backend.io.importazione_journal
-    analisi_legacy = parser_legacy.analizza_journal_legacy_completo(
+    analisi_legacy = (
+        mersenne_backend.io.importazione_journal
+    ).analizza_journal_legacy_completo(
         legacy_assorbito,
         riferimento_temporale=dt.datetime(2040, 1, 1, tzinfo=dt.UTC),
     )
@@ -812,7 +814,9 @@ async def test_legacy_incrementale_reale_revisioni_e_composizione(
     assert [evento.sequenza for evento in persistenti] == list(
         range(1, len(persistenti) + 1)
     )
-    importata = await parser_legacy.importa_journal_legacy_completo(
+    importata = await (
+        mersenne_backend.io.importazione_journal
+    ).importa_journal_legacy_completo(
         legacy_assorbito, 1, "Round-trip revisioni legacy"
     )
     gara_importata = typing.cast(
@@ -1168,8 +1172,9 @@ async def test_journal_esteso_canonico_confronta_la_cronologia_reale(
     """Il journal esteso reale coincide con il riferimento documentale."""
     gara_ids: list[int] = []
     # alias-riferimento-qualificato-consentito
-    esporta_json = mersenne_backend.io.esportazione_json
-    esporta_originale = esporta_json.esporta_json_completo
+    esporta_originale = (
+        mersenne_backend.io.esportazione_json.esporta_json_completo
+    )
 
     async def cattura_esportazione(
         gara_id: int, punto_finale: object = None
@@ -1184,7 +1189,9 @@ async def test_journal_esteso_canonico_confronta_la_cronologia_reale(
         )
 
     monkeypatch.setattr(
-        esporta_json, "esporta_json_completo", cattura_esportazione
+        mersenne_backend.io.esportazione_json,
+        "esporta_json_completo",
+        cattura_esportazione,
     )
     await test_esportazione_json.test_esporta_json_conforme_scenario_canonico(
         client_amministratore_journal, monkeypatch
@@ -1542,8 +1549,6 @@ async def test_proiezione_legacy_esclude_operazioni_su_risorse_non_attive(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Le proiezioni legacy escludono operazioni di risorse non attive."""
-    # alias-riferimento-qualificato-consentito
-    journal = mersenne_backend.io.esportazione_journal
     documento = test_json.documento([])
     squadra = types.SimpleNamespace(id=1, num=1)
     problema = types.SimpleNamespace(id=2, num=1)
@@ -1606,67 +1611,61 @@ async def test_proiezione_legacy_esclude_operazioni_su_risorse_non_attive(
         return [bonus]
 
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.gara.Gara,
-        "get",
-        staticmethod(get_gara),
+        mersenne_backend.persistenza.gara.Gara, "get", staticmethod(get_gara)
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.squadra.Squadra,
+        mersenne_backend.persistenza.squadra.Squadra,
         "filter",
         staticmethod(filtra_squadre),
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.problema.Problema,
+        mersenne_backend.persistenza.problema.Problema,
         "filter",
         staticmethod(filtra_problemi),
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.consegna.Consegna,
+        mersenne_backend.persistenza.consegna.Consegna,
         "filter",
         staticmethod(filtra_consegne),
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.jolly.Jolly,
+        mersenne_backend.persistenza.jolly.Jolly,
         "filter",
         staticmethod(filtra_jolly),
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.bonus_manuale.BonusManuale,
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale,
         "filter",
         staticmethod(filtra_bonus),
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.gara,
-        "proietta_gara",
-        proietta_gara,
+        mersenne_backend.persistenza.gara, "proietta_gara", proietta_gara
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.squadra,
+        mersenne_backend.persistenza.squadra,
         "proietta_squadre",
         proietta_squadre,
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.problema,
+        mersenne_backend.persistenza.problema,
         "proietta_problemi",
         proietta_problemi,
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.consegna,
+        mersenne_backend.persistenza.consegna,
         "proietta_consegne",
         proietta_consegne,
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.jolly,
-        "proietta_jolly",
-        proietta_jolly,
+        mersenne_backend.persistenza.jolly, "proietta_jolly", proietta_jolly
     )
     monkeypatch.setattr(
-        journal.mersenne_backend.persistenza.bonus_manuale,
+        mersenne_backend.persistenza.bonus_manuale,
         "proietta_bonus_manuali",
         proietta_bonus,
     )
     monkeypatch.setattr(
-        journal,
+        mersenne_backend.io.esportazione_journal,
         "_configurazione_dominio_dict",
         lambda _: {
             "intervallo_incremento_punti_problema_secondi": 60,
@@ -1674,7 +1673,11 @@ async def test_proiezione_legacy_esclude_operazioni_su_risorse_non_attive(
         },
     )
 
-    risultato = await journal._proiezioni_legacy(1, documento, "punto_finale")
+    risultato = (
+        await mersenne_backend.io.esportazione_journal._proiezioni_legacy(
+            1, documento, "punto_finale"
+        )
+    )
     assert risultato[-1] == []
 
 
@@ -1683,8 +1686,6 @@ async def test_legacy_completo_e_incrementale_serializzano_tutti_gli_eventi(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Le due modalità legacy mantengono le righe storiche rappresentabili."""
-    # alias-riferimento-qualificato-consentito
-    journal = mersenne_backend.io.esportazione_journal
     documento = test_json.documento([])
     configurazione = typing.cast("dict[str, object]", documento["gara"])[
         "configurazione_iniziale"
@@ -1798,8 +1799,14 @@ async def test_legacy_completo_e_incrementale_serializzano_tutti_gli_eventi(
         ]
         return (configurazione, [problema], [squadra], cronologia)
 
-    monkeypatch.setattr(journal, "_documento", documento_finto)
-    monkeypatch.setattr(journal, "_proiezioni_legacy", proiezioni_finte)
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal, "_documento", documento_finto
+    )
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_proiezioni_legacy",
+        proiezioni_finte,
+    )
 
     async def risolvi_punto_finto(
         gara_id: int, punto: object, punto_iniziale: bool = False
@@ -1816,17 +1823,29 @@ async def test_legacy_completo_e_incrementale_serializzano_tutti_gli_eventi(
             sequenza=punto_locale.sequenza, tempo=punto_locale.tempo
         )
 
-    monkeypatch.setattr(journal, "_risolvi_punto_legacy", risolvi_punto_finto)
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_risolvi_punto_legacy",
+        risolvi_punto_finto,
+    )
 
     async def verifica_creazioni(*args: object) -> None:
         del args
 
     monkeypatch.setattr(
-        journal, "_verifica_creazioni_legacy_incrementale", verifica_creazioni
+        mersenne_backend.io.esportazione_journal,
+        "_verifica_creazioni_legacy_incrementale",
+        verifica_creazioni,
     )
-    completo = await journal.esporta_journal_legacy_completo(1)
-    dall_inizio = await journal.esporta_journal_legacy_incrementale(1)
-    incrementale = await journal.esporta_journal_legacy_incrementale(
+    completo = await (
+        mersenne_backend.io.esportazione_journal
+    ).esporta_journal_legacy_completo(1)
+    dall_inizio = await (
+        mersenne_backend.io.esportazione_journal
+    ).esporta_journal_legacy_incrementale(1)
+    incrementale = await (
+        mersenne_backend.io.esportazione_journal
+    ).esporta_journal_legacy_incrementale(
         1, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=0)
     )
     assert dall_inizio == completo
@@ -1851,11 +1870,15 @@ async def test_legacy_completo_e_incrementale_serializzano_tutti_gli_eventi(
             risposta_consegnata=42,
         )
     ]
-    filtrato = await journal.esporta_journal_legacy_completo(1)
+    filtrato = await (
+        mersenne_backend.io.esportazione_journal
+    ).esporta_journal_legacy_completo(1)
     assert " 110 " not in filtrato
     documento["cronologia"] = [{"evento": {"tipo": "revisione_consegna"}}]
     with pytest.raises(ValueError, match="prefisso invariato"):
-        await journal.esporta_journal_legacy_incrementale(
+        await (
+            mersenne_backend.io.esportazione_journal
+        ).esporta_journal_legacy_incrementale(
             1, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=0)
         )
 
@@ -1865,8 +1888,6 @@ async def test_legacy_incrementale_rifiuta_transizioni_non_rappresentabili(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Il legacy confronta le rappresentazioni effettive a X e Y."""
-    # alias-riferimento-qualificato-consentito
-    journal = mersenne_backend.io.esportazione_journal
     base = test_json.documento([])
     configurazione = typing.cast(
         "dict[str, object]",
@@ -1936,8 +1957,14 @@ async def test_legacy_incrementale_rifiuta_transizioni_non_rappresentabili(
             ),
         )
 
-    monkeypatch.setattr(journal, "_documento", documento_finto)
-    monkeypatch.setattr(journal, "_proiezioni_legacy", proiezioni_finte)
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal, "_documento", documento_finto
+    )
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_proiezioni_legacy",
+        proiezioni_finte,
+    )
 
     async def risolvi_punto_finto(
         gara_id: int, punto: object, punto_iniziale: bool = False
@@ -1954,16 +1981,24 @@ async def test_legacy_incrementale_rifiuta_transizioni_non_rappresentabili(
             sequenza=punto_locale.sequenza, tempo=punto_locale.tempo
         )
 
-    monkeypatch.setattr(journal, "_risolvi_punto_legacy", risolvi_punto_finto)
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_risolvi_punto_legacy",
+        risolvi_punto_finto,
+    )
 
     async def verifica_creazioni(*args: object) -> None:
         del args
 
     monkeypatch.setattr(
-        journal, "_verifica_creazioni_legacy_incrementale", verifica_creazioni
+        mersenne_backend.io.esportazione_journal,
+        "_verifica_creazioni_legacy_incrementale",
+        verifica_creazioni,
     )
     with pytest.raises(ValueError, match="configurazione"):
-        await journal.esporta_journal_legacy_incrementale(
+        await (
+            mersenne_backend.io.esportazione_journal
+        ).esporta_journal_legacy_incrementale(
             1, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=0)
         )
     documento_finale["gara"]["configurazione_iniziale"] = copy.deepcopy(
@@ -1971,7 +2006,9 @@ async def test_legacy_incrementale_rifiuta_transizioni_non_rappresentabili(
     )
     documento_finale["squadre"][0]["nome"] = "Squadra diversa"
     with pytest.raises(ValueError, match="definizioni"):
-        await journal.esporta_journal_legacy_incrementale(
+        await (
+            mersenne_backend.io.esportazione_journal
+        ).esporta_journal_legacy_incrementale(
             1, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=0)
         )
 
@@ -1981,8 +2018,6 @@ async def test_legacy_incrementale_verifica_tempo_e_ordine_dei_punti(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Il delta rifiuta suffissi retrodatati e intervalli invertiti."""
-    # alias-riferimento-qualificato-consentito
-    journal = mersenne_backend.io.esportazione_journal
     base = test_json.documento([])
     configurazione = typing.cast(
         "dict[str, object]",
@@ -2084,8 +2119,14 @@ async def test_legacy_incrementale_verifica_tempo_e_ordine_dei_punti(
     async def verifica_creazioni(*args: object) -> None:
         del args
 
-    monkeypatch.setattr(journal, "_documento", documento_finto)
-    monkeypatch.setattr(journal, "_proiezioni_legacy", proiezioni_finte)
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal, "_documento", documento_finto
+    )
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_proiezioni_legacy",
+        proiezioni_finte,
+    )
 
     async def risolvi_punto_finto(
         gara_id: int, punto: object, punto_iniziale: bool = False
@@ -2098,12 +2139,20 @@ async def test_legacy_incrementale_verifica_tempo_e_ordine_dei_punti(
             sequenza=punto_locale.sequenza, tempo=punto_locale.tempo
         )
 
-    monkeypatch.setattr(journal, "_risolvi_punto_legacy", risolvi_punto_finto)
     monkeypatch.setattr(
-        journal, "_verifica_creazioni_legacy_incrementale", verifica_creazioni
+        mersenne_backend.io.esportazione_journal,
+        "_risolvi_punto_legacy",
+        risolvi_punto_finto,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.io.esportazione_journal,
+        "_verifica_creazioni_legacy_incrementale",
+        verifica_creazioni,
     )
     with pytest.raises(ValueError, match="anteriore a X"):
-        await journal.esporta_journal_legacy_incrementale(
+        await (
+            mersenne_backend.io.esportazione_journal
+        ).esporta_journal_legacy_incrementale(
             1,
             mersenne_backend.dominio.punto_gara.PuntoGara(
                 sequenza=1, tempo=dt.timedelta(seconds=55)
@@ -2115,7 +2164,9 @@ async def test_legacy_incrementale_verifica_tempo_e_ordine_dei_punti(
 
     modalita_invertita = True
     with pytest.raises(ValueError, match="precede"):
-        await journal.esporta_journal_legacy_incrementale(
+        await (
+            mersenne_backend.io.esportazione_journal
+        ).esporta_journal_legacy_incrementale(
             1,
             mersenne_backend.dominio.punto_gara.PuntoGara(
                 sequenza=1, tempo=dt.timedelta(seconds=55)

@@ -449,7 +449,9 @@ async def revisiona_bonus_manuale(
                 gara_id, connessione
             )
         )
-        revisione = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+        revisione = await (
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+        )(
             using_db=connessione,
             gara_id=gara_id,
             bonus_id=bonus_id,
@@ -503,9 +505,11 @@ async def elenca_revisioni_bonus_manuale(
             gara_id, None
         ),
     )
-    revisioni = await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(  # noqa: E501
-        gara_id=gara_id, bonus_id=bonus_id
-    ).order_by("sequenza")
+    revisioni = await (
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
+            gara_id=gara_id, bonus_id=bonus_id
+        ).order_by("sequenza")
+    )
     mostra_dati_riservati = utente is not None
     return [
         RevisioneBonusManualeRisposta(
@@ -587,7 +591,9 @@ async def elimina_bonus_manuale(
                 gara_id, connessione
             )
         )
-        await mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create(  # noqa: E501
+        await (
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+        )(
             using_db=connessione,
             gara_id=gara_id,
             bonus_id=bonus.id,
