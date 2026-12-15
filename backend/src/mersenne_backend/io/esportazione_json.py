@@ -282,7 +282,8 @@ async def _eventi(
     ) = None,
 ) -> list[dict[str, object]]:
     gara_id = gara.id
-    limite = punto_finale.sequenza
+    # I percorsi di export passano punti finali risolti con sequenza numerica.
+    limite: int = typing.cast("int", punto_finale.sequenza)
     if contesto_operativo is not None:
         contesto_operativo.verifica_punto(gara_id, punto_finale)
         if (
@@ -335,9 +336,8 @@ async def _eventi(
             for x in revisioni_squadre_multi
         ],
     ]
-    if limite is not None:
-        tutti = [evento for evento in tutti if evento[0] <= limite]
-    if len({evento[0] for evento in tutti}) != len(tutti):  # pragma: no cover
+    tutti = [evento for evento in tutti if evento[0] <= limite]
+    if len({evento[0] for evento in tutti}) != len(tutti):
         raise ValueError("La cronologia non ha sequenze globali uniche")
     per_id_consegna = {x.id: x.sequenza for x in revisioni_consegne}
     per_id_jolly = {x.id: x.sequenza for x in revisioni_jolly}

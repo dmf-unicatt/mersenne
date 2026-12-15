@@ -591,6 +591,68 @@ async def test_esporta_json_completo_usa_persistenza_e_proiezioni(
 
 
 @pytest.mark.anyio
+async def test_esporta_json_rifiuta_collisione_sequenza_fra_famiglie(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """L'export rifiuta sequenze condivise fra tabelle persistenti."""
+    gara = (
+        await client_amministratore.post("/api/gare", json={"nome": "Export"})
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra"},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    risposta_bonus = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/bonus-manuali",
+        json={"punti": 1},
+    )
+    assert risposta_bonus.status_code == 201
+    sequenza_bonus = risposta_bonus.json()["sequenza"]
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
+        gara_id=gara["id"],
+        squadra_id=squadra["id"],
+        problema_id=problema["id"],
+        inseritore=amministratore,
+        tempo_gara_millisecondi=0,
+        sequenza=sequenza_bonus,
+    )
+    assert jolly.sequenza == sequenza_bonus
+    assert (
+        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
+            gara_id=gara["id"], sequenza=sequenza_bonus
+        ).count()
+        == 1
+    )
+    assert (
+        await mersenne_backend.persistenza.jolly.Jolly.filter(
+            gara_id=gara["id"], sequenza=sequenza_bonus
+        ).count()
+        == 1
+    )
+
+    with pytest.raises(
+        ValueError, match="La cronologia non ha sequenze globali uniche"
+    ):
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara["id"]
+        )
+
+
+@pytest.mark.anyio
 async def test_esporta_json_incrementale_include_virtuali_e_intervallo(
     client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

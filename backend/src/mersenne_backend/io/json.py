@@ -2534,7 +2534,7 @@ class DocumentoJsonBase[TipoCronologia: (Cronologia, CronologiaSorgente)](
                     and numero <= punto_iniziale.sequenza
                 ):
                     return
-            rifiuta_testa()  # pragma: no cover
+            rifiuta_testa()
 
         def registra(sequenza: int, risorse: set[object]) -> None:
             sequenze_precedenti.add(sequenza)

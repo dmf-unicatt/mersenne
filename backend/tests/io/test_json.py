@@ -1257,6 +1257,114 @@ def test_revisioni_strutturali_unarie_e_multiarie() -> None:
     )
 
 
+def test_rifiuta_predecessore_non_corrente_dopo_revisioni_valide() -> None:
+    """Una revisione non può ripartire da una testa già superata."""
+    revisione_iniziale: dict[str, object] = {
+        "tipo": "revisione_problema",
+        "persistente": True,
+        "sequenza": 2,
+        "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
+        "tempo_registrazione": "00:00:01.000",
+        "creata_il": "2030-01-01T00:00:01Z",
+        "riferimento": "revisione-problema:PROT:2",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "predecessore": "DEF:1",
+        "operazione": "MODIFICA",
+        "campi_modificati": {"num": 2},
+        "snapshot": {
+            "riferimento": "problema:origine:1",
+            "num_originario": 1,
+            "num": 2,
+            "nome": "Problema",
+            "risposta_corretta": 42,
+            "valore_iniziale": 20,
+        },
+    }
+    revisione_obsoleta: dict[str, object] = {
+        **revisione_iniziale,
+        "sequenza": 3,
+        "punto": {"sequenza": 3, "tempo": "00:00:02.000"},
+        "tempo_registrazione": "00:00:02.000",
+        "creata_il": "2030-01-01T00:00:02Z",
+        "riferimento": "revisione-problema:PROT:3",
+        "campi_modificati": {"num": 3},
+        "snapshot": {
+            **typing.cast("dict[str, object]", revisione_iniziale["snapshot"]),
+            "num": 3,
+        },
+    }
+    with pytest.raises(
+        ValueError, match="Il predecessore iniziale non è la testa valida"
+    ):
+        schema.valida_documento_json(
+            json.dumps(
+                documento(
+                    [evento_stato(), revisione_iniziale, revisione_obsoleta]
+                )
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("modalita", "punto_iniziale"),
+    [("completo", None), ("incrementale", {"sequenza": 0, "tempo": None})],
+    ids=("completo", "incrementale"),
+)
+def test_rifiuta_predecessore_def_con_cifre_unicode_non_canoniche(
+    modalita: typing.Literal["completo", "incrementale"],
+    punto_iniziale: dict[str, object] | None,
+) -> None:
+    """Una cifra Unicode non deve alterare la forma canonica DEF:n."""
+    revisione: dict[str, object] = {
+        "tipo": "revisione_problema",
+        "persistente": True,
+        "sequenza": 2,
+        "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
+        "tempo_registrazione": "00:00:01.000",
+        "creata_il": "2030-01-01T00:00:01Z",
+        "riferimento": "revisione-problema:PROT:2",
+        "problema": "problema:origine:1",
+        "riferimento_evento_originale": "problema:origine:1",
+        "predecessore": "DEF:11",
+        "operazione": "MODIFICA",
+        "campi_modificati": {"nome": "Problema aggiornato"},
+        "snapshot": {
+            "riferimento": "problema:origine:1",
+            "num_originario": 11,
+            "num": 11,
+            "nome": "Problema aggiornato",
+            "risposta_corretta": 42,
+            "valore_iniziale": 20,
+        },
+    }
+    if punto_iniziale is None:
+        dati = documento([evento_stato(), revisione], modalita=modalita)
+    else:
+        dati = documento(
+            [evento_stato(), revisione],
+            modalita=modalita,
+            punto_iniziale=punto_iniziale,
+        )
+    problemi = typing.cast("list[dict[str, object]]", dati["problemi"])
+    problemi[0]["num"] = 11
+    cronologia = typing.cast("list[dict[str, object]]", dati["cronologia"])
+    viste_iniziali = typing.cast("dict[str, object]", cronologia[0]["viste"])
+    punteggi_problemi = typing.cast(
+        "list[dict[str, object]]", viste_iniziali["punteggi_problemi"]
+    )
+    punteggi_problemi[0]["num"] = 11
+
+    schema.valida_documento_json(json.dumps(dati))
+
+    revisione["predecessore"] = "DEF:1\u0661"
+    with pytest.raises(
+        pydantic.ValidationError,
+        match="Il predecessore iniziale non è la testa valida",
+    ):
+        schema.valida_documento_json(json.dumps(dati))
+
+
 def test_operazioni_e_snapshot_distinguono_modifica_ed_eliminazione() -> None:
     """Le revisioni espongono operazione, campi modificati e snapshot."""
     dati = {
