@@ -60,7 +60,8 @@ def documento_canonico_prefisso(ultima_sequenza: int) -> dict[str, object]:
         if sequenza <= ultima_sequenza:
             prefisso.append(elemento)
     documento["cronologia"] = prefisso
-    ultimo_evento = evento_per_sequenza(documento, ultima_sequenza)
+    assert prefisso
+    ultimo_evento = typing.cast("dict[str, object]", prefisso[-1]["evento"])
     documento["punto_finale"] = copy.deepcopy(ultimo_evento["punto"])
     return documento
 
@@ -166,6 +167,40 @@ def evento_per_sequenza(
     raise AssertionError(f"Evento {sequenza} non trovato")
 
 
+def evento_per_tipo(
+    documento: dict[str, object],
+    tipo: str,
+    *,
+    sequenza: int | None = None,
+    riferimento_originario: str | None = None,
+    operazione: str | None = None,
+) -> dict[str, object]:
+    """Seleziona un evento per tipo e proprietà semantiche senza ambiguità."""
+    candidati = []
+    for elemento in typing.cast(
+        "list[dict[str, object]]", documento["cronologia"]
+    ):
+        evento = typing.cast("dict[str, object]", elemento["evento"])
+        if (
+            evento.get("tipo") == tipo
+            and (sequenza is None or evento.get("sequenza") == sequenza)
+            and (
+                riferimento_originario is None
+                or evento.get("riferimento_evento_originale")
+                == riferimento_originario
+            )
+            and (operazione is None or evento.get("operazione") == operazione)
+        ):
+            candidati.append(evento)
+    assert len(candidati) == 1, (
+        tipo,
+        sequenza,
+        riferimento_originario,
+        operazione,
+    )
+    return candidati[0]
+
+
 def rinomina_riferimenti(
     valore: object, sostituzioni: dict[str, str]
 ) -> object:
@@ -269,7 +304,10 @@ def test_utilita_importazione_rifiuta_snapshot_di_consegna_incoerente() -> None:
     elemento = next(
         elemento
         for elemento in importato.cronologia
-        if elemento.evento.sequenza == 11
+        if isinstance(
+            elemento.evento, mersenne_backend.io.json.EventoRevisioneConsegna
+        )
+        and elemento.evento.riferimento_evento_originale == "consegna:PROT:4"
     )
     evento = typing.cast(
         "mersenne_backend.io.json.EventoRevisioneConsegna", elemento.evento
@@ -347,14 +385,24 @@ def test_utilita_importazione_verifica_punto_finale() -> None:
 def test_utilita_importazione_bonus_preserva_assegnazione_invariante() -> None:
     """Un'assegnazione esplicita dei punti non equivale a ometterla."""
     documento = documento_canonico()
-    evento = evento_per_sequenza(documento, 16)
+    evento = evento_per_tipo(
+        documento,
+        "revisione_bonus_manuale",
+        riferimento_originario="bonus-manuale:PROT:12",
+        operazione="MODIFICA",
+    )
     evento["campi_modificati"] = {"tempo_gara": "00:02:16.000"}
     evento["tempo_gara"] = "00:02:16.000"
     typing.cast("dict[str, object]", evento["snapshot"])["punti"] = 5
     typing.cast("dict[str, object]", evento["snapshot"])["tempo_gara"] = (
         "00:02:16.000"
     )
-    evento_successivo = evento_per_sequenza(documento, 17)
+    evento_successivo = evento_per_tipo(
+        documento,
+        "eliminazione_bonus_manuale",
+        riferimento_originario="bonus-manuale:PROT:12",
+        operazione="ELIMINAZIONE",
+    )
     typing.cast("dict[str, object]", evento_successivo["snapshot"])["punti"] = 5
     typing.cast("dict[str, object]", evento_successivo["snapshot"])[
         "tempo_gara"
@@ -364,8 +412,11 @@ def test_utilita_importazione_bonus_preserva_assegnazione_invariante() -> None:
         json.dumps(documento)
     )
     documento_con_assegnazione = copy.deepcopy(documento)
-    evento_con_assegnazione = evento_per_sequenza(
-        documento_con_assegnazione, 16
+    evento_con_assegnazione = evento_per_tipo(
+        documento_con_assegnazione,
+        "revisione_bonus_manuale",
+        riferimento_originario="bonus-manuale:PROT:12",
+        operazione="MODIFICA",
     )
     evento_con_assegnazione["campi_modificati"] = {
         "tempo_gara": "00:02:16.000",
@@ -394,7 +445,13 @@ def test_utilita_importazione_normalizza_solo_riferimenti_logici() -> None:
             },
         ),
     )
-    evento_importato = evento_per_sequenza(importato, 18)
+    evento_importato = evento_per_tipo(
+        importato,
+        "revisione_squadra",
+        sequenza=21,
+        riferimento_originario="opaco",
+        operazione="MODIFICA",
+    )
     typing.cast("dict[str, object]", evento_importato["campi_modificati"])[
         "nome"
     ] = "squadra:origine:1"
@@ -402,7 +459,13 @@ def test_utilita_importazione_normalizza_solo_riferimenti_logici() -> None:
         "squadra:origine:1"
     )
     esportato = documento_canonico()
-    evento_esportato = evento_per_sequenza(esportato, 18)
+    evento_esportato = evento_per_tipo(
+        esportato,
+        "revisione_squadra",
+        sequenza=21,
+        riferimento_originario="squadra:origine:1",
+        operazione="MODIFICA",
+    )
     typing.cast("dict[str, object]", evento_esportato["campi_modificati"])[
         "nome"
     ] = "squadra:origine:1"
@@ -457,7 +520,7 @@ def test_utilita_importazione_normalizza_riferimenti_elementi_multiarî() -> (
 ):
     """Gli elementi multiarî usano una mappa locale non invasiva."""
     importato = documento_canonico()
-    evento = evento_per_sequenza(importato, 23)
+    evento = evento_per_tipo(importato, "revisione_multiaria_problemi")
     elementi = typing.cast("list[dict[str, object]]", evento["elementi"])
     elementi[0]["riferimento"] = "elemento-problema-opaco"
     modello_importato = mersenne_backend.io.json.valida_documento_json(
@@ -474,7 +537,12 @@ def test_utilita_importazione_normalizza_riferimenti_elementi_multiarî() -> (
 def test_utilita_importazione_confronta_revisioni_semanticamente() -> None:
     """Un'assegnazione al valore precedente non è una differenza sorgente."""
     importato = documento_canonico()
-    evento = evento_per_sequenza(importato, 14)
+    evento = evento_per_tipo(
+        importato,
+        "revisione_jolly",
+        riferimento_originario="jolly:PROT:7",
+        operazione="MODIFICA",
+    )
     typing.cast("dict[str, object]", evento["campi_modificati"])[
         "tempo_gara"
     ] = "00:01:50.000"
@@ -505,15 +573,15 @@ def test_utilita_importazione_rifiuta_cronologie_differenti() -> None:
     documento_consegna = documento_canonico_prefisso(4)
     documento_stato = documento_canonico_prefisso(4)
     evento_consegna = evento_per_sequenza(documento_consegna, 4)
-    evento_stato = copy.deepcopy(evento_per_sequenza(documento_canonico(), 8))
+    evento_stato = copy.deepcopy(
+        evento_per_tipo(documento_canonico(), "sospensione")
+    )
     evento_stato.update(
         {
             "sequenza": 4,
             "punto": copy.deepcopy(evento_consegna["punto"]),
             "tempo_registrazione": evento_consegna["tempo_registrazione"],
             "tempo_gara": evento_consegna["tempo_gara"],
-            "creato_il": evento_consegna["consegnata_il"],
-            "avvenuto_il": evento_consegna["consegnata_il"],
         }
     )
     for elemento in typing.cast(
@@ -535,7 +603,9 @@ def test_utilita_importazione_rifiuta_cronologie_differenti() -> None:
 
     importato = documento_canonico_prefisso(9)
     modello_esportato = documento_sorgente(documento_canonico_prefisso(9))
-    evento_bonus = copy.deepcopy(evento_per_sequenza(documento_canonico(), 10))
+    evento_bonus = copy.deepcopy(
+        evento_per_tipo(documento_canonico(), "bonus_manuale")
+    )
     evento_bonus.update(
         {
             "sequenza": 4,
@@ -564,11 +634,15 @@ def test_utilita_importazione_rifiuta_cronologie_differenti() -> None:
 
 def test_utilita_importazione_rifiuta_famiglie_multiarie_differenti() -> None:
     """Rifiuta revisioni multiarie di famiglie diverse alla stessa sequenza."""
-    documento_problemi = documento_canonico_prefisso(23)
-    documento_squadre = documento_canonico_prefisso(23)
-    evento_problemi = evento_per_sequenza(documento_problemi, 23)
+    documento_problemi = documento_canonico_prefisso(25)
+    documento_squadre = documento_canonico_prefisso(25)
+    evento_problemi = evento_per_tipo(
+        documento_problemi, "revisione_multiaria_problemi", sequenza=25
+    )
     evento_squadre = copy.deepcopy(
-        evento_per_sequenza(documento_canonico(), 25)
+        evento_per_tipo(
+            documento_canonico(), "revisione_multiaria_squadre", sequenza=27
+        )
     )
     evento_squadre.update(
         {
@@ -576,13 +650,16 @@ def test_utilita_importazione_rifiuta_famiglie_multiarie_differenti() -> None:
             "punto": copy.deepcopy(evento_problemi["punto"]),
             "tempo_registrazione": evento_problemi["tempo_registrazione"],
             "creata_il": evento_problemi["creata_il"],
-            "riferimento": "revisione-multiaria-squadre:PROT:23",
+            "riferimento": "revisione-multiaria-squadre:PROT:25",
         }
     )
     for elemento in typing.cast(
         "list[dict[str, object]]", documento_squadre["cronologia"]
     ):
-        if evento_per_sequenza(documento_squadre, 23) is elemento["evento"]:
+        if (
+            typing.cast("dict[str, object]", elemento["evento"]).get("sequenza")
+            == 25
+        ):
             elemento["evento"] = evento_squadre
             break
 
@@ -600,8 +677,10 @@ def test_utilita_importazione_rifiuta_famiglie_multiarie_differenti() -> None:
 
 def test_utilita_importazione_rifiuta_elementi_multiarî_differenti() -> None:
     """Rifiuta revisioni multiarie valide ma riferite a risorse differenti."""
-    importato = documento_canonico_prefisso(25)
-    evento = evento_per_sequenza(importato, 25)
+    importato = documento_canonico_prefisso(27)
+    evento = evento_per_tipo(
+        importato, "revisione_multiaria_squadre", sequenza=27
+    )
     elemento = typing.cast("list[dict[str, object]]", evento["elementi"])[1]
     elemento.update(
         {
@@ -622,14 +701,20 @@ def test_utilita_importazione_rifiuta_elementi_multiarî_differenti() -> None:
     with pytest.raises(ValueError, match=r"elementi.*non coincidono"):
         mersenne_backend.io.importazione_json._verifica_dati_sorgente(
             documento_sorgente(importato),
-            documento_sorgente(documento_canonico_prefisso(25)),
+            documento_sorgente(documento_canonico_prefisso(27)),
         )
 
 
 def test_utilita_importazione_conserva_tempo_consegna() -> None:
     """Una modifica esplicita invariata della consegna resta significativa."""
     importato = documento_canonico()
-    evento = evento_per_sequenza(importato, 11)
+    evento = evento_per_tipo(
+        importato,
+        "revisione_consegna",
+        sequenza=13,
+        riferimento_originario="consegna:PROT:4",
+        operazione="MODIFICA",
+    )
     campi = typing.cast("dict[str, object]", evento["campi_modificati"])
     campi.pop("tempo_gara")
     modello_importato = mersenne_backend.io.json.valida_documento_json(
@@ -651,7 +736,13 @@ async def test_importa_snapshot_con_timestamp_equivalente_in_utc(
     """Un timestamp equivalente con fuso diverso non altera il reimport."""
     del database
     documento = documento_canonico()
-    evento = evento_per_sequenza(documento, 11)
+    evento = evento_per_tipo(
+        documento,
+        "revisione_consegna",
+        sequenza=13,
+        riferimento_originario="consegna:PROT:4",
+        operazione="MODIFICA",
+    )
     snapshot = typing.cast("dict[str, object]", evento["snapshot"])
     snapshot["consegnata_il"] = "2030-01-01T01:01:40+01:00"
     amministratore = await mersenne_backend.persistenza.utente.Utente.create(
@@ -667,7 +758,7 @@ async def test_importa_snapshot_con_timestamp_equivalente_in_utc(
 def test_utilita_importazione_normalizza_riferimenti_multiarî_squadre() -> None:
     """Gli elementi multiarî delle squadre hanno una mappa locale."""
     importato = documento_canonico()
-    evento = evento_per_sequenza(importato, 25)
+    evento = evento_per_tipo(importato, "revisione_multiaria_squadre")
     elementi = typing.cast("list[dict[str, object]]", evento["elementi"])
     elementi[0]["riferimento"] = "elemento-squadra-opaco"
     modello_importato = mersenne_backend.io.json.valida_documento_json(
@@ -688,7 +779,7 @@ async def test_importa_riferimento_opaque_elemento_multiaria_squadre(
     """Un riferimento opaco di elemento non altera la risorsa della squadra."""
     del database
     documento = documento_canonico()
-    evento = evento_per_sequenza(documento, 25)
+    evento = evento_per_tipo(documento, "revisione_multiaria_squadre")
     elementi = typing.cast("list[dict[str, object]]", evento["elementi"])
     elementi[0]["riferimento"] = "elemento-squadra-opaco"
     amministratore = await mersenne_backend.persistenza.utente.Utente.create(
@@ -713,7 +804,9 @@ def test_utilita_importazione_copre_rami_difensivi_dei_predecessori() -> None:
         json.dumps(documento_canonico())
     )
     documento_non_valido = documento_canonico()
-    evento_multiario = evento_per_sequenza(documento_non_valido, 23)
+    evento_multiario = evento_per_tipo(
+        documento_non_valido, "revisione_multiaria_problemi"
+    )
     evento_multiario["elementi"] = [1]
     with pytest.raises(pydantic.ValidationError, match="elementi"):
         mersenne_backend.io.json.valida_documento_json(
@@ -763,7 +856,7 @@ def test_utilita_importazione_copre_rami_difensivi_dei_predecessori() -> None:
     assert (
         mersenne_backend.io.importazione_json._snapshot_precedente(
             documento,
-            {"predecessore": "PROT:23", "problema": "problema:origine:1"},
+            {"predecessore": "PROT:25", "problema": "problema:origine:1"},
         )
         is not None
     )
@@ -805,14 +898,19 @@ def test_utilita_importazione_copre_rami_difensivi_dei_predecessori() -> None:
 
 
 def test_utilita_importazione_rifiuta_lunghezza_eventi_differente() -> None:
-    """Rifiuta una cronologia persistente con lunghezza diversa."""
-    importato = documento_sorgente(documento_canonico_prefisso(9))
-    esportato = documento_sorgente(documento_canonico_prefisso(10))
-    with pytest.raises(ValueError, match="eventi persistenti"):
+    """Rifiuta la consegna esportata assente dalla mappa importata."""
+    importato = documento_sorgente(documento_canonico_prefisso(10))
+    esportato = documento_sorgente(documento_canonico_prefisso(11))
+    with pytest.raises(
+        ValueError,
+        match="Le cronologie non contengono gli stessi eventi persistenti",
+    ):
         mersenne_backend.io.importazione_json._verifica_dati_sorgente(
             importato, esportato
         )
-    with pytest.raises(ValueError, match="eventi persistenti"):
+    with pytest.raises(
+        ValueError, match="Gli eventi persistenti riesportati non coincidono"
+    ):
         mersenne_backend.io.importazione_json._verifica_dati_sorgente(
             esportato, importato
         )
@@ -924,10 +1022,10 @@ async def test_importa_rifiuta_cronologia_incompatibile_con_il_dominio(
 @pytest.mark.parametrize(
     ("sequenza", "campo", "valore"),
     (
-        (14, "tempo_gara", "00:01:51.000"),
-        (16, "punti", 8),
-        (18, "risposta_corretta", 9999),
-        (11, "consegnata_il", "2030-01-01T01:01:41+01:00"),
+        (13, "tempo_gara", "00:01:51.000"),
+        (18, "punti", 8),
+        (20, "risposta_corretta", 9999),
+        (13, "consegnata_il", "2030-01-01T01:01:41+01:00"),
     ),
 )
 async def test_importa_rifiuta_snapshot_incompatibile_con_la_catena(
@@ -1005,7 +1103,7 @@ async def test_importa_non_usa_la_correttezza_dichiarata_per_il_replay(
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             gara.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=27, tempo=None
+                sequenza=29, tempo=None
             ),
         )
     ).model_dump(mode="json")
@@ -1259,7 +1357,7 @@ async def test_importa_documento_canonico_e_riesporta(database: None) -> None:
             key=lambda elemento: typing.cast("int", elemento["num"]),
         )
     ]
-    assert len(persistenti(canonico)) == 27
+    assert len(persistenti(canonico)) == 29
     assert any(
         not elemento.evento.persistente for elemento in esportato.cronologia
     )
@@ -1271,7 +1369,7 @@ async def test_importa_documento_canonico_e_riesporta(database: None) -> None:
         await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
             gara_id=gara.id
         ).values_list("ultima", flat=True)
-        == 27
+        == 29
     )
     assert (
         await mersenne_backend.persistenza.tempo.StatoGara.filter(
@@ -1456,8 +1554,8 @@ async def test_importa_bonus_con_solo_tempo_non_assegna_punti_dallo_snapshot(
         ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
     )
     documento = documento_canonico()
-    evento_16 = evento_per_sequenza(documento, 16)
-    evento_17 = evento_per_sequenza(documento, 17)
+    evento_16 = evento_per_sequenza(documento, 18)
+    evento_17 = evento_per_sequenza(documento, 19)
     evento_16["campi_modificati"] = {"tempo_gara": "00:02:16.000"}
     evento_16["tempo_gara"] = "00:02:16.000"
     evento_16_snapshot = typing.cast("dict[str, object]", evento_16["snapshot"])
@@ -1475,7 +1573,7 @@ async def test_importa_bonus_con_solo_tempo_non_assegna_punti_dallo_snapshot(
     )
     revisione = await (
         mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.get(
-            gara_id=importata.id, sequenza=16
+            gara_id=importata.id, sequenza=18
         )
     )
     assert revisione.punti is None
@@ -1484,11 +1582,11 @@ async def test_importa_bonus_con_solo_tempo_non_assegna_punti_dallo_snapshot(
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             importata.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=17, tempo=None
+                sequenza=19, tempo=None
             ),
         )
     ).model_dump(mode="json")
-    evento_riesportato = evento_per_sequenza(riesportata, 16)
+    evento_riesportato = evento_per_sequenza(riesportata, 18)
     assert evento_riesportato["campi_modificati"] == {
         "tempo_gara": "00:02:16.000"
     }
@@ -2043,7 +2141,7 @@ async def test_reimport_virtuale_alterato_senza_verifica_non_influenza_replay(
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             importata.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=27, tempo=dt.timedelta(minutes=4)
+                sequenza=29, tempo=dt.timedelta(minutes=4)
             ),
         )
     ).model_dump(mode="json")
@@ -2065,7 +2163,7 @@ async def test_reimport_virtuale_alterato_senza_verifica_non_influenza_replay(
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             importata_originale.id,
             mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=27, tempo=dt.timedelta(minutes=4)
+                sequenza=29, tempo=dt.timedelta(minutes=4)
             ),
         )
     ).model_dump(mode="json")

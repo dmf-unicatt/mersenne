@@ -2029,6 +2029,21 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
     assert "tempo_gara" not in revisioni_bonus[0].campi_modificati
     assert revisioni_bonus[1].campi_modificati["tempo_gara"] == ("00:00:00.001")
     assert validato.cronologia[-1].evento.tipo == "termine"
+    jolly_originari = [
+        elemento
+        for elemento in documento.cronologia
+        if elemento.evento.tipo == "jolly"
+    ]
+    chiusura_jolly = next(
+        elemento.evento
+        for elemento in documento.cronologia
+        if elemento.evento.tipo == "fine_inserimento_jolly"
+    )
+    assert len(jolly_originari) == 3
+    assert chiusura_jolly.sequenza is not None
+    for elemento in jolly_originari:
+        assert elemento.evento.sequenza is not None
+        assert elemento.evento.sequenza < chiusura_jolly.sequenza
     tipi = {elemento.evento.tipo for elemento in documento.cronologia}
     assert {
         "avvio",
@@ -2116,7 +2131,7 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
         for elemento in documento.cronologia
         if elemento.evento.persistente
     ]
-    assert len(eventi_persistenti) == 29
+    assert len(eventi_persistenti) == 31
     assert len(eventi_persistenti) == len(
         {elemento.evento.sequenza for elemento in eventi_persistenti}
     )
@@ -2142,7 +2157,7 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
             )
             assert risposta.json()["dati"] == viste_exportate[nome_vista_json]
             confronti_viste += 1
-    assert confronti_viste == 116
+    assert confronti_viste == 124
     importatore = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="importatore-scenario-esportazione",
         hash_password="hash",
@@ -2191,6 +2206,12 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
             gara_id=gara_importata.id
         ).values_list("inseritore_id", flat=True)
     ) == {importatore.id}
+    assert (
+        await mersenne_backend.persistenza.jolly.Jolly.filter(
+            gara_id=gara_importata.id
+        ).count()
+        == 3
+    )
     assert set(
         await mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
             gara_id=gara_importata.id
@@ -2262,7 +2283,7 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
 async def test_esporta_json_conforme_scenario_canonico(
     client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Confronta l'export reale con i 27 eventi canonici e 108 viste."""
+    """Confronta l'export con i 29 eventi canonici e tutte le viste."""
     canonico = _documento_canonico()
     canonico_modello = (
         mersenne_backend.io.json.DocumentoJsonNativo.model_validate(canonico)
@@ -2556,7 +2577,7 @@ async def test_esporta_json_conforme_scenario_canonico(
             elemento["evento"]["persistente"]
             for elemento in esportato["cronologia"]
         )
-        == 27
+        == 29
     )
     assert (
         sum(
@@ -2581,10 +2602,10 @@ async def test_esporta_json_conforme_scenario_canonico(
         (1, 3, "00:00:30.000"),
         (2, 3, "00:01:00.000"),
         (3, 5, "00:01:30.000"),
-        (4, 8, "00:02:00.000"),
-        (5, 10, "00:02:30.000"),
-        (6, 15, "00:03:00.000"),
-        (7, 21, "00:03:30.000"),
+        (4, 10, "00:02:00.000"),
+        (5, 12, "00:02:30.000"),
+        (6, 17, "00:03:00.000"),
+        (7, 23, "00:03:30.000"),
     ]
     assert canonico["gara"]["nome"] == esportato["gara"]["nome"]
     assert (
@@ -2609,7 +2630,7 @@ async def test_esporta_json_conforme_scenario_canonico(
         for elemento in esportato["cronologia"]
         if elemento["evento"].get("persistente") is True
     }
-    assert set(eventi_esportati) == set(range(1, 28))
+    assert set(eventi_esportati) == set(range(1, 30))
     viste_esportate_per_sequenza = {
         elemento.evento.sequenza: vista_di_elemento(
             documento_riserializzato, elemento
@@ -2625,7 +2646,7 @@ async def test_esporta_json_conforme_scenario_canonico(
         if elemento.evento.persistente
     }
     confronti_viste = 0
-    for sequenza in range(1, 28):
+    for sequenza in range(1, 30):
         atteso = eventi_canonici[sequenza]
         effettivo = eventi_esportati[sequenza]
         assert atteso["evento"] == effettivo["evento"]
@@ -2638,9 +2659,9 @@ async def test_esporta_json_conforme_scenario_canonico(
             assert (
                 viste_canoniche_per_sequenza[sequenza][nome_vista]
                 == viste_esportate_per_sequenza[sequenza][nome_vista]
-            )
+            ), (sequenza, nome_vista)
             confronti_viste += 1
-    assert confronti_viste == 108
+    assert confronti_viste == 116
     confronti_viste_virtuali = 0
     virtuale_canonica = next(
         elemento
@@ -2705,17 +2726,13 @@ async def test_esporta_json_conforme_scenario_canonico(
             assert risposta.json()["dati"] == viste[nome_vista_json]
             confronti_viste_virtuali += 1
     assert confronti_viste_virtuali == 28
-    assert len(esportato["cronologia"]) == 34
-    assert confronti_viste + confronti_viste_virtuali == 136
+    assert len(esportato["cronologia"]) == 36
+    assert confronti_viste + confronti_viste_virtuali == 144
     incrementale = (
         await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
             gara_id,
-            mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=8, tempo=dt.timedelta(seconds=115)
-            ),
-            mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=9, tempo=dt.timedelta(seconds=130)
-            ),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=10),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=11),
         )
     ).model_dump(mode="json")
     incrementale_modello = (
@@ -2764,6 +2781,213 @@ async def test_esporta_json_conforme_scenario_canonico(
             confronti_incrementali += 1
     assert confronti_incrementali == 8
 
+    punto_virtuale_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=10
+    )
+    punto_consegna_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
+        sequenza=11
+    )
+    incrementale_virtuale_consegna = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara_id, punto_virtuale_iniziale, punto_consegna_finale
+        )
+    )
+    assert incrementale_virtuale_consegna.punto_iniziale is not None
+    assert incrementale_virtuale_consegna.punto_iniziale.sequenza == 10
+    assert incrementale_virtuale_consegna.punto_finale.sequenza == 11
+    assert len(incrementale_virtuale_consegna.cronologia) == 2
+    virtuale_incrementale, consegna_incrementale = (
+        incrementale_virtuale_consegna.cronologia
+    )
+    evento_virtuale_incrementale = virtuale_incrementale.evento
+    assert isinstance(
+        evento_virtuale_incrementale,
+        mersenne_backend.io.json.EventoAvanzamentoTempo,
+    )
+    assert evento_virtuale_incrementale.periodo_incremento == 4
+    assert evento_virtuale_incrementale.punto.tempo == dt.timedelta(seconds=120)
+    assert (
+        consegna_incrementale.evento.model_dump(mode="json")
+        == eventi_canonici[11]["evento"]
+    )
+    assert virtuale_incrementale.viste is not None
+    assert consegna_incrementale.variazioni_viste is not None
+    assert vista_di_elemento(
+        incrementale_virtuale_consegna, virtuale_incrementale
+    ) == vista_di_elemento(documento_riserializzato, virtuale_esportata_modello)
+    elemento_consegna_canonico = next(
+        elemento
+        for elemento in documento_riserializzato.cronologia
+        if elemento.evento.persistente and elemento.evento.sequenza == 11
+    )
+    assert vista_di_elemento(
+        incrementale_virtuale_consegna, consegna_incrementale
+    ) == vista_di_elemento(documento_riserializzato, elemento_consegna_canonico)
+    assert (
+        consegna_incrementale.variazioni_viste
+        == elemento_consegna_canonico.variazioni_viste
+    )
+    vista_virtuale_incrementale = vista_di_elemento(
+        incrementale_virtuale_consegna, virtuale_incrementale
+    )
+    vista_consegna_incrementale = vista_di_elemento(
+        incrementale_virtuale_consegna, consegna_incrementale
+    )
+    assert (
+        next(
+            voce
+            for voce in vista_virtuale_incrementale.classifica_squadre
+            if voce.squadra == "squadra:origine:2"
+        ).punteggio_totale
+        == 71
+    )
+    assert (
+        next(
+            voce
+            for voce in vista_consegna_incrementale.classifica_squadre
+            if voce.squadra == "squadra:origine:1"
+        ).punteggio_totale
+        == 106
+    )
+    stato_jolly_consegna = next(
+        stato
+        for stato in vista_consegna_incrementale.stato_problemi
+        if stato.squadra == "squadra:origine:1"
+        and stato.problema == "problema:origine:2"
+    )
+    assert stato_jolly_consegna.ha_jolly
+    assert stato_jolly_consegna.jolly_utilizzato
+
+    incrementale_assegnazioni = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara_id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=7),
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=10),
+        )
+    )
+    incrementale_assegnazioni_modello = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            incrementale_assegnazioni.model_dump(mode="json")
+        )
+    )
+    sequenze_incrementali = [
+        elemento.evento.sequenza
+        for elemento in incrementale_assegnazioni_modello.cronologia
+    ]
+    assert sequenze_incrementali == [8, 9, 10]
+    assert [
+        elemento.evento.tipo
+        for elemento in incrementale_assegnazioni_modello.cronologia
+    ] == ["jolly", "jolly", "fine_inserimento_jolly"]
+    evento_jolly_squadra_due = incrementale_assegnazioni_modello.cronologia[
+        0
+    ].evento
+    evento_jolly_squadra_tre = incrementale_assegnazioni_modello.cronologia[
+        1
+    ].evento
+    assert isinstance(
+        evento_jolly_squadra_due, mersenne_backend.io.json.EventoJolly
+    )
+    assert isinstance(
+        evento_jolly_squadra_tre, mersenne_backend.io.json.EventoJolly
+    )
+    assert [
+        evento_jolly_squadra_due.squadra,
+        evento_jolly_squadra_tre.squadra,
+    ] == ["squadra:origine:2", "squadra:origine:3"]
+    assert [
+        evento_jolly_squadra_due.problema,
+        evento_jolly_squadra_tre.problema,
+    ] == ["problema:origine:1", "problema:origine:1"]
+    assert incrementale_assegnazioni_modello.cronologia[0].viste is not None
+    assert (
+        incrementale_assegnazioni_modello.cronologia[1].variazioni_viste
+        is not None
+    )
+    variazioni_chiusura = incrementale_assegnazioni_modello.cronologia[
+        2
+    ].variazioni_viste
+    assert variazioni_chiusura is not None
+    assert variazioni_chiusura.model_dump(mode="json", exclude_none=True) == {}
+
+    viste_complete_per_sequenza = {}
+    for elemento in documento_riserializzato.cronologia:
+        if not elemento.evento.persistente:
+            continue
+        sequenza_evento = elemento.evento.sequenza
+        assert sequenza_evento is not None
+        viste_complete_per_sequenza[sequenza_evento] = vista_di_elemento(
+            documento_riserializzato, elemento
+        )
+    for elemento_incrementale in incrementale_assegnazioni_modello.cronologia:
+        viste_incrementali = vista_di_elemento(
+            incrementale_assegnazioni_modello, elemento_incrementale
+        )
+        sequenza = elemento_incrementale.evento.sequenza
+        assert sequenza is not None
+        viste_complete = viste_complete_per_sequenza[sequenza]
+        assert viste_incrementali == viste_complete
+        viste_attese = viste_exportate_con_id_orm(
+            viste_incrementali.model_dump(mode="json")
+        )
+        punto_storico = {"sequenza": sequenza}
+        for nome_vista, campo_json in (
+            ("classifica-squadre", "classifica_squadre"),
+            ("stato-problemi", "stato_problemi"),
+            ("contatori-problemi", "contatori_problemi"),
+            ("punteggi-problemi", "punteggi_problemi"),
+        ):
+            risposta = await client_amministratore.post(
+                f"/api/gare/{gara_id}/{nome_vista}/incrementale",
+                json={"punto_finale": punto_storico},
+            )
+            assert risposta.status_code == 200
+            assert risposta.json()["dati"] == viste_attese[campo_json]
+    vista_precedente_assegnazioni = viste_complete_per_sequenza[7]
+    stato_precedente_assegnazioni = vista_precedente_assegnazioni.stato_problemi
+    assert next(
+        stato
+        for stato in stato_precedente_assegnazioni
+        if stato.squadra == "squadra:origine:1"
+        and stato.problema == "problema:origine:2"
+    ).ha_jolly
+    assert not any(
+        stato.ha_jolly
+        for stato in stato_precedente_assegnazioni
+        if stato.problema == "problema:origine:1"
+    )
+    viste_precedenti = viste_exportate_con_id_orm(
+        vista_precedente_assegnazioni.model_dump(mode="json")
+    )
+    for nome_vista, campo_json in (
+        ("classifica-squadre", "classifica_squadre"),
+        ("stato-problemi", "stato_problemi"),
+        ("contatori-problemi", "contatori_problemi"),
+        ("punteggi-problemi", "punteggi_problemi"),
+    ):
+        risposta = await client_amministratore.post(
+            f"/api/gare/{gara_id}/{nome_vista}/incrementale",
+            json={"punto_finale": {"sequenza": 7}},
+        )
+        assert risposta.status_code == 200
+        assert risposta.json()["dati"] == viste_precedenti[campo_json]
+    viste_prima_chiusura = viste_complete_per_sequenza[9].model_dump(
+        mode="json"
+    )
+    viste_dopo_chiusura = viste_complete_per_sequenza[10].model_dump(
+        mode="json"
+    )
+    assert viste_prima_chiusura == viste_dopo_chiusura
+    classifica_al_pareggio = viste_complete_per_sequenza[19].classifica_squadre
+    assert [
+        (voce.posizione, voce.squadra, voce.punteggio_totale)
+        for voce in classifica_al_pareggio
+    ] == [
+        (1, "squadra:origine:1", 72),
+        (2, "squadra:origine:2", 72),
+        (3, "squadra:origine:3", 72),
+    ]
+
     def senza_viste(documento: dict[str, object]) -> dict[str, object]:
         risultato = copy.deepcopy(documento)
         risultato.pop("esportato_il")
@@ -2778,7 +3002,7 @@ async def test_esporta_json_conforme_scenario_canonico(
         return risultato
 
     punto_completo = mersenne_backend.dominio.punto_gara.PuntoGara(
-        sequenza=27, tempo=dt.timedelta(seconds=270)
+        sequenza=29, tempo=dt.timedelta(seconds=270)
     )
     with unittest.mock.patch.object(
         mersenne_backend.io.esportazione_json,
@@ -2805,12 +3029,8 @@ async def test_esporta_json_conforme_scenario_canonico(
         sorgente_completo.pop("esportato_il")
     assert sorgente_completo == senza_viste(arricchito_completo)
 
-    punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(
-        sequenza=8, tempo=dt.timedelta(seconds=115)
-    )
-    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(
-        sequenza=21, tempo=dt.timedelta(seconds=210)
-    )
+    punto_iniziale = mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=10)
+    punto_finale = mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=23)
     with unittest.mock.patch.object(
         mersenne_backend.io.esportazione_json,
         "_viste",
@@ -3399,3 +3619,246 @@ async def test_exporter_json_rifiuta_modelli_incompatibili(
         await (
             mersenne_backend.io.esportazione_json._esporta_json_sorgente_incrementale
         )(1)
+
+
+@pytest.mark.anyio
+async def test_incrementale_json_rappresenta_jolly_d_ufficio_ai_confini(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """L'export incrementale associa il jolly d'ufficio al suo evento."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare",
+            json={"nome": "Jolly incrementale", "durata_crescita_secondi": 0},
+        )
+    ).json()
+    problema_uno = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema uno", "risposta_corretta": 41},
+        )
+    ).json()
+    problema_due = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema due", "risposta_corretta": 42},
+        )
+    ).json()
+    squadra_volontaria = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Volontaria"},
+        )
+    ).json()
+    squadra_mancante = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 2, "nome": "Senza scelta"},
+        )
+    ).json()
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    ).status_code == 204
+    jolly_volontario = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra_volontaria['id']}/jolly",
+        json={"problema_id": problema_due["id"]},
+    )
+    assert jolly_volontario.status_code == 201
+    risposta_volontaria = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra_volontaria['id']}/consegne",
+        json={"problema_id": problema_due["id"], "risposta_consegnata": 42},
+    )
+    assert risposta_volontaria.status_code == 201
+    risposta_precedente = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra_mancante['id']}/consegne",
+        json={"problema_id": problema_uno["id"], "risposta_consegnata": 41},
+    )
+    assert risposta_precedente.status_code == 201
+    sequenza_precedente = risposta_precedente.json()["sequenza"]
+
+    def punto(sequenza: int) -> mersenne_backend.dominio.punto_gara.PuntoGara:
+        return mersenne_backend.dominio.punto_gara.PuntoGara(
+            sequenza=sequenza, tempo=None
+        )
+
+    async def vista_completa(sequenza: int) -> mersenne_backend.io.json.Viste:
+        documento = await (
+            mersenne_backend.io.esportazione_json.esporta_json_completo
+        )(gara["id"], punto(sequenza))
+        viste = list(
+            mersenne_backend.io.json.ricostruisci_viste(documento.cronologia)
+        )
+        if not viste:
+            raise AssertionError("L'export completo non contiene viste")
+        return viste[-1]
+
+    async def vista_incrementale(
+        documento: mersenne_backend.io.json.DocumentoJsonNativo,
+    ) -> mersenne_backend.io.json.Viste:
+        viste = list(
+            mersenne_backend.io.json.ricostruisci_viste(documento.cronologia)
+        )
+        if not viste:
+            raise AssertionError("L'export incrementale non contiene viste")
+        return viste[-1]
+
+    prima_assegnazione = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara["id"], punto_finale=punto(sequenza_precedente)
+        )
+    )
+    assert prima_assegnazione.punto_iniziale is not None
+    assert prima_assegnazione.punto_iniziale.sequenza == 0
+    assert prima_assegnazione.punto_iniziale.tempo is None
+    assert prima_assegnazione.cronologia
+    assert prima_assegnazione.cronologia[0].viste is not None
+    assert all(
+        elemento.evento.tipo != "fine_inserimento_jolly"
+        for elemento in prima_assegnazione.cronologia
+    )
+    viste_pre_assegnazione = await vista_incrementale(prima_assegnazione)
+    assert viste_pre_assegnazione == await vista_completa(sequenza_precedente)
+    riferimento_squadra_mancante = f"squadra:origine:{squadra_mancante['id']}"
+    riferimento_problema_uno = f"problema:origine:{problema_uno['id']}"
+    stato_pre_assegnazione = next(
+        elemento
+        for elemento in viste_pre_assegnazione.stato_problemi
+        if elemento.squadra == riferimento_squadra_mancante
+        and elemento.problema == riferimento_problema_uno
+    )
+    classifica_pre_assegnazione = next(
+        elemento
+        for elemento in viste_pre_assegnazione.classifica_squadre
+        if elemento.squadra == riferimento_squadra_mancante
+    )
+    assert stato_pre_assegnazione.ha_jolly is False
+    assert stato_pre_assegnazione.jolly_utilizzato is False
+    assert classifica_pre_assegnazione.punti_problemi == 20
+
+    chiusura_risposta = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/fine-inserimenti-jolly"
+    )
+    assert chiusura_risposta.status_code == 204
+    jolly_persistiti = await mersenne_backend.persistenza.jolly.Jolly.filter(
+        gara_id=gara["id"]
+    ).order_by("sequenza")
+    jolly_ufficio = next(
+        elemento
+        for elemento in jolly_persistiti
+        if elemento.__dict__["squadra_id"] == squadra_mancante["id"]
+    )
+    evento_chiusura = await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara["id"],
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+    ).get()
+    assert len(jolly_persistiti) == 2
+    assert jolly_persistiti[0].id == jolly_volontario.json()["id"]
+    assert jolly_ufficio.problema_id == problema_uno["id"]
+    assert sequenza_precedente < jolly_ufficio.sequenza
+    assert jolly_ufficio.sequenza < evento_chiusura.sequenza
+
+    dopo_assegnazione = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara["id"],
+            punto(sequenza_precedente),
+            punto(jolly_ufficio.sequenza),
+        )
+    )
+    eventi_assegnazione = [
+        elemento
+        for elemento in dopo_assegnazione.cronologia
+        if elemento.evento.sequenza == jolly_ufficio.sequenza
+    ]
+    assert len(eventi_assegnazione) == 1
+    assert eventi_assegnazione[0].evento.tipo == "jolly"
+    evento_assegnazione = eventi_assegnazione[0].evento
+    assert evento_assegnazione.squadra == riferimento_squadra_mancante
+    assert evento_assegnazione.problema == riferimento_problema_uno
+    assert riferimento_squadra_mancante != next(
+        elemento.evento.squadra
+        for elemento in prima_assegnazione.cronologia
+        if elemento.evento.tipo == "jolly"
+    )
+    assert riferimento_problema_uno != next(
+        elemento.evento.problema
+        for elemento in prima_assegnazione.cronologia
+        if elemento.evento.tipo == "jolly"
+    )
+    assert eventi_assegnazione[0].viste is not None
+    assert all(
+        elemento.evento.tipo != "fine_inserimento_jolly"
+        for elemento in dopo_assegnazione.cronologia
+    )
+    viste_assegnazione = await vista_incrementale(dopo_assegnazione)
+    stato_assegnazione = next(
+        elemento
+        for elemento in viste_assegnazione.stato_problemi
+        if elemento.squadra == riferimento_squadra_mancante
+        and elemento.problema == riferimento_problema_uno
+    )
+    classifica_assegnazione = next(
+        elemento
+        for elemento in viste_assegnazione.classifica_squadre
+        if elemento.squadra == riferimento_squadra_mancante
+    )
+    assert stato_assegnazione.ha_jolly is True
+    assert stato_assegnazione.jolly_utilizzato is False
+    assert classifica_assegnazione.punti_problemi == 20
+    assert viste_assegnazione == await vista_completa(jolly_ufficio.sequenza)
+
+    cronologia_fino_assegnazione = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara["id"], punto_finale=punto(jolly_ufficio.sequenza)
+        )
+    )
+    indice_assegnazione = next(
+        indice
+        for indice, elemento in enumerate(
+            cronologia_fino_assegnazione.cronologia
+        )
+        if elemento.evento.sequenza == jolly_ufficio.sequenza
+    )
+    delta_assegnazione = cronologia_fino_assegnazione.cronologia[
+        indice_assegnazione
+    ].variazioni_viste
+    assert delta_assegnazione is not None
+    assert delta_assegnazione.stato_problemi is not None
+    assert any(
+        elemento.squadra == riferimento_squadra_mancante
+        and elemento.problema == riferimento_problema_uno
+        and elemento.ha_jolly is True
+        for elemento in delta_assegnazione.stato_problemi.modifica
+    )
+    assert delta_assegnazione.classifica_squadre is None
+
+    dopo_chiusura = (
+        await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
+            gara["id"],
+            punto(jolly_ufficio.sequenza),
+            punto(evento_chiusura.sequenza),
+        )
+    )
+    eventi_chiusura = [
+        elemento
+        for elemento in dopo_chiusura.cronologia
+        if elemento.evento.sequenza == evento_chiusura.sequenza
+    ]
+    assert len(eventi_chiusura) == 1
+    assert eventi_chiusura[0].evento.tipo == "fine_inserimento_jolly"
+    assert eventi_chiusura[0].viste is not None
+    viste_chiusura = await vista_incrementale(dopo_chiusura)
+    stato_chiusura = next(
+        elemento
+        for elemento in viste_chiusura.stato_problemi
+        if elemento.squadra == riferimento_squadra_mancante
+        and elemento.problema == riferimento_problema_uno
+    )
+    classifica_chiusura = next(
+        elemento
+        for elemento in viste_chiusura.classifica_squadre
+        if elemento.squadra == riferimento_squadra_mancante
+    )
+    assert stato_chiusura.ha_jolly is True
+    assert stato_chiusura.jolly_utilizzato is False
+    assert classifica_chiusura.punti_problemi == 20
+    assert viste_chiusura == await vista_completa(evento_chiusura.sequenza)

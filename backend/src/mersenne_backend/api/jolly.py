@@ -224,44 +224,6 @@ async def crea_jolly(
             raise fastapi.HTTPException(
                 status_code=409, detail="La squadra ha già un jolly"
             )
-        punto_proiezione = (
-            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-                gara_id,
-                mersenne_backend.dominio.punto_gara.PuntoGara(),
-                connessione=connessione,
-            )
-        )
-        problemi_effettivi = (
-            await mersenne_backend.persistenza.problema.proietta_problemi(
-                gara_id,
-                punto_proiezione=punto_proiezione,
-                connessione=connessione,
-            )
-        )
-        consegne_effettive = (
-            await mersenne_backend.persistenza.consegna.proietta_consegne(
-                gara_id,
-                problemi_effettivi,
-                punto_proiezione=punto_proiezione,
-                connessione=connessione,
-            )
-        )
-        if any(
-            consegna.squadra_id == squadra_id
-            and consegna.problema_id == dati.problema_id
-            and consegna.corretta
-            for consegna in consegne_effettive
-        ) and (
-            utente.ruolo
-            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        ):
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail=(
-                    "Il jolly deve essere scelto prima della prima "
-                    "risposta corretta"
-                ),
-            )
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
@@ -679,44 +641,6 @@ async def revisiona_jolly(
         ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La squadra ha già un jolly"
-            )
-        punto_proiezione = (
-            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-                gara_id,
-                mersenne_backend.dominio.punto_gara.PuntoGara(),
-                connessione=connessione,
-            )
-        )
-        problemi_effettivi = (
-            await mersenne_backend.persistenza.problema.proietta_problemi(
-                gara_id,
-                punto_proiezione=punto_proiezione,
-                connessione=connessione,
-            )
-        )
-        consegne_effettive = (
-            await mersenne_backend.persistenza.consegna.proietta_consegne(
-                gara_id,
-                problemi_effettivi,
-                punto_proiezione=punto_proiezione,
-                connessione=connessione,
-            )
-        )
-        if (
-            any(
-                consegna.squadra_id == squadra_jolly_id
-                and consegna.problema_id == problema_jolly_id
-                and consegna.corretta
-                for consegna in consegne_effettive
-            )
-            and not amministratore
-        ):
-            raise fastapi.HTTPException(
-                status_code=409,
-                detail=(
-                    "Il jolly deve essere scelto prima della prima "
-                    "risposta corretta"
-                ),
             )
         tempo_gara_millisecondi = (
             jolly_effettivo.tempo_gara // dt.timedelta(milliseconds=1)

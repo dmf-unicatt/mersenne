@@ -554,8 +554,14 @@ def test_contributi_problema_separano_bonus_da_valore_e_penalita() -> None:
     )
 
 
-def test_jolly_usa_il_moltiplicatore_configurato() -> None:
+@pytest.mark.parametrize("tempi_consegne", ((1, 3, 4), (2, 2, 2)))
+def test_jolly_usa_il_moltiplicatore_configurato(
+    tempi_consegne: tuple[int, int, int],
+) -> None:
     """Il moltiplicatore configurato vale anche per penalità e bonus."""
+    tempo_prima_errata, tempo_corretta_successiva, tempo_errata_successiva = (
+        tempi_consegne
+    )
     consegne = [
         mersenne_backend.dominio.consegna.Consegna(
             id=1,
@@ -563,7 +569,7 @@ def test_jolly_usa_il_moltiplicatore_configurato() -> None:
             risposta_consegnata=0,
             squadra_id=1,
             corretta=False,
-            tempo_gara=dt.timedelta(seconds=1),
+            tempo_gara=dt.timedelta(seconds=tempo_prima_errata),
             sequenza=1,
         ),
         mersenne_backend.dominio.consegna.Consegna(
@@ -572,7 +578,7 @@ def test_jolly_usa_il_moltiplicatore_configurato() -> None:
             risposta_consegnata=0,
             squadra_id=1,
             corretta=True,
-            tempo_gara=dt.timedelta(seconds=3),
+            tempo_gara=dt.timedelta(seconds=tempo_corretta_successiva),
             sequenza=3,
         ),
         mersenne_backend.dominio.consegna.Consegna(
@@ -581,7 +587,7 @@ def test_jolly_usa_il_moltiplicatore_configurato() -> None:
             risposta_consegnata=0,
             squadra_id=1,
             corretta=False,
-            tempo_gara=dt.timedelta(seconds=4),
+            tempo_gara=dt.timedelta(seconds=tempo_errata_successiva),
             sequenza=4,
         ),
     ]
@@ -608,6 +614,7 @@ def test_jolly_usa_il_moltiplicatore_configurato() -> None:
     assert contributi.bonus_punti_per_ordine_risposte_corrette == 60
     assert contributi.penalita_punti_per_risposte_errate == -40
     assert contributi.jolly_utilizzato is True
+    assert contributi.punteggio_jolly == 90
     contributi_moltiplicatore_unitario = (
         mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
             mersenne_backend.dominio.gara.Gara(moltiplicatore_jolly=1),
@@ -620,6 +627,168 @@ def test_jolly_usa_il_moltiplicatore_configurato() -> None:
     )
     assert contributi_moltiplicatore_unitario.punti_problema == 20
     assert contributi_moltiplicatore_unitario.jolly_utilizzato is True
+    assert contributi_moltiplicatore_unitario.punteggio_jolly == 30
+
+
+def test_jolly_dopo_soluzione_moltiplica_solo_le_penalita_successive() -> None:
+    """Una scelta tardiva non rivaluta la soluzione già assegnata."""
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=1,
+            problema_id=1,
+            risposta_consegnata=42,
+            squadra_id=1,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=1,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=2,
+            problema_id=1,
+            risposta_consegnata=42,
+            squadra_id=1,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=3,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=3,
+            problema_id=1,
+            risposta_consegnata=0,
+            squadra_id=1,
+            corretta=False,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=4,
+        ),
+    ]
+    jolly = mersenne_backend.dominio.jolly.Jolly(
+        id=1,
+        problema_id=1,
+        squadra_id=1,
+        tempo_gara=dt.timedelta(seconds=2),
+        sequenza=2,
+    )
+
+    contributi = (
+        mersenne_backend.dominio.punteggio.calcola_contributi_squadra_problema(
+            mersenne_backend.dominio.gara.Gara(),
+            consegne,
+            [mersenne_backend.dominio.squadra.Squadra(1, 1, "Uno", False)],
+            1,
+            20,
+            jolly,
+        )
+    )
+
+    assert contributi.punti_problema == 20
+    assert contributi.bonus_punti_per_ordine_risposte_corrette == 20
+    assert contributi.penalita_punti_per_risposte_errate == -20
+    assert contributi.jolly_utilizzato is True
+    assert contributi.punteggio_jolly == -20
+
+
+def test_jolly_non_moltiplica_la_crescita_dopo_soluzione_precedente() -> None:
+    """La prima risposta corretta determina gli incrementi successivi."""
+    configurazione = mersenne_backend.dominio.gara.Gara(
+        durata_crescita_secondi=120,
+        intervallo_incremento_punti_problema_secondi=60,
+        incremento_punti_problema_per_intervallo=5,
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=None,
+        incremento_punti_problema_per_risposta_errata=0,
+    )
+    squadre = [
+        mersenne_backend.dominio.squadra.Squadra(1, 1, "A", False),
+        mersenne_backend.dominio.squadra.Squadra(2, 2, "B", False),
+    ]
+    consegne = [
+        mersenne_backend.dominio.consegna.Consegna(
+            id=1,
+            problema_id=1,
+            risposta_consegnata=42,
+            squadra_id=1,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=1),
+            sequenza=2,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=2,
+            problema_id=1,
+            risposta_consegnata=42,
+            squadra_id=2,
+            corretta=True,
+            tempo_gara=dt.timedelta(),
+            sequenza=3,
+        ),
+        mersenne_backend.dominio.consegna.Consegna(
+            id=3,
+            problema_id=1,
+            risposta_consegnata=42,
+            squadra_id=2,
+            corretta=True,
+            tempo_gara=dt.timedelta(seconds=2),
+            sequenza=5,
+        ),
+    ]
+    jolly_a = mersenne_backend.dominio.jolly.Jolly(
+        id=1, problema_id=1, squadra_id=1, tempo_gara=dt.timedelta(), sequenza=1
+    )
+    jolly_b = mersenne_backend.dominio.jolly.Jolly(
+        id=2,
+        problema_id=1,
+        squadra_id=2,
+        tempo_gara=dt.timedelta(seconds=1),
+        sequenza=4,
+    )
+    risultati = []
+    for secondi in (1, 60, 120):
+        tempo = dt.timedelta(seconds=secondi)
+        consegne_al_punto = [
+            consegna
+            for consegna in consegne
+            if (consegna.tempo_gara, consegna.sequenza) <= (tempo, 10)
+        ]
+        contatori = (
+            mersenne_backend.dominio.punteggio.calcola_contatori_problema
+        )(
+            consegne_al_punto,
+            squadre,
+            configurazione.durata_crescita_secondi,
+            blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+                configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            ),
+            max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+                configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+            ),
+        )
+        contributi_valore = (
+            mersenne_backend.dominio.punteggio.calcola_contributi_valore_problema
+        )(configurazione, contatori, 20, tempo)
+        valore = (
+            contributi_valore.valore_iniziale
+            + contributi_valore.incremento_punti_per_risposte_errate
+            + contributi_valore.crescita_punti_per_tempo
+        )
+        risultati.append(
+            mersenne_backend.dominio.punteggio.calcola_contributi_squadre(
+                configurazione,
+                consegne_al_punto,
+                squadre,
+                valore,
+                {1: jolly_a, 2: jolly_b},
+            )
+        )
+
+    assert [risultato[1].punti_problema for risultato in risultati] == [
+        40,
+        50,
+        60,
+    ]
+    assert [risultato[2].punti_problema for risultato in risultati] == [
+        20,
+        25,
+        30,
+    ]
+    assert risultati[-1][2].jolly_utilizzato is True
 
 
 def test_contributi_squadre_riusano_contatori_bonus_e_jolly(
@@ -733,7 +902,7 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
         mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
             configurazione, [jolly, jolly], 1, None, True
         )
-    with pytest.raises(ValueError, match="prima della prima"):
+    assert (
         mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
             configurazione,
             [jolly],
@@ -749,6 +918,8 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
             ),
             True,
         )
+        == 1
+    )
     assert (
         mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
             configurazione,
@@ -767,7 +938,7 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
         )
         == 2
     )
-    with pytest.raises(ValueError, match="prima della prima"):
+    assert (
         mersenne_backend.dominio.punteggio.calcola_moltiplicatore_jolly_squadra(
             configurazione,
             [
@@ -791,6 +962,8 @@ def test_moltiplicatore_jolly_gestisce_assenza_duplicati_e_chiusura() -> None:
             ),
             True,
         )
+        == 1
+    )
 
 
 def test_bonus_per_soluzione_completa_richiede_tutti_i_problemi() -> None:

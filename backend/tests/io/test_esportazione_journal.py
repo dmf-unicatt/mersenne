@@ -118,6 +118,10 @@ async def test_esportazione_journal_esteso_e_legacy_completa(
             json={"num": 1, "nome": "Squadra | \\"},
         )
     ).json()
+    await client_amministratore_journal.post(
+        f"/api/gare/{gara['id']}/squadre",
+        json={"num": 2, "nome": "Squadra senza scelta"},
+    )
     assert (
         await client_amministratore_journal.post(
             f"/api/gare/{gara['id']}/inizia"
@@ -140,6 +144,11 @@ async def test_esportazione_journal_esteso_e_legacy_completa(
         json={"punti": 5},
     )
     assert bonus.status_code == 201, bonus.text
+    assert (
+        await client_amministratore_journal.post(
+            f"/api/gare/{gara['id']}/fine-inserimenti-jolly"
+        )
+    ).status_code == 204
 
     with unittest.mock.patch.object(
         mersenne_backend.io.esportazione_json,
@@ -182,6 +191,23 @@ async def test_esportazione_journal_esteso_e_legacy_completa(
     assert " 130 1 5" in legacy
     assert "id" not in legacy
     assert "autore" not in legacy
+
+    importata_estesa = await (
+        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
+    )(esteso, 1, "Round-trip jolly esteso")
+    importata_legacy = await (
+        mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
+    )(legacy, 1, "Round-trip jolly legacy")
+    for gara_importata in (importata_estesa, importata_legacy):
+        assert isinstance(
+            gara_importata, mersenne_backend.persistenza.gara.Gara
+        )
+        assert (
+            await mersenne_backend.persistenza.jolly.Jolly.filter(
+                gara_id=gara_importata.id
+            ).count()
+            == 2
+        )
 
     assert " formato mersenne esteso incrementale " in incrementale
     assert "--- 004" not in incrementale
@@ -1207,10 +1233,10 @@ async def test_journal_esteso_canonico_confronta_la_cronologia_reale(
     )(
         gara_ids[-1],
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=10, tempo=dt.timedelta(seconds=135)
+            sequenza=12, tempo=dt.timedelta(seconds=135)
         ),
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=27, tempo=dt.timedelta(seconds=240)
+            sequenza=29, tempo=dt.timedelta(seconds=240)
         ),
     )
     delta_canonico = await (
@@ -1218,29 +1244,29 @@ async def test_journal_esteso_canonico_confronta_la_cronologia_reale(
     )(
         gara_ids[-1],
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=8, tempo=dt.timedelta(seconds=115)
+            sequenza=10, tempo=dt.timedelta(seconds=115)
         ),
         mersenne_backend.dominio.punto_gara.PuntoGara(
-            sequenza=9, tempo=dt.timedelta(seconds=130)
+            sequenza=11, tempo=dt.timedelta(seconds=130)
         ),
     )
     assert delta_canonico.splitlines() == [
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
-        "incrementale CHIAVE:101 X=8@00:01:55.000 Y=9@00:02:10.000",
+        "incrementale CHIAVE:101 X=10@00:01:55.000 Y=11@00:02:10.000",
         "00:02:00.000 101 aggiorna punteggio esercizi",
-        "00:02:10.000 110 1 2 2345 PROT:9",
+        "00:02:10.000 110 1 2 2345 PROT:11",
         "--- 999 fine simulatore",
     ]
     assert " 111 " in delta
     assert " 122 " in delta
     assert " 131 " in delta
-    assert "00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:11" in delta
-    assert "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:14" in delta
-    assert "00:03:00.000 131 PROT:10 00:02:15.000 1 7 PROT:16" in delta
+    assert "00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:13" in delta
+    assert "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16" in delta
+    assert "00:03:00.000 131 PROT:12 00:02:15.000 1 7 PROT:18" in delta
 
     righe_intestazione_attese = [
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
-        "completo CHIAVE:101 Y=27@00:04:00.000",
+        "completo CHIAVE:101 Y=29@00:04:00.000",
         "--- 002 2+1:NULL 2:20 2.1;1 300-60 0 30 2 3 10 2 "
         "punteggio_jolly|punteggi_problemi|numero_squadra NULL",
         "--- 011 3 20 15 10",
@@ -1259,30 +1285,32 @@ async def test_journal_esteso_canonico_confronta_la_cronologia_reale(
         "00:01:20.000 110 2 1 1234 PROT:5",
         "00:01:30.000 110 3 2 2345 PROT:6",
         "00:01:50.000 120 1 2 PROT:7",
-        "00:01:55.000 121 fine inserimenti jolly PROT:8",
-        "00:02:10.000 110 1 2 2345 PROT:9",
-        "00:02:15.000 130 1 5 PROT:10",
-        "00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:11",
-        "00:02:40.000 111 PROT:11 00:02:30.000 1 1 1234 PROT:12",
-        "00:02:45.000 112 PROT:12 PROT:13",
-        "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:14",
-        "00:02:55.000 123 PROT:14 PROT:15",
-        "00:03:00.000 131 PROT:10 00:02:15.000 1 7 PROT:16",
-        "00:03:05.000 132 PROT:16 PROT:17",
-        "00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:18",
-        "00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:19",
+        "00:01:55.000 120 2 1 PROT:8",
+        "00:01:55.000 120 3 1 PROT:9",
+        "00:01:55.000 121 fine inserimenti jolly PROT:10",
+        "00:02:10.000 110 1 2 2345 PROT:11",
+        "00:02:15.000 130 1 5 PROT:12",
+        "00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:13",
+        "00:02:40.000 111 PROT:13 00:02:30.000 1 1 1234 PROT:14",
+        "00:02:45.000 112 PROT:14 PROT:15",
+        "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16",
+        "00:02:55.000 123 PROT:16 PROT:17",
+        "00:03:00.000 131 PROT:12 00:02:15.000 1 7 PROT:18",
+        "00:03:05.000 132 PROT:18 PROT:19",
+        "00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:20",
+        "00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:21",
         "00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 "
         "punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 "
-        "2 50 40 PROT:20",
-        "00:03:25.000 041 3 25 15 5 PROT:21",
-        "00:03:30.000 042 2 60 45 PROT:22",
-        "00:03:35.000 033 2 | PROT:18 1 2 20 1234 Problema 1 revisionato | "
-        "DEF:2 2 1 20 2345 Problema 2 | PROT:23",
-        "00:03:40.000 034 PROT:23 1 PROT:24",
-        "00:03:45.000 036 2 | PROT:19 1 2 0 Squadra Alfa revisionata (--) | "
-        "DEF:2 2 1 0 Squadra Beta (--) | PROT:25",
-        "00:03:50.000 037 PROT:25 1 PROT:26",
-        "00:04:00.000 210 fine gara PROT:27",
+        "2 50 40 PROT:22",
+        "00:03:25.000 041 3 25 15 5 PROT:23",
+        "00:03:30.000 042 2 60 45 PROT:24",
+        "00:03:35.000 033 2 | PROT:20 1 2 20 1234 Problema 1 revisionato | "
+        "DEF:2 2 1 20 2345 Problema 2 | PROT:25",
+        "00:03:40.000 034 PROT:25 1 PROT:26",
+        "00:03:45.000 036 2 | PROT:21 1 2 0 Squadra Alfa revisionata (--) | "
+        "DEF:2 2 1 0 Squadra Beta (--) | PROT:27",
+        "00:03:50.000 037 PROT:27 1 PROT:28",
+        "00:04:00.000 210 fine gara PROT:29",
     ]
     aggiornamenti_virtuali = [
         f"00:0{secondi // 60}:{secondi % 60:02d}.000 101 "
@@ -1308,7 +1336,7 @@ def righe_canoniche_indipendenti() -> list[str]:
     """Restituisce l'oracolo indipendente della cronologia canonica ordinata."""
     intestazione = [
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
-        "completo CHIAVE:101 Y=27@00:04:00.000",
+        "completo CHIAVE:101 Y=29@00:04:00.000",
         "--- 002 2+1:NULL 2:20 2.1;1 300-60 0 30 2 3 10 2 "
         "punteggio_jolly|punteggi_problemi|numero_squadra NULL",
         "--- 011 3 20 15 10",
@@ -1327,30 +1355,32 @@ def righe_canoniche_indipendenti() -> list[str]:
         "00:01:20.000 110 2 1 1234 PROT:5",
         "00:01:30.000 110 3 2 2345 PROT:6",
         "00:01:50.000 120 1 2 PROT:7",
-        "00:01:55.000 121 fine inserimenti jolly PROT:8",
-        "00:02:10.000 110 1 2 2345 PROT:9",
-        "00:02:15.000 130 1 5 PROT:10",
-        "00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:11",
-        "00:02:40.000 111 PROT:11 00:02:30.000 1 1 1234 PROT:12",
-        "00:02:45.000 112 PROT:12 PROT:13",
-        "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:14",
-        "00:02:55.000 123 PROT:14 PROT:15",
-        "00:03:00.000 131 PROT:10 00:02:15.000 1 7 PROT:16",
-        "00:03:05.000 132 PROT:16 PROT:17",
-        "00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:18",
-        "00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:19",
+        "00:01:55.000 120 2 1 PROT:8",
+        "00:01:55.000 120 3 1 PROT:9",
+        "00:01:55.000 121 fine inserimenti jolly PROT:10",
+        "00:02:10.000 110 1 2 2345 PROT:11",
+        "00:02:15.000 130 1 5 PROT:12",
+        "00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:13",
+        "00:02:40.000 111 PROT:13 00:02:30.000 1 1 1234 PROT:14",
+        "00:02:45.000 112 PROT:14 PROT:15",
+        "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16",
+        "00:02:55.000 123 PROT:16 PROT:17",
+        "00:03:00.000 131 PROT:12 00:02:15.000 1 7 PROT:18",
+        "00:03:05.000 132 PROT:18 PROT:19",
+        "00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:20",
+        "00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:21",
         "00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 "
         "punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 "
-        "2 50 40 PROT:20",
-        "00:03:25.000 041 3 25 15 5 PROT:21",
-        "00:03:30.000 042 2 60 45 PROT:22",
-        "00:03:35.000 033 2 | PROT:18 1 2 20 1234 Problema 1 revisionato | "
-        "DEF:2 2 1 20 2345 Problema 2 | PROT:23",
-        "00:03:40.000 034 PROT:23 1 PROT:24",
-        "00:03:45.000 036 2 | PROT:19 1 2 0 Squadra Alfa revisionata (--) | "
-        "DEF:2 2 1 0 Squadra Beta (--) | PROT:25",
-        "00:03:50.000 037 PROT:25 1 PROT:26",
-        "00:04:00.000 210 fine gara PROT:27",
+        "2 50 40 PROT:22",
+        "00:03:25.000 041 3 25 15 5 PROT:23",
+        "00:03:30.000 042 2 60 45 PROT:24",
+        "00:03:35.000 033 2 | PROT:20 1 2 20 1234 Problema 1 revisionato | "
+        "DEF:2 2 1 20 2345 Problema 2 | PROT:25",
+        "00:03:40.000 034 PROT:25 1 PROT:26",
+        "00:03:45.000 036 2 | PROT:21 1 2 0 Squadra Alfa revisionata (--) | "
+        "DEF:2 2 1 0 Squadra Beta (--) | PROT:27",
+        "00:03:50.000 037 PROT:27 1 PROT:28",
+        "00:04:00.000 210 fine gara PROT:29",
     ]
     virtuali = [
         f"00:0{secondi // 60}:{secondi % 60:02d}.000 101 "

@@ -242,10 +242,10 @@ la creazione.
 | Rifiuto di consegne prima dell'avvio | `Evento.maybe_save` | Migrata: mersenne rifiuta le consegne prima dell'avvio; durante sospensione e dopo la fine gara l'amministratore può comunque intervenire, mentre gli inseritori sono bloccati. La libertà dell'amministratore è una differenza intenzionale | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
 | Rifiuto di consegne durante la sospensione | `Evento.maybe_save` | Migrata: mersenne blocca le consegne degli inseritori durante una sospensione e le riaccetta dopo la ripresa; l'amministratore può inserirle anche durante la sospensione. Questa libertà amministrativa è intenzionale | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/sospendi`, `POST /api/gare/{id}/riprendi` |
 | Regole sulle consegne dopo il termine | `Evento.maybe_save`, ruolo del creatore e del consegnatore | Migrata: la durata nominale serve al cronometro ma non blocca gli inserimenti; fino all'evento `TERMINE` gli inseritori possono ancora creare o modificare consegne, mentre dopo la chiusura solo l'amministratore può intervenire; nessuno può creare eventi prima dell'inizio. Il comportamento differisce intenzionalmente dal flusso storico | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/consegne/{consegna_id}/revisioni` |
-| Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Migrata: mersenne rappresenta e persiste l'attivazione con squadra, problema, tempo e sequenza; le revisioni possono cambiare squadra, problema e tempo senza sovrascrivere l'evento originario, mentre il replay applica i valori effettivi agli eventi successivi. Gli endpoint di inserimento, revisione, lettura e cronologia proiettano lo stato corrente. Le viste dei problemi distinguono `ha_jolly`, scelta visibile secondo le autorizzazioni, da `jolly_utilizzato`, vero soltanto quando una risposta corretta ha ricevuto l'applicazione del moltiplicatore, anche se il moltiplicatore vale 1; prima della chiusura degli inserimenti quest'ultimo resta falso | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `GET /api/gare/{id}/jolly`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni` |
+| Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Migrata: mersenne rappresenta e persiste l'attivazione con squadra, problema, tempo e sequenza; la scelta volontaria è ammessa anche dopo una risposta corretta, ma non attribuisce benefici alla soluzione precedente né ai suoi incrementi dinamici. Le revisioni possono cambiare squadra, problema e tempo senza sovrascrivere l'evento originario, mentre il replay applica i valori effettivi agli eventi successivi. `ha_jolly` indica la scelta visibile secondo le autorizzazioni; `jolly_utilizzato` indica che esiste almeno una consegna effettiva della stessa squadra e problema successiva alla selezione, indipendentemente da correttezza o variazione del punteggio. Lo stato è derivato e può tornare falso se la consegna pertinente viene eliminata. Le scelte e il loro utilizzo restano riservati fino alla chiusura secondo le regole di visibilità; il moltiplicatore entra nella classifica alla chiusura | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `GET /api/gare/{id}/jolly`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni` |
 | Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Differenza intenzionale: in mersenne il tempo non chiude automaticamente gli inserimenti; la disponibilità dell'effetto dipende dal comando esplicito di fine inserimento | `POST /api/gare/{id}/fine-inserimenti-jolly` |
 | Un solo jolly per squadra | `Jolly.maybe_save` | Migrata: in ogni stato valido della cronologia una squadra può avere al massimo un jolly effettivo non eliminato. Un trasferimento libera la squadra effettiva precedente e richiede che la destinazione non abbia un altro jolly; un'eliminazione amministrativa libera la squadra effettiva precedente senza riserve storiche. Una squadra può quindi ricevere un nuovo jolly dopo un trasferimento o un'eliminazione, purché restino validi autorizzazioni, tempi e chiusura degli inserimenti. La storia originaria e tutte le revisioni restano immutate. Journal legacy, journal esteso, JSON sorgente e JSON arricchito applicano la stessa invariante senza eccezioni. | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `DELETE /api/gare/{id}/jolly/{jolly_id}`, `GET /api/gare/{id}/classifica-squadre` |
-| Vincolo del jolly dopo una risposta già corretta | `Jolly.maybe_save` | Migrata: mersenne rifiuta per gli inseritori la creazione o la modifica di un jolly dopo la prima risposta corretta della squadra per quel problema, usando le consegne effettive dopo le revisioni; l'amministratore può invece registrare o correggere il jolly anche in questo caso, per consentire correzioni eccezionali | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni` |
+| Vincolo del jolly dopo una risposta già corretta | `Jolly.maybe_save` | Non applicabile: una scelta volontaria successiva alla soluzione è consentita a tutti i ruoli già autorizzati; la scelta non rivaluta la soluzione né i relativi incrementi dinamici. Le restanti precondizioni di ruolo, gara, chiusura, esistenza e unicità restano in vigore | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni` |
 | Bonus manuale | modello `Bonus`, `ModificaBonusForm`, `Bonus.maybe_save` | Migrata: mersenne consente soltanto all'amministratore di inserire, leggere, modificare ed eliminare bonus manuali; le modifiche e le eliminazioni sono revisioni separate, consultabili nella cronologia, e una modifica può cambiare squadra, punti e tempo senza alterare l'evento originario. Il valore effettivo entra nella classifica e la proiezione è separata nel dominio e nella persistenza tramite `proietta_bonus_manuali`, come per gli altri eventi | `POST /api/gare/{id}/squadre/{squadra_id}/bonus-manuali`, `GET /api/gare/{id}/bonus-manuali`, `GET /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni`, `POST /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni`, `DELETE /api/gare/{id}/bonus-manuali/{bonus_id}`, `GET /api/gare/{id}/classifica-squadre` |
 | Validazione della squadra per ogni evento | `Evento.clean`, `Bonus.clean` | Migrata per gli eventi presenti in mersenne: gli endpoint di consegna, jolly e bonus manuale verificano che la squadra appartenga alla gara indicata; eventuali nuovi tipi di evento dovranno riutilizzare lo stesso controllo | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/squadre/{squadra_id}/bonus-manuali` |
 | Tipo dinamico dell'evento | `KnowsChild`, `Evento.subclass`, `as_child`, `fill_subclass` | Migrata con una differenza tecnica intenzionale: mersenne usa modelli e endpoint espliciti per consegne, jolly e bonus manuali; il comportamento applicativo è quindi distribuito sui tipi concreti senza un dispatcher polimorfico unico | Gli endpoint specifici di consegne, jolly e bonus manuali |
@@ -263,6 +263,12 @@ dopo la chiusura gli
 inseritori non potranno più inserire o modificare gli eventi interessati, ma
 l'amministratore potrà ancora correggerli. Nel caso dei jolly, inoltre, il
 moltiplicatore entra nella classifica solo dopo la chiusura degli inserimenti.
+La chiusura assegna in modo atomico un evento `Jolly` sul primo problema
+nell'ordine ufficiale alle squadre prive di un jolly effettivo, senza sostituire
+le scelte esistenti e senza rendere eleggibili consegne precedenti alla scelta.
+Le assegnazioni d'ufficio usano sequenze globali distinte e precedono
+l'evento di chiusura. Se manca un problema assegnabile o la gara non è avviata,
+la chiusura con squadre mancanti è rifiutata senza scritture parziali.
 La proiezione dei jolly effettivi è centralizzata in
 `persistenza.jolly.proietta_jolly`: applica l'eventuale revisione più
 recente, esclude le eliminazioni e può limitare la proiezione a una sequenza
@@ -627,7 +633,7 @@ I criteri di spareggio disponibili sono:
 
 | Criterio | Significato | Direzione | Disponibilità |
 | --- | --- | --- | --- |
-| `punteggio_jolly` | Punteggio del problema scelto come jolly, con bonus e penalità | Maggiore prima | Disponibile |
+| `punteggio_jolly` | Somma algebrica dei contributi con moltiplicatore del jolly associati alle consegne successive alla selezione: prima soluzione corretta con bonus d’ordine e incrementi dinamici, e penalità effettive per risposte errate successive. Le penalità precedenti restano nel totale ma non nello spareggio; il criterio può essere negativo e vale zero senza un jolly effettivo. | Maggiore prima | Disponibile |
 | `punteggi_problemi` | Contributi dei problemi della squadra, dal maggiore al minore | Maggiore prima | Disponibile |
 | `punteggi_risposte_corrette` | Punteggi delle singole risposte corrette, dal maggiore al minore | Maggiore prima | Disponibile |
 | `numero_problemi_risolti` | Numero di problemi risolti | Maggiore prima | Disponibile |
@@ -894,13 +900,13 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
   "esportato_il": "2030-01-01T00:04:30Z",
   "modalita": "completo",
   "punto_finale": {
-    "sequenza": 27,
+    "sequenza": 29,
     "tempo": "00:04:00.000"
   },
   "gara": {
-    "riferimento": "gara:1",
-    "chiave_sorteggio": 101,
+    "riferimento": "gara:origine",
     "nome": "Gara canonica",
+    "chiave_sorteggio": 101,
     "configurazione_iniziale": {
       "durata_secondi": 300,
       "durata_crescita_secondi": 240,
@@ -983,7 +989,6 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
   "cronologia": [
     {
       "evento": {
-        "tipo": "avvio",
         "persistente": true,
         "sequenza": 1,
         "punto": {
@@ -991,9 +996,10 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:00:00.000"
         },
         "tempo_registrazione": "00:00:00.000",
-        "creato_il": "2030-01-01T00:00:00Z",
+        "tipo": "avvio",
         "stato": "avvio",
         "avvenuto_il": "2030-01-01T00:00:00Z",
+        "creato_il": "2030-01-01T00:00:00Z",
         "tempo_gara": "00:00:00.000"
       },
       "viste": {
@@ -1133,7 +1139,6 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "sospensione",
         "persistente": true,
         "sequenza": 2,
         "punto": {
@@ -1141,16 +1146,16 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:00:20.000"
         },
         "tempo_registrazione": "00:00:20.000",
-        "creato_il": "2030-01-01T00:00:20Z",
+        "tipo": "sospensione",
         "stato": "sospensione",
         "avvenuto_il": "2030-01-01T00:00:20Z",
+        "creato_il": "2030-01-01T00:00:20Z",
         "tempo_gara": "00:00:20.000"
       },
       "variazioni_viste": {}
     },
     {
       "evento": {
-        "tipo": "ripresa",
         "persistente": true,
         "sequenza": 3,
         "punto": {
@@ -1158,16 +1163,16 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:00:20.000"
         },
         "tempo_registrazione": "00:00:20.000",
-        "creato_il": "2030-01-01T00:00:50Z",
+        "tipo": "ripresa",
         "stato": "ripresa",
         "avvenuto_il": "2030-01-01T00:00:50Z",
+        "creato_il": "2030-01-01T00:00:50Z",
         "tempo_gara": "00:00:20.000"
       },
       "variazioni_viste": {}
     },
     {
       "evento": {
-        "tipo": "consegna",
         "persistente": true,
         "sequenza": 4,
         "punto": {
@@ -1175,13 +1180,14 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:01:10.000"
         },
         "tempo_registrazione": "00:01:10.000",
-        "consegnata_il": "2030-01-01T00:01:40Z",
+        "tipo": "consegna",
         "riferimento": "consegna:PROT:4",
         "squadra": "squadra:origine:1",
         "problema": "problema:origine:1",
         "risposta_consegnata": 9999,
         "tempo_gara": "00:01:10.000",
-        "corretta": false
+        "corretta": false,
+        "consegnata_il": "2030-01-01T00:01:40Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1263,7 +1269,6 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "consegna",
         "persistente": true,
         "sequenza": 5,
         "punto": {
@@ -1271,13 +1276,14 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:01:20.000"
         },
         "tempo_registrazione": "00:01:20.000",
-        "consegnata_il": "2030-01-01T00:01:50Z",
+        "tipo": "consegna",
         "riferimento": "consegna:PROT:5",
         "squadra": "squadra:origine:2",
         "problema": "problema:origine:1",
         "risposta_consegnata": 1234,
         "tempo_gara": "00:01:20.000",
-        "corretta": true
+        "corretta": true,
+        "consegnata_il": "2030-01-01T00:01:50Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1336,7 +1342,6 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "consegna",
         "persistente": true,
         "sequenza": 6,
         "punto": {
@@ -1344,13 +1349,14 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:01:30.000"
         },
         "tempo_registrazione": "00:01:30.000",
-        "consegnata_il": "2030-01-01T00:02:00Z",
+        "tipo": "consegna",
         "riferimento": "consegna:PROT:6",
         "squadra": "squadra:origine:3",
         "problema": "problema:origine:2",
         "risposta_consegnata": 2345,
         "tempo_gara": "00:01:30.000",
-        "corretta": true
+        "corretta": true,
+        "consegnata_il": "2030-01-01T00:02:00Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1437,7 +1443,6 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "jolly",
         "persistente": true,
         "sequenza": 7,
         "punto": {
@@ -1445,12 +1450,13 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:01:50.000"
         },
         "tempo_registrazione": "00:01:50.000",
-        "creato_il": "2030-01-01T00:02:20Z",
+        "tipo": "jolly",
         "riferimento": "jolly:PROT:7",
         "riferimento_evento_originale": "jolly:PROT:7",
         "squadra": "squadra:origine:1",
         "problema": "problema:origine:2",
-        "tempo_gara": "00:01:50.000"
+        "tempo_gara": "00:01:50.000",
+        "creato_il": "2030-01-01T00:02:20Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -1466,7 +1472,6 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "fine_inserimento_jolly",
         "persistente": true,
         "sequenza": 8,
         "punto": {
@@ -1474,9 +1479,87 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "tempo": "00:01:55.000"
         },
         "tempo_registrazione": "00:01:55.000",
-        "creato_il": "2030-01-01T00:02:25Z",
+        "tipo": "jolly",
+        "riferimento": "jolly:PROT:8",
+        "riferimento_evento_originale": "jolly:PROT:8",
+        "squadra": "squadra:origine:2",
+        "problema": "problema:origine:1",
+        "tempo_gara": "00:01:55.000",
+        "creato_il": "2030-01-01T00:02:25Z"
+      },
+      "variazioni_viste": {
+        "stato_problemi": {
+          "modifica": [
+            {
+              "problema": "problema:origine:1",
+              "squadra": "squadra:origine:2",
+              "ha_jolly": true
+            }
+          ]
+        },
+        "contatori_problemi": {
+          "per_squadra": {
+            "problema:origine:1": {
+              "aggiorna": {
+                "squadra:origine:2": {
+                  "risposte_corrette": 1,
+                  "risposte_errate": 0,
+                  "punti_problema": 29,
+                  "penalita_punti_per_risposte_errate": 0,
+                  "sequenza_prima_risposta_corretta": 5,
+                  "bonus_punti_per_ordine_risposte_corrette": 20,
+                  "ha_jolly": true,
+                  "jolly_utilizzato": false,
+                  "punteggio_per_premio": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "evento": {
+        "persistente": true,
+        "sequenza": 9,
+        "punto": {
+          "sequenza": 9,
+          "tempo": "00:01:55.000"
+        },
+        "tempo_registrazione": "00:01:55.000",
+        "tipo": "jolly",
+        "riferimento": "jolly:PROT:9",
+        "riferimento_evento_originale": "jolly:PROT:9",
+        "squadra": "squadra:origine:3",
+        "problema": "problema:origine:1",
+        "tempo_gara": "00:01:55.000",
+        "creato_il": "2030-01-01T00:02:25Z"
+      },
+      "variazioni_viste": {
+        "stato_problemi": {
+          "modifica": [
+            {
+              "problema": "problema:origine:1",
+              "squadra": "squadra:origine:3",
+              "ha_jolly": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "evento": {
+        "persistente": true,
+        "sequenza": 10,
+        "punto": {
+          "sequenza": 10,
+          "tempo": "00:01:55.000"
+        },
+        "tempo_registrazione": "00:01:55.000",
+        "tipo": "fine_inserimento_jolly",
         "stato": "fine_inserimento_jolly",
         "avvenuto_il": "2030-01-01T00:02:25Z",
+        "creato_il": "2030-01-01T00:02:25Z",
         "tempo_gara": "00:01:55.000"
       },
       "variazioni_viste": {}
@@ -1487,14 +1570,14 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "persistente": false,
         "sequenza": null,
         "punto": {
-          "sequenza": 8,
+          "sequenza": 10,
+          "tempo": "00:02:00.000"
+        },
+        "punto_richiesto": {
+          "sequenza": 10,
           "tempo": "00:02:00.000"
         },
         "operazione": "avanzamento_tempo",
-        "punto_richiesto": {
-          "sequenza": 8,
-          "tempo": "00:02:00.000"
-        },
         "tempo_gara": "00:02:00.000",
         "periodo_incremento": 4
       },
@@ -1534,7 +1617,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "penalita_punti_per_risposte_errate": 0,
                   "sequenza_prima_risposta_corretta": 5,
                   "bonus_punti_per_ordine_risposte_corrette": 20,
-                  "ha_jolly": false,
+                  "ha_jolly": true,
                   "jolly_utilizzato": false,
                   "punteggio_per_premio": null
                 }
@@ -1573,21 +1656,21 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "consegna",
         "persistente": true,
-        "sequenza": 9,
+        "sequenza": 11,
         "punto": {
-          "sequenza": 9,
+          "sequenza": 11,
           "tempo": "00:02:10.000"
         },
         "tempo_registrazione": "00:02:10.000",
-        "consegnata_il": "2030-01-01T00:02:40Z",
-        "riferimento": "consegna:PROT:9",
+        "tipo": "consegna",
+        "riferimento": "consegna:PROT:11",
         "squadra": "squadra:origine:1",
         "problema": "problema:origine:2",
         "risposta_consegnata": 2345,
         "tempo_gara": "00:02:10.000",
-        "corretta": true
+        "corretta": true,
+        "consegnata_il": "2030-01-01T00:02:40Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1639,7 +1722,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "risposte_errate": 0,
                   "punti_problema": 56,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 40,
                   "ha_jolly": true,
                   "jolly_utilizzato": true,
@@ -1661,20 +1744,20 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "bonus_manuale",
         "persistente": true,
-        "sequenza": 10,
+        "sequenza": 12,
         "punto": {
-          "sequenza": 10,
+          "sequenza": 12,
           "tempo": "00:02:15.000"
         },
         "tempo_registrazione": "00:02:15.000",
-        "creato_il": "2030-01-01T00:02:45Z",
-        "riferimento": "bonus-manuale:PROT:10",
-        "riferimento_evento_originale": "bonus-manuale:PROT:10",
+        "tipo": "bonus_manuale",
+        "riferimento": "bonus-manuale:PROT:12",
+        "riferimento_evento_originale": "bonus-manuale:PROT:12",
         "squadra": "squadra:origine:1",
         "punti": 5,
-        "tempo_gara": "00:02:15.000"
+        "tempo_gara": "00:02:15.000",
+        "creato_il": "2030-01-01T00:02:45Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1690,23 +1773,23 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_consegna",
         "persistente": true,
-        "sequenza": 11,
+        "sequenza": 13,
         "punto": {
-          "sequenza": 11,
+          "sequenza": 13,
           "tempo": "00:02:30.000"
         },
         "tempo_registrazione": "00:02:30.000",
-        "creata_il": "2030-01-01T00:03:00Z",
-        "riferimento_revisione_precedente": "PROT:4",
-        "riferimento": "revisione-consegna:PROT:11",
+        "riferimento": "revisione-consegna:PROT:13",
         "riferimento_evento_originale": "consegna:PROT:4",
+        "riferimento_revisione_precedente": "PROT:4",
+        "creata_il": "2030-01-01T00:03:00Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "risposta_consegnata": 1234,
           "tempo_gara": "00:01:10.000"
         },
+        "tipo": "revisione_consegna",
         "snapshot": {
           "riferimento": "consegna:PROT:4",
           "squadra": "squadra:origine:1",
@@ -1796,7 +1879,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "penalita_punti_per_risposte_errate": 0,
                   "sequenza_prima_risposta_corretta": 5,
                   "bonus_punti_per_ordine_risposte_corrette": 15,
-                  "ha_jolly": false,
+                  "ha_jolly": true,
                   "jolly_utilizzato": false,
                   "punteggio_per_premio": null
                 }
@@ -1820,7 +1903,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "risposte_errate": 0,
                   "punti_problema": 60,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 40,
                   "ha_jolly": true,
                   "jolly_utilizzato": true,
@@ -1848,23 +1931,23 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_consegna",
         "persistente": true,
-        "sequenza": 12,
+        "sequenza": 14,
         "punto": {
-          "sequenza": 12,
+          "sequenza": 14,
           "tempo": "00:02:40.000"
         },
         "tempo_registrazione": "00:02:40.000",
-        "creata_il": "2030-01-01T00:03:10Z",
-        "riferimento_revisione_precedente": "PROT:11",
-        "riferimento": "revisione-consegna:PROT:12",
+        "riferimento": "revisione-consegna:PROT:14",
         "riferimento_evento_originale": "consegna:PROT:4",
+        "riferimento_revisione_precedente": "PROT:13",
+        "creata_il": "2030-01-01T00:03:10Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "risposta_consegnata": 1234,
           "tempo_gara": "00:02:30.000"
         },
+        "tipo": "revisione_consegna",
         "snapshot": {
           "riferimento": "consegna:PROT:4",
           "squadra": "squadra:origine:1",
@@ -1915,17 +1998,6 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "per_squadra": {
             "problema:origine:1": {
               "aggiorna": {
-                "squadra:origine:2": {
-                  "risposte_corrette": 1,
-                  "risposte_errate": 0,
-                  "punti_problema": 30,
-                  "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 5,
-                  "bonus_punti_per_ordine_risposte_corrette": 20,
-                  "ha_jolly": false,
-                  "jolly_utilizzato": false,
-                  "punteggio_per_premio": null
-                },
                 "squadra:origine:1": {
                   "risposte_corrette": 1,
                   "risposte_errate": 0,
@@ -1934,6 +2006,17 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "sequenza_prima_risposta_corretta": 4,
                   "bonus_punti_per_ordine_risposte_corrette": 15,
                   "ha_jolly": false,
+                  "jolly_utilizzato": false,
+                  "punteggio_per_premio": null
+                },
+                "squadra:origine:2": {
+                  "risposte_corrette": 1,
+                  "risposte_errate": 0,
+                  "punti_problema": 30,
+                  "penalita_punti_per_risposte_errate": 0,
+                  "sequenza_prima_risposta_corretta": 5,
+                  "bonus_punti_per_ordine_risposte_corrette": 20,
+                  "ha_jolly": true,
                   "jolly_utilizzato": false,
                   "punteggio_per_premio": null
                 }
@@ -1953,20 +2036,20 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "eliminazione_consegna",
         "persistente": true,
-        "sequenza": 13,
+        "sequenza": 15,
         "punto": {
-          "sequenza": 13,
+          "sequenza": 15,
           "tempo": "00:02:45.000"
         },
         "tempo_registrazione": "00:02:45.000",
-        "creata_il": "2030-01-01T00:03:15Z",
-        "riferimento_revisione_precedente": "PROT:12",
-        "riferimento": "revisione-consegna:PROT:13",
+        "riferimento": "revisione-consegna:PROT:15",
         "riferimento_evento_originale": "consegna:PROT:4",
+        "riferimento_revisione_precedente": "PROT:14",
+        "creata_il": "2030-01-01T00:03:15Z",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
+        "tipo": "eliminazione_consegna",
         "snapshot": {
           "riferimento": "consegna:PROT:4",
           "squadra": "squadra:origine:1",
@@ -2029,22 +2112,22 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_jolly",
         "persistente": true,
-        "sequenza": 14,
+        "sequenza": 16,
         "punto": {
-          "sequenza": 14,
+          "sequenza": 16,
           "tempo": "00:02:50.000"
         },
         "tempo_registrazione": "00:02:50.000",
-        "creata_il": "2030-01-01T00:03:20Z",
+        "riferimento": "revisione-jolly:PROT:16",
+        "riferimento_evento_originale": "jolly:PROT:7",
         "riferimento_revisione_precedente": "PROT:7",
+        "creata_il": "2030-01-01T00:03:20Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "problema": "problema:origine:1"
         },
-        "riferimento": "revisione-jolly:PROT:14",
-        "riferimento_evento_originale": "jolly:PROT:7",
+        "tipo": "revisione_jolly",
         "snapshot": {
           "riferimento": "jolly:PROT:7",
           "squadra": "squadra:origine:1",
@@ -2090,7 +2173,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "risposte_errate": 0,
                   "punti_problema": 30,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 20,
                   "ha_jolly": false,
                   "jolly_utilizzato": false,
@@ -2104,20 +2187,20 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "eliminazione_jolly",
         "persistente": true,
-        "sequenza": 15,
+        "sequenza": 17,
         "punto": {
-          "sequenza": 15,
+          "sequenza": 17,
           "tempo": "00:02:55.000"
         },
         "tempo_registrazione": "00:02:55.000",
+        "riferimento": "revisione-jolly:PROT:17",
+        "riferimento_evento_originale": "jolly:PROT:7",
+        "riferimento_revisione_precedente": "PROT:16",
         "creata_il": "2030-01-01T00:03:25Z",
-        "riferimento_revisione_precedente": "PROT:14",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
-        "riferimento": "revisione-jolly:PROT:15",
-        "riferimento_evento_originale": "jolly:PROT:7",
+        "tipo": "eliminazione_jolly",
         "snapshot": {
           "riferimento": "jolly:PROT:7",
           "squadra": "squadra:origine:1",
@@ -2142,24 +2225,24 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_bonus_manuale",
         "persistente": true,
-        "sequenza": 16,
+        "sequenza": 18,
         "punto": {
-          "sequenza": 16,
+          "sequenza": 18,
           "tempo": "00:03:00.000"
         },
         "tempo_registrazione": "00:03:00.000",
+        "riferimento": "revisione-bonus-manuale:PROT:18",
+        "riferimento_evento_originale": "bonus-manuale:PROT:12",
+        "riferimento_revisione_precedente": "PROT:12",
         "creata_il": "2030-01-01T00:03:30Z",
-        "riferimento_revisione_precedente": "PROT:10",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "punti": 7
         },
-        "riferimento": "revisione-bonus-manuale:PROT:16",
-        "riferimento_evento_originale": "bonus-manuale:PROT:10",
+        "tipo": "revisione_bonus_manuale",
         "snapshot": {
-          "riferimento": "bonus-manuale:PROT:10",
+          "riferimento": "bonus-manuale:PROT:12",
           "squadra": "squadra:origine:1",
           "punti": 7,
           "tempo_gara": "00:02:15.000",
@@ -2210,7 +2293,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "penalita_punti_per_risposte_errate": 0,
                   "sequenza_prima_risposta_corretta": 5,
                   "bonus_punti_per_ordine_risposte_corrette": 20,
-                  "ha_jolly": false,
+                  "ha_jolly": true,
                   "jolly_utilizzato": false,
                   "punteggio_per_premio": null
                 }
@@ -2234,7 +2317,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "risposte_errate": 0,
                   "punti_problema": 32,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 20,
                   "ha_jolly": false,
                   "jolly_utilizzato": false,
@@ -2260,22 +2343,22 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "eliminazione_bonus_manuale",
         "persistente": true,
-        "sequenza": 17,
+        "sequenza": 19,
         "punto": {
-          "sequenza": 17,
+          "sequenza": 19,
           "tempo": "00:03:05.000"
         },
         "tempo_registrazione": "00:03:05.000",
+        "riferimento": "revisione-bonus-manuale:PROT:19",
+        "riferimento_evento_originale": "bonus-manuale:PROT:12",
+        "riferimento_revisione_precedente": "PROT:18",
         "creata_il": "2030-01-01T00:03:35Z",
-        "riferimento_revisione_precedente": "PROT:16",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
-        "riferimento": "revisione-bonus-manuale:PROT:17",
-        "riferimento_evento_originale": "bonus-manuale:PROT:10",
+        "tipo": "eliminazione_bonus_manuale",
         "snapshot": {
-          "riferimento": "bonus-manuale:PROT:10",
+          "riferimento": "bonus-manuale:PROT:12",
           "squadra": "squadra:origine:1",
           "punti": 7,
           "tempo_gara": "00:02:15.000",
@@ -2298,20 +2381,20 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_problema",
         "persistente": true,
-        "sequenza": 18,
+        "sequenza": 20,
         "punto": {
-          "sequenza": 18,
+          "sequenza": 20,
           "tempo": "00:03:10.000"
         },
         "tempo_registrazione": "00:03:10.000",
-        "creata_il": "2030-01-01T00:03:40Z",
-        "riferimento": "revisione-problema:PROT:18",
+        "tipo": "revisione_problema",
+        "riferimento": "revisione-problema:PROT:20",
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
-        "operazione": "MODIFICA",
         "predecessore": "DEF:1",
+        "creata_il": "2030-01-01T00:03:40Z",
+        "operazione": "MODIFICA",
         "campi_modificati": {
           "nome": "Problema 1 revisionato"
         },
@@ -2337,20 +2420,20 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_squadra",
         "persistente": true,
-        "sequenza": 19,
+        "sequenza": 21,
         "punto": {
-          "sequenza": 19,
+          "sequenza": 21,
           "tempo": "00:03:15.000"
         },
         "tempo_registrazione": "00:03:15.000",
-        "creata_il": "2030-01-01T00:03:45Z",
-        "riferimento": "revisione-squadra:PROT:19",
+        "tipo": "revisione_squadra",
+        "riferimento": "revisione-squadra:PROT:21",
         "squadra": "squadra:origine:1",
         "riferimento_evento_originale": "squadra:origine:1",
-        "operazione": "MODIFICA",
         "predecessore": "DEF:1",
+        "creata_il": "2030-01-01T00:03:45Z",
+        "operazione": "MODIFICA",
         "campi_modificati": {
           "nome": "Squadra Alfa revisionata"
         },
@@ -2366,16 +2449,17 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_gara",
         "persistente": true,
-        "sequenza": 20,
+        "sequenza": 22,
         "punto": {
-          "sequenza": 20,
+          "sequenza": 22,
           "tempo": "00:03:20.000"
         },
         "tempo_registrazione": "00:03:20.000",
+        "tipo": "revisione_gara",
+        "riferimento": "revisione-gara:PROT:22",
+        "riferimento_revisione_precedente": null,
         "creata_il": "2030-01-01T00:03:50Z",
-        "riferimento": "revisione-gara:PROT:20",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "bonus_punti_per_ordine_risposte_corrette": [
@@ -2413,8 +2497,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "punti_iniziali_squadra": null,
           "moltiplicatore_jolly": 2,
           "criterio_assegnazione_premi": null
-        },
-        "riferimento_revisione_precedente": null
+        }
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2447,7 +2530,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "penalita_punti_per_risposte_errate": 0,
                   "sequenza_prima_risposta_corretta": 5,
                   "bonus_punti_per_ordine_risposte_corrette": 30,
-                  "ha_jolly": false,
+                  "ha_jolly": true,
                   "jolly_utilizzato": false,
                   "punteggio_per_premio": null
                 }
@@ -2471,7 +2554,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "risposte_errate": 0,
                   "punti_problema": 32,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 30,
                   "ha_jolly": false,
                   "jolly_utilizzato": false,
@@ -2497,16 +2580,17 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_bonus_ordine",
         "persistente": true,
-        "sequenza": 21,
+        "sequenza": 23,
         "punto": {
-          "sequenza": 21,
+          "sequenza": 23,
           "tempo": "00:03:25.000"
         },
         "tempo_registrazione": "00:03:25.000",
+        "tipo": "revisione_bonus_ordine",
+        "riferimento": "revisione-gara:PROT:23",
+        "riferimento_revisione_precedente": "PROT:22",
         "creata_il": "2030-01-01T00:03:55Z",
-        "riferimento": "revisione-gara:PROT:21",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "bonus_punti_per_ordine_risposte_corrette": [
@@ -2543,8 +2627,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "punti_iniziali_squadra": null,
           "moltiplicatore_jolly": 2,
           "criterio_assegnazione_premi": null
-        },
-        "riferimento_revisione_precedente": "PROT:20"
+        }
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2577,7 +2660,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "penalita_punti_per_risposte_errate": 0,
                   "sequenza_prima_risposta_corretta": 5,
                   "bonus_punti_per_ordine_risposte_corrette": 25,
-                  "ha_jolly": false,
+                  "ha_jolly": true,
                   "jolly_utilizzato": false,
                   "punteggio_per_premio": null
                 }
@@ -2601,7 +2684,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "risposte_errate": 0,
                   "punti_problema": 32,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 25,
                   "ha_jolly": false,
                   "jolly_utilizzato": false,
@@ -2627,16 +2710,17 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_superbonus",
         "persistente": true,
-        "sequenza": 22,
+        "sequenza": 24,
         "punto": {
-          "sequenza": 22,
+          "sequenza": 24,
           "tempo": "00:03:30.000"
         },
         "tempo_registrazione": "00:03:30.000",
+        "tipo": "revisione_superbonus",
+        "riferimento": "revisione-gara:PROT:24",
+        "riferimento_revisione_precedente": "PROT:23",
         "creata_il": "2030-01-01T00:04:00Z",
-        "riferimento": "revisione-gara:PROT:22",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "bonus_punti_per_soluzione_completa": [
@@ -2672,8 +2756,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "punti_iniziali_squadra": null,
           "moltiplicatore_jolly": 2,
           "criterio_assegnazione_premi": null
-        },
-        "riferimento_revisione_precedente": "PROT:21"
+        }
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2716,7 +2799,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "penalita_punti_per_risposte_errate": 0,
                   "sequenza_prima_risposta_corretta": 5,
                   "bonus_punti_per_ordine_risposte_corrette": 25,
-                  "ha_jolly": false,
+                  "ha_jolly": true,
                   "jolly_utilizzato": false,
                   "punteggio_per_premio": null
                 }
@@ -2740,7 +2823,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
                   "risposte_errate": 0,
                   "punti_problema": 34,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 25,
                   "ha_jolly": false,
                   "jolly_utilizzato": false,
@@ -2768,22 +2851,22 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_multiaria_problemi",
         "persistente": true,
-        "sequenza": 23,
+        "sequenza": 25,
         "punto": {
-          "sequenza": 23,
+          "sequenza": 25,
           "tempo": "00:03:35.000"
         },
         "tempo_registrazione": "00:03:35.000",
+        "tipo": "revisione_multiaria_problemi",
+        "riferimento": "revisione-multiaria-problemi:PROT:25",
         "creata_il": "2030-01-01T00:04:05Z",
-        "riferimento": "revisione-multiaria-problemi:PROT:23",
         "operazione": "MODIFICA",
         "elementi": [
           {
             "riferimento": "problema:origine:1",
             "problema": "problema:origine:1",
-            "predecessore": "PROT:18",
+            "predecessore": "PROT:20",
             "riferimento_evento_originale": "problema:origine:1",
             "campi_modificati": {
               "num": 2
@@ -2871,20 +2954,20 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "eliminazione_problema",
         "persistente": true,
-        "sequenza": 24,
+        "sequenza": 26,
         "punto": {
-          "sequenza": 24,
+          "sequenza": 26,
           "tempo": "00:03:40.000"
         },
         "tempo_registrazione": "00:03:40.000",
-        "creata_il": "2030-01-01T00:04:10Z",
-        "riferimento": "revisione-problema:PROT:24",
+        "tipo": "eliminazione_problema",
+        "riferimento": "revisione-problema:PROT:26",
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
+        "predecessore": "PROT:25",
+        "creata_il": "2030-01-01T00:04:10Z",
         "operazione": "ELIMINAZIONE",
-        "predecessore": "PROT:23",
         "campi_modificati": {},
         "snapshot": {
           "riferimento": "problema:origine:1",
@@ -2976,22 +3059,22 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "revisione_multiaria_squadre",
         "persistente": true,
-        "sequenza": 25,
+        "sequenza": 27,
         "punto": {
-          "sequenza": 25,
+          "sequenza": 27,
           "tempo": "00:03:45.000"
         },
         "tempo_registrazione": "00:03:45.000",
+        "tipo": "revisione_multiaria_squadre",
+        "riferimento": "revisione-multiaria-squadre:PROT:27",
         "creata_il": "2030-01-01T00:04:15Z",
-        "riferimento": "revisione-multiaria-squadre:PROT:25",
         "operazione": "MODIFICA",
         "elementi": [
           {
             "riferimento": "squadra:origine:1",
             "squadra": "squadra:origine:1",
-            "predecessore": "PROT:19",
+            "predecessore": "PROT:21",
             "riferimento_evento_originale": "squadra:origine:1",
             "campi_modificati": {
               "num": 2
@@ -3043,20 +3126,20 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "eliminazione_squadra",
         "persistente": true,
-        "sequenza": 26,
+        "sequenza": 28,
         "punto": {
-          "sequenza": 26,
+          "sequenza": 28,
           "tempo": "00:03:50.000"
         },
         "tempo_registrazione": "00:03:50.000",
-        "creata_il": "2030-01-01T00:04:20Z",
-        "riferimento": "revisione-squadra:PROT:26",
+        "tipo": "eliminazione_squadra",
+        "riferimento": "revisione-squadra:PROT:28",
         "squadra": "squadra:origine:1",
         "riferimento_evento_originale": "squadra:origine:1",
+        "predecessore": "PROT:27",
+        "creata_il": "2030-01-01T00:04:20Z",
         "operazione": "ELIMINAZIONE",
-        "predecessore": "PROT:25",
         "campi_modificati": {},
         "snapshot": {
           "riferimento": "squadra:origine:1",
@@ -3131,17 +3214,17 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
     },
     {
       "evento": {
-        "tipo": "termine",
         "persistente": true,
-        "sequenza": 27,
+        "sequenza": 29,
         "punto": {
-          "sequenza": 27,
+          "sequenza": 29,
           "tempo": "00:04:00.000"
         },
         "tempo_registrazione": "00:04:00.000",
-        "creato_il": "2030-01-01T00:04:30Z",
+        "tipo": "termine",
         "stato": "termine",
         "avvenuto_il": "2030-01-01T00:04:30Z",
+        "creato_il": "2030-01-01T00:04:30Z",
         "tempo_gara": "00:04:00.000"
       },
       "variazioni_viste": {}
@@ -3274,9 +3357,9 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
   "versione_formato": 1,
   "esportato_il": "2030-01-01T00:04:30Z",
   "gara": {
-    "riferimento": "gara:1",
-    "chiave_sorteggio": 101,
+    "riferimento": "gara:origine",
     "nome": "Gara canonica",
+    "chiave_sorteggio": 101,
     "configurazione_iniziale": {
       "durata_secondi": 300,
       "durata_crescita_secondi": 240,
@@ -3358,11 +3441,11 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
   ],
   "modalita": "incrementale",
   "punto_iniziale": {
-    "sequenza": 8,
+    "sequenza": 10,
     "tempo": "00:01:55.000"
   },
   "punto_finale": {
-    "sequenza": 9,
+    "sequenza": 11,
     "tempo": "00:02:10.000"
   },
   "cronologia": [
@@ -3372,14 +3455,14 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
         "persistente": false,
         "sequenza": null,
         "punto": {
-          "sequenza": 8,
+          "sequenza": 10,
+          "tempo": "00:02:00.000"
+        },
+        "punto_richiesto": {
+          "sequenza": 10,
           "tempo": "00:02:00.000"
         },
         "operazione": "avanzamento_tempo",
-        "punto_richiesto": {
-          "sequenza": 8,
-          "tempo": "00:02:00.000"
-        },
         "tempo_gara": "00:02:00.000",
         "periodo_incremento": 4
       },
@@ -3442,7 +3525,7 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
             "squadra": "squadra:origine:2",
             "risolto": true,
             "risposte_errate": 0,
-            "ha_jolly": false,
+            "ha_jolly": true,
             "jolly_utilizzato": false
           },
           {
@@ -3450,7 +3533,7 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
             "squadra": "squadra:origine:3",
             "risolto": false,
             "risposte_errate": 0,
-            "ha_jolly": false,
+            "ha_jolly": true,
             "jolly_utilizzato": false
           },
           {
@@ -3505,7 +3588,7 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
                 "penalita_punti_per_risposte_errate": 0,
                 "sequenza_prima_risposta_corretta": 5,
                 "bonus_punti_per_ordine_risposte_corrette": 20,
-                "ha_jolly": false,
+                "ha_jolly": true,
                 "jolly_utilizzato": false,
                 "punteggio_per_premio": null
               }
@@ -3555,21 +3638,21 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
     },
     {
       "evento": {
-        "tipo": "consegna",
         "persistente": true,
-        "sequenza": 9,
+        "sequenza": 11,
         "punto": {
-          "sequenza": 9,
+          "sequenza": 11,
           "tempo": "00:02:10.000"
         },
         "tempo_registrazione": "00:02:10.000",
-        "consegnata_il": "2030-01-01T00:02:40Z",
-        "riferimento": "consegna:PROT:9",
+        "tipo": "consegna",
+        "riferimento": "consegna:PROT:11",
         "squadra": "squadra:origine:1",
         "problema": "problema:origine:2",
         "risposta_consegnata": 2345,
         "tempo_gara": "00:02:10.000",
-        "corretta": true
+        "corretta": true,
+        "consegnata_il": "2030-01-01T00:02:40Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -3621,7 +3704,7 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
                   "risposte_errate": 0,
                   "punti_problema": 56,
                   "penalita_punti_per_risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 9,
+                  "sequenza_prima_risposta_corretta": 11,
                   "bonus_punti_per_ordine_risposte_corrette": 40,
                   "ha_jolly": true,
                   "jolly_utilizzato": true,
@@ -3645,12 +3728,12 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
 }
 ```
 
-Il journal esteso incrementale corrispondente allo stesso intervallo è:
+Il journal esteso incrementale descrive lo stesso intervallo del JSON. La forma generale dell’intestazione è `--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:<chiave-gara> X=<sequenza>@<tempo> Y=<sequenza>@<tempo>`; `<tempo>` usa `HH:MM:SS.mmm`, mentre `sequenza` e `tempo` identificano i punti risolti. La specifica generale della sintassi del journal resta distinta dagli esempi concreti.
 
 ```text
---- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:101 X=8@00:01:55.000 Y=9@00:02:10.000
+--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:101 X=10@00:01:55.000 Y=11@00:02:10.000
 00:02:00.000 101 aggiorna punteggio esercizi
-00:02:10.000 110 1 2 2345 PROT:9
+00:02:10.000 110 1 2 2345 PROT:11
 --- 999 fine simulatore
 ```
 
@@ -3954,8 +4037,46 @@ esteso sono rappresentati posizionalmente sulla riga `001`, mantenendo il
 marcatore concordato:
 
 ```text
---- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:<chiave-gara> Y=<sequenza>@<tempo>
---- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:<chiave-gara> X=<sequenza>@<tempo> Y=<sequenza>@<tempo>
+--- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:101 Y=29@00:04:00.000
+--- 002 2+1:NULL 2:20 2.1;1 300-60 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL
+--- 011 3 20 15 10
+--- 012 2 50 40
+--- 004 1 20 1234 CREAZIONE:0@NULL Problema 1
+--- 004 2 20 2345 CREAZIONE:0@NULL Problema 2
+--- 005 1 1 0 CREAZIONE:0@NULL Squadra Alfa (--)
+--- 005 2 2 0 CREAZIONE:0@NULL Squadra Beta (--)
+--- 005 3 3 1 CREAZIONE:0@NULL Squadra Ospite (--)
+00:00:00.000 200 inizio gara PROT:1
+00:00:20.000 201 sospensione gara PROT:2
+00:00:20.000 202 ripresa gara PROT:3
+00:01:10.000 110 1 1 9999 PROT:4
+00:01:20.000 110 2 1 1234 PROT:5
+00:01:30.000 110 3 2 2345 PROT:6
+00:01:50.000 120 1 2 PROT:7
+00:01:55.000 120 2 1 PROT:8
+00:01:55.000 120 3 1 PROT:9
+00:01:55.000 121 fine inserimenti jolly PROT:10
+00:02:00.000 101 aggiorna punteggio esercizi
+00:02:10.000 110 1 2 2345 PROT:11
+00:02:15.000 130 1 5 PROT:12
+00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:13
+00:02:40.000 111 PROT:13 00:02:30.000 1 1 1234 PROT:14
+00:02:45.000 112 PROT:14 PROT:15
+00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16
+00:02:55.000 123 PROT:16 PROT:17
+00:03:00.000 131 PROT:12 00:02:15.000 1 7 PROT:18
+00:03:05.000 132 PROT:18 PROT:19
+00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:20
+00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:21
+00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 2 50 40 PROT:22
+00:03:25.000 041 3 25 15 5 PROT:23
+00:03:30.000 042 2 60 45 PROT:24
+00:03:35.000 033 2 | PROT:20 1 2 20 1234 Problema 1 revisionato | DEF:2 2 1 20 2345 Problema 2 | PROT:25
+00:03:40.000 034 PROT:25 1 PROT:26
+00:03:45.000 036 2 | PROT:21 1 2 0 Squadra Alfa revisionata (--) | DEF:2 2 1 0 Squadra Beta (--) | PROT:27
+00:03:50.000 037 PROT:27 1 PROT:28
+00:04:00.000 210 fine gara PROT:29
+--- 999 fine simulatore
 ```
 
 La grammatica permette di distinguere modalità, punti con la stessa sequenza e
@@ -4352,7 +4473,7 @@ storici che il reader non propaga.
 Esempio completo, corrispondente alla gara dell'esempio JSON nativo:
 
 ```text
---- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:101 Y=27@00:04:00.000
+--- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:101 Y=29@00:04:00.000
 --- 002 2+1:NULL 2:20 2.1;1 300-60 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL
 --- 011 3 20 15 10
 --- 012 2 50 40
@@ -4368,33 +4489,35 @@ Esempio completo, corrispondente alla gara dell'esempio JSON nativo:
 00:01:20.000 110 2 1 1234 PROT:5
 00:01:30.000 110 3 2 2345 PROT:6
 00:01:50.000 120 1 2 PROT:7
-00:01:55.000 121 fine inserimenti jolly PROT:8
+00:01:55.000 120 2 1 PROT:8
+00:01:55.000 120 3 1 PROT:9
+00:01:55.000 121 fine inserimenti jolly PROT:10
 00:02:00.000 101 aggiorna punteggio esercizi
-00:02:10.000 110 1 2 2345 PROT:9
-00:02:15.000 130 1 5 PROT:10
-00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:11
-00:02:40.000 111 PROT:11 00:02:30.000 1 1 1234 PROT:12
-00:02:45.000 112 PROT:12 PROT:13
-00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:14
-00:02:55.000 123 PROT:14 PROT:15
-00:03:00.000 131 PROT:10 00:02:15.000 1 7 PROT:16
-00:03:05.000 132 PROT:16 PROT:17
-00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:18
-00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:19
-00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 2 50 40 PROT:20
-00:03:25.000 041 3 25 15 5 PROT:21
-00:03:30.000 042 2 60 45 PROT:22
-00:03:35.000 033 2 | PROT:18 1 2 20 1234 Problema 1 revisionato | DEF:2 2 1 20 2345 Problema 2 | PROT:23
-00:03:40.000 034 PROT:23 1 PROT:24
-00:03:45.000 036 2 | PROT:19 1 2 0 Squadra Alfa revisionata (--) | DEF:2 2 1 0 Squadra Beta (--) | PROT:25
-00:03:50.000 037 PROT:25 1 PROT:26
-00:04:00.000 210 fine gara PROT:27
+00:02:10.000 110 1 2 2345 PROT:11
+00:02:15.000 130 1 5 PROT:12
+00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:13
+00:02:40.000 111 PROT:13 00:02:30.000 1 1 1234 PROT:14
+00:02:45.000 112 PROT:14 PROT:15
+00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16
+00:02:55.000 123 PROT:16 PROT:17
+00:03:00.000 131 PROT:12 00:02:15.000 1 7 PROT:18
+00:03:05.000 132 PROT:18 PROT:19
+00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:20
+00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:21
+00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 2 50 40 PROT:22
+00:03:25.000 041 3 25 15 5 PROT:23
+00:03:30.000 042 2 60 45 PROT:24
+00:03:35.000 033 2 | PROT:20 1 2 20 1234 Problema 1 revisionato | DEF:2 2 1 20 2345 Problema 2 | PROT:25
+00:03:40.000 034 PROT:25 1 PROT:26
+00:03:45.000 036 2 | PROT:21 1 2 0 Squadra Alfa revisionata (--) | DEF:2 2 1 0 Squadra Beta (--) | PROT:27
+00:03:50.000 037 PROT:27 1 PROT:28
+00:04:00.000 210 fine gara PROT:29
 --- 999 fine simulatore
 ```
 
-Il journal rappresenta **gli stessi 27 eventi persistenti** del JSON (con `PROT:1`–`PROT:27`) e un aggiornamento virtuale `101` privo di protocollo. Lo scenario contiene tre squadre, di cui una ospite, e due problemi. Le definizioni originarie `004`/`005` precedono la cronologia e non consumano sequenze. Le revisioni `111`, `122` e `131` usano il protocollo del predecessore; `033` e `036` rappresentano una singola revisione multiaria con `N = 2` e con `|` obbligatorio prima di ciascuna coppia e prima del protocollo finale. Le eliminazioni sono terminali. Nel JSON, diversamente dal journal, rimangono anche timestamp assoluti, riferimenti leggibili, dettagli delle revisioni e la rappresentazione delle viste mediante variazioni delle viste, con snapshot iniziale e variazioni successive. Il journal non include tali viste e il reimport deve ricalcolarle.
+Il journal rappresenta **gli stessi 29 eventi persistenti** del JSON (con `PROT:1`–`PROT:29`) e un aggiornamento virtuale `101` privo di protocollo. Lo scenario contiene tre squadre, di cui una ospite, e due problemi. Le definizioni originarie `004`/`005` precedono la cronologia e non consumano sequenze. Le revisioni `111`, `122` e `131` usano il protocollo del predecessore; `033` e `036` rappresentano una singola revisione multiaria con `N = 2` e con `|` obbligatorio prima di ciascuna coppia e prima del protocollo finale. Le eliminazioni sono terminali. Nel JSON, diversamente dal journal, rimangono anche timestamp assoluti, riferimenti leggibili, dettagli delle revisioni e la rappresentazione delle viste mediante variazioni delle viste, con snapshot iniziale e variazioni successive. Il journal non include tali viste e il reimport deve ricalcolarle.
 
-L'esempio documentale conserva tutti i 27 eventi persistenti ma mostra, per
+L'esempio documentale conserva tutti i 29 eventi persistenti ma mostra, per
 brevità, un solo aggiornamento virtuale rappresentativo. Un export reale deve
 generare gli aggiornamenti virtuali a ogni periodo di incremento previsto dalla
 configurazione effettiva, anche negli intervalli che non contengono nuovi
@@ -4427,7 +4550,7 @@ database.
 | Bonus ordinati del problema | `Problema.bonus`, `Gara.fixed_bonus` e contatore `_risposte_corrette` | Migrata: mersenne assegna il bonus in base all'ordine degli eventi corretti nel replay, esclude le squadre ospiti dal conteggio delle posizioni ufficiali e ricalcola l'ordine dopo revisioni dell'esito o del tempo | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
 | Esito e punteggio di una risposta | `Risposta.consegna`, `Risposta.undo_consegna`, proprietà `Risposta.punteggio` | Migrata: mersenne conserva risposta, esito, istante e problema; ricalcola l'esito con i parametri effettivi del problema e ricostruisce i contributi dal replay dopo revisioni dell'evento o dei parametri | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne`, `GET /api/gare/{id}/classifica-squadre` |
 | Penalità per errori | `Risposta.punteggio`, campo `errori` e `Gara.penalita_errore` | Migrata: mersenne calcola e espone per squadra la penalità negativa per ogni risposta errata, incluse quelle successive alla prima risposta corretta, e la ricostruisce nel replay | `GET /api/gare/{id}/contatori-problemi`, `GET /api/gare/{id}/classifica-squadre` |
-| Jolly e raddoppio del punteggio | `Risposta.is_jolly`, setter `is_jolly`, `Gara.add_jolly`, `Gara.scadenza_jolly`, `Gara.coefficiente_jolly` | Parziale: mersenne calcola nel dominio il moltiplicatore di punti, penalità e bonus per gli eventi successivi alla scelta, rendendolo efficace solo dopo la chiusura degli inserimenti; resta da completare il confronto con tutte le regole storiche | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/fine-inserimenti-jolly`, `GET /api/gare/{id}/classifica-squadre` |
+| Jolly e raddoppio del punteggio | `Risposta.is_jolly`, setter `is_jolly`, `Gara.add_jolly`, `Gara.scadenza_jolly`, `Gara.coefficiente_jolly` | Migrata: scelta volontaria e assegnazione d’ufficio sono rappresentate da eventi espliciti; la chiusura assegna atomicamente il primo problema della lista alle squadre senza jolly effettivo. Il moltiplicatore diventa efficace in classifica alla chiusura e si applica ai contributi delle consegne successive alla selezione. Una soluzione precedente non riceve benefici retroattivi, neppure negli incrementi dinamici o nello spareggio; il criterio `punteggio_jolly` comprende soluzione, bonus d’ordine e penalità effettive successivi alla selezione. `jolly_utilizzato` deriva dalla presenza di una consegna pertinente successiva e non implica un beneficio numerico | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/fine-inserimenti-jolly`, `GET /api/gare/{id}/classifica-squadre` |
 | Punteggio per premi senza penalità | `Risposta.punteggio_per_premio` | Migrata: `premi_migliore_risposta_esclusa_prima_classificata` usa il punteggio del problema e il bonus per l'ordine delle risposte corrette, escludendo la penalità per risposte errate. Se non ci sono squadre o candidate ammissibili, non viene assegnato alcun premio; il comportamento è verificato da `test_classifica_assegna_il_premio_esclusa_la_prima` e dai test dei casi senza candidate. | `GET /api/gare/{id}/classifica-squadre` |
 | Bonus manuali | `Squadra.aggiungi_bonus_manuale`, `Squadra.rimuovi_bonus_manuale`, `Bonus` | Migrata: mersenne registra bonus, revisioni ed eliminazioni amministrative e li considera nel replay della classifica; l'inserimento è riservato all'amministratore | Gli endpoint dei bonus manuali e `GET /api/gare/{id}/classifica-squadre` |
 | Superbonus per soluzione completa | `Squadra.aggiungi_risposta`, `Squadra.rimuovi_risposta`, `_en_plein_bonus`, `Gara.en_plein_bonus` | Migrata: mersenne lo calcola nel replay della classifica e lo ricalcola dopo revisioni o eliminazioni delle consegne, incluse le modifiche del tempo di gara e dei parametri dei problemi | `GET /api/gare/{id}/classifica-squadre` |

@@ -85,21 +85,43 @@ def _journal_canonico() -> str:
     return testo[inizio:fine]
 
 
+def _sostituisci_una_volta(testo: str, originale: str, sostituita: str) -> str:
+    """Applica un'alterazione solo se il frammento canonico è univoco."""
+    assert originale
+    assert testo.count(originale) == 1
+    risultato = testo.replace(originale, sostituita, 1)
+    assert risultato != testo
+    return risultato
+
+
 def _journal_esteso_con_jolly_duplicato(problema_secondo: int) -> str:
     """Costruisce un journal esteso con due jolly della stessa squadra."""
+    testo_base = _journal_canonico()
+    analisi_base = (
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+            testo_base
+        )
+    )
+    assert isinstance(
+        analisi_base, mersenne_backend.io.json.DocumentoJsonSorgente
+    )
     testo = re.sub(
         r"PROT:(\d+)",
         lambda corrispondenza: (
             f"PROT:{int(corrispondenza[1]) + 1}"
-            if int(corrispondenza[1]) >= 8
+            if int(corrispondenza[1]) >= 10
             else corrispondenza[0]
         ),
-        _journal_canonico(),
-    ).replace("Y=27@00:04:00.000", "Y=28@00:04:00.000")
-    linea = f"00:01:50.001 120 1 {problema_secondo} PROT:8"
-    return testo.replace(
-        "00:01:55.000 121 fine inserimenti jolly PROT:9",
-        f"{linea}\n00:01:55.000 121 fine inserimenti jolly PROT:9",
+        testo_base,
+    )
+    testo = _sostituisci_una_volta(
+        testo, "Y=29@00:04:00.000", "Y=30@00:04:00.000"
+    )
+    linea = f"00:01:50.001 120 1 {problema_secondo} PROT:10"
+    return _sostituisci_una_volta(
+        testo,
+        "00:01:55.000 121 fine inserimenti jolly PROT:11",
+        f"{linea}\n00:01:55.000 121 fine inserimenti jolly PROT:11",
     )
 
 
@@ -117,17 +139,32 @@ def test_parser_esteso_ammette_jolly_dopo_trasferimento_ed_eliminazione() -> (
 ):
     """Il journal esteso libera la squadra dopo il rilascio del jolly."""
     testo = _journal_canonico()
-    testo = testo.replace(
-        "completo CHIAVE:101 Y=27@00:04:00.000",
-        "completo CHIAVE:101 Y=28@00:04:00.000",
+    testo = _sostituisci_una_volta(
+        testo,
+        "completo CHIAVE:101 Y=29@00:04:00.000",
+        "completo CHIAVE:101 Y=30@00:04:00.000",
     )
-    testo = testo.replace(
-        "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:14",
-        "00:02:50.000 122 PROT:7 00:01:50.000 2 1 PROT:14",
+    testo = _sostituisci_una_volta(
+        testo, "--- 002 2+1:NULL", "--- 002 3+1:NULL"
     )
-    testo = testo.replace(
-        "00:04:00.000 210 fine gara PROT:27",
-        "00:03:55.000 120 1 2 PROT:27\n00:04:00.000 210 fine gara PROT:28",
+    testo = _sostituisci_una_volta(
+        testo,
+        "--- 005 3 3 1 CREAZIONE:0@NULL Squadra Ospite (--)",
+        "--- 005 3 3 1 CREAZIONE:0@NULL Squadra Ospite (--)\n"
+        "--- 005 4 4 0 CREAZIONE:0@NULL Squadra Delta (--)",
+    )
+    testo = _sostituisci_una_volta(
+        testo, "00:03:20.000 031 2+1:NULL", "00:03:20.000 031 3+1:NULL"
+    )
+    testo = _sostituisci_una_volta(
+        testo,
+        "00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16",
+        "00:02:50.000 122 PROT:7 00:01:50.000 4 1 PROT:16",
+    )
+    testo = _sostituisci_una_volta(
+        testo,
+        "00:04:00.000 210 fine gara PROT:29",
+        "00:03:55.000 120 4 2 PROT:29\n00:04:00.000 210 fine gara PROT:30",
     )
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
         testo
@@ -140,8 +177,11 @@ def test_parser_esteso_ammette_jolly_dopo_trasferimento_ed_eliminazione() -> (
     ]
     assert [evento.riferimento for evento in jolly] == [
         "jolly:PROT:7",
-        "jolly:PROT:27",
+        "jolly:PROT:8",
+        "jolly:PROT:9",
+        "jolly:PROT:29",
     ]
+    assert jolly[-1].squadra == "squadra:origine:4"
 
 
 def _json_canonico() -> dict[str, typing.Any]:
@@ -1890,12 +1930,12 @@ def test_parser_journal_esteso_incrementale_canonico_valida_righe() -> None:
     )
     assert analisi.documento.modalita == "incrementale"
     assert analisi.documento.punto_iniziale is not None
-    assert analisi.documento.punto_iniziale.sequenza == 8
-    assert analisi.documento.punto_finale.sequenza == 9
+    assert analisi.documento.punto_iniziale.sequenza == 10
+    assert analisi.documento.punto_finale.sequenza == 11
     assert len(analisi.eventi) == 2
     assert [evento.codice for evento in analisi.eventi] == ["101", "110"]
-    assert analisi.eventi[1].protocollo == 9
-    assert analisi.eventi[1].testo.endswith("2345 PROT:9")
+    assert analisi.eventi[1].protocollo == 11
+    assert analisi.eventi[1].testo.endswith("2345 PROT:11")
 
 
 def test_parser_incrementale_accetta_intervalli_del_completo_canonico() -> None:
@@ -1968,7 +2008,7 @@ def test_parser_incrementale_accetta_intervalli_del_completo_canonico() -> None:
         for indice_x in range(len(punti))
         for indice_y in range(indice_x + 1, len(punti))
     ]
-    assert len(intervalli) == 406
+    assert len(intervalli) == 465
     for indice_x, indice_y in intervalli:
         testo, righe_delta = frammento(indice_x, indice_y)
         analisi = (
@@ -2033,12 +2073,18 @@ def test_parser_incrementale_verifica_jolly_con_base_esterna() -> None:
 def test_parser_esteso_rifiuta_cancellazione_di_famiglia_diversa() -> None:
     """Una cancellazione operativa deve riferire la famiglia corretta."""
     casi = [
-        ("112 PROT:12 PROT:13", "112 PROT:7 PROT:13"),
-        ("112 PROT:12 PROT:13", "112 PROT:10 PROT:13"),
+        ("112 PROT:14 PROT:15", "112 PROT:7 PROT:15"),
+        ("112 PROT:14 PROT:15", "112 PROT:12 PROT:15"),
     ]
     for originale, sostituita in casi:
-        testo = _journal_canonico().replace(originale, sostituita)
-        assert testo != _journal_canonico()
+        base = _journal_canonico()
+        assert isinstance(
+            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
+                base
+            ),
+            mersenne_backend.io.json.DocumentoJsonSorgente,
+        )
+        testo = _sostituisci_una_volta(base, originale, sostituita)
         with pytest.raises(ValueError, match="famiglia incompatibile"):
             mersenne_backend.io.importazione_journal.analizza_journal_esteso(
                 testo
@@ -2047,11 +2093,16 @@ def test_parser_esteso_rifiuta_cancellazione_di_famiglia_diversa() -> None:
 
 def test_parser_esteso_rifiuta_revisione_di_famiglia_diversa() -> None:
     """Una revisione operativa deve riferire la famiglia corretta."""
-    testo = _journal_canonico().replace(
-        "111 PROT:4 00:01:10.000 1 1 1234 PROT:11",
-        "111 PROT:7 00:01:10.000 1 1 1234 PROT:11",
+    base = _journal_canonico()
+    assert isinstance(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(base),
+        mersenne_backend.io.json.DocumentoJsonSorgente,
     )
-    assert testo != _journal_canonico()
+    testo = _sostituisci_una_volta(
+        base,
+        "111 PROT:4 00:01:10.000 1 1 1234 PROT:13",
+        "111 PROT:7 00:01:10.000 1 1 1234 PROT:13",
+    )
     with pytest.raises(ValueError, match="famiglia incompatibile"):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
 
@@ -2060,26 +2111,30 @@ def test_parser_esteso_rifiuta_revisione_di_famiglia_diversa() -> None:
     ("originale", "sostituita"),
     [
         (
-            "032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:18",
-            "032 DEF:1 99 1 20 1234 Problema 1 revisionato PROT:18",
+            "032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:20",
+            "032 DEF:1 99 1 20 1234 Problema 1 revisionato PROT:20",
         ),
         (
-            "DEF:2 2 1 20 2345 Problema 2 | PROT:23",
-            "DEF:2 99 1 20 2345 Problema 2 | PROT:23",
+            "DEF:2 2 1 20 2345 Problema 2 | PROT:25",
+            "DEF:2 99 1 20 2345 Problema 2 | PROT:25",
         ),
         (
-            "035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:19",
-            "035 DEF:1 99 1 0 Squadra Alfa revisionata (--) PROT:19",
+            "035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:21",
+            "035 DEF:1 99 1 0 Squadra Alfa revisionata (--) PROT:21",
         ),
-        ("034 PROT:23 1 PROT:24", "034 DEF:1 99 PROT:24"),
+        ("034 PROT:25 1 PROT:26", "034 DEF:1 99 PROT:26"),
     ],
 )
 def test_parser_esteso_rifiuta_identita_def_incompatibile(
     originale: str, sostituita: str
 ) -> None:
     """DEF deve coincidere con l'identità dichiarata nella riga."""
-    testo = _journal_canonico().replace(originale, sostituita)
-    assert testo != _journal_canonico()
+    base = _journal_canonico()
+    assert isinstance(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(base),
+        mersenne_backend.io.json.DocumentoJsonSorgente,
+    )
+    testo = _sostituisci_una_volta(base, originale, sostituita)
     with pytest.raises(ValueError, match="identità incompatibile"):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
 
@@ -2088,13 +2143,13 @@ def test_parser_esteso_rifiuta_identita_def_incompatibile(
     ("riga", "origine", "numero", "nome"),
     [
         (
-            "00:03:40.000 032 PROT:23 1 2 20 4321 Primo aggiornato PROT:24",
+            "00:03:40.000 032 PROT:25 1 2 20 4321 Primo aggiornato PROT:26",
             "problema:origine:1",
             2,
             "Primo aggiornato",
         ),
         (
-            "00:03:40.000 032 PROT:23 2 1 20 4321 Secondo aggiornato PROT:24",
+            "00:03:40.000 032 PROT:25 2 1 20 4321 Secondo aggiornato PROT:26",
             "problema:origine:2",
             1,
             "Secondo aggiornato",
@@ -2105,8 +2160,13 @@ def test_parser_esteso_risolve_snapshot_multiario(
     riga: str, origine: str, numero: int, nome: str
 ) -> None:
     """PROT multiario risolve la risorsa originaria richiesta."""
-    testo = _journal_canonico().replace(
-        "00:03:40.000 034 PROT:23 1 PROT:24", riga
+    base = _journal_canonico()
+    assert isinstance(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(base),
+        mersenne_backend.io.json.DocumentoJsonSorgente,
+    )
+    testo = _sostituisci_una_volta(
+        base, "00:03:40.000 034 PROT:25 1 PROT:26", riga
     )
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
         testo
@@ -2119,7 +2179,7 @@ def test_parser_esteso_risolve_snapshot_multiario(
             elemento.evento
             for elemento in documento.cronologia
             if getattr(elemento.evento, "riferimento", None)
-            == "revisione-problema:PROT:24"
+            == "revisione-problema:PROT:26"
         ),
     )
     assert evento.riferimento_evento_originale == origine
@@ -2127,7 +2187,7 @@ def test_parser_esteso_risolve_snapshot_multiario(
     assert evento.snapshot.num == numero
     assert evento.snapshot.nome == nome
     assert evento.snapshot.risposta_corretta == 4321
-    assert evento.predecessore == "PROT:23"
+    assert evento.predecessore == "PROT:25"
     assert set(evento.campi_modificati) == {"nome", "risposta_corretta"}
     multiaria = typing.cast(
         "mersenne_backend.io.json.EventoRevisioneMultiariaProblemi",
@@ -2135,7 +2195,7 @@ def test_parser_esteso_risolve_snapshot_multiario(
             elemento.evento
             for elemento in documento.cronologia
             if getattr(elemento.evento, "riferimento", None)
-            == "revisione-multiaria-problemi:PROT:23"
+            == "revisione-multiaria-problemi:PROT:25"
         ),
     )
     altro = next(
@@ -2149,11 +2209,16 @@ def test_parser_esteso_risolve_snapshot_multiario(
 
 def test_parser_esteso_rifiuta_risorsa_assente_nella_multiaria() -> None:
     """PROT multiario non può riferire una risorsa diversa dalle sue."""
-    testo = _journal_canonico().replace(
-        "00:03:40.000 034 PROT:23 1 PROT:24",
-        "00:03:40.000 032 PROT:23 3 1 20 4321 Terzo aggiornato PROT:24",
+    base = _journal_canonico()
+    assert isinstance(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(base),
+        mersenne_backend.io.json.DocumentoJsonSorgente,
     )
-    assert testo != _journal_canonico()
+    testo = _sostituisci_una_volta(
+        base,
+        "00:03:40.000 034 PROT:25 1 PROT:26",
+        "00:03:40.000 032 PROT:25 3 1 20 4321 Terzo aggiornato PROT:26",
+    )
     with pytest.raises(ValueError, match="Snapshot predecessore inesistente"):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(testo)
 
@@ -2163,32 +2228,36 @@ def test_parser_esteso_rifiuta_risorsa_assente_nella_multiaria() -> None:
     [
         (
             "risposta fuori intervallo",
-            lambda testo: testo.replace(
-                "110 1 1 9999 PROT:4", "110 1 1 10000 PROT:4"
+            lambda testo: _sostituisci_una_volta(
+                testo, "110 1 1 9999 PROT:4", "110 1 1 10000 PROT:4"
             ),
         ),
         (
             "squadra inesistente",
-            lambda testo: testo.replace(
-                "110 1 1 9999 PROT:4", "110 999 1 9999 PROT:4"
+            lambda testo: _sostituisci_una_volta(
+                testo, "110 1 1 9999 PROT:4", "110 999 1 9999 PROT:4"
             ),
         ),
         (
             "chiave fuori intervallo",
-            lambda testo: testo.replace(
+            lambda testo: _sostituisci_una_volta(
+                testo,
                 "--- 005 1 1 0 CREAZIONE:0@NULL Squadra Alfa (--)",
                 "--- 005 1 2147483648 0 CREAZIONE:0@NULL Squadra Alfa (--)",
             ),
         ),
         (
             "predecessore non in testa",
-            lambda testo: testo.replace("033 2 | PROT:18", "033 2 | DEF:1"),
+            lambda testo: _sostituisci_una_volta(
+                testo, "033 2 | PROT:20", "033 2 | DEF:1"
+            ),
         ),
         (
             "predecessore unario con risorsa incoerente",
-            lambda testo: testo.replace(
-                "033 2 | PROT:18 1 2 20 1234 Problema 1 revisionato",
-                "033 2 | PROT:18 3 2 20 1234 Problema 1 revisionato",
+            lambda testo: _sostituisci_una_volta(
+                testo,
+                "033 2 | PROT:20 1 2 20 1234 Problema 1 revisionato",
+                "033 2 | PROT:20 3 2 20 1234 Problema 1 revisionato",
             ),
         ),
     ],
@@ -2198,9 +2267,14 @@ def test_parser_rifiuta_controesempi_di_validazione(
 ) -> None:
     """Il parser applica le stesse invarianti del modello JSON."""
     del descrizione
+    base = _journal_canonico()
+    assert isinstance(
+        mersenne_backend.io.importazione_journal.analizza_journal_esteso(base),
+        mersenne_backend.io.json.DocumentoJsonSorgente,
+    )
     with pytest.raises(ValueError):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-            modifica(_journal_canonico())
+            modifica(base)
         )
 
 
@@ -2274,38 +2348,42 @@ def test_parser_journal_esteso_incrementale_rifiuta_codice_sconosciuto() -> (
 
 def test_parser_rifiuta_grammatica_completa_incoerente() -> None:
     """Il completo rifiuta cardinalità, payload e intestazioni incoerenti."""
+    base = _journal_canonico()
     casi = [
         (
             "cardinalità",
-            _journal_canonico().replace(
-                "--- 002 2+1:NULL", "--- 002 99+1:NULL"
+            _sostituisci_una_volta(
+                base, "--- 002 2+1:NULL", "--- 002 99+1:NULL"
             ),
         ),
         (
             "stato",
-            _journal_canonico().replace(
-                "200 inizio gara PROT:1", "200 garbage PROT:1"
+            _sostituisci_una_volta(
+                base, "200 inizio gara PROT:1", "200 garbage PROT:1"
             ),
         ),
         (
             "operazione",
-            _journal_canonico().replace(
-                "110 1 1 9999 PROT:4", "110 1 1 9999 EXTRA PROT:4"
+            _sostituisci_una_volta(
+                base, "110 1 1 9999 PROT:4", "110 1 1 9999 EXTRA PROT:4"
             ),
         ),
         (
             "multiaria",
-            _journal_canonico().replace("033 2 | PROT:18", "033 2 PROT:18"),
+            _sostituisci_una_volta(base, "033 2 | PROT:20", "033 2 PROT:20"),
         ),
         (
             "punto X",
-            _journal_canonico().replace(
-                "completo CHIAVE:101 Y=", "completo CHIAVE:101 X=0@NULL Y="
+            _sostituisci_una_volta(
+                base,
+                "completo CHIAVE:101 Y=",
+                "completo CHIAVE:101 X=0@NULL Y=",
             ),
         ),
         (
             "avvio duplicato",
-            _journal_canonico().replace(
+            _sostituisci_una_volta(
+                base,
                 "00:00:20.000 201 sospensione gara PROT:2",
                 "00:00:20.000 200 inizio gara PROT:2\n"
                 "00:00:20.000 201 sospensione gara PROT:3",
@@ -2326,6 +2404,10 @@ def test_parser_incrementale_conserva_righe_e_verifica_intervallo() -> None:
         "--- 001 inizializzazione simulatore, formato mersenne esteso "
         "incrementale CHIAVE:101 X=8@00:01:55.000 Y=9@00:02:10.000\n"
     )
+    base_senza_x = _sostituisci_una_volta(base, " X=8@00:01:55.000", "")
+    base_con_punti_invertiti = _sostituisci_una_volta(
+        _sostituisci_una_volta(base, "X=8@", "X=10@"), "Y=9@", "Y=8@"
+    )
     evento = "00:02:10.000 130 1 -5 PROT:9\n"
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
         base + evento + "--- 999 fine simulatore"
@@ -2338,9 +2420,7 @@ def test_parser_incrementale_conserva_righe_e_verifica_intervallo() -> None:
     assert analisi.eventi[0].protocollo == 9
     with pytest.raises(ValueError, match="deve contenere X"):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-            base.replace(" X=8@00:01:55.000", "")
-            + evento
-            + "--- 999 fine simulatore"
+            base_senza_x + evento + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="duplicato"):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(
@@ -2351,8 +2431,7 @@ def test_parser_incrementale_conserva_righe_e_verifica_intervallo() -> None:
         )
     with pytest.raises(ValueError, match="non può seguire Y"):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-            base.replace("X=8@", "X=10@").replace("Y=9@", "Y=8@")
-            + "--- 999 fine simulatore"
+            base_con_punti_invertiti + "--- 999 fine simulatore"
         )
     with pytest.raises(ValueError, match="non sono ordinati"):
         mersenne_backend.io.importazione_journal.analizza_journal_esteso(
@@ -3078,7 +3157,7 @@ def test_parser_journal_esteso_canonico_valida_tutte_le_famiglie() -> None:
     )
     assert isinstance(analisi, mersenne_backend.io.json.DocumentoJsonSorgente)
     documento = analisi.documento
-    assert len(documento.cronologia) == 27
+    assert len(documento.cronologia) == 29
     assert len(analisi.virtuali_journal) == 1
     assert {elemento.evento.tipo for elemento in documento.cronologia} >= {
         "revisione_gara",
@@ -3094,7 +3173,7 @@ def test_parser_journal_esteso_canonico_valida_tutte_le_famiglie() -> None:
             documento.model_dump(mode="python")
         )
     )
-    assert len(validato.cronologia) == 27
+    assert len(validato.cronologia) == 29
     with pytest.raises(ValueError, match="non rappresentabile"):
         mersenne_backend.io.importazione_journal._firma_documento_legacy(
             validato
@@ -3170,7 +3249,7 @@ async def test_importa_journal_esteso_canonico_completo(
         "00:03:00.000",
         "00:03:30.000",
     ]
-    assert len(riesportato.splitlines()) == 44
+    assert len(riesportato.splitlines()) == 46
     assert riesportato.splitlines() == (
         _TEST_ESPORTAZIONE_JOURNAL.righe_canoniche_indipendenti()
     )
@@ -3207,7 +3286,7 @@ async def test_importa_journal_esteso_canonico_completo(
         for elemento in esportato_json["cronologia"]
         if elemento["evento"].get("persistente") is True
     ]
-    assert len(persistenti_canonici) == len(persistenti_esportati) == 27
+    assert len(persistenti_canonici) == len(persistenti_esportati) == 29
     confronti_viste_persistenti = 0
     for atteso, _effettivo in zip(
         persistenti_canonici, persistenti_esportati, strict=True
@@ -3241,7 +3320,7 @@ async def test_importa_journal_esteso_canonico_completo(
         ):
             assert viste_attese[nome_vista] == viste_effettive[nome_vista]
             confronti_viste_persistenti += 1
-    assert confronti_viste_persistenti == 108
+    assert confronti_viste_persistenti == 116
     virtuali_json = [
         elemento.evento
         for elemento in documento_json.cronologia
@@ -3255,13 +3334,13 @@ async def test_importa_journal_esteso_canonico_completo(
     ] == [
         (periodo, dt.timedelta(seconds=periodo * 30)) for periodo in range(1, 8)
     ]
-    assert len(documento_json.cronologia) == 34
+    assert len(documento_json.cronologia) == 36
     assert (
         sum(
             elemento.evento.persistente
             for elemento in documento_json.cronologia
         )
-        == 27
+        == 29
     )
     assert (
         sum(
@@ -3663,8 +3742,8 @@ def test_parser_ripresa_non_confusa_dalla_chiusura_dei_jolly() -> None:
             lambda testo: testo.replace(
                 "00:02:00.000 101 aggiorna punteggio esercizi\n", ""
             ).replace(
-                "00:02:10.000 110 1 2 2345 PROT:9\n",
-                "00:02:10.000 110 1 2 2345 PROT:9\n"
+                "00:02:10.000 110 1 2 2345 PROT:11\n",
+                "00:02:10.000 110 1 2 2345 PROT:11\n"
                 "00:02:00.000 101 aggiorna punteggio esercizi\n",
             ),
             id="virtuale-posizione-errata",

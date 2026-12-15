@@ -210,6 +210,51 @@ def documenti_canonici() -> tuple[dict[str, object], dict[str, object]]:
     )
 
 
+def evento_canonico(
+    documento: dict[str, object],
+    *,
+    tipo: str,
+    sequenza: int | None = None,
+    riferimento: str | None = None,
+    riferimento_originario: str | None = None,
+    operazione: str | None = None,
+    periodo_incremento: int | None = None,
+) -> tuple[int, dict[str, typing.Any]]:
+    """Seleziona un evento canonico tramite criteri semantici univoci."""
+    cronologia = typing.cast(
+        "list[dict[str, typing.Any]]", documento["cronologia"]
+    )
+    candidati = []
+    for indice, elemento in enumerate(cronologia):
+        evento = elemento["evento"]
+        if (
+            evento.get("tipo") == tipo
+            and (sequenza is None or evento.get("sequenza") == sequenza)
+            and (
+                riferimento is None or evento.get("riferimento") == riferimento
+            )
+            and (
+                riferimento_originario is None
+                or evento.get("riferimento_evento_originale")
+                == riferimento_originario
+            )
+            and (operazione is None or evento.get("operazione") == operazione)
+            and (
+                periodo_incremento is None
+                or evento.get("periodo_incremento") == periodo_incremento
+            )
+        ):
+            candidati.append((indice, evento))
+    assert len(candidati) == 1, (
+        tipo,
+        sequenza,
+        riferimento,
+        operazione,
+        periodo_incremento,
+    )
+    return candidati[0]
+
+
 def con_snapshot(
     documento: dict[str, object], indice: int
 ) -> dict[str, object]:
@@ -433,6 +478,32 @@ def test_documento_canonico_rifiuta_metadati_di_creazione_incoerenti() -> None:
 def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
     """I metadati non possono riferirsi a uno stato temporale incoerente."""
     completo, _ = documenti_canonici()
+    schema.valida_documento_json(json.dumps(completo))
+
+    creazione_dopo_punto_finale = typing.cast(
+        "dict[str, typing.Any]", copy.deepcopy(completo)
+    )
+    creazione_dopo_punto_finale["squadre"][0].update(
+        {"sequenza_creazione": 29, "tempo_creazione": "00:04:01.000"}
+    )
+    with pytest.raises(pydantic.ValidationError, match="segue il punto finale"):
+        schema.valida_documento_json(json.dumps(creazione_dopo_punto_finale))
+
+    creazione_dopo_utilizzo = typing.cast(
+        "dict[str, typing.Any]", copy.deepcopy(completo)
+    )
+    squadra = creazione_dopo_utilizzo["squadre"][0]
+    consegna = evento_canonico(
+        creazione_dopo_utilizzo, tipo="consegna", sequenza=4
+    )[1]
+    assert consegna["squadra"] == squadra["riferimento"]
+    squadra.update({"sequenza_creazione": 4, "tempo_creazione": "00:01:10.000"})
+    with pytest.raises(
+        pydantic.ValidationError,
+        match="è successiva a un evento che la utilizza",
+    ):
+        schema.valida_documento_json(json.dumps(creazione_dopo_utilizzo))
+
     senza_secondo_evento = typing.cast(
         "dict[str, typing.Any]", copy.deepcopy(completo)
     )
@@ -530,10 +601,10 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
     _, incrementale = documenti_canonici()
     for sequenza, tempo in (
         (999, "00:00:00.000"),
-        (8, "00:02:11.000"),
-        (8, "00:02:00.000"),
-        (7, "00:01:56.000"),
-        (9, "00:02:10.000"),
+        (10, "00:02:11.000"),
+        (10, "00:02:00.000"),
+        (9, "00:01:56.000"),
+        (11, "00:02:10.000"),
     ):
         dati = typing.cast("dict[str, typing.Any]", copy.deepcopy(incrementale))
         dati["squadre"][0]["sequenza_creazione"] = sequenza
@@ -542,7 +613,7 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
             schema.valida_documento_json(json.dumps(dati))
 
     dati = typing.cast("dict[str, typing.Any]", copy.deepcopy(incrementale))
-    dati["squadre"][0]["sequenza_creazione"] = 8
+    dati["squadre"][0]["sequenza_creazione"] = 10
     dati["squadre"][0]["tempo_creazione"] = "00:01:54.000"
     schema.valida_documento_json(json.dumps(dati))
 
@@ -551,7 +622,21 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     """Ogni modifica negativa parte da un documento canonico valido."""
     completo, _ = documenti_canonici()
     completo = typing.cast("dict[str, typing.Any]", completo)
-    completo["cronologia"][3] = con_snapshot(completo, 3)
+    schema.valida_documento_json(json.dumps(completo))
+
+    def evento(
+        dati: dict[str, typing.Any],
+        tipo: str,
+        sequenza: int | None = None,
+        *,
+        periodo_incremento: int | None = None,
+    ) -> dict[str, typing.Any]:
+        return evento_canonico(
+            dati,
+            tipo=tipo,
+            sequenza=sequenza,
+            periodo_incremento=periodo_incremento,
+        )[1]
 
     def rifiuta(
         modifica: typing.Callable[[dict[str, typing.Any]], None],
@@ -569,32 +654,28 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
 
     rifiuta(chiave_variazioni_obsoleta)
     rifiuta(
-        lambda dati: dati["cronologia"][0]["evento"]["punto"].__setitem__(
+        lambda dati: evento(dati, "avvio")["punto"].__setitem__(
             "tempo", "00:99:99.12345"
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+        lambda dati: evento(dati, "avvio").__setitem__(
             "tempo_registrazione", -1
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
+        lambda dati: evento(dati, "avvio").__setitem__(
             "avvenuto_il", "2030-01-01"
         )
     )
+    rifiuta(lambda dati: evento(dati, "avvio").__setitem__("avvenuto_il", 1))
     rifiuta(
-        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
-            "avvenuto_il", 1
-        )
-    )
-    rifiuta(
-        lambda dati: dati["cronologia"][3]["evento"].__setitem__(
+        lambda dati: evento(dati, "consegna", 4).__setitem__(
             "risposta_consegnata", 10000
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][3]["evento"].__setitem__(
+        lambda dati: evento(dati, "consegna", 4).__setitem__(
             "risposta_consegnata", "9999"
         )
     )
@@ -615,15 +696,20 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][8]["evento"]["punto"].__setitem__(
-            "sequenza", 999
-        )
+        lambda dati: evento(dati, "avanzamento_tempo", periodo_incremento=4)[
+            "punto"
+        ].__setitem__("sequenza", 999)
     )
-    rifiuta(lambda dati: dati["cronologia"].pop(4))
+
+    def rimuovi_consegna(dati: dict[str, typing.Any]) -> None:
+        indice, _ = evento_canonico(dati, tipo="consegna", sequenza=5)
+        dati["cronologia"].pop(indice)
+
+    rifiuta(rimuovi_consegna)
     rifiuta(
-        lambda dati: dati["cronologia"][8]["evento"]["punto"].update(
-            {"sequenza": 9, "tempo": "00:02:00.000"}
-        )
+        lambda dati: evento(dati, "avanzamento_tempo", periodo_incremento=4)[
+            "punto"
+        ].update({"sequenza": 9, "tempo": "00:02:00.000"})
     )
     rifiuta(
         lambda dati: dati["cronologia"][0]["evento"].__setitem__(
@@ -632,14 +718,14 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     )
 
     def termine_fuori_ordine(dati: dict[str, typing.Any]) -> None:
-        evento = dati["cronologia"][27]["evento"]
-        evento["punto"]["tempo"] = "00:00:10.000"
-        evento["tempo_registrazione"] = "00:00:10.000"
+        evento_termine = evento(dati, "termine", 29)
+        evento_termine["punto"]["tempo"] = "00:00:10.000"
+        evento_termine["tempo_registrazione"] = "00:00:10.000"
         dati["punto_finale"]["tempo"] = "00:00:10.000"
 
     rifiuta(termine_fuori_ordine)
     rifiuta(
-        lambda dati: dati["cronologia"][3]["evento"].__setitem__(
+        lambda dati: evento(dati, "consegna", 4).__setitem__(
             "squadra", "problema:origine:1"
         )
     )
@@ -649,74 +735,66 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_consegna", 13).__setitem__(
             "riferimento_revisione_precedente", "PROT:999"
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][18]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_bonus_manuale", 18).__setitem__(
             "predecessore", "DEF:abc"
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][23]["evento"]["elementi"][
-            0
-        ].__setitem__("predecessore", "nonsense")
+        lambda dati: evento(dati, "revisione_multiaria_problemi", 25)[
+            "elementi"
+        ][0].__setitem__("predecessore", "nonsense")
     )
     rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"].update(
+        lambda dati: evento(dati, "revisione_consegna", 13).update(
             {"tipo": "revisione_consegna", "operazione": "ELIMINAZIONE"}
         )
     )
+    rifiuta(lambda dati: evento(dati, "avvio").__setitem__("stato", "pippo"))
     rifiuta(
-        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
-            "stato", "pippo"
-        )
-    )
-    rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_consegna", 13).__setitem__(
             "campi_modificati", {"pippo": 1}
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_consegna", 13).__setitem__(
             "campi_modificati", {"risposta_consegnata": 9999}
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][12]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_consegna", 14).__setitem__(
             "riferimento_revisione_precedente", "PROT:4"
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][12]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_consegna", 14).__setitem__(
             "riferimento_revisione_precedente", None
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][23]["evento"]["elementi"][
-            0
-        ].__setitem__("predecessore", "DEF:1")
+        lambda dati: evento(dati, "revisione_multiaria_problemi", 25)[
+            "elementi"
+        ][0].__setitem__("predecessore", "DEF:1")
     )
     rifiuta(
-        lambda dati: dati["cronologia"][22]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_gara", 22).__setitem__(
             "riferimento_revisione_precedente", "PROT:20"
         )
     )
-    rifiuta(
-        lambda dati: dati["cronologia"][0]["evento"].__setitem__(
-            "persistente", 1
-        )
-    )
+    rifiuta(lambda dati: evento(dati, "avvio").__setitem__("persistente", 1))
     rifiuta(lambda dati: dati.__setitem__("versione_formato", True))
     rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_consegna", 13).__setitem__(
             "tempo_gara", "00:11:01.000"
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
-            "corretta", not dati["cronologia"][11]["evento"]["corretta"]
+        lambda dati: evento(dati, "revisione_consegna", 13).__setitem__(
+            "corretta", not evento(dati, "revisione_consegna", 13)["corretta"]
         )
     )
     rifiuta(
@@ -742,14 +820,9 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     )
     rifiuta(
         lambda dati: (
-            dati["cronologia"][3]["viste"]["contatori_problemi"]
+            dati["cronologia"][0]["viste"]["contatori_problemi"]
             .__getitem__(0)["per_squadra"]
-            .__setitem__(
-                "problema:origine:1",
-                dati["cronologia"][3]["viste"]["contatori_problemi"][0][
-                    "per_squadra"
-                ].pop("squadra:origine:1"),
-            )
+            .__setitem__("problema:origine:1", {})
         )
     )
     rifiuta(
@@ -768,7 +841,13 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     def aggiungi_revisione_dopo_eliminazione(
         dati: dict[str, typing.Any],
     ) -> None:
-        revisione = copy.deepcopy(dati["cronologia"][12])
+        indice, _ = evento_canonico(
+            dati,
+            tipo="revisione_consegna",
+            sequenza=14,
+            riferimento_originario="consegna:PROT:4",
+        )
+        revisione = copy.deepcopy(dati["cronologia"][indice])
         evento = revisione["evento"]
         evento.update(
             {
@@ -777,7 +856,7 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
                 "tempo_registrazione": "00:04:10.000",
                 "creata_il": "2030-01-01T00:04:10Z",
                 "riferimento": "revisione-consegna:PROT:28",
-                "riferimento_revisione_precedente": "PROT:13",
+                "riferimento_revisione_precedente": "PROT:14",
             }
         )
         dati["cronologia"].append(revisione)
@@ -786,33 +865,38 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     rifiuta(aggiungi_revisione_dopo_eliminazione)
 
     def evento_originario_mancante(dati: dict[str, typing.Any]) -> None:
-        evento = dati["cronologia"][11]["evento"]
-        evento["riferimento_evento_originale"] = "consegna:inesistente"
-        evento["snapshot"]["riferimento"] = "consegna:inesistente"
+        dettaglio = evento(dati, "revisione_consegna", 13)
+        dettaglio["riferimento_evento_originale"] = "consegna:inesistente"
+        dettaglio["snapshot"]["riferimento"] = "consegna:inesistente"
 
     rifiuta(evento_originario_mancante)
 
     def famiglia_originaria_errata(dati: dict[str, typing.Any]) -> None:
-        for indice in (11, 12, 13):
-            evento = dati["cronologia"][indice]["evento"]
-            evento["riferimento_evento_originale"] = "jolly:PROT:7"
-            evento["snapshot"]["riferimento"] = "jolly:PROT:7"
-        dati["cronologia"][11]["evento"]["riferimento_revisione_precedente"] = (
-            "PROT:7"
-        )
+        for sequenza in (13, 14, 15):
+            tipo = (
+                "eliminazione_consegna"
+                if sequenza == 15
+                else "revisione_consegna"
+            )
+            dettaglio = evento(dati, tipo, sequenza)
+            dettaglio["riferimento_evento_originale"] = "jolly:PROT:7"
+            dettaglio["snapshot"]["riferimento"] = "jolly:PROT:7"
+        evento(dati, "revisione_consegna", 13)[
+            "riferimento_revisione_precedente"
+        ] = "PROT:7"
 
     rifiuta(famiglia_originaria_errata)
 
     def origine_non_precedente(dati: dict[str, typing.Any]) -> None:
-        evento = dati["cronologia"][11]["evento"]
-        evento["riferimento_evento_originale"] = "consegna:PROT:9"
-        evento["snapshot"]["riferimento"] = "consegna:PROT:9"
-        evento["riferimento_revisione_precedente"] = "PROT:9"
+        dettaglio = evento(dati, "revisione_consegna", 13)
+        dettaglio["riferimento_evento_originale"] = "consegna:PROT:9"
+        dettaglio["snapshot"]["riferimento"] = "consegna:PROT:9"
+        dettaglio["riferimento_revisione_precedente"] = "PROT:9"
 
     rifiuta(origine_non_precedente)
 
     rifiuta(
-        lambda dati: dati["cronologia"][14]["evento"].__setitem__(
+        lambda dati: evento(dati, "revisione_jolly", 16).__setitem__(
             "tempo_gara", "00:01:51.000"
         )
     )
@@ -820,8 +904,9 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     completo, _ = documenti_canonici()
     incrementale = copy.deepcopy(completo)
     incrementale["modalita"] = "incrementale"
-    incrementale["punto_iniziale"] = {"sequenza": 28, "tempo": "00:04:00.000"}
-    incrementale["punto_finale"] = {"sequenza": 27, "tempo": "00:04:00.000"}
+    incrementale["cronologia"] = []
+    incrementale["punto_iniziale"] = {"sequenza": 30, "tempo": "00:04:10.000"}
+    incrementale["punto_finale"] = {"sequenza": 29, "tempo": "00:04:00.000"}
     with pytest.raises(pydantic.ValidationError, match=r"iniziale|finale"):
         schema.valida_documento_json(json.dumps(incrementale))
 
@@ -832,16 +917,17 @@ def test_incrementale_ammette_la_prima_revisione_gara_locale() -> None:
     completo = typing.cast("dict[str, typing.Any]", completo)
     incrementale = copy.deepcopy(completo)
     incrementale["modalita"] = "incrementale"
-    incrementale["punto_iniziale"] = {"sequenza": 19, "tempo": "00:03:15.000"}
-    incrementale["punto_finale"] = {"sequenza": 20, "tempo": "00:03:25.000"}
-    incrementale["cronologia"] = [con_snapshot(completo, 20)]
+    indice, _ = evento_canonico(completo, tipo="revisione_gara", sequenza=22)
+    incrementale["punto_iniziale"] = {"sequenza": 21, "tempo": "00:03:15.000"}
+    incrementale["punto_finale"] = {"sequenza": 22, "tempo": "00:03:20.000"}
+    incrementale["cronologia"] = [con_snapshot(completo, indice)]
     cronologia = typing.cast(
         "list[dict[str, typing.Any]]", incrementale["cronologia"]
     )
     cronologia[0]["evento"]["riferimento_revisione_precedente"] = None
 
     risultato = schema.valida_documento_json(json.dumps(incrementale))
-    assert risultato.cronologia[0].evento.sequenza == 20
+    assert risultato.cronologia[0].evento.sequenza == 22
     evento = typing.cast(
         "schema.EventoRevisioneGara", risultato.cronologia[0].evento
     )
@@ -872,11 +958,15 @@ def test_punti_iniziale_finale_e_virtuali_rispettano_l_ordine_temporale() -> (
 
     incrementale = copy.deepcopy(completo)
     incrementale["modalita"] = "incrementale"
-    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
-    incrementale["punto_finale"] = {"sequenza": 9, "tempo": "00:02:10.000"}
+    indice_virtuale, _ = evento_canonico(
+        completo, tipo="avanzamento_tempo", periodo_incremento=4
+    )
+    indice_consegna, _ = evento_canonico(completo, tipo="consegna", sequenza=11)
+    incrementale["punto_iniziale"] = {"sequenza": 10, "tempo": "00:01:55.000"}
+    incrementale["punto_finale"] = {"sequenza": 11, "tempo": "00:02:10.000"}
     incrementale["cronologia"] = [
-        con_snapshot(completo, 8),
-        copy.deepcopy(completo["cronologia"][9]),
+        con_snapshot(completo, indice_virtuale),
+        copy.deepcopy(completo["cronologia"][indice_consegna]),
     ]
     cronologia = typing.cast(
         "list[dict[str, typing.Any]]", incrementale["cronologia"]
@@ -898,9 +988,23 @@ def test_catene_lineari_ammettono_base_incrementale_e_riferimenti_opachi() -> (
     completo, _ = documenti_canonici()
     completo = typing.cast("dict[str, typing.Any]", completo)
     riferimenti_opachi = "evento-originario-opaco"
-    completo["cronologia"][3]["evento"]["riferimento"] = riferimenti_opachi
-    for indice in (11, 12, 13):
-        evento = completo["cronologia"][indice]["evento"]
+    _indice_consegna, evento_consegna = evento_canonico(
+        completo, tipo="consegna", sequenza=4
+    )
+    evento_consegna["riferimento"] = riferimenti_opachi
+    indici_revisioni = []
+    for sequenza in (13, 14, 15):
+        indice, evento = evento_canonico(
+            completo,
+            tipo=(
+                "eliminazione_consegna"
+                if sequenza == 15
+                else "revisione_consegna"
+            ),
+            sequenza=sequenza,
+            riferimento_originario="consegna:PROT:4",
+        )
+        indici_revisioni.append(indice)
         evento["riferimento_evento_originale"] = riferimenti_opachi
         evento["snapshot"]["riferimento"] = riferimenti_opachi
 
@@ -911,20 +1015,34 @@ def test_catene_lineari_ammettono_base_incrementale_e_riferimenti_opachi() -> (
 
     incrementale = copy.deepcopy(completo)
     incrementale["modalita"] = "incrementale"
-    incrementale["punto_iniziale"] = copy.deepcopy(
-        completo["cronologia"][10]["evento"]["punto"]
-    )
+    indice_prima_revisione = indici_revisioni[0]
+    indice_seconda_revisione = indici_revisioni[1]
+    evento_prima_revisione = completo["cronologia"][indice_prima_revisione][
+        "evento"
+    ]
+    evento_seconda_revisione = completo["cronologia"][indice_seconda_revisione][
+        "evento"
+    ]
+    incrementale["punto_iniziale"] = {"sequenza": 12, "tempo": "00:02:15.000"}
     incrementale["punto_finale"] = copy.deepcopy(
-        completo["cronologia"][12]["evento"]["punto"]
+        evento_seconda_revisione["punto"]
     )
     incrementale["cronologia"] = [
-        con_snapshot(completo, 11),
-        copy.deepcopy(completo["cronologia"][12]),
+        con_snapshot(completo, indice_prima_revisione),
+        copy.deepcopy(completo["cronologia"][indice_seconda_revisione]),
     ]
     risultato = schema.valida_documento_json(json.dumps(incrementale))
     assert risultato.punto_iniziale is not None
-    assert risultato.punto_iniziale.sequenza == 10
-    assert risultato.punto_finale.sequenza == 12
+    assert risultato.punto_iniziale.sequenza == 12
+    assert risultato.punto_finale.sequenza == 14
+    evento_prima_revisione_validato = risultato.cronologia[0].evento
+    assert isinstance(
+        evento_prima_revisione_validato, schema.EventoRevisioneConsegna
+    )
+    assert (
+        evento_prima_revisione_validato.riferimento
+        == evento_prima_revisione["riferimento"]
+    )
 
 
 def test_incrementale_solo_temporale_conserva_la_sequenza_di_base() -> None:
@@ -936,8 +1054,8 @@ def test_incrementale_solo_temporale_conserva_la_sequenza_di_base() -> None:
     virtuale["evento"]["punto_richiesto"]["tempo"] = "00:02:00.000"
     virtuale["evento"]["tempo_gara"] = "00:02:00.000"
     incrementale["cronologia"] = [virtuale]
-    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
-    incrementale["punto_finale"] = {"sequenza": 8, "tempo": "00:02:10.000"}
+    incrementale["punto_iniziale"] = {"sequenza": 10, "tempo": "00:01:55.000"}
+    incrementale["punto_finale"] = {"sequenza": 10, "tempo": "00:02:10.000"}
 
     risultato = schema.valida_documento_json(json.dumps(incrementale))
     assert risultato.punto_iniziale is not None
@@ -1547,8 +1665,8 @@ def test_incrementale_rifiuta_tempo_con_sequenza_creazione_zero(
     _, incrementale = documenti_canonici()
     incrementale = typing.cast("dict[str, typing.Any]", incrementale)
     incrementale["modalita"] = "incrementale"
-    incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
-    incrementale["punto_finale"] = {"sequenza": 9, "tempo": "00:02:10.000"}
+    incrementale["punto_iniziale"] = {"sequenza": 10, "tempo": "00:02:00.000"}
+    incrementale["punto_finale"] = {"sequenza": 11, "tempo": "00:02:10.000"}
     incrementale[indice_definizione][0]["sequenza_creazione"] = 0
     incrementale[indice_definizione][0]["tempo_creazione"] = "00:00:05.000"
 
@@ -1748,29 +1866,39 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][6]["evento"].__setitem__(
-            "riferimento_evento_originale", "jolly:inesistente"
-        )
+        lambda dati: evento_canonico(dati, tipo="jolly", sequenza=7)[
+            1
+        ].__setitem__("riferimento_evento_originale", "jolly:inesistente")
+    )
+
+    def bonus_con_riferimento_originario_incoerente(
+        dati: dict[str, typing.Any],
+    ) -> None:
+        bonus = evento_canonico(dati, tipo="bonus_manuale", sequenza=12)[1]
+        assert bonus["riferimento"] == "bonus-manuale:PROT:12"
+        bonus["riferimento_evento_originale"] = "bonus:inesistente"
+
+    dati = copy.deepcopy(completo)
+    bonus_con_riferimento_originario_incoerente(dati)
+    with pytest.raises(
+        pydantic.ValidationError,
+        match="Il bonus manuale indica riferimenti incoerenti",
+    ):
+        schema.valida_documento_json(json.dumps(dati))
+    rifiuta(
+        lambda dati: evento_canonico(
+            dati, tipo="revisione_consegna", sequenza=13
+        )[1]["snapshot"].__setitem__("riferimento", "consegna:altra")
     )
     rifiuta(
-        lambda dati: dati["cronologia"][10]["evento"].__setitem__(
-            "riferimento_evento_originale", "bonus:inesistente"
-        )
+        lambda dati: evento_canonico(dati, tipo="revisione_jolly", sequenza=16)[
+            1
+        ]["snapshot"].__setitem__("riferimento", "jolly:altra")
     )
     rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"]["snapshot"].__setitem__(
-            "riferimento", "consegna:altra"
-        )
-    )
-    rifiuta(
-        lambda dati: dati["cronologia"][14]["evento"]["snapshot"].__setitem__(
-            "riferimento", "jolly:altra"
-        )
-    )
-    rifiuta(
-        lambda dati: dati["cronologia"][16]["evento"]["snapshot"].__setitem__(
-            "riferimento", "bonus:altra"
-        )
+        lambda dati: evento_canonico(
+            dati, tipo="revisione_bonus_manuale", sequenza=18
+        )[1]["snapshot"].__setitem__("riferimento", "bonus:altra")
     )
     rifiuta(
         lambda dati: dati["cronologia"][1]["evento"]["punto"].__setitem__(
@@ -1778,7 +1906,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         )
     )
     rifiuta(
-        lambda dati: dati["cronologia"][8]["evento"].__setitem__("sequenza", 8)
+        lambda dati: evento_canonico(
+            dati, tipo="avanzamento_tempo", periodo_incremento=4
+        )[1].__setitem__("sequenza", 8)
     )
 
     incrementale = copy.deepcopy(completo)
@@ -1788,7 +1918,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
             "punto_iniziale": {"sequenza": 0, "tempo": "00:00:00.000"},
         }
     )
-    evento = incrementale["cronologia"][11]["evento"]
+    evento = evento_canonico(
+        incrementale, tipo="revisione_consegna", sequenza=13
+    )[1]
     evento["riferimento_evento_originale"] = ""
     evento["snapshot"]["riferimento"] = ""
     with pytest.raises(pydantic.ValidationError, match="vuoto"):
@@ -1869,7 +2001,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     with pytest.raises(pydantic.ValidationError, match="precede"):
         schema.valida_documento_json(json.dumps(documento_virtuale_finale))
 
-    evento_problema = copy.deepcopy(completo["cronologia"][18]["evento"])
+    evento_problema = copy.deepcopy(
+        evento_canonico(completo, tipo="revisione_problema", sequenza=20)[1]
+    )
     evento_problema.update(
         {
             "sequenza": 1,
@@ -1885,7 +2019,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     with pytest.raises(pydantic.ValidationError, match="problema inesistente"):
         schema.valida_documento_json(json.dumps(documento([evento_problema])))
 
-    evento_problema = copy.deepcopy(completo["cronologia"][18]["evento"])
+    evento_problema = copy.deepcopy(
+        evento_canonico(completo, tipo="revisione_problema", sequenza=20)[1]
+    )
     evento_problema.update(
         {
             "sequenza": 1,
@@ -1904,7 +2040,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     with pytest.raises(pydantic.ValidationError, match="definizione"):
         schema.valida_documento_json(json.dumps(documento([evento_problema])))
 
-    evento_squadra = copy.deepcopy(completo["cronologia"][19]["evento"])
+    evento_squadra = copy.deepcopy(
+        evento_canonico(completo, tipo="revisione_squadra", sequenza=21)[1]
+    )
     evento_squadra.update(
         {
             "sequenza": 1,
@@ -1920,7 +2058,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     with pytest.raises(pydantic.ValidationError, match="squadra inesistente"):
         schema.valida_documento_json(json.dumps(documento([evento_squadra])))
 
-    evento_squadra = copy.deepcopy(completo["cronologia"][19]["evento"])
+    evento_squadra = copy.deepcopy(
+        evento_canonico(completo, tipo="revisione_squadra", sequenza=21)[1]
+    )
     evento_squadra.update(
         {
             "sequenza": 1,
@@ -1939,7 +2079,11 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     with pytest.raises(pydantic.ValidationError, match="definizione"):
         schema.valida_documento_json(json.dumps(documento([evento_squadra])))
 
-    evento_multi_problema = copy.deepcopy(completo["cronologia"][23]["evento"])
+    evento_multi_problema = copy.deepcopy(
+        evento_canonico(
+            completo, tipo="revisione_multiaria_problemi", sequenza=25
+        )[1]
+    )
     evento_multi_problema.update(
         {
             "sequenza": 1,
@@ -1962,7 +2106,11 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
             json.dumps(documento([evento_multi_problema]))
         )
 
-    evento_multi_problema = copy.deepcopy(completo["cronologia"][23]["evento"])
+    evento_multi_problema = copy.deepcopy(
+        evento_canonico(
+            completo, tipo="revisione_multiaria_problemi", sequenza=25
+        )[1]
+    )
     evento_multi_problema.update(
         {
             "sequenza": 1,
@@ -1990,7 +2138,11 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
             json.dumps(documento([evento_multi_problema]))
         )
 
-    evento_multi_squadra = copy.deepcopy(completo["cronologia"][25]["evento"])
+    evento_multi_squadra = copy.deepcopy(
+        evento_canonico(
+            completo, tipo="revisione_multiaria_squadre", sequenza=27
+        )[1]
+    )
     evento_multi_squadra.update(
         {
             "sequenza": 1,
@@ -2013,7 +2165,11 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
             json.dumps(documento([evento_multi_squadra]))
         )
 
-    evento_multi_squadra = copy.deepcopy(completo["cronologia"][25]["evento"])
+    evento_multi_squadra = copy.deepcopy(
+        evento_canonico(
+            completo, tipo="revisione_multiaria_squadre", sequenza=27
+        )[1]
+    )
     evento_multi_squadra.update(
         {
             "sequenza": 1,
@@ -2041,7 +2197,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
             json.dumps(documento([evento_multi_squadra]))
         )
 
-    evento_revisione = copy.deepcopy(completo["cronologia"][11]["evento"])
+    evento_revisione = copy.deepcopy(
+        evento_canonico(completo, tipo="revisione_consegna", sequenza=13)[1]
+    )
     evento_revisione.update(
         {
             "sequenza": 1,
@@ -2152,18 +2310,38 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         verifica_documento(documento_fittizio)
 
     completo, _ = documenti_canonici()
-    punto_virtuale_incoerente = copy.deepcopy(completo)
-    cronologia_incoerente = typing.cast(
-        "list[dict[str, typing.Any]]", punto_virtuale_incoerente["cronologia"]
+    punto_virtuale_incoerente = typing.cast(
+        "dict[str, typing.Any]", copy.deepcopy(completo)
     )
-    evento_incoerente = cronologia_incoerente[8]["evento"]
-    typing.cast("dict[str, typing.Any]", evento_incoerente)["punto"][
-        "sequenza"
-    ] = 9
+    punto_virtuale_incoerente["punto_finale"]["sequenza"] = 28
     with pytest.raises(
         pydantic.ValidationError, match="ultima sequenza persistente"
     ):
         schema.valida_documento_json(json.dumps(punto_virtuale_incoerente))
+
+    sequenza_virtuale_incoerente = typing.cast(
+        "dict[str, typing.Any]", copy.deepcopy(completo)
+    )
+    evento_virtuale_incoerente = evento_canonico(
+        sequenza_virtuale_incoerente,
+        tipo="avanzamento_tempo",
+        periodo_incremento=4,
+    )[1]
+    assert evento_virtuale_incoerente["persistente"] is False
+    assert evento_virtuale_incoerente["sequenza"] is None
+    for punto in (
+        evento_virtuale_incoerente["punto"],
+        evento_virtuale_incoerente["punto_richiesto"],
+    ):
+        punto["sequenza"] = 11
+    with pytest.raises(
+        pydantic.ValidationError,
+        match=(
+            "L'aggiornamento virtuale non coincide con l'ultima "
+            "sequenza persistente"
+        ),
+    ):
+        schema.valida_documento_json(json.dumps(sequenza_virtuale_incoerente))
 
 
 def test_variazioni_round_trip_serializzato() -> None:
@@ -2238,6 +2416,22 @@ def test_rifiuta_cronologie_e_variazioni_invalide() -> None:
     )
     with pytest.raises(ValueError, match="iniziare con uno snapshot"):
         list(schema.ricostruisci_viste([con_delta_iniziale]))
+
+    snapshot_iniziale = schema.Cronologia(
+        evento=evento, viste=schema.Viste.model_validate(viste())
+    )
+    elemento_successivo_senza_delta = schema.Cronologia(
+        evento=schema.EventoStato.model_validate(evento_stato(2)),
+        viste=schema.Viste.model_validate(viste()),
+    )
+    with pytest.raises(
+        ValueError, match="Gli elementi successivi devono essere delta"
+    ):
+        list(
+            schema.ricostruisci_viste(
+                [snapshot_iniziale, elemento_successivo_senza_delta]
+            )
+        )
 
     precedente = schema.Viste.model_validate(viste())
     modifica_inesistente = schema.VariazioniViste(
@@ -2576,8 +2770,15 @@ def test_unicita_storica_dei_jolly_rifiuta_i_rami_di_errore() -> None:
     """La storia dei jolly rifiuta duplicati, origini mancanti e conflitti."""
     completo, _ = documenti_canonici()
     modello = schema.DocumentoJsonNativo.model_validate(completo)
-    jolly = modello.cronologia[6]
-    revisione = modello.cronologia[14]
+    indice_jolly, _ = evento_canonico(completo, tipo="jolly", sequenza=7)
+    jolly = modello.cronologia[indice_jolly]
+    indice_revisione, _ = evento_canonico(
+        completo,
+        tipo="revisione_jolly",
+        riferimento_originario="jolly:PROT:7",
+        operazione="MODIFICA",
+    )
+    revisione = modello.cronologia[indice_revisione]
     assert isinstance(revisione.evento, schema.EventoRevisioneJolly)
 
     with pytest.raises(ValueError, match="originario è duplicato"):
@@ -2638,8 +2839,8 @@ def test_unicita_storica_dei_jolly_rifiuta_i_rami_di_errore() -> None:
     jolly_successivo = schema.EventoJolly.model_validate(
         jolly.evento.model_dump(mode="json")
         | {
-            "riferimento": "jolly:PROT:9",
-            "riferimento_evento_originale": "jolly:PROT:9",
+            "riferimento": "jolly:PROT:29",
+            "riferimento_evento_originale": "jolly:PROT:29",
             "squadra": "squadra:origine:1",
         }
     )
@@ -2664,8 +2865,12 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
         predecessore: str,
         operazione: str = "MODIFICA",
     ) -> dict[str, typing.Any]:
-        evento = copy.deepcopy(completo["cronologia"][14]["evento"])
-        tempo = f"00:02:{40 + sequenza - 14:02d}.000"
+        indice, _ = evento_canonico(
+            completo, tipo="revisione_jolly", sequenza=16
+        )
+        evento = copy.deepcopy(completo["cronologia"][indice]["evento"])
+        minuti, secondi = divmod(170 + (sequenza - 16) * 5, 60)
+        tempo = f"00:{minuti:02d}:{secondi:02d}.000"
         evento.update(
             {
                 "tipo": (
@@ -2695,8 +2900,10 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
     def origine(
         sequenza: int, riferimento: str, squadra: str
     ) -> dict[str, typing.Any]:
-        evento = copy.deepcopy(completo["cronologia"][6]["evento"])
-        tempo = f"00:02:{40 + sequenza - 14:02d}.000"
+        indice, _ = evento_canonico(completo, tipo="jolly", sequenza=7)
+        evento = copy.deepcopy(completo["cronologia"][indice]["evento"])
+        minuti, secondi = divmod(170 + (sequenza - 16) * 5, 60)
+        tempo = f"00:{minuti:02d}:{secondi:02d}.000"
         evento.update(
             {
                 "sequenza": sequenza,
@@ -2712,7 +2919,10 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
         return typing.cast("dict[str, typing.Any]", evento)
 
     def documento(eventi: list[dict[str, typing.Any]]) -> dict[str, typing.Any]:
-        primo = con_snapshot(completo, 14)
+        indice, _ = evento_canonico(
+            completo, tipo="eliminazione_consegna", sequenza=15
+        )
+        primo = con_snapshot(completo, indice)
         primo["evento"] = copy.deepcopy(eventi[0])
         cronologia: list[dict[str, typing.Any]] = [primo]
         cronologia.extend(
@@ -2722,7 +2932,7 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
         risultato.update(
             {
                 "modalita": "incrementale",
-                "punto_iniziale": {"sequenza": 13, "tempo": "00:02:35.000"},
+                "punto_iniziale": {"sequenza": 15, "tempo": "00:02:45.000"},
                 "punto_finale": {
                     "sequenza": eventi[-1]["sequenza"],
                     "tempo": eventi[-1]["punto"]["tempo"],
@@ -2746,33 +2956,33 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
         modello.model_validate_json(json.dumps(contenuto))
 
     jolly_esterno_b = revisione(
-        14, "jolly:PROT:7", "squadra:origine:2", "PROT:7"
+        16, "jolly:PROT:7", "squadra:origine:2", "PROT:7"
     )
     jolly_esterno_b_secondo = revisione(
-        15, "jolly:PROT:8", "squadra:origine:2", "PROT:8"
+        17, "jolly:PROT:8", "squadra:origine:2", "PROT:8"
     )
     jolly_esterno_b_late = revisione(
-        15, "jolly:PROT:7", "squadra:origine:2", "PROT:7"
+        17, "jolly:PROT:7", "squadra:origine:2", "PROT:7"
     )
     jolly_esterno_c = revisione(
-        15, "jolly:PROT:7", "squadra:origine:3", "PROT:14"
+        17, "jolly:PROT:7", "squadra:origine:3", "PROT:16"
     )
     eliminato = revisione(
-        15, "jolly:PROT:7", "squadra:origine:2", "PROT:14", "ELIMINAZIONE"
+        17, "jolly:PROT:7", "squadra:origine:2", "PROT:16", "ELIMINAZIONE"
     )
-    nuovo_b_14 = origine(14, "jolly:PROT:15", "squadra:origine:2")
-    nuovo_b_15 = origine(15, "jolly:PROT:15", "squadra:origine:2")
-    nuovo_b_16 = origine(16, "jolly:PROT:15", "squadra:origine:2")
+    nuovo_b_16 = origine(16, "jolly:PROT:30", "squadra:origine:2")
+    nuovo_b_17 = origine(17, "jolly:PROT:30", "squadra:origine:2")
+    nuovo_b_18 = origine(18, "jolly:PROT:30", "squadra:origine:2")
 
     rifiutati = (
         [jolly_esterno_b, jolly_esterno_b_secondo],
-        [jolly_esterno_b, nuovo_b_15],
-        [nuovo_b_14, jolly_esterno_b_late],
+        [jolly_esterno_b, nuovo_b_17],
+        [nuovo_b_16, jolly_esterno_b_late],
     )
     ammessi = (
-        [jolly_esterno_b, eliminato, nuovo_b_16],
-        [jolly_esterno_b, jolly_esterno_c, nuovo_b_16],
-        [nuovo_b_14],
+        [jolly_esterno_b, eliminato, nuovo_b_18],
+        [jolly_esterno_b, jolly_esterno_c, nuovo_b_18],
+        [nuovo_b_16],
     )
     for eventi in rifiutati:
         dati = documento(list(eventi))
@@ -2869,41 +3079,52 @@ def test_verifica_casi_limite_delle_revisioni() -> None:
             schema.valida_documento_json(json.dumps(dati))
 
     def eliminazione_seconda(dati: dict[str, typing.Any]) -> None:
-        evento = copy.deepcopy(dati["cronologia"][24]["evento"])
+        indice, _ = evento_canonico(
+            dati,
+            tipo="eliminazione_problema",
+            sequenza=26,
+            operazione="ELIMINAZIONE",
+        )
+        evento = copy.deepcopy(dati["cronologia"][indice]["evento"])
         evento.update(
             {
-                "sequenza": 28,
-                "punto": {"sequenza": 28, "tempo": "00:04:10.000"},
+                "sequenza": 30,
+                "punto": {"sequenza": 30, "tempo": "00:04:10.000"},
                 "tempo_registrazione": "00:04:10.000",
                 "creata_il": "2030-01-01T00:04:10Z",
-                "riferimento": "revisione-problema:PROT:28",
-                "predecessore": "PROT:24",
+                "riferimento": "revisione-problema:PROT:30",
+                "predecessore": "PROT:26",
             }
         )
         dati["cronologia"].append({"evento": evento, "variazioni_viste": {}})
-        dati["punto_finale"] = {"sequenza": 28, "tempo": "00:04:10.000"}
+        dati["punto_finale"] = {"sequenza": 30, "tempo": "00:04:10.000"}
 
     rifiuta(eliminazione_seconda, "eliminazione terminale")
 
     def famiglia_errata(dati: dict[str, typing.Any]) -> None:
-        for indice in (11, 12, 13):
-            evento = dati["cronologia"][indice]["evento"]
+        for sequenza in (13, 14, 15):
+            tipo = (
+                "eliminazione_consegna"
+                if sequenza == 15
+                else "revisione_consegna"
+            )
+            evento = evento_canonico(dati, tipo=tipo, sequenza=sequenza)[1]
             evento["riferimento_evento_originale"] = "jolly:PROT:7"
             evento["snapshot"]["riferimento"] = "jolly:PROT:7"
-        dati["cronologia"][11]["evento"]["riferimento_revisione_precedente"] = (
-            "PROT:7"
-        )
+        evento_canonico(dati, tipo="revisione_consegna", sequenza=13)[1][
+            "riferimento_revisione_precedente"
+        ] = "PROT:7"
 
     rifiuta(famiglia_errata, "non appartiene alla revisione")
     rifiuta(
-        lambda dati: dati["cronologia"][11]["evento"].__setitem__(
-            "tempo_gara", "00:02:31.000"
-        ),
+        lambda dati: evento_canonico(
+            dati, tipo="revisione_consegna", sequenza=13
+        )[1].__setitem__("tempo_gara", "00:02:31.000"),
         "non coincide con lo snapshot",
     )
     rifiuta(
-        lambda dati: dati["cronologia"][12]["evento"].__setitem__(
-            "riferimento_revisione_precedente", None
-        ),
+        lambda dati: evento_canonico(
+            dati, tipo="revisione_consegna", sequenza=14
+        )[1].__setitem__("riferimento_revisione_precedente", None),
         "deve avere predecessore",
     )

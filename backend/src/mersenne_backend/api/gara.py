@@ -18,6 +18,7 @@ import mersenne_backend.api.utente
 import mersenne_backend.config.impostazioni
 import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.punto_gara
+import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -983,7 +984,7 @@ async def termina_inserimenti_jolly(
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
 ) -> None:
-    """Chiude gli inserimenti dei jolly senza bloccare l'amministratore."""
+    """Assegna i jolly mancanti e chiude gli inserimenti atomicamente."""
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -1002,6 +1003,78 @@ async def termina_inserimenti_jolly(
                 status_code=409,
                 detail="Gli inserimenti dei jolly sono già terminati",
             )
+        punto_proiezione = (
+            await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+                gara_id,
+                mersenne_backend.dominio.punto_gara.PuntoGara(),
+                connessione=connessione,
+            )
+        )
+        problemi = await (
+            mersenne_backend.persistenza.problema.proietta_problemi(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        squadre = await mersenne_backend.persistenza.squadra.proietta_squadre(
+            gara_id, punto_proiezione, connessione=connessione
+        )
+        jolly_effettivi = await (
+            mersenne_backend.persistenza.jolly.proietta_jolly(
+                gara_id, punto_proiezione, connessione=connessione
+            )
+        )
+        squadre_assegnate = {jolly.squadra_id for jolly in jolly_effettivi}
+        squadre_mancanti = sorted(
+            (
+                squadra
+                for squadra in squadre
+                if squadra.id not in squadre_assegnate
+            ),
+            key=lambda squadra: (squadra.num, squadra.id),
+        )
+        if squadre_mancanti and not problemi:
+            raise fastapi.HTTPException(
+                status_code=409,
+                detail=(
+                    "Non è possibile assegnare i jolly d'ufficio: "
+                    "la gara non contiene problemi"
+                ),
+            )
+        avvenuto_il_jolly = dt.datetime.now(dt.UTC)
+        tempo_gara = None
+        if squadre_mancanti:
+            tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
+                await mersenne_backend.persistenza.tempo.cronologia_dominio(
+                    gara_id, connessione=connessione
+                ),
+                avvenuto_il_jolly,
+            )
+            if tempo_gara is None:
+                raise fastapi.HTTPException(
+                    status_code=409,
+                    detail=(
+                        "Non è possibile assegnare i jolly d'ufficio "
+                        "prima dell'inizio della gara"
+                    ),
+                )
+            primo_problema = problemi[0]
+            for squadra in squadre_mancanti:
+                sequenza_jolly = await (
+                    mersenne_backend.persistenza.sequenza_gara.assegna_prossima
+                )(gara_id, connessione)
+                await mersenne_backend.persistenza.jolly.Jolly.create(
+                    using_db=connessione,
+                    gara_id=gara_id,
+                    squadra_id=squadra.id,
+                    problema_id=primo_problema.id,
+                    inseritore_id=amministratore.id,
+                    creato_il=avvenuto_il_jolly,
+                    tempo_gara_millisecondi=(
+                        tempo_gara // dt.timedelta(milliseconds=1)
+                    ),
+                    sequenza=sequenza_jolly,
+                )
+        avvenuto_il = dt.datetime.now(dt.UTC)
         sequenza = (
             await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
                 gara_id, connessione
@@ -1012,7 +1085,7 @@ async def termina_inserimenti_jolly(
             gara_id=gara_id,
             amministratore_id=amministratore.id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-            avvenuto_il=dt.datetime.now(dt.UTC),
+            avvenuto_il=avvenuto_il,
             sequenza=sequenza,
         )
 

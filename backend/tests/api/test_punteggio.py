@@ -320,6 +320,10 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
         jolly_per_squadra: (
             dict[int, mersenne_backend.dominio.jolly.Jolly] | None
         ) = None,
+        *,
+        jolly_selezionati_per_squadra: (
+            dict[int, mersenne_backend.dominio.jolly.Jolly] | None
+        ) = None,
     ) -> dict[
         int, mersenne_backend.dominio.punteggio.ContributiSquadraProblema
     ]:
@@ -331,6 +335,7 @@ async def test_classifica_unica_restituisce_tutte_le_viste(
             squadre,
             valore_problema,
             jolly_per_squadra,
+            jolly_selezionati_per_squadra=jolly_selezionati_per_squadra,
         )
 
     monkeypatch.setattr(

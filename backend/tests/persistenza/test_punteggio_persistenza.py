@@ -1630,6 +1630,129 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
     assert consegna_b.risposta_consegnata == 42
 
 
+@pytest.mark.anyio
+async def test_jolly_dinamico_eredita_il_moltiplicatore_della_soluzione(
+    database: None,
+) -> None:
+    """La crescita segue la prima soluzione effettiva di ciascuna squadra."""
+    del database
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin-jolly-dinamico", hash_password="hash"
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Jolly dinamico persistente",
+        durata_crescita_secondi=120,
+        intervallo_incremento_punti_problema_secondi=60,
+        incremento_punti_problema_per_intervallo=5,
+        blocco_incremento_punti_problema_dopo_soluzioni_corrette=None,
+        incremento_punti_problema_per_risposta_errata=0,
+    )
+    squadra_a, squadra_b = [
+        await mersenne_backend.persistenza.squadra.Squadra.create(
+            gara=gara, num=num, nome=f"Squadra {num}"
+        )
+        for num in (1, 2)
+    ]
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara,
+        num=1,
+        nome="Problema",
+        risposta_corretta=42,
+        valore_iniziale=20,
+    )
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.jolly.Jolly.create(
+        gara=gara,
+        squadra=squadra_a,
+        problema_id=problema.id,
+        inseritore=utente,
+        tempo_gara_millisecondi=0,
+        sequenza=2,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra_b,
+        problema=problema,
+        inseritore=utente,
+        risposta_consegnata=42,
+        tempo_gara_millisecondi=0,
+        sequenza=3,
+    )
+    await mersenne_backend.persistenza.consegna.Consegna.create(
+        gara=gara,
+        squadra=squadra_a,
+        problema=problema,
+        inseritore=utente,
+        risposta_consegnata=42,
+        tempo_gara_millisecondi=1_000,
+        sequenza=4,
+    )
+    await mersenne_backend.persistenza.jolly.Jolly.create(
+        gara=gara,
+        squadra=squadra_b,
+        problema_id=problema.id,
+        inseritore=utente,
+        tempo_gara_millisecondi=1_000,
+        sequenza=5,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.create(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
+        avvenuto_il=inizio + dt.timedelta(seconds=1),
+        sequenza=6,
+    )
+
+    contributi_per_tempo = []
+    for secondi in (1, 60, 120):
+        punto = mersenne_backend.persistenza.punto_gara.PuntoGara(
+            sequenza=6, tempo=dt.timedelta(seconds=secondi)
+        )
+        problema_proiettato = await (
+            mersenne_backend.persistenza.problema.proietta_problema(
+                problema, punto_proiezione=punto
+            )
+        )
+        contributi = await (
+            mersenne_backend.persistenza.punteggio.contributi_squadre_problemi
+        )(gara.id, [problema_proiettato], punto)
+        contributi_per_tempo.append(contributi[problema.id])
+
+    assert [
+        contributi[squadra_a.id].punti_problema
+        for contributi in contributi_per_tempo
+    ] == [40, 50, 60]
+    assert [
+        contributi[squadra_b.id].punti_problema
+        for contributi in contributi_per_tempo
+    ] == [20, 25, 30]
+    assert all(
+        contributi[squadra_a.id].jolly_utilizzato
+        for contributi in contributi_per_tempo
+    )
+    assert all(
+        not contributi[squadra_b.id].jolly_utilizzato
+        for contributi in contributi_per_tempo
+    )
+    assert [
+        contributi[squadra_a.id].punteggio_jolly
+        for contributi in contributi_per_tempo
+    ] == [
+        contributi[squadra_a.id].punti_problema
+        + contributi[squadra_a.id].bonus_punti_per_ordine_risposte_corrette
+        for contributi in contributi_per_tempo
+    ]
+    assert [
+        contributi[squadra_b.id].punteggio_jolly
+        for contributi in contributi_per_tempo
+    ] == [0, 0, 0]
+
+
 @pytest.mark.parametrize(
     (
         "problema_jolly_num",
@@ -1706,10 +1829,15 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
         avvenuto_il=inizio + dt.timedelta(seconds=5),
         sequenza=5,
     )
+    punto_pre_chiusura = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3)
+        )
+    )
     punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
         gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5)
     )
-    punteggi_jolly: dict[int, int] = {}
+    punteggi_jolly_per_proiezione: list[dict[int, int]] = []
     # alias-riferimento-qualificato-consentito
     ordina_classifica = (
         mersenne_backend.dominio.punteggio.ordina_classifica_con_spareggi
@@ -1727,7 +1855,7 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
     ) -> list[
         tuple[int, mersenne_backend.dominio.punteggio.ContributiSquadraGara]
     ]:
-        punteggi_jolly.update(
+        punteggi_jolly_per_proiezione.append(
             {
                 squadra_id: dato.punteggio_jolly
                 for squadra_id, dato in dati_spareggio_per_squadra.items()
@@ -1746,11 +1874,17 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
         cattura_punteggio_jolly,
     )
     await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
+        gara.id, punto_pre_chiusura
+    )
+    await mersenne_backend.persistenza.punteggio.classifica_squadre_gara(
         gara.id, punto
     )
 
     assert jolly.problema_id == problemi[problema_jolly_num - 1].id
-    assert punteggi_jolly[squadra.id] == punteggio_jolly_atteso
+    assert punteggi_jolly_per_proiezione[0][squadra.id] == 0
+    assert punteggi_jolly_per_proiezione[1][squadra.id] == (
+        punteggio_jolly_atteso
+    )
 
 
 @pytest.mark.anyio

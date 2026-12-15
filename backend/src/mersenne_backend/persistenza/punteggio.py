@@ -238,8 +238,15 @@ def calcola_dati_contatori_da_proiezione(
     jolly_per_problema: dict[
         int, dict[int, mersenne_backend.dominio.jolly.Jolly]
     ] = {problema.id: {} for problema in problemi}
+    jolly_selezionati_per_problema: dict[
+        int, dict[int, mersenne_backend.dominio.jolly.Jolly]
+    ] = {problema.id: {} for problema in problemi}
     for scelta in jolly:
         jolly_per_problema[scelta.problema_id][scelta.squadra_id] = scelta
+    for scelta in jolly_selezionati:
+        jolly_selezionati_per_problema[scelta.problema_id][
+            scelta.squadra_id
+        ] = scelta
     squadre_con_jolly_per_problema: dict[int, set[int]] = {
         problema.id: set() for problema in problemi
     }
@@ -298,6 +305,9 @@ def calcola_dati_contatori_da_proiezione(
                 squadre,
                 valore_problema,
                 jolly_per_problema[problema.id],
+                jolly_selezionati_per_squadra=(
+                    jolly_selezionati_per_problema[problema.id]
+                ),
             )
         )
         bonus_punti_per_ordine_risposte_corrette = (
@@ -693,11 +703,7 @@ async def _calcola_risultato_classifica(
                 squadra.id
             )
             if contributo_jolly is not None:
-                punteggio_jolly = (
-                    contributo_jolly.punti_problema
-                    + contributo_jolly.penalita_punti_per_risposte_errate
-                    + contributo_jolly.bonus_punti_per_ordine_risposte_corrette
-                )
+                punteggio_jolly = contributo_jolly.punteggio_jolly
         dati_spareggio[squadra.id] = (
             mersenne_backend.dominio.punteggio.DatiSpareggioSquadra(
                 punteggio_jolly=punteggio_jolly,
