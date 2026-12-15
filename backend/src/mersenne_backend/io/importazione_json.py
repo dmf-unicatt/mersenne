@@ -1760,7 +1760,6 @@ async def importa_json_completo(
             using_db=connessione, gara_id=gara.id, ultima=ultima
         )
         punto_verifica = _punto_da_documento(documento_validato.punto_finale)
-        documento_esportato_sorgente = None
         documento_esportato = None
         if verifica_viste or verifica_in_transazione is not None:
             documento_esportato = await (
@@ -1826,6 +1825,15 @@ async def importa_json_completo(
                             raise ValueError(
                                 f"La vista importata non coincide: {nome}"
                             )
+            if verifica_in_transazione_sorgente is not None:
+                documento_esportato_sorgente = (
+                    mersenne_backend.io.json._documento_sorgente_da_arricchito
+                )(documento_esportato)
+                await verifica_in_transazione_sorgente(
+                    gara, documento_esportato_sorgente
+                )
+            if verifica_in_transazione is not None:
+                await verifica_in_transazione(gara, documento_esportato)
         else:
             documento_esportato_sorgente = await (
                 mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
@@ -1836,23 +1844,8 @@ async def importa_json_completo(
             _verifica_punto_finale(
                 documento_validato, documento_esportato_sorgente
             )
-        if verifica_in_transazione_sorgente is not None:
-            if documento_esportato_sorgente is None:
-                if documento_esportato is None:  # pragma: no cover
-                    documento_esportato_sorgente = await (
-                        mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
-                    )(gara.id, punto_verifica)
-                else:
-                    documento_esportato_sorgente = (
-                        mersenne_backend.io.json._documento_sorgente_da_arricchito
-                    )(documento_esportato)
-            await verifica_in_transazione_sorgente(
-                gara, documento_esportato_sorgente
-            )
-        if verifica_in_transazione is not None:
-            if documento_esportato is None:  # pragma: no cover - invariabile
-                raise ValueError(
-                    "Il callback arricchito richiede un documento arricchito"
+            if verifica_in_transazione_sorgente is not None:
+                await verifica_in_transazione_sorgente(
+                    gara, documento_esportato_sorgente
                 )
-            await verifica_in_transazione(gara, documento_esportato)
         return gara

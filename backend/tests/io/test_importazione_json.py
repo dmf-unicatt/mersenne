@@ -1172,6 +1172,7 @@ async def test_importa_callback_sorgente_riusa_il_documento_dopo_le_viste(
         ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
     )
     ricevuti: list[mersenne_backend.io.json.DocumentoJsonSorgenteModello] = []
+    ordine_callback: list[str] = []
 
     async def callback(
         gara: mersenne_backend.persistenza.gara.Gara,
@@ -1179,6 +1180,22 @@ async def test_importa_callback_sorgente_riusa_il_documento_dopo_le_viste(
     ) -> None:
         del gara
         ricevuti.append(sorgente)
+        ordine_callback.append("sorgente")
+
+    async def callback_arricchito(
+        gara: mersenne_backend.persistenza.gara.Gara,
+        arricchito: mersenne_backend.io.json.DocumentoJsonNativo,
+    ) -> None:
+        del gara
+        assert isinstance(
+            arricchito, mersenne_backend.io.json.DocumentoJsonNativo
+        )
+        assert arricchito.cronologia[0].viste is not None
+        assert any(
+            elemento.variazioni_viste is not None
+            for elemento in arricchito.cronologia
+        )
+        ordine_callback.append("arricchito")
 
     with (
         unittest.mock.patch.object(
@@ -1200,12 +1217,108 @@ async def test_importa_callback_sorgente_riusa_il_documento_dopo_le_viste(
             documento,
             amministratore.id,
             verifica_viste=True,
+            verifica_in_transazione=callback_arricchito,
             verifica_in_transazione_sorgente=callback,
         )
     assert esportazioni.call_count == 1
     assert ricostruzioni.call_count == 1
     assert len(ricevuti) == 1
-    assert not hasattr(ricevuti[0].cronologia[0], "classifica_squadre")
+    assert isinstance(
+        ricevuti[0], mersenne_backend.io.json.DocumentoJsonSorgenteModello
+    )
+    assert all(
+        isinstance(elemento, mersenne_backend.io.json.CronologiaSorgente)
+        and set(elemento.model_dump(mode="python")) == {"evento"}
+        for elemento in ricevuti[0].cronologia
+    )
+    assert ordine_callback == ["sorgente", "arricchito"]
+
+
+@pytest.mark.anyio
+async def test_importa_callback_sorgente_senza_verifica_arricchita(
+    database: None,
+) -> None:
+    """Il callback sorgente usa l'esportazione senza viste quando basta."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-callback-sorgente-semplice",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    ricevuti: list[mersenne_backend.io.json.DocumentoJsonSorgenteModello] = []
+
+    async def callback(
+        gara: mersenne_backend.persistenza.gara.Gara,
+        sorgente: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
+    ) -> None:
+        del gara
+        ricevuti.append(sorgente)
+
+    with (
+        unittest.mock.patch.object(
+            mersenne_backend.io.esportazione_json,
+            "_esporta_json_sorgente_completo",
+            new=unittest.mock.AsyncMock(
+                wraps=mersenne_backend.io.esportazione_json._esporta_json_sorgente_completo
+            ),
+        ) as esportazioni_sorgente,
+        unittest.mock.patch.object(
+            mersenne_backend.io.esportazione_json,
+            "esporta_json_completo",
+            new=unittest.mock.AsyncMock(
+                wraps=mersenne_backend.io.esportazione_json.esporta_json_completo
+            ),
+        ) as esportazioni_arricchite,
+    ):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento,
+            amministratore.id,
+            verifica_in_transazione_sorgente=callback,
+        )
+
+    assert esportazioni_sorgente.await_count == 1
+    assert esportazioni_arricchite.await_count == 0
+    assert len(ricevuti) == 1
+    assert isinstance(
+        ricevuti[0], mersenne_backend.io.json.DocumentoJsonSorgenteModello
+    )
+    assert ricevuti[0].cronologia
+    assert all(
+        isinstance(elemento, mersenne_backend.io.json.CronologiaSorgente)
+        and set(elemento.model_dump(mode="python")) == {"evento"}
+        for elemento in ricevuti[0].cronologia
+    )
+
+
+@pytest.mark.anyio
+async def test_importa_callback_sorgente_fallito_annulla_la_transazione(
+    database: None,
+) -> None:
+    """Un errore del callback sorgente annulla l'intera importazione."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-callback-sorgente-fallito",
+        hash_password="hash",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+
+    async def callback(
+        gara: mersenne_backend.persistenza.gara.Gara,
+        sorgente: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
+    ) -> None:
+        del gara, sorgente
+        raise ValueError("errore callback sorgente")
+
+    with pytest.raises(ValueError, match="callback sorgente"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento,
+            amministratore.id,
+            verifica_in_transazione_sorgente=callback,
+        )
+
+    await verifica_assenza_record_gara("Gara canonica")
 
 
 @pytest.mark.anyio
@@ -1226,7 +1339,14 @@ async def test_importa_callback_arricchito_riceve_documento_arricchito(
         arricchito: mersenne_backend.io.json.DocumentoJsonNativo,
     ) -> None:
         del gara
+        assert isinstance(
+            arricchito, mersenne_backend.io.json.DocumentoJsonNativo
+        )
         assert arricchito.cronologia[0].viste is not None
+        assert any(
+            elemento.variazioni_viste is not None
+            for elemento in arricchito.cronologia
+        )
 
     await mersenne_backend.io.importazione_json.importa_json_completo(
         documento,
