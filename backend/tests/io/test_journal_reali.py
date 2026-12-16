@@ -19,16 +19,16 @@ import mersenne_backend.io.json
 _PERCORSO_ARCHIVIO = pathlib.Path(__file__).parents[1] / "data"
 _JOURNAL_ATTESI = {
     "2023/disfida.extended_journal": (707, 707, 7290, 100),
-    "2024/DMFsfida.extended_journal": (137, 137, 5425.487, 70),
-    "2024/disfida.extended_journal": (702, 702, 7284, 100),
+    "2024/DMFsfida.extended_journal": (138, 138, 5425.487, 70),
+    "2024/disfida.extended_journal": (701, 701, 7284, 100),
     "2024/february_9_short_run.extended_journal": (10, 10, 484, 8),
-    "2025/DreaMsfida.extended_journal": (167, 167, 5404.601, 70),
-    "2025/disfida.extended_journal": (743, 743, 7289.564, 100),
-    "2025/disfida_femminile.extended_journal": (366, 366, 7200, 100),
-    "2025/smartematica.extended_journal": (680, 680, 6084.226, 100),
-    "2026/DreaMsfida.extended_journal": (88, 88, 6052.988, 80),
-    "2026/disfida.extended_journal": (806, 806, 7250.372, 100),
-    "2026/smartematica.extended_journal": (378, 378, 6038.066, 80),
+    "2025/DreaMsfida.extended_journal": (168, 168, 5404.601, 70),
+    "2025/disfida.extended_journal": (744, 744, 7289.564, 100),
+    "2025/disfida_femminile.extended_journal": (367, 367, 7200, 100),
+    "2025/smartematica.extended_journal": (681, 681, 6084.226, 100),
+    "2026/DreaMsfida.extended_journal": (89, 89, 6052.988, 80),
+    "2026/disfida.extended_journal": (807, 807, 7250.372, 100),
+    "2026/smartematica.extended_journal": (380, 380, 6038.066, 80),
 }
 _OPERAZIONI_ATTESE = {
     "2023/disfida": (
@@ -72,8 +72,8 @@ _OPERAZIONI_ATTESE = {
         "177f04a94c16b30338a7dec65666980fc7104fa05d4ab97e73011bec5a4ec878",
     ),
     "2026/smartematica": (
-        372,
-        "731ee1647142e8ca44ed5e79d8c7b29e747ba5f667ff6783b086ae8d51d29783",
+        373,
+        "fe7d0ae70f7cba727c9f2f7a5809424a898c7507cb2b1e0142dd39883e4a95f0",
     ),
 }
 
@@ -316,7 +316,7 @@ def test_archivio_dmfsfida_conserva_la_correzione_autorizzata() -> None:
     testo = (_PERCORSO_ARCHIVIO / "2024/DMFsfida.extended_journal").read_text(
         encoding="utf-8"
     )
-    assert "01:30:25.487 210 fine gara PROT:137" in testo
+    assert "01:30:25.487 210 fine gara PROT:138" in testo
     assert "01:30:00.000 210 fine gara" not in testo
     analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
         testo, "2024/DMFsfida"

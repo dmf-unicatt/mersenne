@@ -235,16 +235,16 @@ async def client_amministratore_import_journal(
 
 _JOURNAL_STORICI_ESTESI = (
     ("2023/disfida", 707, 707, 0, 0, 100),
-    ("2024/DMFsfida", 137, 136, 1, 0, 70),
-    ("2024/disfida", 702, 702, 0, 0, 100),
+    ("2024/DMFsfida", 138, 137, 1, 0, 70),
+    ("2024/disfida", 701, 701, 0, 0, 100),
     ("2024/february_9_short_run", 10, 10, 0, 0, 8),
-    ("2025/DreaMsfida", 167, 167, 0, 0, 70),
-    ("2025/disfida", 743, 742, 1, 0, 100),
-    ("2025/disfida_femminile", 366, 354, 6, 3, 100),
-    ("2025/smartematica", 680, 680, 0, 0, 100),
-    ("2026/DreaMsfida", 88, 86, 2, 0, 80),
-    ("2026/disfida", 806, 801, 1, 2, 100),
-    ("2026/smartematica", 378, 374, 2, 1, 80),
+    ("2025/DreaMsfida", 168, 168, 0, 0, 70),
+    ("2025/disfida", 744, 743, 1, 0, 100),
+    ("2025/disfida_femminile", 367, 355, 6, 3, 100),
+    ("2025/smartematica", 681, 681, 0, 0, 100),
+    ("2026/DreaMsfida", 89, 87, 2, 0, 80),
+    ("2026/disfida", 807, 802, 1, 2, 100),
+    ("2026/smartematica", 380, 376, 2, 1, 80),
 )
 
 _EVENTI_AMMINISTRATIVI_ATTESI = {
@@ -255,17 +255,17 @@ _EVENTI_AMMINISTRATIVI_ATTESI = {
     ),
     "2024/DMFsfida": (
         ("avvio", dt.timedelta(), 1),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=10), 13),
         (
             "termine",
             dt.timedelta(hours=1, minutes=30, seconds=25, milliseconds=487),
-            136,
+            137,
         ),
     ),
     "2024/disfida": (
         ("avvio", dt.timedelta(), 1),
         ("fine_inserimento_jolly", dt.timedelta(minutes=12, seconds=5), 100),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=33, seconds=7), 261),
-        ("termine", dt.timedelta(hours=2, minutes=1, seconds=24), 702),
+        ("termine", dt.timedelta(hours=2, minutes=1, seconds=24), 701),
     ),
     "2024/february_9_short_run": (
         ("avvio", dt.timedelta(), 1),
@@ -274,50 +274,65 @@ _EVENTI_AMMINISTRATIVI_ATTESI = {
     ),
     "2025/DreaMsfida": (
         ("avvio", dt.timedelta(), 1),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 24),
         (
             "termine",
             dt.timedelta(hours=1, minutes=30, seconds=4, milliseconds=601),
-            167,
+            168,
         ),
     ),
     "2025/disfida": (
         ("avvio", dt.timedelta(), 1),
         (
+            "fine_inserimento_jolly",
+            dt.timedelta(minutes=11, seconds=24, milliseconds=523),
+            86,
+        ),
+        (
             "termine",
             dt.timedelta(hours=2, minutes=1, seconds=29, milliseconds=564),
-            742,
+            743,
         ),
     ),
     "2025/disfida_femminile": (
         ("avvio", dt.timedelta(), 1),
-        ("termine", dt.timedelta(hours=2), 354),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=10), 35),
+        ("termine", dt.timedelta(hours=2), 355),
     ),
     "2025/smartematica": (
         ("avvio", dt.timedelta(), 1),
         (
+            "fine_inserimento_jolly",
+            dt.timedelta(minutes=12, seconds=9, milliseconds=714),
+            75,
+        ),
+        (
             "termine",
             dt.timedelta(hours=1, minutes=41, seconds=24, milliseconds=226),
-            680,
+            681,
         ),
     ),
     "2026/DreaMsfida": (
         ("avvio", dt.timedelta(), 1),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 13),
         (
             "termine",
             dt.timedelta(hours=1, minutes=40, seconds=52, milliseconds=988),
-            86,
+            87,
         ),
     ),
     "2026/disfida": (
         ("avvio", dt.timedelta(), 1),
-        ("termine", dt.timedelta(hours=2, seconds=50, milliseconds=372), 801),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 151),
+        ("termine", dt.timedelta(hours=2, seconds=50, milliseconds=372), 802),
     ),
     "2026/smartematica": (
         ("avvio", dt.timedelta(), 1),
+        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 40),
         (
             "termine",
             dt.timedelta(hours=1, minutes=40, seconds=38, milliseconds=66),
-            374,
+            376,
         ),
     ),
 }
