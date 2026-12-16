@@ -490,6 +490,7 @@ def _eventi_amministrativi(
     "revisioni_modificative, eliminazioni, virtuali_legacy_attesi",
     _JOURNAL_STORICI_ESTESI,
 )
+@pytest.mark.regressione_storica
 async def test_journal_estesi_storici_equivalenti_al_legacy(
     client_amministratore_import_journal: httpx.AsyncClient,
     base: str,
@@ -4323,6 +4324,7 @@ async def test_importa_legacy_conserva_tempi_eventi(
 
 
 @pytest.mark.anyio
+@pytest.mark.regressione_storica
 async def test_importa_journal_legacy_reale_short_run_e_riesporta(
     client_amministratore_import_journal: httpx.AsyncClient,
 ) -> None:

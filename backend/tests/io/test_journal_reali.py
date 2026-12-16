@@ -285,6 +285,7 @@ def _digest_operazioni(documento: object) -> tuple[int, str]:
     return len(operazioni), hashlib.sha256(contenuto).hexdigest()
 
 
+@pytest.mark.regressione_storica
 def test_archivio_journal_r25013_viene_analizzato_integralmente() -> None:
     """I journal archiviati mantengono cronologia e punto finale attesi."""
     for nome, (
@@ -311,6 +312,7 @@ def test_archivio_journal_r25013_viene_analizzato_integralmente() -> None:
         assert len(analisi.virtuali_journal) == virtuali_attesi, nome
 
 
+@pytest.mark.regressione_storica
 def test_archivio_dmfsfida_conserva_la_correzione_autorizzata() -> None:
     """La fixture conserva la sola correzione manuale autorizzata."""
     testo = (_PERCORSO_ARCHIVIO / "2024/DMFsfida.extended_journal").read_text(
@@ -346,6 +348,7 @@ def test_inversione_temporale_legacy_rimane_rifiutata() -> None:
         )
 
 
+@pytest.mark.regressione_storica
 def test_archivio_confronta_configurazioni_e_definizioni_indipendenti() -> None:
     """Confronta setup, liste, cardinalità e valori iniziali indipendenti."""
     for nome, atteso in _SETUP_ATTESO.items():

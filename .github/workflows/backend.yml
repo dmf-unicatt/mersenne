@@ -70,9 +70,15 @@ jobs:
         working-directory: backend
         run: |
           uv run --frozen --python "$(command -v python)" \
-          coverage run -m pytest --database sqlite
+          coverage run -m pytest --database sqlite \
+          -m 'not regressione_storica'
           uv run --frozen --python "$(command -v python)" \
           coverage report --fail-under=100 --show-missing --skip-covered
+      - name: Esegui regressione storica SQLite
+        working-directory: backend
+        run: >-
+          uv run --frozen --python "$(command -v python)"
+          pytest --database sqlite -m regressione_storica
 
   test-postgres-redis:
     name: test-postgres-redis (Python ${{ matrix.python-version }})

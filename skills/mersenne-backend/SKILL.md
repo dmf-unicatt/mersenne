@@ -125,6 +125,14 @@ Per import/export, journal, export incrementale, cache, sincronizzazione e crona
 
 ## Test e validazione
 
+### Profili delle suite
+
+- La suite applicativa ufficiale si esegue dalla directory `backend` con il venv ufficiale e SQLite: `uv run --locked --no-sync coverage run -m pytest --database sqlite -m 'not regressione_storica'`, poi `uv run --locked --no-sync coverage report --fail-under=100 --show-missing --skip-covered`. La sola suite applicativa deve mantenere il 100% esatto di statement e branch sul perimetro applicativo ufficiale; la coverage storica non si combina con essa.
+- La suite storica si esegue separatamente dalla directory `backend`: `uv run --locked --no-sync pytest --database sqlite -m regressione_storica`. Il marker identifica i test di regressione su gare storiche reali e non li esclude dalla raccolta pytest predefinita.
+- La suite completa del backend si esegue dalla directory `backend` senza filtri: `uv run --locked --no-sync pytest --database sqlite`.
+- La suite degli strumenti resta separata e si esegue dalla radice con `uv run pytest skills/mersenne-backend/tests`. I test infrastrutturali che richiedono servizi seguono i rispettivi comandi e workflow; non sono automaticamente test storici. Per uno sviluppo rapido selezionare esplicitamente file o node ID pertinenti e non presentare tale selezione come certificazione completa.
+- Quando cambiano dati gold, motore dei punteggi, cronologia, revisioni, importatori, esportatori o formati, eseguire le verifiche storiche pertinenti oltre ai controlli applicativi. La CI SQLite esegue separatamente suite applicativa con soglia di coverage e suite storica; i job PostgreSQL/Redis e Docker mantengono la raccolta completa del backend.
+
 - Dopo una modifica al backend, completare formattazione, Prek e controlli statici prima della suite completa. Prek deve terminare senza errori, warning o modifiche ai file. Verificare anche Ruff, Ruff format, Ty, `uv lock --check` e i controlli Git pertinenti.
 - Individuare la radice effettiva del repository e usare il venv ufficiale della workspace nella radice, mai un ambiente creato sotto `backend/`. Verificare la versione Python richiesta e usare gli strumenti gestiti dal progetto tramite `uv`; non confonderli con eventuali installazioni globali. `uv` può essere installato fuori dal venv. Per una verifica su un ambiente già predisposto usare, quando appropriato, `uv run --project backend --locked --no-sync`; la preparazione iniziale dell'ambiente resta distinta e può richiedere la sincronizzazione bloccata delle dipendenze.
 - Prima di avviare i controlli, verificare gli accessi a repository, venv e cache e richiedere in anticipo le autorizzazioni necessarie secondo l'ambiente. Eseguire i test ORM fuori dal sandbox quando richiesto dalle protezioni del progetto; se l'accesso non è disponibile, non aggirare il blocco né ripetere il comando nello stesso ambiente inadeguato.
