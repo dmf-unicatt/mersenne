@@ -151,6 +151,7 @@ def test_esclusioni_puntuali_e_formati_di_configurazione_controllati(
         "LICENSE",
         "backend/tests/data/storico.journal",
         "backend/tests/data/storico.extended_journal",
+        "backend/tests/data/2024/gara.arricchito.json",
     )
     for nome in esclusi:
         percorso = radice / nome
@@ -167,6 +168,8 @@ def test_esclusioni_puntuali_e_formati_di_configurazione_controllati(
         "config.typed",
         "config.yml",
         "config.yaml",
+        "backend/tests/data/2024/gara.json",
+        "backend/tests/data/esempi/gara.arricchito.json",
     )
     for nome in controllati:
         percorso = radice / nome
@@ -177,10 +180,12 @@ def test_esclusioni_puntuali_e_formati_di_configurazione_controllati(
     risultato = esegui_spdx(esegui_script, radice)
 
     assert risultato.returncode == 1
-    assert "controllati=8" in risultato.stdout
-    assert "esclusi=6" in risultato.stdout
+    assert "controllati=10" in risultato.stdout
+    assert "esclusi=7" in risultato.stdout
     for nome in controllati:
         assert f"SPDX mancante: {nome!r}" in risultato.stdout
+    for nome in esclusi:
+        assert f"SPDX mancante: {nome!r}" not in risultato.stdout
 
 
 def test_nomi_con_newline(
