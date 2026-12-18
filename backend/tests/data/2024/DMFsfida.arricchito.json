@@ -29,7 +29,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:1"
+            "squadra": "squadra:origine:7"
           },
           {
             "bonus_manuali": 0,
@@ -43,7 +43,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:2"
+            "squadra": "squadra:origine:9"
           },
           {
             "bonus_manuali": 0,
@@ -57,7 +57,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:3"
+            "squadra": "squadra:origine:4"
           },
           {
             "bonus_manuali": 0,
@@ -71,7 +71,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:4"
+            "squadra": "squadra:origine:12"
           },
           {
             "bonus_manuali": 0,
@@ -85,7 +85,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:5"
+            "squadra": "squadra:origine:2"
           },
           {
             "bonus_manuali": 0,
@@ -99,7 +99,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:6"
+            "squadra": "squadra:origine:5"
           },
           {
             "bonus_manuali": 0,
@@ -113,7 +113,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:7"
+            "squadra": "squadra:origine:10"
           },
           {
             "bonus_manuali": 0,
@@ -127,7 +127,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:8"
+            "squadra": "squadra:origine:11"
           },
           {
             "bonus_manuali": 0,
@@ -141,7 +141,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:9"
+            "squadra": "squadra:origine:1"
           },
           {
             "bonus_manuali": 0,
@@ -155,7 +155,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:10"
+            "squadra": "squadra:origine:6"
           },
           {
             "bonus_manuali": 0,
@@ -169,7 +169,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:11"
+            "squadra": "squadra:origine:8"
           },
           {
             "bonus_manuali": 0,
@@ -183,7 +183,7 @@
             "punteggio_totale": 160,
             "punti_iniziali": 160,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:12"
+            "squadra": "squadra:origine:3"
           }
         ],
         "contatori_problemi": [
@@ -2804,36 +2804,40 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "posizione": 2,
-              "squadra": "squadra:origine:3"
+              "posizione": 1,
+              "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 3,
+              "posizione": 2,
               "squadra": "squadra:origine:4"
             },
             {
-              "posizione": 4,
+              "posizione": 3,
               "squadra": "squadra:origine:5"
             },
             {
-              "posizione": 5,
-              "squadra": "squadra:origine:6"
-            },
-            {
-              "posizione": 6,
-              "squadra": "squadra:origine:7"
-            },
-            {
-              "posizione": 7,
+              "posizione": 4,
               "squadra": "squadra:origine:8"
             },
             {
+              "posizione": 5,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:12"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:7"
+            },
+            {
               "posizione": 8,
-              "squadra": "squadra:origine:9"
+              "squadra": "squadra:origine:3"
             },
             {
               "posizione": 9,
-              "squadra": "squadra:origine:10"
+              "squadra": "squadra:origine:6"
             },
             {
               "posizione": 10,
@@ -2841,7 +2845,7 @@
             },
             {
               "posizione": 11,
-              "squadra": "squadra:origine:12"
+              "squadra": "squadra:origine:9"
             },
             {
               "penalita_punti_per_risposte_errate": -10,
@@ -2852,16 +2856,16 @@
           ],
           "ordine": [
             "squadra:origine:1",
-            "squadra:origine:3",
             "squadra:origine:4",
             "squadra:origine:5",
-            "squadra:origine:6",
-            "squadra:origine:7",
             "squadra:origine:8",
-            "squadra:origine:9",
             "squadra:origine:10",
-            "squadra:origine:11",
             "squadra:origine:12",
+            "squadra:origine:7",
+            "squadra:origine:3",
+            "squadra:origine:6",
+            "squadra:origine:11",
+            "squadra:origine:9",
             "squadra:origine:2"
           ]
         },
@@ -3982,49 +3986,17 @@
     },
     {
       "evento": {
-        "avvenuto_il": "2000-01-01T00:10:00Z",
-        "creato_il": "2000-01-01T00:10:00Z",
-        "persistente": true,
-        "punto": {
-          "sequenza": 13,
-          "tempo": "00:10:00.000"
-        },
-        "sequenza": 13,
-        "stato": "fine_inserimento_jolly",
-        "tempo_gara": "00:10:00.000",
-        "tempo_registrazione": "00:10:00.000",
-        "tipo": "fine_inserimento_jolly"
-      },
-      "variazioni_viste": {
-        "stato_problemi": {
-          "modifica": [
-            {
-              "ha_jolly": true,
-              "problema": "problema:origine:1",
-              "squadra": "squadra:origine:4"
-            },
-            {
-              "ha_jolly": true,
-              "problema": "problema:origine:1",
-              "squadra": "squadra:origine:5"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "evento": {
         "consegnata_il": "2000-01-01T00:10:07.258000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:7",
         "punto": {
-          "sequenza": 14,
+          "sequenza": 13,
           "tempo": "00:10:07.258"
         },
-        "riferimento": "consegna:PROT:14",
+        "riferimento": "consegna:PROT:13",
         "risposta_consegnata": 200,
-        "sequenza": 14,
+        "sequenza": 13,
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:10:07.258",
         "tempo_registrazione": "00:10:07.258",
@@ -4034,29 +4006,65 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "posizione": 10,
+              "posizione": 1,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 2,
+              "squadra": "squadra:origine:1"
+            },
+            {
+              "posizione": 3,
+              "squadra": "squadra:origine:6"
+            },
+            {
+              "posizione": 4,
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 8,
               "squadra": "squadra:origine:12"
             },
             {
-              "penalita_punti_per_risposte_errate": -10,
+              "posizione": 9,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:5"
+            },
+            {
               "posizione": 11,
+              "squadra": "squadra:origine:2"
+            },
+            {
+              "penalita_punti_per_risposte_errate": -10,
+              "posizione": 12,
               "punteggio_totale": 150,
               "squadra": "squadra:origine:11"
             }
           ],
           "ordine": [
-            "squadra:origine:1",
-            "squadra:origine:3",
-            "squadra:origine:4",
-            "squadra:origine:5",
-            "squadra:origine:6",
-            "squadra:origine:7",
             "squadra:origine:8",
+            "squadra:origine:1",
+            "squadra:origine:6",
             "squadra:origine:9",
             "squadra:origine:10",
+            "squadra:origine:7",
+            "squadra:origine:4",
             "squadra:origine:12",
-            "squadra:origine:11",
-            "squadra:origine:2"
+            "squadra:origine:3",
+            "squadra:origine:5",
+            "squadra:origine:2",
+            "squadra:origine:11"
           ]
         },
         "contatori_problemi": {
@@ -4111,12 +4119,12 @@
         "persistente": true,
         "problema": "problema:origine:2",
         "punto": {
-          "sequenza": 15,
+          "sequenza": 14,
           "tempo": "00:10:15.680"
         },
-        "riferimento": "consegna:PROT:15",
+        "riferimento": "consegna:PROT:14",
         "risposta_consegnata": 500,
-        "sequenza": 15,
+        "sequenza": 14,
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:10:15.680",
         "tempo_registrazione": "00:10:15.680",
@@ -4134,23 +4142,23 @@
             },
             {
               "posizione": 2,
-              "squadra": "squadra:origine:1"
+              "squadra": "squadra:origine:8"
             },
             {
               "posizione": 3,
-              "squadra": "squadra:origine:3"
+              "squadra": "squadra:origine:1"
             },
             {
               "posizione": 4,
-              "squadra": "squadra:origine:4"
+              "squadra": "squadra:origine:6"
             },
             {
               "posizione": 5,
-              "squadra": "squadra:origine:5"
+              "squadra": "squadra:origine:9"
             },
             {
               "posizione": 6,
-              "squadra": "squadra:origine:6"
+              "squadra": "squadra:origine:10"
             },
             {
               "posizione": 7,
@@ -4158,37 +4166,33 @@
             },
             {
               "posizione": 8,
-              "squadra": "squadra:origine:8"
+              "squadra": "squadra:origine:4"
             },
             {
               "posizione": 9,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 10,
-              "squadra": "squadra:origine:10"
-            },
-            {
-              "posizione": 11,
               "squadra": "squadra:origine:12"
             },
             {
-              "posizione": 12,
-              "squadra": "squadra:origine:11"
+              "posizione": 10,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:5"
             }
           ],
           "ordine": [
             "squadra:origine:2",
-            "squadra:origine:1",
-            "squadra:origine:3",
-            "squadra:origine:4",
-            "squadra:origine:5",
-            "squadra:origine:6",
-            "squadra:origine:7",
             "squadra:origine:8",
+            "squadra:origine:1",
+            "squadra:origine:6",
             "squadra:origine:9",
             "squadra:origine:10",
+            "squadra:origine:7",
+            "squadra:origine:4",
             "squadra:origine:12",
+            "squadra:origine:3",
+            "squadra:origine:5",
             "squadra:origine:11"
           ]
         },
@@ -4211,7 +4215,7 @@
                   "punti_problema": 50,
                   "risposte_corrette": 1,
                   "risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 15
+                  "sequenza_prima_risposta_corretta": 14
                 }
               }
             }
@@ -4242,18 +4246,28 @@
         "persistente": true,
         "problema": "problema:origine:1",
         "punto": {
-          "sequenza": 16,
+          "sequenza": 15,
           "tempo": "00:10:29.452"
         },
-        "riferimento": "jolly:PROT:16",
-        "riferimento_evento_originale": "jolly:PROT:16",
-        "sequenza": 16,
+        "riferimento": "jolly:PROT:15",
+        "riferimento_evento_originale": "jolly:PROT:15",
+        "sequenza": 15,
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:10:29.452",
         "tempo_registrazione": "00:10:29.452",
         "tipo": "jolly"
       },
-      "variazioni_viste": {}
+      "variazioni_viste": {
+        "stato_problemi": {
+          "modifica": [
+            {
+              "ha_jolly": true,
+              "problema": "problema:origine:1",
+              "squadra": "squadra:origine:5"
+            }
+          ]
+        }
+      }
     },
     {
       "evento": {
@@ -4261,12 +4275,12 @@
         "persistente": true,
         "problema": "problema:origine:10",
         "punto": {
-          "sequenza": 17,
+          "sequenza": 16,
           "tempo": "00:10:44.648"
         },
-        "riferimento": "jolly:PROT:17",
-        "riferimento_evento_originale": "jolly:PROT:17",
-        "sequenza": 17,
+        "riferimento": "jolly:PROT:16",
+        "riferimento_evento_originale": "jolly:PROT:16",
+        "sequenza": 16,
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:10:44.648",
         "tempo_registrazione": "00:10:44.648",
@@ -4276,11 +4290,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "ha_jolly": false,
-              "problema": "problema:origine:1",
-              "squadra": "squadra:origine:4"
-            },
-            {
               "ha_jolly": true,
               "problema": "problema:origine:10",
               "squadra": "squadra:origine:4"
@@ -4288,6 +4297,23 @@
           ]
         }
       }
+    },
+    {
+      "evento": {
+        "avvenuto_il": "2000-01-01T00:10:44.649000Z",
+        "creato_il": "2000-01-01T00:10:44.649000Z",
+        "persistente": true,
+        "punto": {
+          "sequenza": 17,
+          "tempo": "00:10:44.649"
+        },
+        "sequenza": 17,
+        "stato": "fine_inserimento_jolly",
+        "tempo_gara": "00:10:44.649",
+        "tempo_registrazione": "00:10:44.649",
+        "tipo": "fine_inserimento_jolly"
+      },
+      "variazioni_viste": {}
     },
     {
       "evento": {
@@ -4395,7 +4421,7 @@
                   "punti_problema": 51,
                   "risposte_corrette": 1,
                   "risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 15
+                  "sequenza_prima_risposta_corretta": 14
                 }
               }
             }
@@ -4504,22 +4530,46 @@
               "squadra": "squadra:origine:2"
             },
             {
+              "posizione": 3,
+              "squadra": "squadra:origine:9"
+            },
+            {
               "posizione": 4,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 5,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 8,
               "squadra": "squadra:origine:1"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:6"
             }
           ],
           "ordine": [
             "squadra:origine:4",
             "squadra:origine:2",
+            "squadra:origine:9",
             "squadra:origine:3",
+            "squadra:origine:7",
+            "squadra:origine:10",
+            "squadra:origine:8",
             "squadra:origine:1",
+            "squadra:origine:12",
             "squadra:origine:5",
             "squadra:origine:6",
-            "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:12",
             "squadra:origine:11"
           ]
         },
@@ -4662,10 +4712,57 @@
         "classifica_squadre": {
           "modifica": [
             {
+              "posizione": 3,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 4,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 5,
+              "squadra": "squadra:origine:6"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:1"
+            },
+            {
               "penalita_punti_per_risposte_errate": -10,
+              "posizione": 11,
               "punteggio_totale": 150,
               "squadra": "squadra:origine:12"
             }
+          ],
+          "ordine": [
+            "squadra:origine:4",
+            "squadra:origine:2",
+            "squadra:origine:10",
+            "squadra:origine:7",
+            "squadra:origine:6",
+            "squadra:origine:8",
+            "squadra:origine:5",
+            "squadra:origine:3",
+            "squadra:origine:9",
+            "squadra:origine:1",
+            "squadra:origine:12",
+            "squadra:origine:11"
           ]
         },
         "contatori_problemi": {
@@ -4824,7 +4921,7 @@
                   "punti_problema": 52,
                   "risposte_corrette": 1,
                   "risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 15
+                  "sequenza_prima_risposta_corretta": 14
                 }
               }
             },
@@ -5026,7 +5123,7 @@
                   "punti_problema": 53,
                   "risposte_corrette": 1,
                   "risposte_errate": 0,
-                  "sequenza_prima_risposta_corretta": 15
+                  "sequenza_prima_risposta_corretta": 14
                 }
               }
             },
@@ -5150,21 +5247,37 @@
               "squadra": "squadra:origine:2"
             },
             {
-              "posizione": 4,
+              "posizione": 6,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 9,
               "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:9"
             }
           ],
           "ordine": [
             "squadra:origine:4",
             "squadra:origine:1",
             "squadra:origine:2",
-            "squadra:origine:3",
-            "squadra:origine:5",
-            "squadra:origine:6",
             "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
+            "squadra:origine:6",
             "squadra:origine:10",
+            "squadra:origine:8",
+            "squadra:origine:5",
+            "squadra:origine:3",
+            "squadra:origine:9",
             "squadra:origine:12",
             "squadra:origine:11"
           ]
@@ -5563,8 +5676,32 @@
               "squadra": "squadra:origine:11"
             },
             {
-              "posizione": 11,
+              "posizione": 5,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:6"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 10,
               "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:9"
             },
             {
               "posizione": 12,
@@ -5576,13 +5713,13 @@
             "squadra:origine:1",
             "squadra:origine:2",
             "squadra:origine:11",
-            "squadra:origine:5",
-            "squadra:origine:6",
             "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
+            "squadra:origine:6",
             "squadra:origine:10",
+            "squadra:origine:8",
+            "squadra:origine:5",
             "squadra:origine:3",
+            "squadra:origine:9",
             "squadra:origine:12"
           ]
         },
@@ -5930,12 +6067,24 @@
               "squadra": "squadra:origine:11"
             },
             {
+              "posizione": 7,
+              "squadra": "squadra:origine:9"
+            },
+            {
               "posizione": 8,
-              "squadra": "squadra:origine:3"
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:5"
             },
             {
               "posizione": 11,
-              "squadra": "squadra:origine:5"
+              "squadra": "squadra:origine:3"
             }
           ],
           "ordine": [
@@ -5945,11 +6094,11 @@
             "squadra:origine:2",
             "squadra:origine:11",
             "squadra:origine:6",
-            "squadra:origine:7",
-            "squadra:origine:3",
             "squadra:origine:9",
             "squadra:origine:10",
+            "squadra:origine:7",
             "squadra:origine:5",
+            "squadra:origine:3",
             "squadra:origine:12"
           ]
         },
@@ -6437,8 +6586,12 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "posizione": 10,
+              "posizione": 8,
               "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:3"
             },
             {
               "penalita_punti_per_risposte_errate": -10,
@@ -6454,10 +6607,10 @@
             "squadra:origine:2",
             "squadra:origine:11",
             "squadra:origine:6",
-            "squadra:origine:7",
-            "squadra:origine:3",
             "squadra:origine:9",
             "squadra:origine:5",
+            "squadra:origine:7",
+            "squadra:origine:3",
             "squadra:origine:10",
             "squadra:origine:12"
           ]
@@ -6669,6 +6822,14 @@
         "classifica_squadre": {
           "modifica": [
             {
+              "posizione": 6,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:6"
+            },
+            {
               "posizione": 10,
               "squadra": "squadra:origine:10"
             },
@@ -6685,10 +6846,10 @@
             "squadra:origine:8",
             "squadra:origine:2",
             "squadra:origine:11",
-            "squadra:origine:6",
-            "squadra:origine:7",
             "squadra:origine:3",
             "squadra:origine:9",
+            "squadra:origine:6",
+            "squadra:origine:7",
             "squadra:origine:10",
             "squadra:origine:5",
             "squadra:origine:12"
@@ -6995,14 +7156,6 @@
             {
               "posizione": 5,
               "squadra": "squadra:origine:2"
-            },
-            {
-              "posizione": 8,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 9,
-              "squadra": "squadra:origine:3"
             }
           ],
           "ordine": [
@@ -7011,10 +7164,10 @@
             "squadra:origine:1",
             "squadra:origine:8",
             "squadra:origine:2",
+            "squadra:origine:3",
+            "squadra:origine:9",
             "squadra:origine:6",
             "squadra:origine:7",
-            "squadra:origine:9",
-            "squadra:origine:3",
             "squadra:origine:10",
             "squadra:origine:5",
             "squadra:origine:12"
@@ -7437,6 +7590,10 @@
               "squadra": "squadra:origine:2"
             },
             {
+              "posizione": 8,
+              "squadra": "squadra:origine:7"
+            },
+            {
               "posizione": 9,
               "squadra": "squadra:origine:6"
             }
@@ -7448,8 +7605,8 @@
             "squadra:origine:1",
             "squadra:origine:8",
             "squadra:origine:2",
-            "squadra:origine:7",
             "squadra:origine:9",
+            "squadra:origine:7",
             "squadra:origine:6",
             "squadra:origine:10",
             "squadra:origine:5",
@@ -7651,14 +7808,6 @@
             {
               "posizione": 6,
               "squadra": "squadra:origine:1"
-            },
-            {
-              "posizione": 8,
-              "squadra": "squadra:origine:7"
-            },
-            {
-              "posizione": 9,
-              "squadra": "squadra:origine:6"
             }
           ],
           "ordine": [
@@ -7669,8 +7818,8 @@
             "squadra:origine:3",
             "squadra:origine:1",
             "squadra:origine:2",
-            "squadra:origine:7",
             "squadra:origine:6",
+            "squadra:origine:7",
             "squadra:origine:10",
             "squadra:origine:5",
             "squadra:origine:12"
@@ -7964,7 +8113,7 @@
                 "squadra:origine:2": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -7987,6 +8136,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:16",
               "risposte_errate": 1,
               "squadra": "squadra:origine:2"
@@ -8016,10 +8166,6 @@
       "variazioni_viste": {
         "classifica_squadre": {
           "modifica": [
-            {
-              "posizione": 8,
-              "squadra": "squadra:origine:6"
-            },
             {
               "posizione": 9,
               "squadra": "squadra:origine:10"
@@ -8064,7 +8210,7 @@
                 "squadra:origine:7": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -8087,6 +8233,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:8",
               "risposte_errate": 1,
               "squadra": "squadra:origine:7"
@@ -9010,7 +9157,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:16",
               "risolto": true,
               "squadra": "squadra:origine:2"
@@ -9701,7 +9847,7 @@
                 "squadra:origine:4": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -9724,6 +9870,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:10",
               "risposte_errate": 1,
               "squadra": "squadra:origine:4"
@@ -10196,7 +10343,7 @@
                 "squadra:origine:10": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -10219,6 +10366,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:8",
               "risposte_errate": 1,
               "squadra": "squadra:origine:10"
@@ -11104,7 +11252,7 @@
                 "squadra:origine:3": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -11127,6 +11275,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:8",
               "risposte_errate": 1,
               "squadra": "squadra:origine:3"
@@ -11797,7 +11946,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:10",
               "risolto": true,
               "squadra": "squadra:origine:4"
@@ -12616,14 +12764,12 @@
               "squadra": "squadra:origine:2"
             },
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:8",
               "risolto": true,
               "risposte_errate": 0,
               "squadra": "squadra:origine:3"
             },
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:8",
               "risolto": true,
               "risposte_errate": 0,
@@ -14257,7 +14403,7 @@
                 "squadra:origine:7": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -40,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -21299,7 +21445,7 @@
                 "squadra:origine:7": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -60,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -25261,7 +25407,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:8",
               "risolto": true,
               "squadra": "squadra:origine:7"

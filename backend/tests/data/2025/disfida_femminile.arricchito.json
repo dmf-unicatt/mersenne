@@ -29,7 +29,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:1"
+            "squadra": "squadra:origine:2"
           },
           {
             "bonus_manuali": 0,
@@ -43,7 +43,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:2"
+            "squadra": "squadra:origine:10"
           },
           {
             "bonus_manuali": 0,
@@ -57,7 +57,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:3"
+            "squadra": "squadra:origine:15"
           },
           {
             "bonus_manuali": 0,
@@ -71,7 +71,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:4"
+            "squadra": "squadra:origine:14"
           },
           {
             "bonus_manuali": 0,
@@ -85,7 +85,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:5"
+            "squadra": "squadra:origine:7"
           },
           {
             "bonus_manuali": 0,
@@ -99,7 +99,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:6"
+            "squadra": "squadra:origine:1"
           },
           {
             "bonus_manuali": 0,
@@ -113,7 +113,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:7"
+            "squadra": "squadra:origine:4"
           },
           {
             "bonus_manuali": 0,
@@ -127,7 +127,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:8"
+            "squadra": "squadra:origine:3"
           },
           {
             "bonus_manuali": 0,
@@ -141,7 +141,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:9"
+            "squadra": "squadra:origine:18"
           },
           {
             "bonus_manuali": 0,
@@ -155,7 +155,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:10"
+            "squadra": "squadra:origine:6"
           },
           {
             "bonus_manuali": 0,
@@ -169,7 +169,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:11"
+            "squadra": "squadra:origine:12"
           },
           {
             "bonus_manuali": 0,
@@ -183,7 +183,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:12"
+            "squadra": "squadra:origine:19"
           },
           {
             "bonus_manuali": 0,
@@ -197,7 +197,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:13"
+            "squadra": "squadra:origine:16"
           },
           {
             "bonus_manuali": 0,
@@ -211,7 +211,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:14"
+            "squadra": "squadra:origine:17"
           },
           {
             "bonus_manuali": 0,
@@ -225,7 +225,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:15"
+            "squadra": "squadra:origine:9"
           },
           {
             "bonus_manuali": 0,
@@ -239,7 +239,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:16"
+            "squadra": "squadra:origine:5"
           },
           {
             "bonus_manuali": 0,
@@ -253,7 +253,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:17"
+            "squadra": "squadra:origine:13"
           },
           {
             "bonus_manuali": 0,
@@ -267,7 +267,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:18"
+            "squadra": "squadra:origine:8"
           },
           {
             "bonus_manuali": 0,
@@ -281,7 +281,7 @@
             "punteggio_totale": 210,
             "punti_iniziali": 210,
             "punti_problemi": 0,
-            "squadra": "squadra:origine:19"
+            "squadra": "squadra:origine:11"
           }
         ],
         "contatori_problemi": [
@@ -4451,56 +4451,72 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "posizione": 6,
-              "squadra": "squadra:origine:7"
+              "posizione": 1,
+              "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 7,
-              "squadra": "squadra:origine:8"
-            },
-            {
-              "posizione": 8,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 9,
-              "squadra": "squadra:origine:10"
-            },
-            {
-              "posizione": 10,
-              "squadra": "squadra:origine:11"
-            },
-            {
-              "posizione": 11,
+              "posizione": 2,
               "squadra": "squadra:origine:12"
             },
             {
-              "posizione": 12,
-              "squadra": "squadra:origine:13"
-            },
-            {
-              "posizione": 13,
-              "squadra": "squadra:origine:14"
-            },
-            {
-              "posizione": 14,
-              "squadra": "squadra:origine:15"
-            },
-            {
-              "posizione": 15,
-              "squadra": "squadra:origine:16"
-            },
-            {
-              "posizione": 16,
-              "squadra": "squadra:origine:17"
-            },
-            {
-              "posizione": 17,
+              "posizione": 3,
               "squadra": "squadra:origine:18"
             },
             {
-              "posizione": 18,
+              "posizione": 4,
+              "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 5,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 8,
               "squadra": "squadra:origine:19"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:2"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:15"
+            },
+            {
+              "posizione": 14,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:14"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:9"
             },
             {
               "penalita_punti_per_risposte_errate": -10,
@@ -4511,23 +4527,23 @@
           ],
           "ordine": [
             "squadra:origine:1",
-            "squadra:origine:2",
-            "squadra:origine:3",
-            "squadra:origine:4",
-            "squadra:origine:5",
-            "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
             "squadra:origine:12",
-            "squadra:origine:13",
-            "squadra:origine:14",
-            "squadra:origine:15",
-            "squadra:origine:16",
-            "squadra:origine:17",
             "squadra:origine:18",
+            "squadra:origine:4",
+            "squadra:origine:3",
+            "squadra:origine:10",
+            "squadra:origine:13",
             "squadra:origine:19",
+            "squadra:origine:8",
+            "squadra:origine:2",
+            "squadra:origine:16",
+            "squadra:origine:11",
+            "squadra:origine:15",
+            "squadra:origine:7",
+            "squadra:origine:14",
+            "squadra:origine:5",
+            "squadra:origine:17",
+            "squadra:origine:9",
             "squadra:origine:6"
           ]
         },
@@ -5113,82 +5129,98 @@
               "squadra": "squadra:origine:6"
             },
             {
-              "posizione": 6,
+              "posizione": 2,
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 7,
-              "squadra": "squadra:origine:7"
-            },
-            {
-              "posizione": 8,
-              "squadra": "squadra:origine:8"
-            },
-            {
-              "posizione": 9,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 10,
-              "squadra": "squadra:origine:10"
-            },
-            {
-              "posizione": 11,
-              "squadra": "squadra:origine:11"
-            },
-            {
-              "posizione": 12,
+              "posizione": 3,
               "squadra": "squadra:origine:12"
             },
             {
-              "posizione": 13,
-              "squadra": "squadra:origine:13"
-            },
-            {
-              "posizione": 14,
-              "squadra": "squadra:origine:14"
-            },
-            {
-              "posizione": 15,
-              "squadra": "squadra:origine:15"
-            },
-            {
-              "posizione": 16,
-              "squadra": "squadra:origine:16"
-            },
-            {
-              "posizione": 17,
-              "squadra": "squadra:origine:17"
-            },
-            {
-              "posizione": 18,
+              "posizione": 4,
               "squadra": "squadra:origine:18"
             },
             {
-              "posizione": 19,
+              "posizione": 5,
+              "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 9,
               "squadra": "squadra:origine:19"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:2"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 14,
+              "squadra": "squadra:origine:15"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:14"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 19,
+              "squadra": "squadra:origine:9"
             }
           ],
           "ordine": [
             "squadra:origine:6",
-            "squadra:origine:2",
-            "squadra:origine:3",
-            "squadra:origine:4",
-            "squadra:origine:5",
             "squadra:origine:1",
-            "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
             "squadra:origine:12",
-            "squadra:origine:13",
-            "squadra:origine:14",
-            "squadra:origine:15",
-            "squadra:origine:16",
-            "squadra:origine:17",
             "squadra:origine:18",
-            "squadra:origine:19"
+            "squadra:origine:4",
+            "squadra:origine:3",
+            "squadra:origine:10",
+            "squadra:origine:13",
+            "squadra:origine:19",
+            "squadra:origine:8",
+            "squadra:origine:2",
+            "squadra:origine:16",
+            "squadra:origine:11",
+            "squadra:origine:15",
+            "squadra:origine:7",
+            "squadra:origine:14",
+            "squadra:origine:5",
+            "squadra:origine:17",
+            "squadra:origine:9"
           ]
         },
         "contatori_problemi": {
@@ -5566,56 +5598,68 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "posizione": 6,
-              "squadra": "squadra:origine:7"
-            },
-            {
-              "posizione": 7,
-              "squadra": "squadra:origine:8"
-            },
-            {
-              "posizione": 8,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 9,
-              "squadra": "squadra:origine:10"
-            },
-            {
-              "posizione": 10,
-              "squadra": "squadra:origine:11"
-            },
-            {
-              "posizione": 11,
-              "squadra": "squadra:origine:12"
-            },
-            {
-              "posizione": 12,
-              "squadra": "squadra:origine:13"
-            },
-            {
-              "posizione": 13,
+              "posizione": 2,
               "squadra": "squadra:origine:14"
             },
             {
-              "posizione": 14,
-              "squadra": "squadra:origine:15"
+              "posizione": 3,
+              "squadra": "squadra:origine:10"
             },
             {
-              "posizione": 15,
+              "posizione": 5,
+              "squadra": "squadra:origine:19"
+            },
+            {
+              "posizione": 6,
               "squadra": "squadra:origine:16"
             },
             {
+              "posizione": 7,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:15"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:2"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 14,
+              "squadra": "squadra:origine:12"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:5"
+            },
+            {
               "posizione": 16,
-              "squadra": "squadra:origine:17"
+              "squadra": "squadra:origine:4"
             },
             {
               "posizione": 17,
-              "squadra": "squadra:origine:18"
+              "squadra": "squadra:origine:17"
             },
             {
               "posizione": 18,
-              "squadra": "squadra:origine:19"
+              "squadra": "squadra:origine:11"
             },
             {
               "penalita_punti_per_risposte_errate": -10,
@@ -5626,23 +5670,23 @@
           ],
           "ordine": [
             "squadra:origine:6",
-            "squadra:origine:2",
-            "squadra:origine:3",
-            "squadra:origine:4",
-            "squadra:origine:5",
-            "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
-            "squadra:origine:13",
             "squadra:origine:14",
-            "squadra:origine:15",
-            "squadra:origine:16",
-            "squadra:origine:17",
+            "squadra:origine:10",
             "squadra:origine:18",
             "squadra:origine:19",
+            "squadra:origine:16",
+            "squadra:origine:13",
+            "squadra:origine:3",
+            "squadra:origine:7",
+            "squadra:origine:15",
+            "squadra:origine:9",
+            "squadra:origine:2",
+            "squadra:origine:8",
+            "squadra:origine:12",
+            "squadra:origine:5",
+            "squadra:origine:4",
+            "squadra:origine:17",
+            "squadra:origine:11",
             "squadra:origine:1"
           ]
         },
@@ -5724,57 +5768,85 @@
               "squadra": "squadra:origine:6"
             },
             {
-              "posizione": 6,
-              "squadra": "squadra:origine:2"
+              "posizione": 3,
+              "squadra": "squadra:origine:19"
             },
             {
-              "posizione": 7,
-              "squadra": "squadra:origine:7"
+              "posizione": 4,
+              "squadra": "squadra:origine:5"
             },
             {
-              "posizione": 8,
-              "squadra": "squadra:origine:8"
-            },
-            {
-              "posizione": 9,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 10,
+              "posizione": 5,
               "squadra": "squadra:origine:10"
             },
             {
-              "posizione": 11,
-              "squadra": "squadra:origine:11"
+              "posizione": 6,
+              "squadra": "squadra:origine:13"
             },
             {
-              "posizione": 12,
+              "posizione": 7,
+              "squadra": "squadra:origine:2"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:18"
+            },
+            {
+              "posizione": 11,
               "squadra": "squadra:origine:12"
             },
             {
+              "posizione": 12,
+              "squadra": "squadra:origine:3"
+            },
+            {
               "posizione": 13,
-              "squadra": "squadra:origine:13"
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 14,
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:15"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:4"
             }
           ],
           "ordine": [
             "squadra:origine:14",
             "squadra:origine:6",
-            "squadra:origine:3",
-            "squadra:origine:4",
+            "squadra:origine:19",
             "squadra:origine:5",
+            "squadra:origine:10",
+            "squadra:origine:13",
             "squadra:origine:2",
             "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
-            "squadra:origine:13",
-            "squadra:origine:15",
             "squadra:origine:16",
-            "squadra:origine:17",
             "squadra:origine:18",
-            "squadra:origine:19",
+            "squadra:origine:12",
+            "squadra:origine:3",
+            "squadra:origine:17",
+            "squadra:origine:9",
+            "squadra:origine:15",
+            "squadra:origine:8",
+            "squadra:origine:4",
+            "squadra:origine:11",
             "squadra:origine:1"
           ]
         },
@@ -6271,29 +6343,77 @@
               "squadra": "squadra:origine:6"
             },
             {
+              "posizione": 4,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 5,
+              "squadra": "squadra:origine:19"
+            },
+            {
               "posizione": 6,
+              "squadra": "squadra:origine:18"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:15"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 14,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 15,
               "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:7"
             }
           ],
           "ordine": [
             "squadra:origine:14",
             "squadra:origine:2",
             "squadra:origine:6",
-            "squadra:origine:4",
-            "squadra:origine:5",
-            "squadra:origine:3",
-            "squadra:origine:7",
             "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
-            "squadra:origine:13",
-            "squadra:origine:15",
-            "squadra:origine:16",
-            "squadra:origine:17",
-            "squadra:origine:18",
             "squadra:origine:19",
+            "squadra:origine:18",
+            "squadra:origine:10",
+            "squadra:origine:9",
+            "squadra:origine:15",
+            "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:16",
+            "squadra:origine:11",
+            "squadra:origine:13",
+            "squadra:origine:3",
+            "squadra:origine:5",
+            "squadra:origine:4",
+            "squadra:origine:7",
             "squadra:origine:1"
           ]
         },
@@ -6428,8 +6548,56 @@
               "squadra": "squadra:origine:15"
             },
             {
+              "posizione": 5,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 7,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:19"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:12"
+            },
+            {
               "posizione": 14,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 15,
               "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:18"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:9"
             }
           ],
           "ordine": [
@@ -6437,20 +6605,20 @@
             "squadra:origine:2",
             "squadra:origine:6",
             "squadra:origine:15",
-            "squadra:origine:5",
-            "squadra:origine:3",
-            "squadra:origine:7",
             "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
-            "squadra:origine:13",
-            "squadra:origine:4",
             "squadra:origine:16",
-            "squadra:origine:17",
-            "squadra:origine:18",
+            "squadra:origine:11",
             "squadra:origine:19",
+            "squadra:origine:7",
+            "squadra:origine:3",
+            "squadra:origine:13",
+            "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:10",
+            "squadra:origine:4",
+            "squadra:origine:5",
+            "squadra:origine:18",
+            "squadra:origine:9",
             "squadra:origine:1"
           ]
         },
@@ -6528,20 +6696,52 @@
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 14,
-              "squadra": "squadra:origine:5"
+              "posizione": 6,
+              "squadra": "squadra:origine:8"
             },
             {
-              "posizione": 15,
-              "squadra": "squadra:origine:4"
-            },
-            {
-              "posizione": 16,
+              "posizione": 7,
               "squadra": "squadra:origine:16"
             },
             {
-              "posizione": 17,
+              "posizione": 8,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:19"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:3"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 13,
               "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 14,
+              "squadra": "squadra:origine:12"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:5"
             },
             {
               "posizione": 18,
@@ -6549,7 +6749,7 @@
             },
             {
               "posizione": 19,
-              "squadra": "squadra:origine:19"
+              "squadra": "squadra:origine:9"
             }
           ],
           "ordine": [
@@ -6558,20 +6758,20 @@
             "squadra:origine:6",
             "squadra:origine:15",
             "squadra:origine:1",
-            "squadra:origine:3",
-            "squadra:origine:7",
             "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
-            "squadra:origine:13",
-            "squadra:origine:5",
-            "squadra:origine:4",
             "squadra:origine:16",
+            "squadra:origine:11",
+            "squadra:origine:19",
+            "squadra:origine:7",
+            "squadra:origine:3",
+            "squadra:origine:13",
             "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:10",
+            "squadra:origine:4",
+            "squadra:origine:5",
             "squadra:origine:18",
-            "squadra:origine:19"
+            "squadra:origine:9"
           ]
         },
         "contatori_problemi": {
@@ -6730,18 +6930,6 @@
             {
               "posizione": 4,
               "squadra": "squadra:origine:6"
-            },
-            {
-              "posizione": 6,
-              "squadra": "squadra:origine:4"
-            },
-            {
-              "posizione": 14,
-              "squadra": "squadra:origine:3"
-            },
-            {
-              "posizione": 15,
-              "squadra": "squadra:origine:5"
             }
           ],
           "ordine": [
@@ -6750,20 +6938,20 @@
             "squadra:origine:2",
             "squadra:origine:6",
             "squadra:origine:1",
-            "squadra:origine:4",
-            "squadra:origine:7",
             "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
-            "squadra:origine:13",
-            "squadra:origine:3",
-            "squadra:origine:5",
             "squadra:origine:16",
+            "squadra:origine:11",
+            "squadra:origine:19",
+            "squadra:origine:7",
+            "squadra:origine:3",
+            "squadra:origine:13",
             "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:10",
+            "squadra:origine:4",
+            "squadra:origine:5",
             "squadra:origine:18",
-            "squadra:origine:19"
+            "squadra:origine:9"
           ]
         },
         "contatori_problemi": {
@@ -6843,12 +7031,52 @@
               "squadra": "squadra:origine:1"
             },
             {
+              "posizione": 7,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 8,
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:7"
+            },
+            {
               "posizione": 14,
-              "squadra": "squadra:origine:5"
+              "squadra": "squadra:origine:11"
             },
             {
               "posizione": 15,
+              "squadra": "squadra:origine:12"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 17,
               "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 19,
+              "squadra": "squadra:origine:18"
             }
           ],
           "ordine": [
@@ -6858,19 +7086,19 @@
             "squadra:origine:6",
             "squadra:origine:3",
             "squadra:origine:1",
-            "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
             "squadra:origine:13",
-            "squadra:origine:5",
-            "squadra:origine:4",
+            "squadra:origine:9",
+            "squadra:origine:19",
             "squadra:origine:16",
             "squadra:origine:17",
-            "squadra:origine:18",
-            "squadra:origine:19"
+            "squadra:origine:10",
+            "squadra:origine:7",
+            "squadra:origine:11",
+            "squadra:origine:12",
+            "squadra:origine:5",
+            "squadra:origine:4",
+            "squadra:origine:8",
+            "squadra:origine:18"
           ]
         },
         "contatori_problemi": {
@@ -7289,61 +7517,85 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "bonus_punti_per_ordine_risposte_corrette": 8,
-              "posizione": 3,
-              "punteggio_totale": 272,
-              "punti_problemi": 54,
-              "squadra": "squadra:origine:13"
-            },
-            {
-              "posizione": 4,
-              "squadra": "squadra:origine:2"
-            },
-            {
-              "posizione": 5,
-              "squadra": "squadra:origine:6"
-            },
-            {
+              "bonus_punti_per_ordine_risposte_corrette": 4,
               "posizione": 6,
-              "squadra": "squadra:origine:3"
+              "punteggio_totale": 241,
+              "punti_problemi": 27,
+              "squadra": "squadra:origine:13"
             },
             {
               "posizione": 7,
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 13,
+              "posizione": 8,
               "squadra": "squadra:origine:5"
             },
             {
+              "posizione": 9,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:12"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:18"
+            },
+            {
               "posizione": 14,
-              "squadra": "squadra:origine:4"
+              "squadra": "squadra:origine:9"
             },
             {
               "posizione": 15,
-              "squadra": "squadra:origine:7"
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:19"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 19,
+              "squadra": "squadra:origine:8"
             }
           ],
           "ordine": [
             "squadra:origine:15",
             "squadra:origine:14",
-            "squadra:origine:13",
             "squadra:origine:2",
             "squadra:origine:6",
             "squadra:origine:3",
+            "squadra:origine:13",
             "squadra:origine:1",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:11",
-            "squadra:origine:12",
             "squadra:origine:5",
-            "squadra:origine:4",
-            "squadra:origine:7",
-            "squadra:origine:16",
+            "squadra:origine:10",
             "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:7",
             "squadra:origine:18",
-            "squadra:origine:19"
+            "squadra:origine:9",
+            "squadra:origine:11",
+            "squadra:origine:16",
+            "squadra:origine:19",
+            "squadra:origine:4",
+            "squadra:origine:8"
           ]
         },
         "contatori_problemi": {
@@ -7357,12 +7609,12 @@
             "problema:origine:2": {
               "aggiorna": {
                 "squadra:origine:13": {
-                  "bonus_punti_per_ordine_risposte_corrette": 8,
+                  "bonus_punti_per_ordine_risposte_corrette": 4,
                   "ha_jolly": true,
                   "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": 0,
                   "punteggio_per_premio": null,
-                  "punti_problema": 54,
+                  "punti_problema": 27,
                   "risposte_corrette": 1,
                   "risposte_errate": 0,
                   "sequenza_prima_risposta_corretta": 31
@@ -7784,8 +8036,24 @@
         "classifica_squadre": {
           "modifica": [
             {
+              "posizione": 8,
+              "squadra": "squadra:origine:18"
+            },
+            {
+              "posizione": 9,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 10,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:10"
+            },
+            {
               "posizione": 12,
-              "squadra": "squadra:origine:5"
+              "squadra": "squadra:origine:16"
             },
             {
               "posizione": 13,
@@ -7797,19 +8065,19 @@
             },
             {
               "posizione": 15,
-              "squadra": "squadra:origine:16"
+              "squadra": "squadra:origine:9"
             },
             {
               "posizione": 16,
-              "squadra": "squadra:origine:17"
+              "squadra": "squadra:origine:19"
             },
             {
               "posizione": 17,
-              "squadra": "squadra:origine:18"
+              "squadra": "squadra:origine:17"
             },
             {
               "posizione": 18,
-              "squadra": "squadra:origine:19"
+              "squadra": "squadra:origine:5"
             },
             {
               "penalita_punti_per_risposte_errate": -10,
@@ -7821,22 +8089,22 @@
           "ordine": [
             "squadra:origine:15",
             "squadra:origine:14",
-            "squadra:origine:13",
             "squadra:origine:2",
             "squadra:origine:6",
             "squadra:origine:3",
+            "squadra:origine:13",
             "squadra:origine:1",
-            "squadra:origine:8",
-            "squadra:origine:9",
-            "squadra:origine:10",
+            "squadra:origine:18",
             "squadra:origine:11",
-            "squadra:origine:5",
+            "squadra:origine:8",
+            "squadra:origine:10",
+            "squadra:origine:16",
             "squadra:origine:4",
             "squadra:origine:7",
-            "squadra:origine:16",
-            "squadra:origine:17",
-            "squadra:origine:18",
+            "squadra:origine:9",
             "squadra:origine:19",
+            "squadra:origine:17",
+            "squadra:origine:5",
             "squadra:origine:12"
           ]
         },
@@ -8140,7 +8408,71 @@
         "tempo_registrazione": "00:10:00.000",
         "tipo": "fine_inserimento_jolly"
       },
-      "variazioni_viste": {}
+      "variazioni_viste": {
+        "classifica_squadre": {
+          "modifica": [
+            {
+              "bonus_punti_per_ordine_risposte_corrette": 8,
+              "posizione": 3,
+              "punteggio_totale": 272,
+              "punti_problemi": 54,
+              "squadra": "squadra:origine:13"
+            },
+            {
+              "posizione": 4,
+              "squadra": "squadra:origine:2"
+            },
+            {
+              "posizione": 5,
+              "squadra": "squadra:origine:6"
+            },
+            {
+              "posizione": 6,
+              "squadra": "squadra:origine:3"
+            }
+          ],
+          "ordine": [
+            "squadra:origine:15",
+            "squadra:origine:14",
+            "squadra:origine:13",
+            "squadra:origine:2",
+            "squadra:origine:6",
+            "squadra:origine:3",
+            "squadra:origine:1",
+            "squadra:origine:18",
+            "squadra:origine:11",
+            "squadra:origine:8",
+            "squadra:origine:10",
+            "squadra:origine:16",
+            "squadra:origine:4",
+            "squadra:origine:7",
+            "squadra:origine:9",
+            "squadra:origine:19",
+            "squadra:origine:17",
+            "squadra:origine:5",
+            "squadra:origine:12"
+          ]
+        },
+        "contatori_problemi": {
+          "per_squadra": {
+            "problema:origine:2": {
+              "aggiorna": {
+                "squadra:origine:13": {
+                  "bonus_punti_per_ordine_risposte_corrette": 8,
+                  "ha_jolly": true,
+                  "jolly_utilizzato": true,
+                  "penalita_punti_per_risposte_errate": 0,
+                  "punteggio_per_premio": null,
+                  "punti_problema": 54,
+                  "risposte_corrette": 1,
+                  "risposte_errate": 0,
+                  "sequenza_prima_risposta_corretta": 31
+                }
+              }
+            }
+          }
+        }
+      }
     },
     {
       "evento": {
@@ -8508,20 +8840,36 @@
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 12,
-              "squadra": "squadra:origine:4"
-            },
-            {
-              "posizione": 13,
-              "squadra": "squadra:origine:7"
-            },
-            {
-              "posizione": 14,
+              "posizione": 9,
               "squadra": "squadra:origine:8"
             },
             {
-              "posizione": 17,
+              "posizione": 10,
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 11,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 14,
+              "squadra": "squadra:origine:4"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 16,
               "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:19"
             }
           ],
           "ordine": [
@@ -8533,15 +8881,15 @@
             "squadra:origine:6",
             "squadra:origine:3",
             "squadra:origine:1",
+            "squadra:origine:8",
             "squadra:origine:9",
-            "squadra:origine:10",
             "squadra:origine:11",
+            "squadra:origine:16",
+            "squadra:origine:10",
             "squadra:origine:4",
             "squadra:origine:7",
-            "squadra:origine:8",
-            "squadra:origine:16",
-            "squadra:origine:17",
             "squadra:origine:5",
+            "squadra:origine:17",
             "squadra:origine:19",
             "squadra:origine:12"
           ]
@@ -8624,12 +8972,36 @@
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 12,
+              "posizione": 10,
               "squadra": "squadra:origine:8"
             },
             {
+              "posizione": 11,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 12,
+              "squadra": "squadra:origine:19"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:5"
+            },
+            {
               "posizione": 14,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 15,
               "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:10"
             }
           ],
           "ordine": [
@@ -8642,15 +9014,15 @@
             "squadra:origine:3",
             "squadra:origine:4",
             "squadra:origine:1",
-            "squadra:origine:10",
-            "squadra:origine:11",
             "squadra:origine:8",
-            "squadra:origine:7",
-            "squadra:origine:9",
             "squadra:origine:16",
-            "squadra:origine:17",
-            "squadra:origine:5",
             "squadra:origine:19",
+            "squadra:origine:5",
+            "squadra:origine:11",
+            "squadra:origine:9",
+            "squadra:origine:7",
+            "squadra:origine:17",
+            "squadra:origine:10",
             "squadra:origine:12"
           ]
         },
@@ -8731,12 +9103,32 @@
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 14,
+              "posizione": 11,
               "squadra": "squadra:origine:10"
             },
             {
-              "posizione": 18,
+              "posizione": 12,
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 13,
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:5"
+            },
+            {
+              "posizione": 16,
               "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:16"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:7"
             }
           ],
           "ordine": [
@@ -8750,14 +9142,14 @@
             "squadra:origine:4",
             "squadra:origine:19",
             "squadra:origine:1",
-            "squadra:origine:11",
-            "squadra:origine:8",
-            "squadra:origine:7",
             "squadra:origine:10",
-            "squadra:origine:16",
+            "squadra:origine:8",
             "squadra:origine:17",
+            "squadra:origine:11",
             "squadra:origine:5",
             "squadra:origine:9",
+            "squadra:origine:16",
+            "squadra:origine:7",
             "squadra:origine:12"
           ]
         },
@@ -9092,28 +9484,32 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "posizione": 13,
-              "squadra": "squadra:origine:10"
+              "posizione": 11,
+              "squadra": "squadra:origine:8"
             },
             {
-              "posizione": 14,
+              "posizione": 12,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 13,
               "squadra": "squadra:origine:16"
             },
             {
-              "posizione": 15,
-              "squadra": "squadra:origine:17"
-            },
-            {
-              "posizione": 16,
-              "squadra": "squadra:origine:5"
+              "posizione": 14,
+              "squadra": "squadra:origine:10"
             },
             {
               "posizione": 17,
-              "squadra": "squadra:origine:9"
+              "squadra": "squadra:origine:17"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:12"
             },
             {
               "penalita_punti_per_risposte_errate": -10,
-              "posizione": 18,
+              "posizione": 19,
               "punteggio_totale": 200,
               "squadra": "squadra:origine:7"
             }
@@ -9129,15 +9525,15 @@
             "squadra:origine:4",
             "squadra:origine:19",
             "squadra:origine:1",
-            "squadra:origine:11",
             "squadra:origine:8",
-            "squadra:origine:10",
+            "squadra:origine:11",
             "squadra:origine:16",
-            "squadra:origine:17",
+            "squadra:origine:10",
             "squadra:origine:5",
             "squadra:origine:9",
-            "squadra:origine:7",
-            "squadra:origine:12"
+            "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:7"
           ]
         },
         "contatori_problemi": {
@@ -9228,15 +9624,15 @@
             "squadra:origine:4",
             "squadra:origine:19",
             "squadra:origine:1",
-            "squadra:origine:11",
             "squadra:origine:8",
-            "squadra:origine:10",
+            "squadra:origine:11",
             "squadra:origine:16",
-            "squadra:origine:17",
+            "squadra:origine:10",
             "squadra:origine:5",
             "squadra:origine:9",
-            "squadra:origine:7",
-            "squadra:origine:12"
+            "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:7"
           ]
         },
         "contatori_problemi": {
@@ -9591,22 +9987,6 @@
               "posizione": 9,
               "punteggio_totale": 237,
               "squadra": "squadra:origine:6"
-            },
-            {
-              "posizione": 12,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 17,
-              "squadra": "squadra:origine:8"
-            },
-            {
-              "posizione": 18,
-              "squadra": "squadra:origine:12"
-            },
-            {
-              "posizione": 19,
-              "squadra": "squadra:origine:7"
             }
           ],
           "ordine": [
@@ -9620,13 +10000,13 @@
             "squadra:origine:19",
             "squadra:origine:6",
             "squadra:origine:1",
-            "squadra:origine:11",
-            "squadra:origine:9",
-            "squadra:origine:10",
-            "squadra:origine:16",
-            "squadra:origine:17",
-            "squadra:origine:5",
             "squadra:origine:8",
+            "squadra:origine:11",
+            "squadra:origine:16",
+            "squadra:origine:10",
+            "squadra:origine:5",
+            "squadra:origine:9",
+            "squadra:origine:17",
             "squadra:origine:12",
             "squadra:origine:7"
           ]
@@ -9778,15 +10158,27 @@
             },
             {
               "posizione": 12,
-              "squadra": "squadra:origine:10"
+              "squadra": "squadra:origine:9"
             },
             {
               "posizione": 13,
-              "squadra": "squadra:origine:11"
+              "squadra": "squadra:origine:17"
             },
             {
               "posizione": 14,
-              "squadra": "squadra:origine:9"
+              "squadra": "squadra:origine:8"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:11"
+            },
+            {
+              "posizione": 16,
+              "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 17,
+              "squadra": "squadra:origine:5"
             }
           ],
           "ordine": [
@@ -9801,12 +10193,12 @@
             "squadra:origine:16",
             "squadra:origine:6",
             "squadra:origine:1",
-            "squadra:origine:10",
-            "squadra:origine:11",
             "squadra:origine:9",
             "squadra:origine:17",
-            "squadra:origine:5",
             "squadra:origine:8",
+            "squadra:origine:11",
+            "squadra:origine:10",
+            "squadra:origine:5",
             "squadra:origine:12",
             "squadra:origine:7"
           ]
@@ -9917,7 +10309,11 @@
             },
             {
               "posizione": 14,
-              "squadra": "squadra:origine:10"
+              "squadra": "squadra:origine:9"
+            },
+            {
+              "posizione": 15,
+              "squadra": "squadra:origine:17"
             },
             {
               "posizione": 16,
@@ -9925,15 +10321,7 @@
             },
             {
               "posizione": 17,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 18,
-              "squadra": "squadra:origine:7"
-            },
-            {
-              "posizione": 19,
-              "squadra": "squadra:origine:12"
+              "squadra": "squadra:origine:10"
             }
           ],
           "ordine": [
@@ -9950,12 +10338,12 @@
             "squadra:origine:6",
             "squadra:origine:1",
             "squadra:origine:5",
-            "squadra:origine:10",
+            "squadra:origine:9",
             "squadra:origine:17",
             "squadra:origine:11",
-            "squadra:origine:9",
-            "squadra:origine:7",
-            "squadra:origine:12"
+            "squadra:origine:10",
+            "squadra:origine:12",
+            "squadra:origine:7"
           ]
         },
         "contatori_problemi": {
@@ -10318,26 +10706,6 @@
             {
               "posizione": 2,
               "squadra": "squadra:origine:15"
-            },
-            {
-              "posizione": 14,
-              "squadra": "squadra:origine:11"
-            },
-            {
-              "posizione": 15,
-              "squadra": "squadra:origine:10"
-            },
-            {
-              "posizione": 16,
-              "squadra": "squadra:origine:17"
-            },
-            {
-              "posizione": 18,
-              "squadra": "squadra:origine:12"
-            },
-            {
-              "posizione": 19,
-              "squadra": "squadra:origine:7"
             }
           ],
           "ordine": [
@@ -10354,10 +10722,10 @@
             "squadra:origine:6",
             "squadra:origine:1",
             "squadra:origine:5",
+            "squadra:origine:9",
+            "squadra:origine:17",
             "squadra:origine:11",
             "squadra:origine:10",
-            "squadra:origine:17",
-            "squadra:origine:9",
             "squadra:origine:12",
             "squadra:origine:7"
           ]
@@ -10468,11 +10836,11 @@
             },
             {
               "posizione": 14,
-              "squadra": "squadra:origine:5"
+              "squadra": "squadra:origine:10"
             },
             {
               "posizione": 15,
-              "squadra": "squadra:origine:17"
+              "squadra": "squadra:origine:5"
             },
             {
               "posizione": 16,
@@ -10480,7 +10848,7 @@
             },
             {
               "posizione": 17,
-              "squadra": "squadra:origine:10"
+              "squadra": "squadra:origine:17"
             }
           ],
           "ordine": [
@@ -10497,10 +10865,10 @@
             "squadra:origine:16",
             "squadra:origine:6",
             "squadra:origine:1",
-            "squadra:origine:5",
-            "squadra:origine:17",
-            "squadra:origine:9",
             "squadra:origine:10",
+            "squadra:origine:5",
+            "squadra:origine:9",
+            "squadra:origine:17",
             "squadra:origine:12",
             "squadra:origine:7"
           ]
@@ -10612,18 +10980,6 @@
             {
               "posizione": 12,
               "squadra": "squadra:origine:16"
-            },
-            {
-              "posizione": 14,
-              "squadra": "squadra:origine:10"
-            },
-            {
-              "posizione": 16,
-              "squadra": "squadra:origine:5"
-            },
-            {
-              "posizione": 17,
-              "squadra": "squadra:origine:9"
             }
           ],
           "ordine": [
@@ -10641,9 +10997,9 @@
             "squadra:origine:16",
             "squadra:origine:1",
             "squadra:origine:10",
-            "squadra:origine:17",
             "squadra:origine:5",
             "squadra:origine:9",
+            "squadra:origine:17",
             "squadra:origine:12",
             "squadra:origine:7"
           ]
@@ -10727,26 +11083,6 @@
               "posizione": 7,
               "punteggio_totale": 262,
               "squadra": "squadra:origine:13"
-            },
-            {
-              "posizione": 15,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 16,
-              "squadra": "squadra:origine:17"
-            },
-            {
-              "posizione": 17,
-              "squadra": "squadra:origine:5"
-            },
-            {
-              "posizione": 18,
-              "squadra": "squadra:origine:7"
-            },
-            {
-              "posizione": 19,
-              "squadra": "squadra:origine:12"
             }
           ],
           "ordine": [
@@ -10764,11 +11100,11 @@
             "squadra:origine:16",
             "squadra:origine:1",
             "squadra:origine:10",
+            "squadra:origine:5",
             "squadra:origine:9",
             "squadra:origine:17",
-            "squadra:origine:5",
-            "squadra:origine:7",
-            "squadra:origine:12"
+            "squadra:origine:12",
+            "squadra:origine:7"
           ]
         },
         "contatori_problemi": {
@@ -11119,14 +11455,6 @@
               "posizione": 4,
               "punteggio_totale": 271,
               "squadra": "squadra:origine:6"
-            },
-            {
-              "posizione": 14,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 15,
-              "squadra": "squadra:origine:10"
             }
           ],
           "ordine": [
@@ -11143,12 +11471,12 @@
             "squadra:origine:19",
             "squadra:origine:16",
             "squadra:origine:1",
-            "squadra:origine:9",
             "squadra:origine:10",
-            "squadra:origine:17",
             "squadra:origine:5",
-            "squadra:origine:7",
-            "squadra:origine:12"
+            "squadra:origine:9",
+            "squadra:origine:17",
+            "squadra:origine:12",
+            "squadra:origine:7"
           ]
         },
         "contatori_problemi": {
@@ -11240,14 +11568,6 @@
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 15,
-              "squadra": "squadra:origine:9"
-            },
-            {
-              "posizione": 16,
-              "squadra": "squadra:origine:5"
-            },
-            {
               "posizione": 17,
               "squadra": "squadra:origine:10"
             }
@@ -11267,11 +11587,11 @@
             "squadra:origine:19",
             "squadra:origine:16",
             "squadra:origine:1",
-            "squadra:origine:9",
             "squadra:origine:5",
+            "squadra:origine:9",
             "squadra:origine:10",
-            "squadra:origine:7",
-            "squadra:origine:12"
+            "squadra:origine:12",
+            "squadra:origine:7"
           ]
         },
         "contatori_problemi": {
@@ -11614,12 +11934,12 @@
               "squadra": "squadra:origine:1"
             },
             {
-              "posizione": 18,
-              "squadra": "squadra:origine:12"
+              "posizione": 16,
+              "squadra": "squadra:origine:10"
             },
             {
-              "posizione": 19,
-              "squadra": "squadra:origine:7"
+              "posizione": 17,
+              "squadra": "squadra:origine:5"
             }
           ],
           "ordine": [
@@ -11638,8 +11958,8 @@
             "squadra:origine:19",
             "squadra:origine:16",
             "squadra:origine:1",
-            "squadra:origine:5",
             "squadra:origine:10",
+            "squadra:origine:5",
             "squadra:origine:12",
             "squadra:origine:7"
           ]
@@ -11710,14 +12030,22 @@
         "classifica_squadre": {
           "modifica": [
             {
-              "posizione": 17,
-              "squadra": "squadra:origine:12"
+              "posizione": 16,
+              "squadra": "squadra:origine:5"
             },
             {
               "penalita_punti_per_risposte_errate": -10,
-              "posizione": 18,
+              "posizione": 17,
               "punteggio_totale": 200,
               "squadra": "squadra:origine:10"
+            },
+            {
+              "posizione": 18,
+              "squadra": "squadra:origine:7"
+            },
+            {
+              "posizione": 19,
+              "squadra": "squadra:origine:12"
             }
           ],
           "ordine": [
@@ -11737,9 +12065,9 @@
             "squadra:origine:16",
             "squadra:origine:1",
             "squadra:origine:5",
-            "squadra:origine:12",
             "squadra:origine:10",
-            "squadra:origine:7"
+            "squadra:origine:7",
+            "squadra:origine:12"
           ]
         },
         "contatori_problemi": {
@@ -11874,6 +12202,10 @@
             {
               "posizione": 18,
               "squadra": "squadra:origine:12"
+            },
+            {
+              "posizione": 19,
+              "squadra": "squadra:origine:7"
             }
           ],
           "ordine": [
@@ -14885,7 +15217,7 @@
                 "squadra:origine:17": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -14908,6 +15240,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:5",
               "risposte_errate": 1,
               "squadra": "squadra:origine:17"
@@ -16630,7 +16963,7 @@
                 "squadra:origine:16": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -16653,6 +16986,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:14",
               "risposte_errate": 1,
               "squadra": "squadra:origine:16"
@@ -17070,7 +17404,7 @@
                 "squadra:origine:7": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -17093,6 +17427,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:18",
               "risposte_errate": 1,
               "squadra": "squadra:origine:7"
@@ -17285,7 +17620,7 @@
                 "squadra:origine:6": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -17308,6 +17643,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:20",
               "risposte_errate": 1,
               "squadra": "squadra:origine:6"
@@ -19679,7 +20015,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:18",
               "risolto": true,
               "risposte_errate": 0,
@@ -21862,7 +22197,6 @@
               "squadra": "squadra:origine:6"
             },
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:14",
               "risolto": true,
               "risposte_errate": 0,
@@ -23003,7 +23337,7 @@
                 "squadra:origine:12": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -23026,6 +23360,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:21",
               "risposte_errate": 1,
               "squadra": "squadra:origine:12"
@@ -29815,7 +30150,7 @@
                 "squadra:origine:17": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -40,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -30008,7 +30343,6 @@
               "squadra": "squadra:origine:13"
             },
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:5",
               "risolto": true,
               "risposte_errate": 1,
@@ -30792,7 +31126,7 @@
                 "squadra:origine:8": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -30807,6 +31141,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:10",
               "risposte_errate": 1,
               "squadra": "squadra:origine:8"
@@ -35165,7 +35500,7 @@
                 "squadra:origine:12": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -40,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -37643,7 +37978,7 @@
                 "squadra:origine:9": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -37658,6 +37993,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:5",
               "risposte_errate": 1,
               "squadra": "squadra:origine:9"
@@ -48236,7 +48572,7 @@
                 "squadra:origine:6": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -40,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -50826,7 +51162,7 @@
                 "squadra:origine:6": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -60,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -51455,7 +51791,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:10",
               "risolto": true,
               "squadra": "squadra:origine:8"
@@ -53060,7 +53395,7 @@
                 "squadra:origine:2": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -20,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -53075,6 +53410,7 @@
         "stato_problemi": {
           "modifica": [
             {
+              "jolly_utilizzato": true,
               "problema": "problema:origine:12",
               "risposte_errate": 1,
               "squadra": "squadra:origine:2"
@@ -54344,7 +54680,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:12",
               "risolto": true,
               "squadra": "squadra:origine:2"
@@ -55771,7 +56106,7 @@
                 "squadra:origine:6": {
                   "bonus_punti_per_ordine_risposte_corrette": 0,
                   "ha_jolly": true,
-                  "jolly_utilizzato": false,
+                  "jolly_utilizzato": true,
                   "penalita_punti_per_risposte_errate": -80,
                   "punteggio_per_premio": null,
                   "punti_problema": 0,
@@ -56691,7 +57026,6 @@
         "stato_problemi": {
           "modifica": [
             {
-              "jolly_utilizzato": true,
               "problema": "problema:origine:20",
               "risolto": true,
               "risposte_errate": 3,
