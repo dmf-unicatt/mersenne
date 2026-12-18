@@ -4387,32 +4387,55 @@ conserva entrambe le registrazioni. Il reader storico continua invece a
 esporre soltanto l'ultimo timestamp ausiliario; questa è una differenza
 intenzionale di rappresentazione, non una seconda operazione nativa.
 
-L'archivio permanente dei test contiene le tre fixture r25013 originali di
-`mathrace_interaction` in `backend/tests/data/2023/disfida.journal`,
+L'archivio storico permanente dei test contiene gli undici JSON arricchiti
+originali nelle directory annuali di `backend/tests/data/`. Gli extended
+journal storici utilizzati in precedenza come fixture sono stati rimossi dopo
+il confronto dei dati sorgente fra i due formati. I test storici
+importano ora i JSON e mantengono le aspettative indipendenti di configurazione,
+operazioni, sequenze e tempi; il percorso JSON→database→JSON sorgente verifica
+la conservazione dei dati non derivati, escludendo soltanto `esportato_il`.
+Questa certificazione non attesta i punteggi o le viste; il loro confronto
+indipendente resta da eseguire.
+
+Il supporto applicativo ai journal legacy `r25013` e al formato extended resta
+disponibile. I test sintetici continuano a verificare parsing, validazione,
+importazione ed esportazione di entrambi i formati: la rimozione delle fixture
+storiche non elimina le implementazioni né i relativi contratti.
+
+Nel precedente archivio permanente erano presenti le tre fixture r25013
+originali di `mathrace_interaction` in
+`backend/tests/data/2023/disfida.journal`,
 `backend/tests/data/2024/disfida.journal` e
 `backend/tests/data/2024/february_9_short_run.journal`, copiate senza
 modifiche salvo la conversione manuale autorizzata dei terminatori CRLF in LF
-dello short run. Contiene inoltre l'ultimo snapshot numerico di ciascuna
-manifestazione r25013 individuata in `turing-live-logs`: `DMFsfida` 2024
-(548), `DreaMsfida` 2025 (593) e 2026 (585), `disfida` 2025 (712) e 2026
-(676), `disfida-femminile` 2025 (653), `smartematica` 2025 (574) e 2026
-(707). Lo snapshot `disfida` 2024 (686) non è duplicato perché coincide
-byte per byte con la fixture originale 2024. Le copie sono verificate nel
-test di archivio per cronologia, sequenze e punto finale; la compatibilità
-con il reader storico è una verifica separata e non viene inferita dalla
-sola presenza del file.
+dello short run. L'archivio precedente comprendeva inoltre nove snapshot
+numerici r25013 individuati in `turing-live-logs`:
 
-La scansione ha classificato tutti i nove snapshot di `turing-live-logs`
-come `r25013`. Tutte le 11 fixture dell'archivio sono analizzabili con la
-grammatica legacy unificata. Sono state autorizzate due modifiche
-manuali dopo l'acquisizione: in `DMFsfida` 2024 il timestamp di `TERMINE` è
-stato corretto da `01:30:00.000` a `01:30:25.487`, dopo l'ultima operazione, e
-nei terminatori di `february_9_short_run.journal` CRLF è stato convertito in LF.
-Le altre righe sono rimaste inalterate. Il parser non corregge automaticamente
-inversioni temporali: un TERMINE precedente a un'operazione continua a
-essere rifiutato.
+- `DMFsfida` 2024: `548`;
+- `DreaMsfida` 2025: `593`;
+- `DreaMsfida` 2026: `585`;
+- `disfida` 2025: `712`;
+- `disfida` 2026: `676`;
+- `disfida-femminile` 2025: `653`;
+- `smartematica` 2025: `574`;
+- `smartematica` 2026: `707`;
+- `disfida` 2024: `686`, identico alla fixture originale e quindi non
+  duplicato.
 
-Il confronto indipendente con il reader r25013 disponibile alla revisione
+Il numero nove conta gli snapshot, non nove manifestazioni distinte. Questi
+identificativi e i relativi controlli descrivono l'archivio precedente, non
+file gold ancora presenti nel repository.
+
+La scansione precedente aveva classificato tutti i nove snapshot di
+`turing-live-logs` come `r25013` e aveva verificato la compatibilità delle
+undici fixture allora archiviate. Dopo l'acquisizione, in `DMFsfida` 2024 il
+timestamp di `TERMINE` era stato autorizzato da `01:30:00.000` a
+`01:30:25.487`; nei terminatori di `february_9_short_run.journal` CRLF era
+stato convertito in LF. Sono dati della storia di acquisizione, non istruzioni
+a modificare i JSON correnti. Il parser continua a rifiutare le inversioni
+temporali.
+
+Il confronto storico indipendente con il reader r25013 disponibile alla revisione
 `fa170a5b7d6514af39bc6f2a5e47fc0db14897b4` coincide per famiglia, squadra,
 problema, esito, punti, tempo normalizzato e ordine in tutte le 11 fixture:
 704, 134, 698, 7, 165, 740, 352, 678, 84, 800 e 372 operazioni,
@@ -4420,10 +4443,11 @@ rispettivamente secondo l'ordine dell'archivio. I digest congelati nel test
 di regressione sono aspettative indipendenti dal parser di mersenne; le
 differenze intenzionali dei nomi e delle annotazioni restano documentate.
 
-Un test separato confronta inoltre, per tutte le 11 fixture, durata, crescita,
-cardinalità ufficiali e ospiti, numerazioni, liste bonus e superbonus, valori
-iniziali individuali e risposta sintetica `0000`. Le aspettative sono fissate
-indipendentemente dal parser attraverso i dati sorgente delle fixture.
+I test storici correnti confrontano invece direttamente i JSON gold con
+aspettative fissate indipendentemente per durata, crescita, cardinalità,
+numerazioni, liste bonus e superbonus e valori iniziali. I digest attesi delle
+operazioni restano quelli verificati indipendentemente nella precedente
+transizione; non vengono rigenerati dall'esportatore sotto test.
 
 Nei journal privi di eventi `121`, il reader può comunque restituire scelte
 jolly, ma il journal non consente di stabilire se e quando il motore storico
@@ -4445,7 +4469,8 @@ confronto semantico con adattamento della fixture, non una compatibilità
 end-to-end diretta dell'emissione, perché il reader disponibile continua a
 richiedere `quesito`.
 
-Le importazioni transazionali diagnostiche delle 11 fixture sono terminate
+In una precedente campagna, le importazioni transazionali diagnostiche delle
+11 fixture journal sono terminate
 con commit riuscito. I tempi osservati in SQLite isolato sono: short run
 `2.0 s`, DreaMsfida 2026 `18.7 s`, DreaMsfida 2025 `32.8 s`, DMFsfida 2024
 `22.6 s`, Disfida femminile 2025 `96.8 s`, Smartematica 2026 `114.1 s`,

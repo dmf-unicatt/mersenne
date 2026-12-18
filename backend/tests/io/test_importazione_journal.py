@@ -233,7 +233,7 @@ async def client_amministratore_import_journal(
         yield client
 
 
-_JOURNAL_STORICI_ESTESI = (
+_GARE_STORICHE_JSON = (
     ("2023/disfida", 707, 707, 0, 0, 100),
     ("2024/DMFsfida", 138, 137, 1, 0, 70),
     ("2024/disfida", 701, 701, 0, 0, 100),
@@ -486,56 +486,72 @@ def _eventi_amministrativi(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
-    "base, persistenti_estesi, persistenti_legacy, "
+    "base, persistenti_gold, persistenti_legacy, "
     "revisioni_modificative, eliminazioni, virtuali_legacy_attesi",
-    _JOURNAL_STORICI_ESTESI,
+    _GARE_STORICHE_JSON,
 )
 @pytest.mark.regressione_storica
-async def test_journal_estesi_storici_equivalenti_al_legacy(
+async def test_json_storici_importati_conservano_oracoli_legacy(
     client_amministratore_import_journal: httpx.AsyncClient,
     base: str,
-    persistenti_estesi: int,
+    persistenti_gold: int,
     persistenti_legacy: int,
     revisioni_modificative: int,
     eliminazioni: int,
     virtuali_legacy_attesi: int,
 ) -> None:
-    """Verifica il round-trip con aspettative temporali indipendenti."""
+    """Conserva digest e proprietà legacy indipendenti dal JSON sorgente."""
     del client_amministratore_import_journal
-    percorso_esteso = (
-        pathlib.Path(__file__).parents[1] / "data" / f"{base}.extended_journal"
+    documento_gold = mersenne_backend.io.json.valida_documento_json(
+        (
+            pathlib.Path(__file__).parents[1]
+            / "data"
+            / f"{base}.arricchito.json"
+        ).read_bytes()
     )
-    testo_esteso = percorso_esteso.read_text(encoding="utf-8")
-    analisi_estesa = (
-        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-            testo_esteso, base
-        )
+    sorgente_gold = mersenne_backend.io.json.DocumentoJsonSorgente(
+        documento_gold
     )
-    assert isinstance(
-        analisi_estesa, mersenne_backend.io.json.DocumentoJsonSorgente
-    )
-    eventi_estesi = [
+    eventi_gold = [
         elemento.evento
-        for elemento in analisi_estesa.documento.cronologia
+        for elemento in documento_gold.cronologia
         if elemento.evento.persistente
     ]
-    assert len(eventi_estesi) == persistenti_estesi, base
+    virtuali_gold_attesi = test_journal_reali._CRONOLOGIA_ATTESA[base][3]
+    assert len(eventi_gold) == persistenti_gold, base
+    assert len(documento_gold.cronologia) == (
+        persistenti_gold + virtuali_gold_attesi
+    ), base
     assert (
-        sum(evento.tipo.startswith("revisione_") for evento in eventi_estesi)
+        sum(
+            isinstance(
+                elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
+            )
+            for elemento in documento_gold.cronologia
+        )
+        == virtuali_gold_attesi
+    ), base
+    assert (
+        sum(evento.tipo.startswith("revisione_") for evento in eventi_gold)
         == revisioni_modificative
     ), base
     assert (
-        sum(evento.tipo.startswith("eliminazione_") for evento in eventi_estesi)
+        sum(evento.tipo.startswith("eliminazione_") for evento in eventi_gold)
         == eliminazioni
     ), base
 
-    importata = await (
-        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
-    )(testo_esteso, 1, base)
-    gara = typing.cast("mersenne_backend.persistenza.gara.Gara", importata)
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            sorgente_gold, 1
+        )
+    )
+    gara = importata
+    punto_finale = mersenne_backend.io.importazione_json._punto_da_documento(
+        documento_gold.punto_finale
+    )
     riesportato = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-    )(gara.id)
+    )(gara.id, punto_finale)
     firma_riesportata = _firma_legacy_r016(riesportato)
     assert len(firma_riesportata[3]) == persistenti_legacy, base
     assert len(firma_riesportata[4]) == virtuali_legacy_attesi, base
@@ -545,7 +561,7 @@ async def test_journal_estesi_storici_equivalenti_al_legacy(
     )(riesportato)
     documento_legacy = analisi_legacy.documento.documento
     configurazione_legacy = documento_legacy.gara.configurazione_iniziale
-    setup_atteso = test_journal_reali._SETUP_ATTESO[f"{base}.extended_journal"]
+    setup_atteso = test_journal_reali._SETUP_ATTESO[base]
     firma_setup = (
         configurazione_legacy.durata_secondi,
         configurazione_legacy.durata_crescita_secondi,
@@ -573,7 +589,7 @@ async def test_journal_estesi_storici_equivalenti_al_legacy(
         for squadra in documento_legacy.squadre
     ) == tuple(
         (squadra.num, squadra.nome, squadra.ospite)
-        for squadra in analisi_estesa.documento.squadre
+        for squadra in documento_gold.squadre
     ), base
     assert tuple(
         problema.num for problema in documento_legacy.problemi
@@ -588,23 +604,15 @@ async def test_journal_estesi_storici_equivalenti_al_legacy(
         quantita_attesa,
         digest_atteso,
     ), base
-    analisi_estesa = (
-        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-            testo_esteso, base
+    calendario_gold = tuple(
+        elemento.evento.tempo_gara
+        for elemento in documento_gold.cronologia
+        if isinstance(
+            elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
         )
     )
-    analisi_estesa = typing.cast(
-        "mersenne_backend.io.json.DocumentoJsonSorgente", analisi_estesa
-    )
-    virtuali_estesi = typing.cast(
-        "tuple[mersenne_backend.io.importazione_journal.RigaJournal, ...]",
-        analisi_estesa.virtuali_journal,
-    )
-    calendario_esteso = tuple(
-        riga.tempo for riga in virtuali_estesi if riga.tempo is not None
-    )
     _virtuali_riesportati_sono_nel_calendario(
-        calendario_esteso, firma_riesportata[4]
+        calendario_gold, firma_riesportata[4]
     )
 
 
@@ -4325,37 +4333,69 @@ async def test_importa_legacy_conserva_tempi_eventi(
 
 @pytest.mark.anyio
 @pytest.mark.regressione_storica
-async def test_importa_journal_legacy_reale_short_run_e_riesporta(
+async def test_importa_json_gold_short_run_e_riesporta_legacy(
     client_amministratore_import_journal: httpx.AsyncClient,
 ) -> None:
-    """L'extended journal reale breve attraversa il round-trip legacy."""
+    """La short run gold conserva i due tipi di evento nel round-trip."""
     del client_amministratore_import_journal
-    percorso = (
-        pathlib.Path(__file__).parents[1]
-        / "data"
-        / "2024"
-        / ("february_9_short_run.extended_journal")
+    documento = mersenne_backend.io.json.valida_documento_json(
+        (
+            pathlib.Path(__file__).parents[1]
+            / "data"
+            / "2024"
+            / "february_9_short_run.arricchito.json"
+        ).read_bytes()
     )
-    testo = percorso.read_text(encoding="utf-8")
-    sorgente = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-        testo, "2024/february_9_short_run"
-    ).documento
-    sorgente = typing.cast(
-        "mersenne_backend.io.json.DocumentoJsonSorgenteModello", sorgente
+    persistenti = [
+        elemento.evento
+        for elemento in documento.cronologia
+        if elemento.evento.persistente
+    ]
+    virtuali = [
+        elemento.evento
+        for elemento in documento.cronologia
+        if isinstance(
+            elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
+        )
+    ]
+    assert len(persistenti) == 10
+    assert len(virtuali) == 8
+    assert len(documento.cronologia) == 18
+    sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(documento)
+    importata = (
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            sorgente, 1
+        )
     )
-    importata = await (
-        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
-    )(testo, 1, "Short run esteso")
-    gara_importata = typing.cast(
-        "mersenne_backend.persistenza.gara.Gara", importata
+    gara_importata = importata
+    punto_finale = mersenne_backend.io.importazione_json._punto_da_documento(
+        documento.punto_finale
     )
     riesportato = await (
         mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-    )(gara_importata.id)
+    )(gara_importata.id, punto_finale)
     riesportata = (
         mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
     )(riesportato).documento.documento
-    assert len(sorgente.cronologia) == 10
+    firma_riesportata = _firma_legacy_r016(riesportato)
+    assert len(firma_riesportata[3]) == 10
+    assert len(firma_riesportata[4]) == 8
+    assert (
+        sum(
+            elemento.evento.persistente
+            for elemento in sorgente.documento.cronologia
+        )
+        == 10
+    )
+    assert (
+        sum(
+            isinstance(
+                elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
+            )
+            for elemento in sorgente.documento.cronologia
+        )
+        == 8
+    )
     assert len(riesportata.cronologia) == 18
     assert (
         sum(

@@ -3,7 +3,7 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Regressioni riproducibili sui journal r25013 archiviati."""
+"""Oracoli storici e regressioni dei formati journal."""
 
 import datetime as dt
 import hashlib
@@ -16,19 +16,19 @@ import pytest
 import mersenne_backend.io.importazione_journal
 import mersenne_backend.io.json
 
-_PERCORSO_ARCHIVIO = pathlib.Path(__file__).parents[1] / "data"
-_JOURNAL_ATTESI = {
-    "2023/disfida.extended_journal": (707, 707, 7290, 100),
-    "2024/DMFsfida.extended_journal": (138, 138, 5425.487, 70),
-    "2024/disfida.extended_journal": (701, 701, 7284, 100),
-    "2024/february_9_short_run.extended_journal": (10, 10, 484, 8),
-    "2025/DreaMsfida.extended_journal": (168, 168, 5404.601, 70),
-    "2025/disfida.extended_journal": (744, 744, 7289.564, 100),
-    "2025/disfida_femminile.extended_journal": (367, 367, 7200, 100),
-    "2025/smartematica.extended_journal": (681, 681, 6084.226, 100),
-    "2026/DreaMsfida.extended_journal": (89, 89, 6052.988, 80),
-    "2026/disfida.extended_journal": (807, 807, 7250.372, 100),
-    "2026/smartematica.extended_journal": (380, 380, 6038.066, 80),
+_PERCORSO_DATI = pathlib.Path(__file__).parents[1] / "data"
+_CRONOLOGIA_ATTESA = {
+    "2023/disfida": (707, 707, 7290, 100),
+    "2024/DMFsfida": (138, 138, 5425.487, 70),
+    "2024/disfida": (701, 701, 7284, 100),
+    "2024/february_9_short_run": (10, 10, 484, 8),
+    "2025/DreaMsfida": (168, 168, 5404.601, 70),
+    "2025/disfida": (744, 744, 7289.564, 100),
+    "2025/disfida_femminile": (367, 367, 7200, 100),
+    "2025/smartematica": (681, 681, 6084.226, 100),
+    "2026/DreaMsfida": (89, 89, 6052.988, 80),
+    "2026/disfida": (807, 807, 7250.372, 100),
+    "2026/smartematica": (380, 380, 6038.066, 80),
 }
 _OPERAZIONI_ATTESE = {
     "2023/disfida": (
@@ -78,7 +78,7 @@ _OPERAZIONI_ATTESE = {
 }
 
 _SETUP_ATTESO = {
-    "2023/disfida.extended_journal": (
+    "2023/disfida": (
         7200,
         6000,
         37,
@@ -92,7 +92,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2024/DMFsfida.extended_journal": (
+    "2024/DMFsfida": (
         5400,
         4200,
         12,
@@ -106,7 +106,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2024/disfida.extended_journal": (
+    "2024/disfida": (
         7200,
         6000,
         34,
@@ -120,7 +120,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2024/february_9_short_run.extended_journal": (
+    "2024/february_9_short_run": (
         7200,
         6000,
         26,
@@ -134,7 +134,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2025/DreaMsfida.extended_journal": (
+    "2025/DreaMsfida": (
         5400,
         4200,
         11,
@@ -148,7 +148,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2025/disfida.extended_journal": (
+    "2025/disfida": (
         7200,
         6000,
         36,
@@ -162,7 +162,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2025/disfida_femminile.extended_journal": (
+    "2025/disfida_femminile": (
         7200,
         6000,
         19,
@@ -176,7 +176,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2025/smartematica.extended_journal": (
+    "2025/smartematica": (
         6000,
         6000,
         19,
@@ -190,7 +190,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2026/DreaMsfida.extended_journal": (
+    "2026/DreaMsfida": (
         6000,
         4800,
         7,
@@ -204,7 +204,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2026/disfida.extended_journal": (
+    "2026/disfida": (
         7200,
         6000,
         38,
@@ -218,7 +218,7 @@ _SETUP_ATTESO = {
         1,
         1,
     ),
-    "2026/smartematica.extended_journal": (
+    "2026/smartematica": (
         6000,
         4800,
         16,
@@ -286,46 +286,90 @@ def _digest_operazioni(documento: object) -> tuple[int, str]:
 
 
 @pytest.mark.regressione_storica
-def test_archivio_journal_r25013_viene_analizzato_integralmente() -> None:
-    """I journal archiviati mantengono cronologia e punto finale attesi."""
+def test_archivio_json_storici_conserva_cronologia_e_punti_finali() -> None:
+    """I JSON gold conservano conteggi e punti finali indipendenti."""
     for nome, (
-        elementi_attesi,
+        persistenti_attesi,
         sequenza_attesa,
         secondi_attesi,
         virtuali_attesi,
-    ) in _JOURNAL_ATTESI.items():
-        testo = (_PERCORSO_ARCHIVIO / nome).read_text(encoding="utf-8")
-        analisi = (
-            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-                testo, nome.removesuffix(".extended_journal")
+    ) in _CRONOLOGIA_ATTESA.items():
+        documento = mersenne_backend.io.json.valida_documento_json(
+            (_PERCORSO_DATI / f"{nome}.arricchito.json").read_bytes()
+        )
+        persistenti = [
+            elemento.evento
+            for elemento in documento.cronologia
+            if elemento.evento.persistente
+        ]
+        virtuali = [
+            elemento.evento
+            for elemento in documento.cronologia
+            if isinstance(
+                elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
             )
-        )
-        analisi = typing.cast(
-            "mersenne_backend.io.json.DocumentoJsonSorgente", analisi
-        )
-        documento = analisi.documento
-        assert len(documento.cronologia) == elementi_attesi, nome
+        ]
+        assert len(persistenti) == persistenti_attesi, nome
         assert documento.punto_finale.sequenza == sequenza_attesa, nome
         assert documento.punto_finale.tempo == dt.timedelta(
             seconds=secondi_attesi
         ), nome
-        assert len(analisi.virtuali_journal) == virtuali_attesi, nome
+        assert len(virtuali) == virtuali_attesi, nome
+        assert len(documento.cronologia) == persistenti_attesi + virtuali_attesi
 
 
 @pytest.mark.regressione_storica
 def test_archivio_dmfsfida_conserva_la_correzione_autorizzata() -> None:
-    """La fixture conserva la sola correzione manuale autorizzata."""
-    testo = (_PERCORSO_ARCHIVIO / "2024/DMFsfida.extended_journal").read_text(
-        encoding="utf-8"
+    """DMFsfida conserva il termine e le scelte dopo la chiusura."""
+    documento = mersenne_backend.io.json.valida_documento_json(
+        (_PERCORSO_DATI / "2024/DMFsfida.arricchito.json").read_bytes()
     )
-    assert "01:30:25.487 210 fine gara PROT:138" in testo
-    assert "01:30:00.000 210 fine gara" not in testo
-    analisi = mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-        testo, "2024/DMFsfida"
+    termine = next(
+        elemento.evento
+        for elemento in documento.cronologia
+        if isinstance(elemento.evento, mersenne_backend.io.json.EventoStato)
+        and elemento.evento.tipo == "termine"
     )
-    assert analisi.documento.punto_finale.tempo == dt.timedelta(
+    assert termine.tempo_gara == dt.timedelta(seconds=5425, milliseconds=487)
+    assert documento.punto_finale.tempo == dt.timedelta(
         seconds=5425, milliseconds=487
     )
+    chiusura = next(
+        elemento.evento
+        for elemento in documento.cronologia
+        if isinstance(elemento.evento, mersenne_backend.io.json.EventoStato)
+        and elemento.evento.tipo == "fine_inserimento_jolly"
+    )
+    tempo_chiusura = chiusura.tempo_gara
+    assert tempo_chiusura is not None
+    assert tempo_chiusura == dt.timedelta(minutes=10)
+    jolly = [
+        elemento.evento
+        for elemento in documento.cronologia
+        if isinstance(elemento.evento, mersenne_backend.io.json.EventoJolly)
+    ]
+    assert len(jolly) == 12
+    tempi_jolly = [
+        evento.tempo_gara for evento in jolly if evento.tempo_gara is not None
+    ]
+    assert len(tempi_jolly) == len(jolly)
+    assert sum(tempo < tempo_chiusura for tempo in tempi_jolly) == 10
+    assert [
+        (evento.tempo_gara, evento.squadra, evento.problema)
+        for evento in jolly
+        if evento.tempo_gara is not None and evento.tempo_gara > tempo_chiusura
+    ] == [
+        (
+            dt.timedelta(minutes=10, seconds=29, milliseconds=452),
+            "squadra:origine:5",
+            "problema:origine:1",
+        ),
+        (
+            dt.timedelta(minutes=10, seconds=44, milliseconds=648),
+            "squadra:origine:4",
+            "problema:origine:10",
+        ),
+    ]
 
 
 def test_inversione_temporale_legacy_rimane_rifiutata() -> None:
@@ -350,16 +394,10 @@ def test_inversione_temporale_legacy_rimane_rifiutata() -> None:
 
 @pytest.mark.regressione_storica
 def test_archivio_confronta_configurazioni_e_definizioni_indipendenti() -> None:
-    """Confronta setup, liste, cardinalità e valori iniziali indipendenti."""
+    """Il JSON gold conserva setup e definizioni indipendenti."""
     for nome, atteso in _SETUP_ATTESO.items():
-        testo = (_PERCORSO_ARCHIVIO / nome).read_text(encoding="utf-8")
-        documento = (
-            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-                testo, nome.removesuffix(".extended_journal")
-            ).documento
-        )
-        documento = typing.cast(
-            "mersenne_backend.io.json.DocumentoJsonSorgenteModello", documento
+        documento = mersenne_backend.io.json.valida_documento_json(
+            (_PERCORSO_DATI / f"{nome}.arricchito.json").read_bytes()
         )
         configurazione = documento.gara.configurazione_iniziale
         firma = (
@@ -387,6 +425,36 @@ def test_archivio_confronta_configurazioni_e_definizioni_indipendenti() -> None:
             tuple(problema.valore_iniziale for problema in documento.problemi)
             == (atteso[7],) * atteso[4]
         ), nome
+
+    documento = mersenne_backend.io.json.valida_documento_json(
+        (_PERCORSO_DATI / "2026/smartematica.arricchito.json").read_bytes()
+    )
+    jolly_squadra_dieci = next(
+        elemento.evento
+        for elemento in documento.cronologia
+        if isinstance(elemento.evento, mersenne_backend.io.json.EventoJolly)
+        and elemento.evento.squadra == "squadra:origine:10"
+    )
+    assert jolly_squadra_dieci.sequenza == 40
+    assert jolly_squadra_dieci.problema == "problema:origine:1"
+    cancellazione = next(
+        elemento.evento
+        for elemento in documento.cronologia
+        if isinstance(
+            elemento.evento, mersenne_backend.io.json.EventoRevisioneConsegna
+        )
+        and elemento.evento.tipo == "eliminazione_consegna"
+        and elemento.evento.riferimento_evento_originale == "consegna:PROT:20"
+    )
+    assert cancellazione.sequenza == 55
+    assert cancellazione.tempo_gara == dt.timedelta(
+        minutes=7, seconds=56, milliseconds=447
+    )
+    assert cancellazione.tempo_registrazione == dt.timedelta(
+        minutes=14, seconds=33
+    )
+    assert cancellazione.punto.tempo == dt.timedelta(minutes=14, seconds=33)
+    assert cancellazione.snapshot.attiva is False
 
 
 def test_901_e_forme_legacy_conservano_la_semantica_temporale() -> None:
