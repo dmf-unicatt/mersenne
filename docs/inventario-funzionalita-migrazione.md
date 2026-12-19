@@ -4387,15 +4387,26 @@ conserva entrambe le registrazioni. Il reader storico continua invece a
 esporre soltanto l'ultimo timestamp ausiliario; questa è una differenza
 intenzionale di rappresentazione, non una seconda operazione nativa.
 
-L'archivio storico permanente dei test contiene gli undici JSON arricchiti
-originali nelle directory annuali di `backend/tests/data/`. Gli extended
-journal storici utilizzati in precedenza come fixture sono stati rimossi dopo
-il confronto dei dati sorgente fra i due formati. I test storici
-importano ora i JSON e mantengono le aspettative indipendenti di configurazione,
-operazioni, sequenze e tempi; il percorso JSON→database→JSON sorgente verifica
-la conservazione dei dati non derivati, escludendo soltanto `esportato_il`.
-Questa certificazione non attesta i punteggi o le viste; il loro confronto
-indipendente resta da eseguire.
+L'archivio storico permanente dei test contiene dieci JSON arricchiti nelle
+directory annuali di `backend/tests/storici/data/`. Le viste gold sono state
+generate da una pipeline matematica esterna, indipendente dal motore
+applicativo di mersenne. La regressione permanente estrae e importa
+esclusivamente la componente sorgente di ciascun documento, ricalcola le viste
+mediante i normali percorsi applicativi e confronta esattamente tutte e
+quattro le viste ottenute con quelle gold in ciascun punto persistente e
+virtuale; i valori delle viste gold non entrano nel ricalcolo. La fixture
+`february_9_short_run` è stata rimossa dopo l'audit della sua distintività e
+delle proprietà coperte altrove; la certificazione precedente degli undici
+documenti e dei 5.700 punti rimane valida per quell'insieme storico, mentre
+l'archivio corrente comprende dieci gare e 5.682 punti, di cui 4.782 eventi
+persistenti e 900 virtuali. Gli extended journal storici usati in precedenza
+come fixture sono stati rimossi dopo il confronto dei dati sorgente fra i due
+formati. Il round-trip persistente JSON→database→JSON sorgente verifica la
+conservazione dei dati non derivati, escludendo soltanto `esportato_il`. Le
+aspettative indipendenti relative a configurazione, operazioni, sequenze e
+tempi restano conservate. La certificazione dei dati sorgente non certifica i
+punteggi; la certificazione delle viste confronta le viste gold esterne con
+quelle ricalcolate dal backend senza usare il gold come input.
 
 Il supporto applicativo ai journal legacy `r25013` e al formato extended resta
 disponibile. I test sintetici continuano a verificare parsing, validazione,
@@ -4619,12 +4630,14 @@ definito centralmente in `backend/pyproject.toml`; i comandi locali e CI non
 devono ridefinirlo o restringerlo.
 
 Statement coverage e branch coverage sono obbligatorie e vengono raccolte
-insieme in un'unica esecuzione della suite completa. La configurazione
+insieme in un'unica esecuzione della suite base completa; le raccolte storiche,
+degli strumenti e delle altre suite backend non contribuiscono alla coverage
+ufficiale. La configurazione
 centralizzata abilita i rami; non aggiungere `--branch` ai comandi di
 certificazione:
 
 ```text
-coverage run -m pytest --database sqlite
+coverage run -m pytest --database sqlite tests/base
 coverage report --fail-under=100 --show-missing --skip-covered
 ```
 

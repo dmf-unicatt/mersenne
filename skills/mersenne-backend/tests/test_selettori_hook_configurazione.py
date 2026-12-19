@@ -42,7 +42,7 @@ HOOK_INTERESSATI = frozenset((*HOOK_PYTHON, *HOOK_CONFIG, PREK_CONFIG))
         ),
         (
             "test applicativo",
-            ("backend/tests/test_main.py",),
+            ("backend/tests/base/test_main.py",),
             False,
             (*HOOK_PYTHON,),
         ),

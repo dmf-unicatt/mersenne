@@ -10,6 +10,7 @@ import datetime as dt
 import pathlib
 import typing
 
+import oracoli_gare_storiche
 import pytest
 
 import mersenne_backend.io.esportazione_json
@@ -18,19 +19,6 @@ import mersenne_backend.io.json
 import mersenne_backend.persistenza.gara
 
 _PERCORSO_DATI = pathlib.Path(__file__).parents[1] / "data"
-_GARE = (
-    ("2023/disfida", "disfida"),
-    ("2024/DMFsfida", "DMFsfida"),
-    ("2024/disfida", "disfida"),
-    ("2024/february_9_short_run", "february_9_short_run"),
-    ("2025/DreaMsfida", "DreaMsfida"),
-    ("2025/disfida", "disfida"),
-    ("2025/disfida_femminile", "disfida_femminile"),
-    ("2025/smartematica", "smartematica"),
-    ("2026/DreaMsfida", "DreaMsfida"),
-    ("2026/disfida", "disfida"),
-    ("2026/smartematica", "smartematica"),
-)
 
 
 def _carica_json_gold(
@@ -152,9 +140,10 @@ def _verifica_sensibilita(
 
 
 @pytest.mark.anyio
-@pytest.mark.regressione_storica
 @pytest.mark.parametrize(
-    "gara_relativa,nome_gara_atteso", _GARE, ids=[gara for gara, _ in _GARE]
+    "gara_relativa,nome_gara_atteso",
+    oracoli_gare_storiche.GARE_STORICHE,
+    ids=[gara for gara, _ in oracoli_gare_storiche.GARE_STORICHE],
 )
 async def test_json_gold_importato_persistente_conserva_i_dati_sorgente(
     database: None,
@@ -192,7 +181,6 @@ async def test_json_gold_importato_persistente_conserva_i_dati_sorgente(
     )
 
 
-@pytest.mark.regressione_storica
 def test_normalizzazione_json_conserva_dati_sorgente_e_timestamp() -> None:
     """La normalizzazione JSON ignora solo il timestamp di esportazione."""
     sorgente = _carica_json_gold("2024/DMFsfida", "DMFsfida").documento
@@ -291,29 +279,36 @@ def test_normalizzazione_json_conserva_dati_sorgente_e_timestamp() -> None:
     ) -> None:
         copia.cronologia.pop(1)
 
-    indice_virtuale = next(
+    sequenza_finale = sorgente.punto_finale.sequenza
+    assert sequenza_finale is not None
+    indice_consegna_finale = next(
         indice
         for indice, elemento in enumerate(sorgente.cronologia)
-        if isinstance(
-            elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
-        )
-        and elemento.evento.tempo_gara == dt.timedelta(minutes=10)
+        if isinstance(elemento.evento, mersenne_backend.io.json.EventoConsegna)
+        and elemento.evento.sequenza == sequenza_finale - 1
     )
-    indice_chiusura = next(
+    indice_termine = next(
         indice
         for indice, elemento in enumerate(sorgente.cronologia)
         if isinstance(elemento.evento, mersenne_backend.io.json.EventoStato)
-        and elemento.evento.tipo == "fine_inserimento_jolly"
-        and elemento.evento.tempo_gara == dt.timedelta(minutes=10)
+        and elemento.evento.tipo == "termine"
     )
-    assert indice_chiusura == indice_virtuale + 1
+    consegna_finale = sorgente.cronologia[indice_consegna_finale].evento
+    termine = sorgente.cronologia[indice_termine].evento
+    assert isinstance(consegna_finale, mersenne_backend.io.json.EventoConsegna)
+    assert isinstance(termine, mersenne_backend.io.json.EventoStato)
+    assert consegna_finale.punto.tempo == termine.punto.tempo
+    assert indice_termine == indice_consegna_finale + 1
 
     def scambia_eventi_simultanei(
         copia: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
     ) -> None:
-        copia.cronologia[indice_virtuale], copia.cronologia[indice_chiusura] = (
-            copia.cronologia[indice_chiusura],
-            copia.cronologia[indice_virtuale],
+        (
+            copia.cronologia[indice_consegna_finale],
+            copia.cronologia[indice_termine],
+        ) = (
+            copia.cronologia[indice_termine],
+            copia.cronologia[indice_consegna_finale],
         )
 
     def modifica_esportato_il(

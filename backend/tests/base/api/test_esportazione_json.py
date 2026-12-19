@@ -236,7 +236,7 @@ def _ordine_sorteggio_atteso(
 def _documento_canonico() -> dict[str, typing.Any]:
     """Estrae il JSON completo approvato dall'inventario funzionale."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )
@@ -250,7 +250,7 @@ def _documento_canonico() -> dict[str, typing.Any]:
 def _documento_incrementale_canonico() -> dict[str, typing.Any]:
     """Estrae l'incrementale canonico dall'inventario approvato."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )

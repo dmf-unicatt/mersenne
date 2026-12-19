@@ -191,7 +191,7 @@ def evento_stato(sequenza: int = 1) -> dict[str, object]:
 def documenti_canonici() -> tuple[dict[str, object], dict[str, object]]:
     """Estrae gli esempi canonici completi dall'inventario approvato."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / ("inventario-funzionalita-migrazione.md")
     )

@@ -16,7 +16,7 @@ import pytest
 
 import mersenne_backend.api.punto_gara
 
-percorso_main = pathlib.Path(__file__).parents[1] / "main.py"
+percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
 if spec is None or spec.loader is None:
     raise ImportError("Impossibile caricare il modulo principale")
@@ -26,7 +26,7 @@ spec.loader.exec_module(main)
 
 def test_configurazione_coverage_include_tutto_il_backend() -> None:
     """La coverage attiva misura tutto il codice applicativo del backend."""
-    percorso_backend = pathlib.Path(__file__).parents[1]
+    percorso_backend = pathlib.Path(__file__).parents[2]
     percorso_pyproject = percorso_backend / "pyproject.toml"
     istanza = coverage.Coverage.current()
     if istanza is None:

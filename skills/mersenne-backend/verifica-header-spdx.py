@@ -15,8 +15,8 @@ import sys
 
 ESCLUSIONI = re.compile(
     r"^(?:uv\.lock|backend/src/mersenne_backend/py\.typed|AUTHORS|LICENSE|"
-    r"backend/tests/data/.*\.(?:journal|extended_journal)|"
-    r"backend/tests/data/\d{4}/[^/]+\.arricchito\.json)$"
+    r"backend/tests/storici/data/.*\.(?:journal|extended_journal)|"
+    r"backend/tests/storici/data/\d{4}/[^/]+\.arricchito\.json)$"
 )
 IDENTIFICATIVO_SPDX = b"SPDX-License-Identifier:"
 

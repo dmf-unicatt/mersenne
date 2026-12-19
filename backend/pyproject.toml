@@ -63,10 +63,8 @@ source = ["mersenne_backend", "main"]
 branch = true
 
 [tool.pytest.ini_options]
+testpaths = ["tests/base"]
 addopts = "--strict-markers"
-markers = [
-    "regressione_storica: verifica di regressione su gare storiche reali"
-]
 
 [tool.ruff]
 extend = "../pyproject.toml"

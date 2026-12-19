@@ -33,7 +33,7 @@ import mersenne_backend.persistenza.utente
 def documento_canonico() -> dict[str, object]:
     """Estrae il documento completo approvato dall'inventario."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )

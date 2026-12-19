@@ -149,9 +149,9 @@ def test_esclusioni_puntuali_e_formati_di_configurazione_controllati(
         "backend/src/mersenne_backend/py.typed",
         "AUTHORS",
         "LICENSE",
-        "backend/tests/data/storico.journal",
-        "backend/tests/data/storico.extended_journal",
-        "backend/tests/data/2024/gara.arricchito.json",
+        "backend/tests/storici/data/storico.journal",
+        "backend/tests/storici/data/storico.extended_journal",
+        "backend/tests/storici/data/2024/gara.arricchito.json",
     )
     for nome in esclusi:
         percorso = radice / nome
@@ -168,8 +168,8 @@ def test_esclusioni_puntuali_e_formati_di_configurazione_controllati(
         "config.typed",
         "config.yml",
         "config.yaml",
-        "backend/tests/data/2024/gara.json",
-        "backend/tests/data/esempi/gara.arricchito.json",
+        "backend/tests/storici/data/2024/gara.json",
+        "backend/tests/storici/data/esempi/gara.arricchito.json",
     )
     for nome in controllati:
         percorso = radice / nome

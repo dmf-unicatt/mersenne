@@ -3,7 +3,7 @@
 # Questo file fa parte di mersenne.
 #
 # SPDX-License-Identifier: MIT
-"""Test dell'importazione del journal esteso completo."""
+"""Test di parsing e importazione dei formati journal."""
 
 import datetime as dt
 import importlib.util
@@ -16,7 +16,6 @@ import unittest.mock
 
 import httpx
 import pytest
-import test_journal_reali
 import tortoise.timezone
 
 import mersenne_backend.api.bonus_manuale
@@ -41,7 +40,7 @@ import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
 
-_PERCORSO_MAIN = pathlib.Path(__file__).parents[2] / "main.py"
+_PERCORSO_MAIN = pathlib.Path(__file__).parents[3] / "main.py"
 _SPEC_MAIN = importlib.util.spec_from_file_location(
     "main_importazione_journal", _PERCORSO_MAIN
 )
@@ -70,7 +69,7 @@ _SPEC_TEST_ESPORTAZIONE_JOURNAL.loader.exec_module(_TEST_ESPORTAZIONE_JOURNAL)
 def _journal_canonico() -> str:
     """Restituisce il blocco journal completo usato dai test del parser."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )
@@ -187,7 +186,7 @@ def test_parser_esteso_ammette_jolly_dopo_trasferimento_ed_eliminazione() -> (
 def _json_canonico() -> dict[str, typing.Any]:
     """Estrae il JSON completo approvato dall'inventario."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )
@@ -231,389 +230,6 @@ async def client_amministratore_import_journal(
         headers={"Authorization": f"Bearer {token}"},
     ) as client:
         yield client
-
-
-_GARE_STORICHE_JSON = (
-    ("2023/disfida", 707, 707, 0, 0, 100),
-    ("2024/DMFsfida", 138, 137, 1, 0, 70),
-    ("2024/disfida", 701, 701, 0, 0, 100),
-    ("2024/february_9_short_run", 10, 10, 0, 0, 8),
-    ("2025/DreaMsfida", 168, 168, 0, 0, 70),
-    ("2025/disfida", 744, 743, 1, 0, 100),
-    ("2025/disfida_femminile", 367, 355, 6, 3, 100),
-    ("2025/smartematica", 681, 681, 0, 0, 100),
-    ("2026/DreaMsfida", 89, 87, 2, 0, 80),
-    ("2026/disfida", 807, 802, 1, 2, 100),
-    ("2026/smartematica", 380, 376, 2, 1, 80),
-)
-
-_EVENTI_AMMINISTRATIVI_ATTESI = {
-    "2023/disfida": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=10, seconds=19), 86),
-        ("termine", dt.timedelta(hours=2, minutes=1, seconds=30), 707),
-    ),
-    "2024/DMFsfida": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=10), 13),
-        (
-            "termine",
-            dt.timedelta(hours=1, minutes=30, seconds=25, milliseconds=487),
-            137,
-        ),
-    ),
-    "2024/disfida": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=12, seconds=5), 100),
-        ("termine", dt.timedelta(hours=2, minutes=1, seconds=24), 701),
-    ),
-    "2024/february_9_short_run": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=5, seconds=2), 5),
-        ("termine", dt.timedelta(minutes=8, seconds=4), 10),
-    ),
-    "2025/DreaMsfida": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 24),
-        (
-            "termine",
-            dt.timedelta(hours=1, minutes=30, seconds=4, milliseconds=601),
-            168,
-        ),
-    ),
-    "2025/disfida": (
-        ("avvio", dt.timedelta(), 1),
-        (
-            "fine_inserimento_jolly",
-            dt.timedelta(minutes=11, seconds=24, milliseconds=523),
-            86,
-        ),
-        (
-            "termine",
-            dt.timedelta(hours=2, minutes=1, seconds=29, milliseconds=564),
-            743,
-        ),
-    ),
-    "2025/disfida_femminile": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=10), 35),
-        ("termine", dt.timedelta(hours=2), 355),
-    ),
-    "2025/smartematica": (
-        ("avvio", dt.timedelta(), 1),
-        (
-            "fine_inserimento_jolly",
-            dt.timedelta(minutes=12, seconds=9, milliseconds=714),
-            75,
-        ),
-        (
-            "termine",
-            dt.timedelta(hours=1, minutes=41, seconds=24, milliseconds=226),
-            681,
-        ),
-    ),
-    "2026/DreaMsfida": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 13),
-        (
-            "termine",
-            dt.timedelta(hours=1, minutes=40, seconds=52, milliseconds=988),
-            87,
-        ),
-    ),
-    "2026/disfida": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 151),
-        ("termine", dt.timedelta(hours=2, seconds=50, milliseconds=372), 802),
-    ),
-    "2026/smartematica": (
-        ("avvio", dt.timedelta(), 1),
-        ("fine_inserimento_jolly", dt.timedelta(minutes=12), 40),
-        (
-            "termine",
-            dt.timedelta(hours=1, minutes=40, seconds=38, milliseconds=66),
-            376,
-        ),
-    ),
-}
-
-
-def _normalizza_valore_legacy(valore: object) -> object:
-    """Rende confrontabili i valori annidati della configurazione."""
-    if isinstance(valore, dict):
-        return tuple(
-            sorted(
-                (chiave, _normalizza_valore_legacy(elemento))
-                for chiave, elemento in valore.items()
-            )
-        )
-    if isinstance(valore, (list, tuple)):
-        return tuple(_normalizza_valore_legacy(elemento) for elemento in valore)
-    return valore
-
-
-def _firma_legacy_r016(
-    testo: str,
-) -> tuple[
-    tuple[tuple[object, ...], ...],
-    tuple[tuple[object, ...], ...],
-    tuple[tuple[str, object], ...],
-    tuple[tuple[object, ...], ...],
-    tuple[tuple[int | None, dt.timedelta], ...],
-]:
-    """Estrae una firma semantica indipendente dalle righe descrittive.
-
-    Il parser applicativo fornisce il documento strutturato, mentre il test
-    confronta esplicitamente l'ordine degli eventi e non costruisce un replay
-    alternativo della gara.  Sono esclusi soltanto i nomi dei problemi e il
-    valore predefinito compatto, che i due formati possono rappresentare in
-    modo diverso.
-    """
-    analisi = (
-        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo)
-    documento = analisi.documento.documento
-    squadre = tuple(
-        sorted(
-            (squadra.num, squadra.nome, squadra.ospite)
-            for squadra in documento.squadre
-        )
-    )
-    problemi = tuple(
-        sorted(
-            (problema.num, problema.valore_iniziale, problema.risposta_corretta)
-            for problema in documento.problemi
-        )
-    )
-    configurazione = documento.gara.configurazione_iniziale.model_dump(
-        mode="python"
-    )
-    configurazione.pop("valore_iniziale_predefinito", None)
-    firma_configurazione = tuple(
-        sorted(
-            (chiave, _normalizza_valore_legacy(valore))
-            for chiave, valore in configurazione.items()
-        )
-    )
-    numeri_squadre = {
-        squadra.riferimento: squadra.num for squadra in documento.squadre
-    }
-    numeri_problemi = {
-        problema.riferimento: problema.num for problema in documento.problemi
-    }
-    eventi: list[tuple[object, ...]] = []
-    virtuali: list[tuple[int | None, dt.timedelta]] = []
-    for elemento in documento.cronologia:
-        evento = elemento.evento
-        if isinstance(evento, mersenne_backend.io.json.EventoAvanzamentoTempo):
-            virtuali.append((evento.punto.sequenza, evento.tempo_gara))
-        elif isinstance(evento, mersenne_backend.io.json.EventoStato):
-            eventi.append((evento.tipo, evento.tempo_gara))
-        elif isinstance(evento, mersenne_backend.io.json.EventoConsegna):
-            eventi.append(
-                (
-                    "110",
-                    evento.tempo_gara,
-                    numeri_squadre[evento.squadra],
-                    numeri_problemi[evento.problema],
-                    int(evento.corretta),
-                )
-            )
-        elif isinstance(evento, mersenne_backend.io.json.EventoJolly):
-            eventi.append(
-                (
-                    "120",
-                    evento.tempo_gara,
-                    numeri_squadre[evento.squadra],
-                    numeri_problemi[evento.problema],
-                )
-            )
-        elif isinstance(evento, mersenne_backend.io.json.EventoBonusManuale):
-            eventi.append(
-                (
-                    "130",
-                    evento.tempo_gara,
-                    numeri_squadre[evento.squadra],
-                    evento.punti,
-                )
-            )
-        else:
-            raise AssertionError(f"Evento legacy inatteso: {evento.tipo}")
-    return (
-        squadre,
-        problemi,
-        firma_configurazione,
-        tuple(eventi),
-        tuple(virtuali),
-    )
-
-
-def _virtuali_riesportati_sono_nel_calendario(
-    sorgente: tuple[dt.timedelta, ...],
-    riesportata: tuple[tuple[int | None, dt.timedelta], ...],
-) -> None:
-    """Verifica i virtuali riesportati rispetto al calendario esteso."""
-    posizione = 0
-    for virtuale in (tempo for _, tempo in riesportata):
-        try:
-            posizione = sorgente.index(virtuale, posizione) + 1
-        except ValueError as errore:
-            raise AssertionError(
-                "Aggiornamento virtuale non presente nel calendario: "
-                f"{virtuale!r}"
-            ) from errore
-
-
-def _eventi_amministrativi(
-    documento: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
-) -> tuple[tuple[str, dt.timedelta, int], ...]:
-    """Estrae tipo, tempo e posizione degli stati persistenti."""
-    posizione = 0
-    risultati: list[tuple[str, dt.timedelta, int]] = []
-    for elemento in documento.cronologia:
-        evento = elemento.evento
-        if not evento.persistente:
-            continue
-        posizione += 1
-        if isinstance(evento, mersenne_backend.io.json.EventoStato):
-            if evento.tempo_gara is None:
-                raise AssertionError(
-                    "Uno stato amministrativo richiede un tempo"
-                )
-            risultati.append((evento.tipo, evento.tempo_gara, posizione))
-    return tuple(risultati)
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize(
-    "base, persistenti_gold, persistenti_legacy, "
-    "revisioni_modificative, eliminazioni, virtuali_legacy_attesi",
-    _GARE_STORICHE_JSON,
-)
-@pytest.mark.regressione_storica
-async def test_json_storici_importati_conservano_oracoli_legacy(
-    client_amministratore_import_journal: httpx.AsyncClient,
-    base: str,
-    persistenti_gold: int,
-    persistenti_legacy: int,
-    revisioni_modificative: int,
-    eliminazioni: int,
-    virtuali_legacy_attesi: int,
-) -> None:
-    """Conserva digest e proprietà legacy indipendenti dal JSON sorgente."""
-    del client_amministratore_import_journal
-    documento_gold = mersenne_backend.io.json.valida_documento_json(
-        (
-            pathlib.Path(__file__).parents[1]
-            / "data"
-            / f"{base}.arricchito.json"
-        ).read_bytes()
-    )
-    sorgente_gold = mersenne_backend.io.json.DocumentoJsonSorgente(
-        documento_gold
-    )
-    eventi_gold = [
-        elemento.evento
-        for elemento in documento_gold.cronologia
-        if elemento.evento.persistente
-    ]
-    virtuali_gold_attesi = test_journal_reali._CRONOLOGIA_ATTESA[base][3]
-    assert len(eventi_gold) == persistenti_gold, base
-    assert len(documento_gold.cronologia) == (
-        persistenti_gold + virtuali_gold_attesi
-    ), base
-    assert (
-        sum(
-            isinstance(
-                elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
-            )
-            for elemento in documento_gold.cronologia
-        )
-        == virtuali_gold_attesi
-    ), base
-    assert (
-        sum(evento.tipo.startswith("revisione_") for evento in eventi_gold)
-        == revisioni_modificative
-    ), base
-    assert (
-        sum(evento.tipo.startswith("eliminazione_") for evento in eventi_gold)
-        == eliminazioni
-    ), base
-
-    importata = (
-        await mersenne_backend.io.importazione_json.importa_json_completo(
-            sorgente_gold, 1
-        )
-    )
-    gara = importata
-    punto_finale = mersenne_backend.io.importazione_json._punto_da_documento(
-        documento_gold.punto_finale
-    )
-    riesportato = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-    )(gara.id, punto_finale)
-    firma_riesportata = _firma_legacy_r016(riesportato)
-    assert len(firma_riesportata[3]) == persistenti_legacy, base
-    assert len(firma_riesportata[4]) == virtuali_legacy_attesi, base
-    quantita_attesa, digest_atteso = test_journal_reali._OPERAZIONI_ATTESE[base]
-    analisi_legacy = (
-        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(riesportato)
-    documento_legacy = analisi_legacy.documento.documento
-    configurazione_legacy = documento_legacy.gara.configurazione_iniziale
-    setup_atteso = test_journal_reali._SETUP_ATTESO[base]
-    firma_setup = (
-        configurazione_legacy.durata_secondi,
-        configurazione_legacy.durata_crescita_secondi,
-        len(documento_legacy.squadre),
-        sum(squadra.ospite for squadra in documento_legacy.squadre),
-        len(documento_legacy.problemi),
-        tuple(configurazione_legacy.bonus_punti_per_ordine_risposte_corrette),
-        tuple(configurazione_legacy.bonus_punti_per_soluzione_completa),
-        documento_legacy.problemi[0].valore_iniziale,
-        configurazione_legacy.punti_iniziali_squadra,
-        configurazione_legacy.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
-        configurazione_legacy.max_risposte_errate_per_squadra_per_incremento_punti_problema,
-        configurazione_legacy.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,
-    )
-    assert firma_setup == setup_atteso, base
-    assert (
-        _eventi_amministrativi(documento_legacy)
-        == (_EVENTI_AMMINISTRATIVI_ATTESI[base])
-    ), base
-    assert tuple(squadra.num for squadra in documento_legacy.squadre) == tuple(
-        range(1, setup_atteso[2] + 1)
-    ), base
-    assert tuple(
-        (squadra.num, squadra.nome, squadra.ospite)
-        for squadra in documento_legacy.squadre
-    ) == tuple(
-        (squadra.num, squadra.nome, squadra.ospite)
-        for squadra in documento_gold.squadre
-    ), base
-    assert tuple(
-        problema.num for problema in documento_legacy.problemi
-    ) == tuple(range(1, setup_atteso[4] + 1)), base
-    assert (
-        tuple(
-            problema.valore_iniziale for problema in documento_legacy.problemi
-        )
-        == (setup_atteso[7],) * setup_atteso[4]
-    ), base
-    assert test_journal_reali._digest_operazioni(documento_legacy) == (
-        quantita_attesa,
-        digest_atteso,
-    ), base
-    calendario_gold = tuple(
-        elemento.evento.tempo_gara
-        for elemento in documento_gold.cronologia
-        if isinstance(
-            elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
-        )
-    )
-    _virtuali_riesportati_sono_nel_calendario(
-        calendario_gold, firma_riesportata[4]
-    )
 
 
 @pytest.mark.anyio
@@ -1933,7 +1549,7 @@ async def test_importatore_completo_rifiuta_journal_incrementale() -> None:
 def test_parser_journal_esteso_incrementale_canonico_valida_righe() -> None:
     """L'incrementale canonico è riconosciuto senza applicare il delta."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )
@@ -3164,7 +2780,7 @@ def test_parser_incrementale_copre_i_rami_delle_identita_locali() -> None:
 def test_parser_journal_esteso_canonico_valida_tutte_le_famiglie() -> None:
     """Il parser ricostruisce tutte le famiglie del journal canonico."""
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )
@@ -3220,7 +2836,7 @@ async def test_importa_journal_esteso_canonico_completo(
     """Il completo canonico attraversa importazione e riesportazione."""
     client = client_amministratore_import_journal
     percorso = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )
@@ -4329,88 +3945,6 @@ async def test_importa_legacy_conserva_tempi_eventi(
         ("fine_inserimento_jolly", dt.timedelta(minutes=1, milliseconds=456)),
         ("termine", dt.timedelta(minutes=1, milliseconds=567)),
     ]
-
-
-@pytest.mark.anyio
-@pytest.mark.regressione_storica
-async def test_importa_json_gold_short_run_e_riesporta_legacy(
-    client_amministratore_import_journal: httpx.AsyncClient,
-) -> None:
-    """La short run gold conserva i due tipi di evento nel round-trip."""
-    del client_amministratore_import_journal
-    documento = mersenne_backend.io.json.valida_documento_json(
-        (
-            pathlib.Path(__file__).parents[1]
-            / "data"
-            / "2024"
-            / "february_9_short_run.arricchito.json"
-        ).read_bytes()
-    )
-    persistenti = [
-        elemento.evento
-        for elemento in documento.cronologia
-        if elemento.evento.persistente
-    ]
-    virtuali = [
-        elemento.evento
-        for elemento in documento.cronologia
-        if isinstance(
-            elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
-        )
-    ]
-    assert len(persistenti) == 10
-    assert len(virtuali) == 8
-    assert len(documento.cronologia) == 18
-    sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(documento)
-    importata = (
-        await mersenne_backend.io.importazione_json.importa_json_completo(
-            sorgente, 1
-        )
-    )
-    gara_importata = importata
-    punto_finale = mersenne_backend.io.importazione_json._punto_da_documento(
-        documento.punto_finale
-    )
-    riesportato = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-    )(gara_importata.id, punto_finale)
-    riesportata = (
-        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(riesportato).documento.documento
-    firma_riesportata = _firma_legacy_r016(riesportato)
-    assert len(firma_riesportata[3]) == 10
-    assert len(firma_riesportata[4]) == 8
-    assert (
-        sum(
-            elemento.evento.persistente
-            for elemento in sorgente.documento.cronologia
-        )
-        == 10
-    )
-    assert (
-        sum(
-            isinstance(
-                elemento.evento, mersenne_backend.io.json.EventoAvanzamentoTempo
-            )
-            for elemento in sorgente.documento.cronologia
-        )
-        == 8
-    )
-    assert len(riesportata.cronologia) == 18
-    assert (
-        sum(
-            elemento.evento.tipo == "consegna"
-            for elemento in riesportata.cronologia
-        )
-        == 4
-    )
-    assert (
-        sum(
-            elemento.evento.tipo == "jolly"
-            for elemento in riesportata.cronologia
-        )
-        == 3
-    )
 
 
 def test_parser_legacy_accetta_jolly_senza_101() -> None:
@@ -5666,3 +5200,105 @@ async def test_importa_journal_legacy_rifiuta_calendario_virtuale_incompleto(
         modello: await modello.all().order_by("id").values()
         for modello in modelli
     } == prima_record
+
+
+# Casi sintetici del parser legacy mantenuti nella raccolta applicativa.
+
+
+def test_inversione_temporale_legacy_rimane_rifiutata() -> None:
+    """Un TERMINE anteriore a un evento operativo resta non rappresentabile."""
+    testo = (
+        "--- 001 inizializzazione simulatore\n"
+        "--- 002 1 1:10 1.2;1 10-0\n"
+        "--- 011 0\n"
+        "--- 012 0\n"
+        "--- 004 1 5 0000 Problema\n"
+        "--- 005 1 0 Squadra\n"
+        "00:00:00.000 200 inizio gara\n"
+        "00:01:10.000 110 1 1 1 PROT:1\n"
+        "00:00:10.000 210 termine gara\n"
+        "--- 999 fine simulatore"
+    )
+    with pytest.raises(ValueError, match="inversione temporale"):
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+            testo
+        )
+
+
+def test_901_e_forme_legacy_conservano_la_semantica_temporale() -> None:
+    """901 è un'annotazione valida e non modifica il punto persistente."""
+    evento = mersenne_backend.io.importazione_journal._evento_legacy(
+        "00:00:00.000 901 aggiornamento timer secondario"
+    )
+    assert evento.codice == "901"
+    testo = (
+        "--- 001 inizializzazione simulatore\n"
+        "--- 002 1 1:10 1.2;1 10-0\n"
+        "--- 011 0\n"
+        "--- 012 0\n"
+        "--- 004 1 5 0000 Problema\n"
+        "--- 005 1 0 Squadra (--)\n"
+        "00:00:00.000 200 inizio gara\n"
+        "00:01:00.000 101 aggiorna punteggio esercizi\n"
+        "00:01:10.000 901 aggiornamento timer secondario\n"
+        "--- 999 fine simulatore"
+    )
+    documento = (
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
+    )(testo).documento.documento
+    assert documento.punto_finale.tempo == dt.timedelta(seconds=60)
+
+
+def test_forme_legacy_sintetiche_e_901_malformato_vengono_verificati() -> None:
+    """Le forme sintetiche e le annotazioni storiche hanno payload validi."""
+    assert (
+        mersenne_backend.io.importazione_journal._normalizza_riga_legacy(
+            "00:01:10.000 110 1 1 1 PROT:1"
+        )
+        == "00:01:10.000 110 1 1 1 PROT:1"
+    )
+    with pytest.raises(ValueError, match="Aggiornamento timer secondario"):
+        mersenne_backend.io.importazione_journal._evento_legacy(
+            "00:01:10.000 901 timer"
+        )
+
+
+@pytest.mark.parametrize(
+    "riga",
+    [
+        "00:01:10.000 110 1 1 1 PROT:1 squadra 2, quesito 1: " + "giu" + "sto",
+        "00:01:10.000 120 1 1 PROT:1 squadra 2 sceglie 1 come jolly",
+        "00:01:10.000 130 1 -3 PROT:1 squadra 2 bonus -3",
+        "00:01:10.000 130 1 -3 PROT:1 squadra 1 bonus 4",
+    ],
+)
+def test_descrizioni_storiche_contraddittorie_vengono_rifiutate(
+    riga: str,
+) -> None:
+    """I riferimenti numerici ridondanti devono coincidere col payload."""
+    with pytest.raises(ValueError, match="incoerent"):
+        mersenne_backend.io.importazione_journal._normalizza_riga_legacy(riga)
+
+
+def test_901_successivo_a_termine_non_elude_il_controllo_temporale() -> None:
+    """Un'annotazione dopo TERMINE non viene scartata in silenzio."""
+    testo = (
+        "--- 001 inizializzazione simulatore\n"
+        "--- 002 1 1:10 1.2;1 10-0\n"
+        "--- 011 0\n"
+        "--- 012 0\n"
+        "--- 999 fine simulatore"
+    )
+    # Il caso completo è costruito dalla fixture minima per mantenere il test
+    # locale e verificare il controllo sulla posizione dell'annotazione.
+    testo = testo.replace(
+        "--- 011 0\n--- 012 0",
+        "--- 011 0\n--- 012 0\n--- 004 1 5 0000 Problema\n"
+        "--- 005 1 0 Squadra (--)\n00:00:00.000 200 inizio gara\n"
+        "00:00:00.000 210 fine gara\n"
+        "00:00:01.000 901 aggiornamento timer secondario",
+    )
+    with pytest.raises(ValueError, match="dopo TERMINE"):
+        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo(
+            testo
+        )

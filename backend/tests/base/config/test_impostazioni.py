@@ -14,7 +14,7 @@ import pytest
 
 import mersenne_backend.config.impostazioni
 
-ENV_FILE_DEFAULT = pathlib.Path(__file__).parents[3] / ".env"
+ENV_FILE_DEFAULT = pathlib.Path(__file__).parents[4] / ".env"
 
 
 def crea_impostazioni() -> mersenne_backend.config.impostazioni.Impostazioni:

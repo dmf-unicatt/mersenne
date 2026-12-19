@@ -39,7 +39,7 @@ import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
 
-percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
+percorso_main = pathlib.Path(__file__).parents[3] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
 if spec is None or spec.loader is None:
     raise ImportError("Impossibile caricare il modulo principale")

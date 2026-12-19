@@ -71,7 +71,7 @@ FUNZIONI_PROIEZIONE_PARAMETRI = {
 }
 
 MARCATORE_ACCESSO_ORIGINALE = "accesso-parametro-originario-consentito"
-PERCORSO_TEST_API = pathlib.Path("backend/tests/api")
+PERCORSO_TEST_API = pathlib.Path("backend/tests/base/api")
 ISTRUZIONI_SEMPLICI = (
     ast.Assert,
     ast.Assign,
@@ -203,7 +203,7 @@ def istruzioni_autorizzate(
         if not perimetro_consentito:
             errori.append(
                 f"{percorso_reale}:{numero_riga}: commento autorizzativo "
-                "fuori dal perimetro backend/tests/api"
+                "fuori dal perimetro backend/tests/base/api"
             )
             continue
         if not commento_autorizzativo_valido(token.string):

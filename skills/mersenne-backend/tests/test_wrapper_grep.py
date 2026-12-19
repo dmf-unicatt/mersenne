@@ -101,7 +101,7 @@ def test_entry_grep_propaga_match_ed_errori_operativi(
             "vocabolario-esiti-risposte",
             (
                 "^(prek.toml|skills/mersenne-backend/SKILL.md|"
-                "backend/tests/data/.*\\.journal$)"
+                "backend/tests/storici/data/.*\\.journal$)"
             ),
         ),
         ("grafia-mersenne-minuscola", "^prek.toml$"),

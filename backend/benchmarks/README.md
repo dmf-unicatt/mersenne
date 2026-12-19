@@ -185,6 +185,11 @@ invocazioni di `esporta_json_completo`, `_viste` e del generatore journal.
 Sono supportate le modalità `legacy` ed `esteso`; il formato legacy utilizza
 la stessa semantica temporale con precisione al millisecondo.
 
+> **Esempio obsoleto:** il comando seguente fa riferimento alla fixture
+> `february_9_short_run.journal`, rimossa dall'archivio corrente. Non eseguirlo
+> come esempio operativo; l'aggiornamento del runner e dei suoi esempi è rinviato
+> alla revisione dei benchmark.
+
 ```text
 RISULTATI=$(mktemp -d /tmp/mersenne-benchmark-importazioni-XXXXXX)
 PYTHONPATH=src ../.venv/bin/python -m benchmarks.importazioni \

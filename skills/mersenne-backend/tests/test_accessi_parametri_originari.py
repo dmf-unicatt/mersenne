@@ -144,13 +144,13 @@ def test_accesso_api_autorizzato_solo_con_commento_immediato(
     tmp_path: pathlib.Path,
 ) -> None:
     """Accetta le due verifiche reali dal cwd e dal percorso assoluto."""
-    percorso = radice_repository / "backend/tests/api/test_gara.py"
+    percorso = radice_repository / "backend/tests/base/api/test_gara.py"
     risultato_assoluto = esegui_script(
         "verifica-accessi-parametri-originari.py", str(percorso), cwd=tmp_path
     )
     risultato_relativo = esegui_script(
         "verifica-accessi-parametri-originari.py",
-        "backend/tests/api/test_gara.py",
+        "backend/tests/base/api/test_gara.py",
         cwd=tmp_path,
     )
     assert risultato_assoluto.returncode == 0, (
@@ -167,7 +167,7 @@ def test_accesso_api_senza_commento_autorizzativo_rifiutato(
     """Rifiuta un accesso privo di marker nel perimetro API legittimo."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_gara.py",
+        radice / "backend/tests/base/api/test_gara.py",
         "def verifica(gara: persistenza.gara.Gara):\n"
         "    return gara.durata_secondi\n",
     )
@@ -188,7 +188,7 @@ def test_accesso_api_autorizzato_con_riferimento_relativo_e_assoluto(
     """Risolve allo stesso modo i due riferimenti allo stesso test API."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py",
+        radice / "backend/tests/base/api/test_immutabilita.py",
         "def verifica(gara: persistenza.gara.Gara):\n"
         "    # accesso-parametro-originario-consentito\n"
         "    return gara.durata_secondi\n",
@@ -197,7 +197,7 @@ def test_accesso_api_autorizzato_con_riferimento_relativo_e_assoluto(
         radice_repository
         / "skills/mersenne-backend/verifica-accessi-parametri-originari.py"
     )
-    relativo = "backend/tests/api/test_immutabilita.py"
+    relativo = "backend/tests/base/api/test_immutabilita.py"
     risultato_relativo = esegui_checker_con_radice(
         script, radice, relativo, tmp_path
     )
@@ -214,7 +214,7 @@ def test_marker_superfluo_su_istanza_creata_viene_segnalato(
     """Segnala il marker se l'accesso è già ammesso nel flusso corrente."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py",
+        radice / "backend/tests/base/api/test_immutabilita.py",
         "async def verifica():\n"
         "    gara = await persistenza.gara.Gara.create()\n"
         "    # accesso-parametro-originario-consentito: motivazione valida\n"
@@ -238,6 +238,7 @@ def test_marker_superfluo_su_istanza_creata_viene_segnalato(
         "backend/src/mersenne_backend/api/route.py",
         "backend/benchmarks/api/controllo.py",
         "backend/tests/dominio/api/test_dominio.py",
+        "backend/tests/api/test_gara.py",
         "backend/tests-like/api/test_ingannevole.py",
     ],
 )
@@ -260,7 +261,7 @@ def test_marker_fuori_dai_test_api_autorizzati_rifiutato(
         tmp_path,
     )
     assert risultato.returncode == 1
-    assert "fuori dal perimetro backend/tests/api" in risultato.stdout
+    assert "fuori dal perimetro backend/tests/base/api" in risultato.stdout
 
 
 def test_accesso_nel_codice_api_non_autorizzato_dal_marker(
@@ -282,7 +283,7 @@ def test_accesso_nel_codice_api_non_autorizzato_dal_marker(
         tmp_path,
     )
     assert risultato.returncode == 1
-    assert "fuori dal perimetro backend/tests/api" in risultato.stdout
+    assert "fuori dal perimetro backend/tests/base/api" in risultato.stdout
     assert "Gara.durata_secondi" in risultato.stdout
 
 
@@ -303,7 +304,7 @@ def test_marker_su_percorso_esterno_rifiutato(
         tmp_path,
     )
     assert risultato.returncode == 1
-    assert "fuori dal perimetro backend/tests/api" in risultato.stdout
+    assert "fuori dal perimetro backend/tests/base/api" in risultato.stdout
 
 
 @pytest.mark.parametrize(
@@ -328,7 +329,7 @@ def test_stringhe_e_docstring_non_autorizzano_accessi(
     """Solo token COMMENT possono autorizzare la lettura originaria."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py", sorgente
+        radice / "backend/tests/base/api/test_immutabilita.py", sorgente
     )
     risultato = esegui_checker_con_radice(
         radice_repository
@@ -380,7 +381,7 @@ def test_marker_malformato_orfano_o_non_immediato_rifiutato(
             f"{spaziatura}    return gara.durata_secondi\n"
         )
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py", sorgente
+        radice / "backend/tests/base/api/test_immutabilita.py", sorgente
     )
     risultato = esegui_checker_con_radice(
         radice_repository
@@ -399,7 +400,7 @@ def test_marker_precede_istruzione_diversa_non_autorizza_la_successiva(
     """Il marker vale solo per la singola istruzione che segue."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py",
+        radice / "backend/tests/base/api/test_immutabilita.py",
         "def verifica(gara: persistenza.gara.Gara):\n"
         "    # accesso-parametro-originario-consentito\n"
         "    nome = 'Squadra'\n"
@@ -423,7 +424,7 @@ def test_marker_duplicato_viene_segnalato(
     """Un marker duplicato non autorizza due istruzioni o resta orfano."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py",
+        radice / "backend/tests/base/api/test_immutabilita.py",
         "def verifica(gara: persistenza.gara.Gara):\n"
         "    # accesso-parametro-originario-consentito\n"
         "    # accesso-parametro-originario-consentito\n"
@@ -447,7 +448,7 @@ def test_marker_con_indentazione_diversa_rifiutato(
     """L'indentazione del marker deve coincidere con quella dell'assert."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py",
+        radice / "backend/tests/base/api/test_immutabilita.py",
         "def verifica(gara: persistenza.gara.Gara):\n"
         "    if True:\n"
         "    # accesso-parametro-originario-consentito\n"
@@ -471,7 +472,7 @@ def test_marker_inline_non_e_autonomo(
     """Un commento a fine istruzione non è un'autorizzazione autonoma."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_immutabilita.py",
+        radice / "backend/tests/base/api/test_immutabilita.py",
         "def verifica(gara: persistenza.gara.Gara):\n"
         "    nome = 'Squadra'  # accesso-parametro-originario-consentito\n"
         "    return gara.durata_secondi\n",
@@ -497,7 +498,7 @@ def test_percorso_simbolico_non_estende_il_perimetro(
         radice / "backend/src/mersenne_backend/api/route.py",
         "# accesso-parametro-originario-consentito\n",
     )
-    percorso = radice / "backend/tests/api/test_symlink.py"
+    percorso = radice / "backend/tests/base/api/test_symlink.py"
     percorso.parent.mkdir(parents=True, exist_ok=True)
     percorso.symlink_to(destinazione)
     risultato = esegui_checker_con_radice(
@@ -508,7 +509,7 @@ def test_percorso_simbolico_non_estende_il_perimetro(
         tmp_path,
     )
     assert risultato.returncode == 1
-    assert "fuori dal perimetro backend/tests/api" in risultato.stdout
+    assert "fuori dal perimetro backend/tests/base/api" in risultato.stdout
 
 
 @pytest.mark.parametrize(
@@ -526,7 +527,9 @@ def test_errori_di_sintassi_e_tokenizzazione_falliti(
 ) -> None:
     """Gli errori che impediscono l'analisi producono exit code negativo."""
     radice = tmp_path / "repository"
-    percorso = scrivi(radice / "backend/tests/api/test_sintassi.py", sorgente)
+    percorso = scrivi(
+        radice / "backend/tests/base/api/test_sintassi.py", sorgente
+    )
     risultato = esegui_checker_con_radice(
         radice_repository
         / "skills/mersenne-backend/verifica-accessi-parametri-originari.py",
@@ -543,7 +546,7 @@ def test_errori_di_lettura_e_decodifica_falliscono(
 ) -> None:
     """Un percorso non file o un sorgente non UTF-8 non passa inosservato."""
     radice = tmp_path / "repository"
-    directory = radice / "backend/tests/api/directory.py"
+    directory = radice / "backend/tests/base/api/directory.py"
     directory.mkdir(parents=True)
     errore_lettura = esegui_checker_con_radice(
         radice_repository
@@ -555,7 +558,7 @@ def test_errori_di_lettura_e_decodifica_falliscono(
     assert errore_lettura.returncode == 1
     assert "errore di lettura" in errore_lettura.stdout
 
-    sorgente_non_utf8 = radice / "backend/tests/api/non_utf8.py"
+    sorgente_non_utf8 = radice / "backend/tests/base/api/non_utf8.py"
     sorgente_non_utf8.parent.mkdir(parents=True, exist_ok=True)
     sorgente_non_utf8.write_bytes(b"\xff\xfe")
     errore_decodifica = esegui_checker_con_radice(
@@ -575,7 +578,7 @@ def test_file_non_leggibile_fallisce_con_diagnostica(
     """Propaga un errore operativo di lettura su un file regolare."""
     radice = tmp_path / "repository"
     percorso = scrivi(
-        radice / "backend/tests/api/test_non_leggibile.py", "valore = 1\n"
+        radice / "backend/tests/base/api/test_non_leggibile.py", "valore = 1\n"
     )
     script = (
         radice_repository

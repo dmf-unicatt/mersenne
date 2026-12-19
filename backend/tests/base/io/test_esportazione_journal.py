@@ -38,7 +38,7 @@ import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
 
-percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
+percorso_main = pathlib.Path(__file__).parents[3] / "main.py"
 spec = importlib.util.spec_from_file_location("main_journal", percorso_main)
 if spec is None or spec.loader is None:
     raise ImportError("Impossibile caricare il modulo principale")
@@ -1079,7 +1079,7 @@ def test_serializzazione_revisione_gara_con_liste_vuote(
     )
 
     percorso_inventario = (
-        pathlib.Path(__file__).parents[3]
+        pathlib.Path(__file__).parents[4]
         / "docs"
         / "inventario-funzionalita-migrazione.md"
     )
