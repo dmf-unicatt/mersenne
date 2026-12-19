@@ -50,11 +50,46 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Leggi la versione di uv dal Dockerfile
+        id: versione-uv
+        run: |
+          versione="$(
+            python skills/mersenne-backend/leggi-versione-uv.py
+          )" || exit $?
+          printf 'versione=%s\n' "$versione" >> "$GITHUB_OUTPUT"
       - name: Installa uv
+        id: installa-uv
         # yamllint disable-line rule:line-length
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.13"
+          version: "${{ steps.versione-uv.outputs.versione }}"
+      - name: Verifica la versione uv installata
+        env:
+          VERSIONE_ATTESA: ${{ steps.versione-uv.outputs.versione }}
+          VERSIONE_INSTALLATA: ${{ steps.installa-uv.outputs.uv-version }}
+        run: |
+          printf 'uv attesa: %s\n' "$VERSIONE_ATTESA"
+          printf 'uv installata: %s\n' "$VERSIONE_INSTALLATA"
+          test "$VERSIONE_ATTESA" = "$VERSIONE_INSTALLATA"
+          output_uv="$(uv --version)" || exit $?
+          case "$output_uv" in
+            "uv $VERSIONE_ATTESA")
+              ;;
+            "uv $VERSIONE_ATTESA ("*")")
+              piattaforma="${output_uv#uv $VERSIONE_ATTESA (}"
+              piattaforma="${piattaforma%)}"
+              case "$piattaforma" in
+                ""|*[!A-Za-z0-9._-]*)
+                  printf 'Output uv non valido: %s\n' "$output_uv" >&2
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              printf 'Versione uv non corrispondente: %s\n' "$output_uv" >&2
+              exit 1
+              ;;
+          esac
       - name: Verifica l'interprete selezionato
         run: |
           python --version
@@ -97,11 +132,46 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Leggi la versione di uv dal Dockerfile
+        id: versione-uv
+        run: |
+          versione="$(
+            python skills/mersenne-backend/leggi-versione-uv.py
+          )" || exit $?
+          printf 'versione=%s\n' "$versione" >> "$GITHUB_OUTPUT"
       - name: Installa uv
+        id: installa-uv
         # yamllint disable-line rule:line-length
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.13"
+          version: "${{ steps.versione-uv.outputs.versione }}"
+      - name: Verifica la versione uv installata
+        env:
+          VERSIONE_ATTESA: ${{ steps.versione-uv.outputs.versione }}
+          VERSIONE_INSTALLATA: ${{ steps.installa-uv.outputs.uv-version }}
+        run: |
+          printf 'uv attesa: %s\n' "$VERSIONE_ATTESA"
+          printf 'uv installata: %s\n' "$VERSIONE_INSTALLATA"
+          test "$VERSIONE_ATTESA" = "$VERSIONE_INSTALLATA"
+          output_uv="$(uv --version)" || exit $?
+          case "$output_uv" in
+            "uv $VERSIONE_ATTESA")
+              ;;
+            "uv $VERSIONE_ATTESA ("*")")
+              piattaforma="${output_uv#uv $VERSIONE_ATTESA (}"
+              piattaforma="${piattaforma%)}"
+              case "$piattaforma" in
+                ""|*[!A-Za-z0-9._-]*)
+                  printf 'Output uv non valido: %s\n' "$output_uv" >&2
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              printf 'Versione uv non corrispondente: %s\n' "$output_uv" >&2
+              exit 1
+              ;;
+          esac
       - name: Verifica l'interprete selezionato
         run: |
           python --version

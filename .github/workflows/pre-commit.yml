@@ -23,7 +23,6 @@ permissions:
 
 jobs:
   prek:
-    if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -48,59 +47,64 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.14"
-      - name: Installa uv
-        # yamllint disable-line rule:line-length
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          version: "0.13.13"
-      - name: Installa dipendenze del backend
-        run: uv sync --frozen --python "$(command -v python)"
-      - name: Esegui prek senza correzioni automatiche
-        run: uv run prek --all-files --show-diff-on-failure
-      - name: Verifica i test degli strumenti della skill
-        run: uv run pytest skills/mersenne-backend/tests
-
-  prek-dependabot:
-    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout del pull request di Dependabot
-        # yamllint disable-line rule:line-length
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ github.head_ref }}
-          fetch-depth: 0
-          token: ${{ secrets.PRE_COMMIT_TOKEN }}
-          persist-credentials: true
-      - name: Installa Python
-        # yamllint disable-line rule:line-length
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: "3.14"
-      - name: Installa uv
-        # yamllint disable-line rule:line-length
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          version: "0.13.13"
-      - name: Installa dipendenze del backend
-        run: uv sync --frozen --python "$(command -v python)"
-      - name: Esegui prek e pubblica le correzioni di Dependabot
+      - name: Leggi la versione di uv dal Dockerfile
+        id: versione-uv
         run: |
-          EXIT_CODE=0
-          uv run prek --all-files --show-diff-on-failure || EXIT_CODE=$?
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Nessuna modifica effettuata da prek"
-          else
-            git commit -m "Applica correzioni automatiche da prek"
-            git push origin HEAD:${GITHUB_HEAD_REF}
-            echo "Correzioni automatiche applicate da prek"
-          fi
-          exit ${EXIT_CODE}
+          versione="$(
+            python skills/mersenne-backend/leggi-versione-uv.py
+          )" || exit $?
+          printf 'versione=%s\n' "$versione" >> "$GITHUB_OUTPUT"
+      - name: Installa uv
+        id: installa-uv
+        # yamllint disable-line rule:line-length
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "${{ steps.versione-uv.outputs.versione }}"
+      - name: Verifica la versione uv installata
+        env:
+          VERSIONE_ATTESA: ${{ steps.versione-uv.outputs.versione }}
+          VERSIONE_INSTALLATA: ${{ steps.installa-uv.outputs.uv-version }}
+        run: |
+          printf 'uv attesa: %s\n' "$VERSIONE_ATTESA"
+          printf 'uv installata: %s\n' "$VERSIONE_INSTALLATA"
+          test "$VERSIONE_ATTESA" = "$VERSIONE_INSTALLATA"
+          output_uv="$(uv --version)" || exit $?
+          case "$output_uv" in
+            "uv $VERSIONE_ATTESA")
+              ;;
+            "uv $VERSIONE_ATTESA ("*")")
+              piattaforma="${output_uv#uv $VERSIONE_ATTESA (}"
+              piattaforma="${piattaforma%)}"
+              case "$piattaforma" in
+                ""|*[!A-Za-z0-9._-]*)
+                  printf 'Output uv non valido: %s\n' "$output_uv" >&2
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              printf 'Versione uv non corrispondente: %s\n' "$output_uv" >&2
+              exit 1
+              ;;
+          esac
+      - name: Verifica coerenza del lockfile
+        run: uv lock --check --python "$(command -v python)"
+      - name: Installa dipendenze del backend
+        run: uv sync --locked --python "$(command -v python)"
+      - name: Esegui prek e verifica il diff
+        env:
+          UV_LOCKED: "1"
+          UV_NO_SYNC: "1"
+        run: |
+          uv run --locked --no-sync prek --all-files --show-diff-on-failure
+          git diff --exit-code
+      - name: Verifica i test degli strumenti della skill
+        env:
+          UV_LOCKED: "1"
+          UV_NO_SYNC: "1"
+        run: |
+          uv run --locked --no-sync pytest skills/mersenne-backend/tests
+          git diff --exit-code
 
   controllo-disabilitazione-workflow-periodico:
     runs-on: ubuntu-latest
