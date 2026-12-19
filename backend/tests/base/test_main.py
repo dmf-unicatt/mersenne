@@ -14,6 +14,7 @@ import fastapi.testclient
 import pydantic
 import pytest
 
+import mersenne_backend
 import mersenne_backend.api.punto_gara
 
 percorso_main = pathlib.Path(__file__).parents[2] / "main.py"
@@ -44,7 +45,7 @@ def test_configurazione_coverage_include_tutto_il_backend() -> None:
     assert istanza.get_option("report:include") is None
     assert istanza.get_option("report:omit") is None
     assert (percorso_backend / "main.py").is_file()
-    assert (percorso_backend / "src" / "mersenne_backend").is_dir()
+    assert pathlib.Path(mersenne_backend.__file__).is_file()
 
 
 def test_health() -> None:
