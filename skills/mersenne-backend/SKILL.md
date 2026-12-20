@@ -125,6 +125,94 @@ Per import/export, journal, export incrementale, cache, sincronizzazione e crona
 
 ## Test e validazione
 
+### Sincronizzazione locale dell'ambiente uv
+
+Il dispatcher opzionale mantiene allineato il venv locale quando operazioni
+Git interessate modificano il lockfile o i manifest del progetto. L'installazione
+è esplicita, limitata al repository e reversibile; non viene eseguita durante
+eventi Git. I repository Docker-only non richiedono il dispatcher.
+
+Prima dell'installazione individuare un interprete host Python 3.14 o superiore
+compatibile con il gestore, il venv già scelto per il repository e l'eseguibile
+uv già disponibile. Usare percorsi assoluti e non installare Python o uv, creare
+un venv o cambiare interprete in risposta a un hook. Il profilo conserva il
+venv, l'interprete, uv, i gruppi e gli extras selezionati; usare un venv distinto
+per ciascun worktree e non condividerlo fra worktree.
+
+Dalla radice del repository, assegnare alle variabili i percorsi effettivi
+dell'ambiente locale:
+
+```bash
+CONTROL_PYTHON="$(command -v python3.14)"
+VENV="$(pwd)/.venv"
+UV="$(command -v uv)"
+GESTORE=skills/mersenne-backend/gestisci-hook-uv.py
+```
+
+Verificare che ogni variabile individui il percorso previsto prima di
+continuare; se Python o uv non sono nel `PATH`, assegnare il loro percorso
+assoluto effettivo.
+
+Controllare lo stato e provare l'installazione senza modifiche:
+
+```bash
+"$CONTROL_PYTHON" "$GESTORE" status
+"$CONTROL_PYTHON" "$GESTORE" install --venv "$VENV" \
+  --python "$VENV/bin/python" --uv "$UV" --project backend \
+  --group dev --dry-run
+```
+
+Verificare che il dry-run non abbia cambiato la configurazione Git, i profili,
+i puntatori o gli artefatti managed. Se l'anteprima è corretta, installare
+esplicitamente con le stesse opzioni omettendo `--dry-run`, quindi controllare
+di nuovo `status`. L'installazione imposta `core.hooksPath` soltanto nel
+repository locale e delega agli hook precedenti; non modifica la configurazione
+globale. Non usare `prek install --force` e non installare hook Prek aggiuntivi.
+
+Per la sincronizzazione manuale usare il Python del venv selezionato, non
+l'interprete host:
+
+```bash
+"$VENV/bin/python" "$GESTORE" sync
+```
+
+La sync esegue prima il controllo del lockfile e poi una sincronizzazione
+locked del progetto, preservando gruppi ed extras del profilo. Se uv o il venv
+locale mancano, gli hook non installano strumenti e non creano ambienti; in
+quel caso sono un no-op. Quando entrambi sono presenti, gli errori effettivi
+di controllo o sincronizzazione vengono segnalati. Gli hook preesistenti
+continuano a essere invocati e i loro errori non vanno nascosti.
+
+| uv presente | Venv presente | Comportamento |
+|---|---|---|
+| Sì | Sì | Controllo e sincronizzazione locked |
+| Sì | No | No-op |
+| No | Sì | No-op |
+| No | No | No-op |
+
+Per rimuovere l'installazione controllare prima l'anteprima e poi eseguire la
+rimozione effettiva:
+
+```bash
+"$CONTROL_PYTHON" "$GESTORE" uninstall --dry-run
+"$CONTROL_PYTHON" "$GESTORE" uninstall
+```
+
+Per cambiare venv, gruppi o extras, disinstallare il profilo corrente e
+installare esplicitamente quello desiderato. La copia managed del gestore è
+stabile e indipendente dal sorgente nel working tree: dopo una modifica del
+gestore, controllare lo stato e aggiornarla con la procedura esplicita di
+disinstallazione e nuova installazione. Non rimuovere a mano file o directory
+managed; per residui parziali usare `status`, `uninstall --dry-run` e soltanto
+dopo la verifica eseguire il recupero effettivo.
+
+Un hook post-operazione può fallire dopo che Git ha già completato pull,
+checkout o merge. In caso di errore verificare lo stato reale del repository e
+dell'ambiente: non presumere che l'operazione Git sia stata annullata. Le
+callback non osservano ogni modifica manuale a file o configurazioni; dopo
+operazioni non coperte, eseguire la sync manuale dall'interprete del venv.
+Il dispatcher non avvia Docker né ricostruisce container.
+
 ### Profili delle suite
 
 - La suite base contiene i test unitari, API, ORM e SQLite necessari alla certificazione applicativa. La normale invocazione `pytest` seleziona solo `tests/base`, configurata come `testpaths`; la raccolta esplicita senza coverage si esegue con `uv run --locked --no-sync pytest --database sqlite tests/base`. La suite applicativa ufficiale si esegue dalla directory `backend` con il venv ufficiale e SQLite: `uv run --locked --no-sync coverage run -m pytest --database sqlite tests/base`, poi `uv run --locked --no-sync coverage report --fail-under=100 --show-missing --skip-covered`. La sola suite applicativa deve mantenere il 100% esatto di statement e branch sul perimetro applicativo ufficiale; la coverage storica non si combina con essa.
