@@ -43,7 +43,7 @@ funding = "https://github.com/sponsors/francesco-ballarin"
 
 [dependency-groups]
 dev = [
-    "coverage[toml]>=7.4.3",
+    "coverage[toml]>=7.18.0",
     "prek>=0.2.24",
     "pytest>=7.4.3",
     "ruff>=0.17.7",
