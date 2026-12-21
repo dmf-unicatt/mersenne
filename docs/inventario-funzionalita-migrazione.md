@@ -32,6 +32,30 @@ una funzionalità che non ha un corrispondente funzionale in Turing; non indica
 semplicemente che l'implementazione tecnica è nuova o che usa FastAPI invece
 di Django.
 
+### Configurazione per macchina
+
+In esecuzione locale il backend seleziona un solo dotenv: prima `.env.` seguito
+dal nome completo restituito da `socket.gethostname()`, poi il nome breve
+precedente al primo punto, infine `.env` se non esiste alcun file specifico.
+Il nome completo prevale quando entrambi i file sono presenti. Il file
+selezionato sostituisce integralmente gli altri; i valori non vengono fusi.
+Le variabili esplicite del processo prevalgono sul file e i default sono
+quelli definiti dall'applicazione. I nomi brevi devono essere univoci fra le
+macchine che condividono la directory. `ENV_FILE`, quando impostato, indica
+direttamente l'unico file da leggere e disabilita la ricerca automatica.
+
+Docker Compose usa il comando nativo e richiede un solo `--env-file` specifico
+della macchina, ad esempio `docker compose --env-file ".env.$(hostname)" up -d`
+oppure, se è presente il solo nome breve,
+`docker compose --env-file ".env.$(hostname -s)" up -d`. Il file base non viene
+usato come fallback. Un controllo Compose richiede l'indicatore non segreto
+`MERSENNE_MACHINE_CONFIG`, assente dal file base, per bloccare l'invocazione
+accidentale senza configurazione specifica. L'indicatore è una protezione
+operativa e non prova da solo la provenienza delle altre variabili, che
+possono essere fornite anche dall'ambiente del processo. I file `.env.*` sono
+esclusi da Git e dal contesto Docker tramite `.gitignore` e il symlink
+`.dockerignore` verso `.gitignore`.
+
 Nel dominio mersenne è presente il replay ordinato dei contatori e dei
 contributi della classifica (`backend/src/mersenne_backend/dominio/punteggio.py`):
 i contatori globali contano le risposte delle squadre ufficiali, mentre i

@@ -1,0 +1,54 @@
+---
+# SPDX-License-Identifier: MIT
+name: Prepara configurazione Compose
+description: Crea un dotenv temporaneo e un progetto Compose isolato.
+runs:
+  using: composite
+  steps:
+    - name: Prepara configurazione Compose del job
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        runner_hostname="$(hostname)"
+        if [[ ! "$runner_hostname" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ||
+              "$runner_hostname" == *..* ]]; then
+          echo "Hostname del runner non valido per il nome dotenv" >&2
+          exit 1
+        fi
+
+        temp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+        mkdir -p "$temp_root"
+        compose_env_dir="$(mktemp -d "$temp_root/mersenne-compose.XXXXXXXXXX")"
+        compose_env_file="$compose_env_dir/.env.$runner_hostname"
+
+        cleanup_failed_preparation() {
+          if [[ -n "$compose_env_file" && -f "$compose_env_file" ]]; then
+            rm -f -- "$compose_env_file"
+          fi
+          if [[ -n "$compose_env_dir" && -d "$compose_env_dir" ]]; then
+            rmdir -- "$compose_env_dir" 2>/dev/null || true
+          fi
+        }
+        trap cleanup_failed_preparation EXIT
+
+        project_suffix="${compose_env_dir##*.}"
+        project_suffix="${project_suffix,,}"
+        if [[ ! "$project_suffix" =~ ^[a-z0-9_-]+$ ]]; then
+          echo "Identificativo temporaneo del progetto Compose non valido" >&2
+          exit 1
+        fi
+        compose_project_name="mersenne-compose-${project_suffix}"
+
+        cp -- "$GITHUB_WORKSPACE/.env" "$compose_env_file"
+        printf '\nMERSENNE_MACHINE_CONFIG=%s\n' "$runner_hostname" \
+          >> "$compose_env_file"
+        chmod 600 "$compose_env_file"
+
+        {
+          printf 'COMPOSE_ENV_FILE=%s\n' "$compose_env_file"
+          printf 'COMPOSE_ENV_DIR=%s\n' "$compose_env_dir"
+          printf 'COMPOSE_PROJECT_NAME=%s\n' "$compose_project_name"
+        } >> "$GITHUB_ENV"
+
+        trap - EXIT

@@ -4,6 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 .coverage
+.env.*
 .ruff_cache
 .venv
 .vscode

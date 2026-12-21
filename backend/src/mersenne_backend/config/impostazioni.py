@@ -6,6 +6,8 @@
 """Configurazione dell'applicazione tramite variabili d'ambiente."""
 
 import os
+import pathlib
+import socket
 import typing
 import urllib.parse
 
@@ -13,10 +15,60 @@ import pydantic
 import pydantic_settings
 
 
-def _determina_env_file() -> str | None:
-    """Determina il percorso del file .env da caricare."""
+def _hostname_valido(nome_host: str) -> bool:
+    """Controlla un hostname senza risolverlo tramite DNS."""
+    if not nome_host or len(nome_host) > 253:
+        return False
+    etichette = nome_host.split(".")
+    for etichetta in etichette:
+        if not 1 <= len(etichetta) <= 63:
+            return False
+        if not etichetta[0].isascii() or not etichetta[0].isalnum():
+            return False
+        if not etichetta[-1].isascii() or not etichetta[-1].isalnum():
+            return False
+        if any(
+            not carattere.isascii()
+            or not (carattere.isalnum() or carattere == "-")
+            for carattere in etichetta
+        ):
+            return False
+    return True
+
+
+def _determina_env_file(radice: pathlib.Path | None = None) -> str | None:
+    """Seleziona un solo dotenv esplicito o specifico dell'host."""
     in_docker = os.getenv("IN_DOCKER", "false") == "true"
-    return os.getenv("ENV_FILE", "../.env") if not in_docker else None
+    if in_docker:
+        return None
+
+    env_file = os.getenv("ENV_FILE")
+    if env_file is not None:
+        if not env_file:
+            raise ValueError("ENV_FILE deve indicare un percorso non vuoto")
+        return env_file
+
+    directory_progetto = radice or pathlib.Path(__file__).resolve().parents[4]
+    nome_host = socket.gethostname()
+    if not _hostname_valido(nome_host):
+        raise ValueError("Hostname non valido per la configurazione locale")
+
+    nome_breve = nome_host.split(".", 1)[0]
+    nomi_specifici = tuple(dict.fromkeys((nome_host, nome_breve)))
+    for nome_specifico in nomi_specifici:
+        percorso_specifico = directory_progetto / f".env.{nome_specifico}"
+        if percorso_specifico.is_symlink():
+            raise ValueError(
+                "Il file dotenv specifico della macchina non può essere un link"
+            )
+        if percorso_specifico.exists():
+            if not percorso_specifico.is_file():
+                raise ValueError(
+                    "Il percorso dotenv specifico della macchina non è un file"
+                )
+            return str(percorso_specifico)
+
+    return str(directory_progetto / ".env")
 
 
 class Impostazioni(pydantic_settings.BaseSettings):
@@ -38,33 +90,36 @@ class Impostazioni(pydantic_settings.BaseSettings):
     """
 
     model_config = pydantic_settings.SettingsConfigDict(
-        # Quando non siamo in Docker (cioè, stiamo sviluppando l'applicazione
-        # direttamente dall'host senza passare per Docker) è necessario
-        # caricare le variabili d'ambiente dal file .env che si trova
-        # nella directory principale del progetto.
+        # In esecuzione locale viene selezionato un solo dotenv specifico
+        # dell'host o, se assente, il file .env di base.
         # Invece, quando siamo dentro Docker non vogliamo caricare nessun file
         # .env perché le variabili d'ambiente sono già esplicitamente passate
         # al container tramite il file compose.yml.
         env_file=_determina_env_file(),
-        # Se una variabile d'ambiente o una configurazione letta da un file
-        # .env è definita ma è vuota, ignorala.
-        env_ignore_empty=True,
+        # Un valore vuoto resta esplicito e viene sottoposto alla validazione;
+        # non deve far riemergere il valore di un file dotenv meno prioritario.
+        env_ignore_empty=False,
+        # Gli errori non devono ripetere i valori di configurazione.
+        hide_input_in_errors=True,
         # Se una configurazione letta da un file .env è definita ma non è tra
         # i campi definiti nella classe Impostazioni, solleva un errore.
         extra="forbid",
     )
 
+    MERSENNE_MACHINE_CONFIG: typing.Annotated[
+        str | None, pydantic.StringConstraints(min_length=1)
+    ] = None
     POSTGRES_HOST: str = pydantic.Field(default="postgres", min_length=1)
     POSTGRES_PORT: int = pydantic.Field(default=5432, ge=1, le=65535)
-    POSTGRES_USER: str = pydantic.Field(default=...)
-    POSTGRES_PASSWORD: str = pydantic.Field(default=...)
-    POSTGRES_DB: str = pydantic.Field(default=...)
+    POSTGRES_USER: str = pydantic.Field(default=..., min_length=1)
+    POSTGRES_PASSWORD: str = pydantic.Field(default=..., min_length=1)
+    POSTGRES_DB: str = pydantic.Field(default=..., min_length=1)
     REDIS_URL: typing.Annotated[
         str,
         pydantic.StringConstraints(min_length=1),
         pydantic.Field(description="URL di Redis per funzionalità future."),
     ] = pydantic.Field(default=...)
-    REDIS_PASSWORD: str = pydantic.Field(default=...)
+    REDIS_PASSWORD: str = pydantic.Field(default=..., min_length=1)
     ADMIN_PASSWORD: str = pydantic.Field(default=..., min_length=1)
 
     @property

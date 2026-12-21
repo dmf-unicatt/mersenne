@@ -7,6 +7,7 @@
 
 import os
 import pathlib
+import socket
 import typing
 
 import pydantic
@@ -17,47 +18,364 @@ import mersenne_backend.config.impostazioni
 ENV_FILE_DEFAULT = pathlib.Path(__file__).parents[4] / ".env"
 
 
-def crea_impostazioni() -> mersenne_backend.config.impostazioni.Impostazioni:
+def scrivi_dotenv(percorso: pathlib.Path, valori: dict[str, str]) -> None:
+    """Scrive valori sintetici nel dotenv temporaneo del test."""
+    contenuto = "".join(f"{nome}={valore}\n" for nome, valore in valori.items())
+    percorso.write_text(contenuto, encoding="utf-8")
+
+
+def variabili_impostazioni_valide() -> dict[str, str]:
+    """Restituisce una configurazione interamente sintetica."""
+    return {
+        "POSTGRES_HOST": "base-db",
+        "POSTGRES_PORT": "5432",
+        "POSTGRES_USER": "utente-config",
+        "POSTGRES_PASSWORD": "password-config",
+        "POSTGRES_DB": "gara-config",
+        "REDIS_URL": "redis://redis:6379/0",
+        "REDIS_PASSWORD": "password-redis-config",
+        "ADMIN_PASSWORD": "password-admin-config",
+    }
+
+
+def pulisci_variabili_impostazioni(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rimuove dall'ambiente di test i campi impostazione ereditati."""
+    for campo in mersenne_backend.config.impostazioni.Impostazioni.model_fields:
+        monkeypatch.delenv(campo, raising=False)
+
+
+def crea_impostazioni(
+    env_file: str | None = None,
+) -> mersenne_backend.config.impostazioni.Impostazioni:
     """Crea un'istanza di Impostazioni per i test presenti in questo file.
 
-    I test in questo file sovrascrivono le variabili d'ambiente per verificare
-    il comportamento della classe Impostazioni, ma con il costruttore normale
-    il valore passato a model_config(env_file=...) viene letto dalle variabili
-    d'ambiente al momento dell'importazione del modulo, non quelle modificate
-    nei test. Per questo motivo, invece di usare il costruttore normale, usiamo
-    questa funzione che sovrascrive esplicitamente il valore di env_file con
-    quello restituito da una chiamata a _determina_env_file() con le variabili
-    d'ambiente correnti.
+    I test sovrascrivono il percorso dotenv configurato al momento
+    dell'importazione, così ogni caso usa solo la propria fixture temporanea.
     """
-    return mersenne_backend.config.impostazioni.Impostazioni(
-        _env_file=mersenne_backend.config.impostazioni._determina_env_file()
+    percorso = (
+        mersenne_backend.config.impostazioni._determina_env_file()
+        if env_file is None
+        else env_file
     )
+    return mersenne_backend.config.impostazioni.Impostazioni(_env_file=percorso)
 
 
 def test_determina_env_file_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verifica il file .env utilizzato in assenza di variabili d'ambiente."""
+    """Usa il file base quando non esistono candidati specifici."""
     monkeypatch.delenv("IN_DOCKER", raising=False)
     monkeypatch.delenv("ENV_FILE", raising=False)
-    env_file = mersenne_backend.config.impostazioni._determina_env_file()
-    assert env_file == "../.env"
+    monkeypatch.setattr(socket, "gethostname", lambda: "config-test-host")
+    assert mersenne_backend.config.impostazioni._determina_env_file(
+        ENV_FILE_DEFAULT.parent
+    ) == str(ENV_FILE_DEFAULT.parent / ".env")
 
 
-def test_determina_env_file_variabile_ambiente(
-    monkeypatch: pytest.MonkeyPatch,
+def test_env_file_esplicito_seleziona_solo_il_percorso_indicato(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
-    """Verifica che la variabile d'ambiente ENV_FILE sovrascriva il default."""
+    """ENV_FILE seleziona direttamente il percorso indicato."""
+    percorso_esplicito = tmp_path / "dotenv-sintetico.env"
+    percorso_esplicito.touch()
+    monkeypatch.setenv("ENV_FILE", str(percorso_esplicito))
     monkeypatch.delenv("IN_DOCKER", raising=False)
-    monkeypatch.setenv("ENV_FILE", "/tmp/.env")
-    env_file = mersenne_backend.config.impostazioni._determina_env_file()
-    assert env_file == "/tmp/.env"
+    monkeypatch.setattr(socket, "gethostname", lambda: "node-a.example.test")
+
+    percorso_selezionato = (
+        mersenne_backend.config.impostazioni._determina_env_file(tmp_path)
+    )
+
+    assert percorso_selezionato == str(percorso_esplicito)
+
+
+def test_env_file_esplicito_non_fa_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Un percorso esplicito mancante resta selezionato senza fallback."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "node-a")
+    scrivi_dotenv(tmp_path / ".env", variabili_impostazioni_valide())
+    monkeypatch.setenv("ENV_FILE", str(tmp_path / "assente.env"))
+
+    with pytest.raises(pydantic.ValidationError) as errore:
+        crea_impostazioni()
+
+    campi_mancanti = {
+        errore_campo["loc"][0] for errore_campo in errore.value.errors()
+    }
+    assert {
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_DB",
+        "REDIS_URL",
+        "REDIS_PASSWORD",
+        "ADMIN_PASSWORD",
+    } <= campi_mancanti
 
 
 def test_determina_env_file_in_docker(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verifica che in ambiente Docker il file .env non venga utilizzato."""
+    """Dentro Docker non viene selezionato un dotenv host."""
     monkeypatch.setenv("IN_DOCKER", "true")
     monkeypatch.setenv("ENV_FILE", "/dev/null")
-    env_file = mersenne_backend.config.impostazioni._determina_env_file()
-    assert env_file is None
+    assert mersenne_backend.config.impostazioni._determina_env_file() is None
+
+
+def test_host_specifico_sostituisce_integralmente_il_base(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """I campi mancanti nel file host non vengono recuperati dal base."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "server-gara")
+    scrivi_dotenv(tmp_path / ".env", variabili_impostazioni_valide())
+    scrivi_dotenv(
+        tmp_path / ".env.server-gara",
+        {"POSTGRES_HOST": "produzione", "POSTGRES_USER": "utente-produzione"},
+    )
+    with pytest.raises(pydantic.ValidationError) as errore:
+        crea_impostazioni(
+            mersenne_backend.config.impostazioni._determina_env_file(tmp_path)
+        )
+    assert "ADMIN_PASSWORD" in str(errore.value)
+
+
+def test_file_specifico_completo_e_ambiente_esplicito(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Carica il file specifico completo e lascia prevalere l'ambiente."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "server-gara")
+    (tmp_path / ".env").write_text(
+        "contenuto-base-malformato senza uguale\n", encoding="utf-8"
+    )
+    valori = variabili_impostazioni_valide()
+    valori["POSTGRES_HOST"] = "produzione"
+    scrivi_dotenv(tmp_path / ".env.server-gara", valori)
+    monkeypatch.setenv("POSTGRES_DB", "ambiente")
+    settings = mersenne_backend.config.impostazioni.Impostazioni(
+        _env_file=mersenne_backend.config.impostazioni._determina_env_file(
+            tmp_path
+        )
+    )
+    assert settings.POSTGRES_HOST == "produzione"
+    assert settings.POSTGRES_DB == "ambiente"
+
+
+@pytest.mark.parametrize(
+    ("hostname", "file_specifici", "atteso"),
+    [
+        (
+            "node-a.example.test",
+            [".env.node-a.example.test"],
+            ".env.node-a.example.test",
+        ),
+        ("node-a.example.test", [".env.node-a"], ".env.node-a"),
+        (
+            "node-a.example.test",
+            [".env.node-a", ".env.node-a.example.test"],
+            ".env.node-a.example.test",
+        ),
+        (
+            "node-a.example.test",
+            [".env.node-a2", ".env.other-node-a", ".env.node-b.example.test"],
+            ".env",
+        ),
+        ("node-a", [".env.node-a"], ".env.node-a"),
+    ],
+)
+def test_seleziona_un_solo_file_specifico_esatto(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    hostname: str,
+    file_specifici: list[str],
+    atteso: str,
+) -> None:
+    """Seleziona un solo file: FQDN esatto, poi nome breve, poi base."""
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: hostname)
+
+    base = tmp_path / ".env"
+    base.touch()
+    for nome in file_specifici:
+        (tmp_path / nome).touch()
+
+    percorso_selezionato = (
+        mersenne_backend.config.impostazioni._determina_env_file(tmp_path)
+    )
+
+    assert percorso_selezionato == str(tmp_path / atteso)
+
+
+def test_file_specifico_vuoto_non_fa_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Un file specifico vuoto non rilegge il file base."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "server-gara")
+    scrivi_dotenv(tmp_path / ".env", variabili_impostazioni_valide())
+    (tmp_path / ".env.server-gara").touch()
+    with pytest.raises(pydantic.ValidationError):
+        mersenne_backend.config.impostazioni.Impostazioni(
+            _env_file=mersenne_backend.config.impostazioni._determina_env_file(
+                tmp_path
+            )
+        )
+
+
+def test_file_specifico_malformato_non_mostra_valori(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Rifiuta file selezionati malformati senza esporre input sintetici."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "host")
+    file_specifico = tmp_path / ".env.host"
+    file_specifico.write_text(
+        "POSTGRES_PORT=segreto-sintetico\n", encoding="utf-8"
+    )
+    with pytest.raises(pydantic.ValidationError) as errore:
+        mersenne_backend.config.impostazioni.Impostazioni(
+            _env_file=file_specifico
+        )
+    assert "segreto-sintetico" not in str(errore.value)
+
+
+@pytest.mark.parametrize(
+    "nome_host",
+    [
+        "",
+        "../server",
+        "server/gara",
+        "server..gara",
+        "-server",
+        "server-",
+        "server.",
+    ],
+)
+def test_hostname_non_valido_viene_rifiutato(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, nome_host: str
+) -> None:
+    """Rifiuta hostname non validi senza costruire un percorso di selezione."""
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: nome_host)
+    with pytest.raises(ValueError, match="Hostname non valido"):
+        mersenne_backend.config.impostazioni._determina_env_file(tmp_path)
+
+
+def test_env_specifico_non_regolare_o_symlink_viene_rifiutato(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Rifiuta directory e link simbolici come file specifici."""
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "server")
+    (tmp_path / ".env.server").mkdir()
+    with pytest.raises(ValueError, match="non è un file"):
+        mersenne_backend.config.impostazioni._determina_env_file(tmp_path)
+    (tmp_path / ".env.server").rmdir()
+    link = tmp_path / ".env.server"
+    link.symlink_to(tmp_path / "inesistente")
+    with pytest.raises(ValueError, match="non può essere un link"):
+        mersenne_backend.config.impostazioni._determina_env_file(tmp_path)
+
+
+def test_dotenv_malformato_o_con_campo_sconosciuto_viene_rifiutato(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Non ignora campi non previsti nel dotenv selezionato."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "desktop")
+    env_base = tmp_path / ".env"
+    valori = variabili_impostazioni_valide()
+    valori["CAMPO_NON_PREVISTO"] = "valore-sintetico"
+    scrivi_dotenv(env_base, valori)
+    monkeypatch.setenv("ENV_FILE", str(env_base))
+
+    with pytest.raises(pydantic.ValidationError) as errore:
+        crea_impostazioni()
+    assert "valore-sintetico" not in str(errore.value)
+
+
+def test_errore_di_validazione_non_mostra_valori_sensibili_sintetici(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Nasconde un valore invalido di configurazione dai messaggi."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "desktop")
+    env_base = tmp_path / ".env"
+    valori = variabili_impostazioni_valide()
+    valori["POSTGRES_PORT"] = "segreto-sintetico-config"
+    scrivi_dotenv(env_base, valori)
+    monkeypatch.setenv("ENV_FILE", str(env_base))
+
+    with pytest.raises(pydantic.ValidationError) as errore:
+        crea_impostazioni()
+    assert "segreto-sintetico-config" not in str(errore.value)
+
+
+@pytest.mark.parametrize(
+    "nome_host",
+    [
+        "",
+        "../server-gara",
+        "server/gara",
+        "server..gara",
+        "-server",
+        "server-",
+        "server.",
+    ],
+)
+def test_hostname_non_valido_non_seleziona_un_file(
+    monkeypatch: pytest.MonkeyPatch, nome_host: str
+) -> None:
+    """Rifiuta host malformati prima di costruire percorsi dotenv."""
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: nome_host)
+
+    with pytest.raises(ValueError, match="Hostname non valido"):
+        mersenne_backend.config.impostazioni._determina_env_file()
+
+
+def test_env_file_vuoto_viene_rifiutato(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rifiuta un riferimento ENV_FILE esplicitamente vuoto."""
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "desktop")
+    monkeypatch.setenv("ENV_FILE", "")
+
+    with pytest.raises(ValueError, match="ENV_FILE deve indicare"):
+        mersenne_backend.config.impostazioni._determina_env_file()
+
+
+def test_file_specifico_vuoto_non_ripristina_valore_base(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Un valore vuoto host-specifico resta esplicito e viene rifiutato."""
+    pulisci_variabili_impostazioni(monkeypatch)
+    monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.setattr(socket, "gethostname", lambda: "server-gara")
+    env_base = tmp_path / ".env"
+    scrivi_dotenv(env_base, variabili_impostazioni_valide())
+    scrivi_dotenv(tmp_path / ".env.server-gara", {"POSTGRES_USER": ""})
+    monkeypatch.delenv("ENV_FILE", raising=False)
+
+    with pytest.raises(pydantic.ValidationError):
+        mersenne_backend.config.impostazioni.Impostazioni(
+            _env_file=mersenne_backend.config.impostazioni._determina_env_file(
+                tmp_path
+            )
+        )
 
 
 def test_url_database_richiede_la_configurazione_postgres() -> None:
@@ -133,7 +451,7 @@ def test_default_env_file_contiene_tutti_i_campi() -> None:
             campi_presenti.append(campo)
     campi_necessari = set(
         mersenne_backend.config.impostazioni.Impostazioni.model_fields.keys()
-    )
+    ) - {"MERSENNE_MACHINE_CONFIG"}
     assert set(campi_presenti) == campi_necessari, (
         "Il file .env non contiene tutti i campi necessari della classe "
         "Impostazioni. La differenza simmetrica è: "
@@ -148,6 +466,7 @@ def test_default_env_file_costruisce_impostazioni_correttamente(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verifica che il file .env di default costruisca le impostazioni."""
+    pulisci_variabili_impostazioni(monkeypatch)
     monkeypatch.delenv("IN_DOCKER", raising=False)
     monkeypatch.setenv("ENV_FILE", str(ENV_FILE_DEFAULT))
     impostazioni = crea_impostazioni()
@@ -184,6 +503,8 @@ def test_impostazioni_variabili_ambiente(
         campo,
         attributi,
     ) in mersenne_backend.config.impostazioni.Impostazioni.model_fields.items():
+        if campo == "MERSENNE_MACHINE_CONFIG":
+            continue
         if attributi.annotation is str:
             errato[campo] = "errato"
             corretto[campo] = "corretto"
@@ -280,10 +601,7 @@ def test_impostazioni_campo_mancante(
         atteso_errore = False
 
     if atteso_errore:
-        with pytest.raises(
-            expected_exception=pydantic.ValidationError,
-            match=r"Field required \[type=missing",
-        ):
+        with pytest.raises(pydantic.ValidationError):
             crea_impostazioni()
     else:
         crea_impostazioni()

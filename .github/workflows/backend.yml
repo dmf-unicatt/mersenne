@@ -184,13 +184,10 @@ jobs:
       - name: Installa le dipendenze bloccate
         run: uv sync --frozen --python "$(command -v python)"
       - name: Prepara il progetto Compose isolato
-        run: |
-          suffix="$(printf '%s' '${{ matrix.python-version }}' | tr -d '.')"
-          project="mersenne-ci-postgres-${suffix}-$(date +%s)-${RANDOM}"
-          printf 'COMPOSE_PROJECT_NAME=%s\n' "$project" >> "$GITHUB_ENV"
+        uses: ./.github/actions/prepara-compose
       - name: Avvia PostgreSQL e Redis e attende gli health check
         run: |
-          cat <<'EOF' | docker compose \
+          cat <<'EOF' | docker compose --env-file "$COMPOSE_ENV_FILE" \
           -p "$COMPOSE_PROJECT_NAME" \
           -f compose.yml \
           -f - \
@@ -203,10 +200,10 @@ jobs:
               ports:
                 - "127.0.0.1::6379"
           EOF
-          postgres_port="$(docker compose \
+          postgres_port="$(docker compose --env-file "$COMPOSE_ENV_FILE" \
           -p "$COMPOSE_PROJECT_NAME" port postgres 5432 \
           | sed 's/.*://')"
-          redis_port="$(docker compose \
+          redis_port="$(docker compose --env-file "$COMPOSE_ENV_FILE" \
           -p "$COMPOSE_PROJECT_NAME" port redis 6379 \
           | sed 's/.*://')"
           {
@@ -216,10 +213,11 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Verifica le connessioni e le versioni dei servizi
         run: |
-          docker compose -p "$COMPOSE_PROJECT_NAME" exec -T postgres \
+          docker compose --env-file "$COMPOSE_ENV_FILE" \
+          -p "$COMPOSE_PROJECT_NAME" exec -T postgres \
           psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
           -c "SHOW server_version;"
-          test "$(docker compose \
+          test "$(docker compose --env-file "$COMPOSE_ENV_FILE" \
           -p "$COMPOSE_PROJECT_NAME" exec -T redis \
           redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping)" \
           = "PONG"
@@ -238,9 +236,18 @@ jobs:
           pytest tests/storici --database postgres
       - name: Ferma i servizi isolati
         if: always()
-        run: >-
-          docker compose -p "$COMPOSE_PROJECT_NAME" down
-          --volumes --remove-orphans
+        run: |
+          if [ -z "${COMPOSE_ENV_FILE:-}" ] ||
+            [ ! -f "$COMPOSE_ENV_FILE" ]; then
+            exit 0
+          fi
+          set +e
+          docker compose --env-file "$COMPOSE_ENV_FILE" \
+          -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
+          risultato=$?
+          rm -f -- "$COMPOSE_ENV_FILE"
+          rmdir -- "$COMPOSE_ENV_DIR"
+          exit "$risultato"
 
   test-docker:
     name: test-docker
@@ -253,24 +260,27 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepara il progetto Compose isolato
-        run: |
-          project="mersenne-ci-docker-$(date +%s)-${RANDOM}"
-          printf 'COMPOSE_PROJECT_NAME=%s\n' "$project" >> "$GITHUB_ENV"
+        uses: ./.github/actions/prepara-compose
       - name: Avvia PostgreSQL e Redis e attende gli health check
         run: >-
-          docker compose -p "$COMPOSE_PROJECT_NAME" up
+          docker compose --env-file "$COMPOSE_ENV_FILE"
+          -p "$COMPOSE_PROJECT_NAME" up
           --detach --wait --wait-timeout 60 postgres redis
       - name: Costruisci l'immagine del backend
-        run: docker compose -p "$COMPOSE_PROJECT_NAME" build backend
+        run: docker compose --env-file "$COMPOSE_ENV_FILE"
+          -p "$COMPOSE_PROJECT_NAME" build backend
       - name: Verifica l'interprete dell'immagine
         run: |
-          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+          docker compose --env-file "$COMPOSE_ENV_FILE" \
+          -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
           backend python --version
-          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+          docker compose --env-file "$COMPOSE_ENV_FILE" \
+          -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
           backend uv --version
       - name: Esegui suite PostgreSQL e coverage nell'immagine
         run: >-
-          docker compose -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps
+          docker compose --env-file "$COMPOSE_ENV_FILE"
+          -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps
           backend sh -c
           'coverage erase && coverage run -m pytest
           --database postgres tests/base && coverage report --fail-under=100
@@ -278,9 +288,18 @@ jobs:
           --database postgres'
       - name: Ferma i servizi isolati
         if: always()
-        run: >-
-          docker compose -p "$COMPOSE_PROJECT_NAME" down
-          --volumes --remove-orphans
+        run: |
+          if [ -z "${COMPOSE_ENV_FILE:-}" ] ||
+            [ ! -f "$COMPOSE_ENV_FILE" ]; then
+            exit 0
+          fi
+          set +e
+          docker compose --env-file "$COMPOSE_ENV_FILE" \
+          -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
+          risultato=$?
+          rm -f -- "$COMPOSE_ENV_FILE"
+          rmdir -- "$COMPOSE_ENV_DIR"
+          exit "$risultato"
 
   controllo-disabilitazione-workflow-periodico:
     runs-on: ubuntu-latest

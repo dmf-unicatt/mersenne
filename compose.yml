@@ -4,6 +4,9 @@
 #
 # SPDX-License-Identifier: MIT
 ---
+x-mersenne-configurazione-macchina: >-
+  ${MERSENNE_MACHINE_CONFIG:?Usare un solo --env-file specifico della macchina}
+
 services:
   postgres:
     image: postgres:19.0-trixie
