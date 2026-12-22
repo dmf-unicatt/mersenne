@@ -16,21 +16,19 @@ import tortoise.models
 import mersenne_backend.dominio.consegna
 import mersenne_backend.dominio.problema
 import mersenne_backend.persistenza
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
 
 if typing.TYPE_CHECKING:
     import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
 
 
-class Consegna(tortoise.models.Model):
+class Consegna(mersenne_backend.persistenza.identita.Evento):
     """Risposta registrata per una squadra e un problema."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="consegne",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "consegna"
+    conserva_al_reset: typing.ClassVar[bool] = False
+
     squadra = tortoise.fields.ForeignKeyField(
         "modelli.Squadra",
         related_name="consegne",
@@ -47,14 +45,13 @@ class Consegna(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     risposta_consegnata = tortoise.fields.IntField()
-    sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField()
-    consegnata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
     @property
     def tempo_gara(self) -> dt.timedelta:
@@ -69,15 +66,15 @@ class TipoRevisioneConsegna(enum.StrEnum):
     ELIMINAZIONE = "eliminazione"
 
 
-class RevisioneConsegna(tortoise.models.Model):
+class RevisioneConsegna(
+    mersenne_backend.persistenza.identita.EventoConTempoCorrettivo,
+    mersenne_backend.persistenza.identita.Evento,
+):
     """Revisione immutabile di una consegna già registrata."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_consegne",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_consegna"
+    conserva_al_reset: typing.ClassVar[bool] = False
+
     consegna = tortoise.fields.ForeignKeyField(
         "modelli.Consegna",
         related_name="revisioni",
@@ -98,7 +95,6 @@ class RevisioneConsegna(tortoise.models.Model):
     )
     problema_id = tortoise.fields.IntField(null=True)
     risposta_consegnata = tortoise.fields.IntField(null=True)
-    sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
     revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneConsegna",
@@ -106,12 +102,12 @@ class RevisioneConsegna(tortoise.models.Model):
         null=True,
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 async def proietta_consegne(

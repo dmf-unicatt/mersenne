@@ -35,6 +35,7 @@ import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
@@ -177,6 +178,29 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
     chiave_squadra = (
         await mersenne_backend.persistenza.squadra.Squadra.get(id=squadra["id"])
     ).chiave_sorteggio
+    identita_portabile_gara = (
+        await mersenne_backend.persistenza.gara.Gara.get(id=gara["id"])
+    ).identita
+    partecipazione_prima = await (
+        mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara["id"]
+        )
+    )
+    esecuzione_prima = await (
+        mersenne_backend.persistenza.identita.Esecuzione.filter(
+            gara_id=gara["id"]
+        )
+        .order_by("-generazione")
+        .first()
+    )
+    linea_prima = await (
+        mersenne_backend.persistenza.identita.LineaAutorita.filter(
+            gara_id=gara["id"]
+        )
+        .order_by("-generazione")
+        .first()
+    )
+    assert esecuzione_prima is not None and linea_prima is not None
 
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
@@ -190,6 +214,37 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
     reset = await client_amministratore.post(f"/api/gare/{gara['id']}/reset")
 
     assert reset.status_code == 204
+    esecuzione_dopo = await (
+        mersenne_backend.persistenza.identita.Esecuzione.filter(
+            gara_id=gara["id"]
+        )
+        .order_by("-generazione")
+        .first()
+    )
+    linea_dopo = await (
+        mersenne_backend.persistenza.identita.LineaAutorita.filter(
+            gara_id=gara["id"]
+        )
+        .order_by("-generazione")
+        .first()
+    )
+    identita_gara_dopo = (
+        await mersenne_backend.persistenza.gara.Gara.get(id=gara["id"])
+    ).identita
+    partecipazione_dopo_reset = await (
+        mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara["id"]
+        )
+    )
+    assert identita_gara_dopo == identita_portabile_gara
+    assert esecuzione_dopo is not None and esecuzione_prima is not None
+    assert esecuzione_dopo.identita != esecuzione_prima.identita
+    assert linea_dopo is not None and linea_prima is not None
+    assert linea_dopo.identita == linea_prima.identita
+    assert partecipazione_dopo_reset.identita == partecipazione_prima.identita
+    assert await mersenne_backend.persistenza.identita.Esecuzione.filter(
+        identita=esecuzione_prima.identita, gara_id=gara["id"]
+    ).exists()
     assert (
         await mersenne_backend.persistenza.gara.Gara.get(id=gara["id"])
     ).chiave_sorteggio == chiave_gara
@@ -279,103 +334,184 @@ async def test_reset_gara_cancella_eventi_e_stato_temporale(
 
 
 @pytest.mark.anyio
-async def test_reset_gara_ripristina_la_transazione_con_sequenze_duplicate(
-    client_amministratore: httpx.AsyncClient,
-) -> None:
-    """Una cronologia incoerente non lascia eventi parzialmente cancellati."""
-    gara = (
-        await client_amministratore.post(
-            "/api/gare", json={"nome": "Gara con sequenze duplicate"}
-        )
-    ).json()
-    problema = (
-        await client_amministratore.post(
-            f"/api/gare/{gara['id']}/problemi",
-            json={"nome": "Problema", "risposta_corretta": 42},
-        )
-    ).json()
-    squadra = (
-        await client_amministratore.post(
-            f"/api/gare/{gara['id']}/squadre",
-            json={"num": 1, "nome": "Squadra"},
-        )
-    ).json()
-    revisione_problema = await client_amministratore.post(
-        f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
-        json={"nome": "Problema revisionato"},
-    )
-    revisione_squadra = await client_amministratore.post(
-        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/revisioni-parametri",
-        json={"nome": "Squadra revisionata"},
-    )
-    assert revisione_problema.status_code == 201
-    assert revisione_squadra.status_code == 201
-    assert (
-        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
-    ).status_code == 204
-    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.filter(
-        id=revisione_squadra.json()["id"]
-    ).update(sequenza=revisione_problema.json()["sequenza"])
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
-    )
-
-    with pytest.raises(RuntimeError):
-        await mersenne_backend.api.gara.reset_gara(gara["id"], amministratore)
-
-    assert await mersenne_backend.persistenza.tempo.StatoGara.filter(
-        gara_id=gara["id"]
-    ).exists()
-    assert (
-        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
-            gara_id=gara["id"]
-        )
-    ).ultima == 3
-
-
-@pytest.mark.anyio
-async def test_reset_gara_ripristina_la_transazione_se_scrive_fallisce(
+async def test_reset_ripristina_la_transazione_se_creazione_esecuzione_fallisce(
     client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Un errore durante la rinumerazione annulla ogni modifica del reset."""
+    """Un errore dopo la nuova esecuzione annulla l'intero reset."""
     gara = (
         await client_amministratore.post(
-            "/api/gare", json={"nome": "Gara con errore di scrittura"}
+            "/api/gare", json={"nome": "Gara con errore di reset"}
         )
     ).json()
-    problema = (
-        await client_amministratore.post(
-            f"/api/gare/{gara['id']}/problemi",
-            json={"nome": "Problema", "risposta_corretta": 42},
-        )
-    ).json()
-    revisione = await client_amministratore.post(
-        f"/api/gare/{gara['id']}/problemi/{problema['id']}/revisioni-parametri",
-        json={"nome": "Problema revisionato"},
-    )
-    assert revisione.status_code == 201
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
     ).status_code == 204
-    sequenza_originaria = revisione.json()["sequenza"]
-    # alias-riferimento-qualificato-consentito
+    esecuzione_prima = await (
+        mersenne_backend.persistenza.identita.Esecuzione.filter(
+            gara_id=gara["id"]
+        )
+        .order_by("-generazione")
+        .first()
+    )
+    assert esecuzione_prima is not None
     salvataggio_originale = (
-        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.save
+        mersenne_backend.persistenza.identita.Esecuzione.save
     )
 
-    async def salva_con_errore(
-        revisione_corrente: (
-            mersenne_backend.persistenza.problema.RevisioneUnariaProblema
-        ),
+    async def salva_e_fallisce(
+        esecuzione: mersenne_backend.persistenza.identita.Esecuzione,
         using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
         update_fields: collections.abc.Iterable[str] | None = None,
         force_create: bool = False,
         force_update: bool = False,
     ) -> None:
-        if revisione_corrente.sequenza > 0:
-            raise RuntimeError("Errore simulato durante la rinumerazione")
         await salvataggio_originale(
-            revisione_corrente,
+            esecuzione,
+            using_db=using_db,
+            update_fields=update_fields,
+            force_create=force_create,
+            force_update=force_update,
+        )
+        raise RuntimeError("Errore simulato dopo la creazione dell'esecuzione")
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita.Esecuzione,
+        "save",
+        salva_e_fallisce,
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    with pytest.raises(RuntimeError, match="Errore simulato"):
+        await mersenne_backend.api.gara.reset_gara(gara["id"], amministratore)
+
+    esecuzioni = await mersenne_backend.persistenza.identita.Esecuzione.filter(
+        gara_id=gara["id"]
+    ).order_by("-generazione")
+    assert len(esecuzioni) == 1
+    assert esecuzioni[0].identita == esecuzione_prima.identita
+    assert await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara["id"]
+    ).exists()
+
+
+@pytest.mark.anyio
+async def test_reset_ripristina_tutti_i_dati_dopo_una_riassociazione_parziale(
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un errore tardivo annulla cancellazioni e identità già ricreate."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Reset con rollback tardivo"}
+        )
+    ).json()
+    gara_id = gara["id"]
+    for valori in ({"durata_secondi": 7201}, {"durata_crescita_secondi": 6001}):
+        risposta = await client_amministratore.post(
+            f"/api/gare/{gara_id}/revisioni-parametri", json=valori
+        )
+        assert risposta.status_code == 201
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+
+    async def fotografia() -> tuple[object, ...]:
+        esecuzioni = await (
+            mersenne_backend.persistenza.identita.Esecuzione.filter(
+                gara_id=gara_id
+            ).order_by("generazione")
+        )
+        linee = await (
+            mersenne_backend.persistenza.identita.LineaAutorita.filter(
+                gara_id=gara_id
+            ).order_by("generazione")
+        )
+        eventi = []
+        for (
+            modello_evento
+        ) in mersenne_backend.persistenza.identita.modelli_evento():
+            eventi.extend(await modello_evento.filter(gara_id=gara_id))
+        eventi.sort(key=lambda evento: (evento.famiglia, evento.id))
+        revisioni = await (
+            mersenne_backend.persistenza.gara.RevisioneGara.filter(
+                gara_id=gara_id
+            ).order_by("sequenza")
+        )
+        allocatore = await (
+            mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+                gara_id=gara_id
+            )
+        )
+        documento = (
+            await mersenne_backend.io.esportazione_json.esporta_json_completo(
+                gara_id
+            )
+        )
+        dati_documento = documento.model_dump(mode="json")
+        dati_documento.pop("esportato_il", None)
+        dati_documento["punto_finale"].pop("tempo", None)
+        return (
+            tuple(
+                (
+                    r.identita,
+                    r.generazione,
+                    object.__getattribute__(r, "precedente_id"),
+                )
+                for r in esecuzioni
+            ),
+            tuple(
+                (
+                    r.identita,
+                    r.generazione,
+                    object.__getattribute__(r, "precedente_id"),
+                )
+                for r in linee
+            ),
+            tuple(
+                (
+                    r.id,
+                    object.__getattribute__(r, "esecuzione_id"),
+                    object.__getattribute__(r, "linea_autorita_id"),
+                    r.sequenza,
+                    r.famiglia,
+                )
+                for r in eventi
+            ),
+            tuple(
+                (
+                    r.id,
+                    object.__getattribute__(r, "esecuzione_id"),
+                    object.__getattribute__(r, "linea_autorita_id"),
+                    r.sequenza,
+                    object.__getattribute__(r, "revisione_precedente_id"),
+                )
+                for r in revisioni
+            ),
+            allocatore.ultima,
+            dati_documento,
+        )
+
+    fotografia_prima = await fotografia()
+    salvataggio_originale = mersenne_backend.persistenza.identita.Evento.save
+    conteggio_aggiornamenti = 0
+
+    async def salva_e_fallisce(
+        evento: mersenne_backend.persistenza.identita.Evento,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+        update_fields: typing.Iterable[str] | None = None,
+        force_create: bool = False,
+        force_update: bool = False,
+    ) -> None:
+        nonlocal conteggio_aggiornamenti
+        if update_fields is not None and "esecuzione_id" in update_fields:
+            conteggio_aggiornamenti += 1
+            if conteggio_aggiornamenti == 2:
+                raise RuntimeError("Errore simulato durante il reset")
+        await salvataggio_originale(
+            evento,
             using_db=using_db,
             update_fields=update_fields,
             force_create=force_create,
@@ -383,31 +519,77 @@ async def test_reset_gara_ripristina_la_transazione_se_scrive_fallisce(
         )
 
     monkeypatch.setattr(
-        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
-        "save",
-        salva_con_errore,
+        mersenne_backend.persistenza.identita.Evento, "save", salva_e_fallisce
+    )
+    with pytest.raises(RuntimeError, match="durante il reset"):
+        await mersenne_backend.api.gara.reset_gara(gara_id, amministratore)
+    assert conteggio_aggiornamenti == 2
+    assert await fotografia() == fotografia_prima
+
+
+@pytest.mark.anyio
+async def test_reset_annulla_allocazione_non_consecutiva(
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una sequenza inattesa annulla l'intera transazione di reset."""
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Reset con sequenza incoerente"}
+        )
+    ).json()
+    risposta = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/revisioni-parametri",
+        json={"durata_secondi": 7201},
+    )
+    assert risposta.status_code == 201
+    revisione_id = risposta.json()["id"]
+    revisione_prima = await mersenne_backend.persistenza.gara.RevisioneGara.get(
+        id=revisione_id
+    )
+    sequenza_prima = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara["id"]
+        )
+    )
+
+    async def allocazione_sfasata(
+        gara_id: int,
+        connessione: tortoise.backends.base.client.BaseDBAsyncClient,
+    ) -> int:
+        del gara_id, connessione
+        return 2
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.sequenza_gara,
+        "_assegna_prossima",
+        allocazione_sfasata,
     )
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
-
-    with pytest.raises(RuntimeError, match="Errore simulato"):
+    with pytest.raises(
+        RuntimeError, match="sequenza del reset non è consecutiva"
+    ):
         await mersenne_backend.api.gara.reset_gara(gara["id"], amministratore)
-
-    revisione_dopo = await (
-        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.get(
-            id=revisione.json()["id"]
-        )
+    revisione_dopo = await mersenne_backend.persistenza.gara.RevisioneGara.get(
+        id=revisione_id
     )
-    assert revisione_dopo.sequenza == sequenza_originaria
-    assert await mersenne_backend.persistenza.tempo.StatoGara.filter(
-        gara_id=gara["id"]
-    ).exists()
-    assert (
-        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+    sequenza_dopo = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
             gara_id=gara["id"]
         )
-    ).ultima == sequenza_originaria + 1
+    )
+    assert revisione_dopo.sequenza == revisione_prima.sequenza
+    assert object.__getattribute__(
+        revisione_dopo, "esecuzione_id"
+    ) == object.__getattribute__(revisione_prima, "esecuzione_id")
+    assert sequenza_dopo.ultima == sequenza_prima.ultima
+    assert (
+        await mersenne_backend.persistenza.identita.Esecuzione.filter(
+            gara_id=gara["id"]
+        ).count()
+        == 1
+    )
 
 
 @pytest.mark.anyio
@@ -625,6 +807,14 @@ async def test_reset_gara_rinumera_tutte_le_revisioni_strutturali(
         (type(revisione), revisione.id): revisione.sequenza
         for revisione in revisioni
     }
+    coordinate_originarie = {
+        (type(revisione), revisione.id): (
+            object.__getattribute__(revisione, "esecuzione_id"),
+            object.__getattribute__(revisione, "linea_autorita_id"),
+            revisione.sequenza,
+        )
+        for revisione in revisioni
+    }
     ordine_originario = [
         (type(revisione), revisione.id) for revisione in revisioni
     ]
@@ -681,6 +871,13 @@ async def test_reset_gara_rinumera_tutte_le_revisioni_strutturali(
         identita: indice
         for indice, identita in enumerate(ordine_originario, start=1)
     }
+    assert all(
+        object.__getattribute__(revisione, "esecuzione_id")
+        != coordinate_originarie[(type(revisione), revisione.id)][0]
+        and object.__getattribute__(revisione, "linea_autorita_id")
+        == coordinate_originarie[(type(revisione), revisione.id)][1]
+        for revisione in revisioni_dopo
+    )
     assert (
         await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
             gara_id=gara_id
@@ -819,7 +1016,7 @@ async def test_reset_gara_rinumera_tutte_le_revisioni_strutturali(
         await mersenne_backend.persistenza.problema.proietta_problemi(
             gara_id,
             mersenne_backend.persistenza.punto_gara.PuntoGara(
-                sequenza=len(revisioni_dopo), tempo=None
+                sequenza=max(identificativi_revisioni.values()), tempo=None
             ),
         )
     )
@@ -840,7 +1037,7 @@ async def test_reset_gara_rinumera_tutte_le_revisioni_strutturali(
         await mersenne_backend.persistenza.squadra.proietta_squadre(
             gara_id,
             mersenne_backend.persistenza.punto_gara.PuntoGara(
-                sequenza=len(revisioni_dopo), tempo=None
+                sequenza=max(identificativi_revisioni.values()), tempo=None
             ),
         )
     )
@@ -2084,21 +2281,18 @@ async def test_viste_non_crescono_dopo_il_termine_della_gara(
         json={"nome": "Problema", "risposta_corretta": 42},
     )
     ora = dt.datetime.now(dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=ora - dt.timedelta(seconds=100),
         sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=ora - dt.timedelta(seconds=50),
         sequenza=2,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
-        gara_id=gara_id
-    ).update(ultima=2)
 
     punteggi = await client_amministratore.get(
         f"/api/gare/{gara_id}/punteggi-problemi"
@@ -2573,6 +2767,42 @@ async def test_eventi_di_tipi_diversi_condividono_la_sequenza_della_gara(
 
 
 @pytest.mark.anyio
+async def test_famiglie_evento_concorrenti_condividono_l_allocatore(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Famiglie distinte concorrenti ricevono sequenze consecutive."""
+    gara = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara concorrente"}
+    )
+    gara_id = gara.json()["id"]
+    risposte = await asyncio.gather(
+        client_amministratore.post(f"/api/gare/{gara_id}/inizia"),
+        client_amministratore.post(
+            f"/api/gare/{gara_id}/revisioni-parametri",
+            json={
+                "blocco_incremento_punti_problema_dopo_soluzioni_corrette": 3
+            },
+        ),
+    )
+
+    assert [risposta.status_code for risposta in risposte] == [204, 201]
+    revisione = await mersenne_backend.persistenza.gara.RevisioneGara.filter(
+        gara_id=gara_id
+    ).first()
+    stato = await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara_id
+    ).first()
+    assert revisione is not None
+    assert stato is not None
+    eventi = [revisione, stato]
+    assert sorted(evento.sequenza for evento in eventi) == [1, 2]
+    assert {evento.famiglia for evento in eventi} == {
+        "revisione_gara",
+        "stato_gara",
+    }
+
+
+@pytest.mark.anyio
 async def test_creazione_gara_accetta_derive_senza_limite(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
@@ -2892,3 +3122,39 @@ async def test_inseritore_registra_una_revisione_separata(
     assert (
         await client_amministratore.get(f"/api/gare/{gara_id}/consegne")
     ).json()["dati"] == []
+
+
+@pytest.mark.anyio
+async def test_reset_rifiuta_gara_senza_generazione_iniziale(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Il reset fallisce e fa rollback se manca un'identità iniziale."""
+    gara_esecuzione = (
+        await client_amministratore.post("/api/gare", json={"nome": "A"})
+    ).json()
+    gara_linea = (
+        await client_amministratore.post("/api/gare", json={"nome": "B"})
+    ).json()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await mersenne_backend.persistenza.identita.Esecuzione.filter(
+        gara_id=gara_esecuzione["id"]
+    ).delete()
+    with pytest.raises(RuntimeError, match="esecuzione persistita"):
+        await mersenne_backend.api.gara.reset_gara(
+            gara_esecuzione["id"], amministratore
+        )
+    await mersenne_backend.persistenza.identita.LineaAutorita.filter(
+        gara_id=gara_linea["id"]
+    ).delete()
+    with pytest.raises(RuntimeError, match="linea di autorità persistita"):
+        await mersenne_backend.api.gara.reset_gara(
+            gara_linea["id"], amministratore
+        )
+    assert (
+        await mersenne_backend.persistenza.identita.Esecuzione.filter(
+            gara_id=gara_linea["id"]
+        ).count()
+        == 1
+    )

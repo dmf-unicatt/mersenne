@@ -30,6 +30,7 @@ import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
@@ -357,6 +358,11 @@ async def test_legacy_incrementale_reale_ordina_virtuali_e_persistenti(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def localtime_deterministico(
         valore: dt.datetime | None = None,
@@ -508,6 +514,11 @@ async def test_legacy_calendario_reale_rigenera_intervallo_revisionato(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def localtime_deterministico(
         valore: dt.datetime | None = None,
@@ -602,6 +613,11 @@ async def test_legacy_incrementale_reale_revisioni_e_composizione(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def localtime_deterministico(
         valore: dt.datetime | None = None,

@@ -66,6 +66,13 @@ hooks = [
         types = ["python"]
     },
     {
+        id = "scritture-persistenti-protette",
+        name = "Rifiuta scritture ORM non autorizzate",
+        entry = "python skills/mersenne-backend/verifica-scritture-protette.py",
+        language = "system",
+        types = ["python"]
+    },
+    {
         id = "accessi-parametri-originari",
         name = "Rifiuta accessi ai parametri originari fuori dalla proiezione",
         entry = "python skills/mersenne-backend/verifica-accessi-parametri-originari.py",

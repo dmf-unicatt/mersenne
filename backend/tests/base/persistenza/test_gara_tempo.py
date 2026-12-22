@@ -9,6 +9,7 @@ import datetime as dt
 
 import pytest
 import tortoise
+import tortoise.backends.base.client
 import tortoise.transactions
 
 import mersenne_backend.dominio.punto_gara
@@ -25,6 +26,38 @@ import mersenne_backend.persistenza.utente
 
 
 @pytest.mark.anyio
+async def test_proiezione_rifiuta_sequenza_con_contatore_assente(
+    database: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una coordinata sequenziale non è valida senza il contatore gara."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+
+    class QueryContatoreAssente:
+        def using_db(
+            self, connessione: tortoise.backends.base.client.BaseDBAsyncClient
+        ) -> QueryContatoreAssente:
+            del connessione
+            return self
+
+        async def first(self) -> None:
+            return None
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara,
+        "filter",
+        lambda **_: QueryContatoreAssente(),
+    )
+    connessione = mersenne_backend.persistenza.gara.Gara._choose_db(True)
+    with pytest.raises(RuntimeError, match=r"contatore.*assente"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=0),
+            connessione=connessione,
+        )
+
+
+@pytest.mark.anyio
 async def test_tempo_di_gara_derivato_dagli_stati_e_dalle_sospensioni(
     database: None,
 ) -> None:
@@ -34,19 +67,19 @@ async def test_tempo_di_gara_derivato_dagli_stati_e_dalle_sospensioni(
     gara = await mersenne_backend.persistenza.gara.Gara.create(
         nome="Gara temporale"
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara.id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara.id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
         avvenuto_il=inizio + dt.timedelta(minutes=10),
         sequenza=2,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara.id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
         avvenuto_il=inizio + dt.timedelta(minutes=20),
@@ -68,10 +101,10 @@ async def test_cronologia_rifiuta_ripresa_senza_sospensione(
     """Una ripresa senza sospensione precedente non è valida."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
-        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0),
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
         sequenza=1,
     )
 
@@ -87,19 +120,19 @@ async def test_cronologia_e_istante_rispettano_il_limite_di_sequenza(
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
         avvenuto_il=inizio + dt.timedelta(minutes=5),
         sequenza=2,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=inizio + dt.timedelta(minutes=10),
@@ -139,7 +172,7 @@ async def test_punto_gara_accetta_tempo_successivo_alla_sequenza(
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
@@ -154,6 +187,55 @@ async def test_punto_gara_accetta_tempo_successivo_alla_sequenza(
     )
     assert punto.sequenza == 1
     assert punto.tempo == dt.timedelta(seconds=1)
+
+
+@pytest.mark.anyio
+async def test_punto_gara_non_raggiunto_e_tempi_di_scambio_normalizzati(
+    database: None,
+) -> None:
+    """I punti rispettano il contatore e la precisione temporale di scambio."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    punto_iniziale = await mersenne_backend.persistenza.tempo.punto_creazione(
+        gara.id, mersenne_backend.persistenza.gara.Gara._choose_db(True)
+    )
+    assert punto_iniziale == (0, None)
+    assert not await mersenne_backend.persistenza.tempo.gara_iniziata(gara.id)
+    assert not await mersenne_backend.persistenza.tempo.gara_sospesa(gara.id)
+    inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=inizio,
+        sequenza=1,
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
+        avvenuto_il=inizio + dt.timedelta(seconds=10, microseconds=500),
+        sequenza=2,
+    )
+    with pytest.raises(ValueError, match="non è stata raggiunta"):
+        await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=3, tempo=None
+            ),
+        )
+    punto_scambio = (
+        await mersenne_backend.persistenza.tempo.risolvi_punto_scambio(
+            gara.id,
+            mersenne_backend.dominio.punto_gara.PuntoGara(
+                sequenza=2, tempo=dt.timedelta(seconds=10)
+            ),
+        )
+    )
+    assert punto_scambio.tempo == dt.timedelta(seconds=10)
+    assert await mersenne_backend.persistenza.tempo.gara_iniziata(gara.id)
+    assert await mersenne_backend.persistenza.tempo.gara_sospesa(gara.id)
+    assert await mersenne_backend.persistenza.tempo.punto_creazione(
+        gara.id, mersenne_backend.persistenza.gara.Gara._choose_db(True)
+    ) == (2, dt.timedelta(seconds=10))
 
 
 @pytest.mark.anyio
@@ -178,13 +260,13 @@ async def test_punto_gara_rifiuta_tempo_pre_avvio_o_sequenza_successiva(
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
         avvenuto_il=inizio + dt.timedelta(seconds=5),
@@ -220,14 +302,13 @@ async def test_punto_gara_rifiuta_tempo_pre_avvio_o_sequenza_successiva(
         hash_password="hash",
         ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
     )
-    revisione = await mersenne_backend.persistenza.gara.RevisioneGara.create(
+    await mersenne_backend.persistenza.gara.RevisioneGara.crea_importato(
         gara=gara_pre_avvio,
         inseritore=amministratore,
         campi_modificati=[],
+        avvenuto_il=inizio + dt.timedelta(seconds=10),
         sequenza=1,
     )
-    revisione.creata_il = inizio + dt.timedelta(seconds=10)
-    await revisione.save(update_fields=["creata_il"])
     with pytest.raises(ValueError, match="non iniziata"):
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara_pre_avvio.id,
@@ -253,14 +334,14 @@ async def test_punto_gara_con_tempo_usa_connessione_transazionale(
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     async with tortoise.transactions.in_transaction() as connessione:
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
             using_db=connessione,
             gara=gara,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
             avvenuto_il=inizio,
             sequenza=1,
         )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
             using_db=connessione,
             gara=gara,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
@@ -282,16 +363,12 @@ async def test_punto_corrente_conserva_sequenza_e_tempo(database: None) -> None:
     """Il punto corrente conserva l'ultimo evento e il tempo maturato."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=10),
         sequenza=1,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara=gara, ultima=1
-    )
-
     punto = await mersenne_backend.persistenza.tempo.risolvi_punto_corrente(
         gara.id
     )
@@ -309,24 +386,18 @@ async def test_punto_corrente_conserva_sequenza_dopo_evento_amministrativo(
     del database
     ora = dt.datetime.now(dt.UTC)
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara=gara, ultima=0
-    )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=ora - dt.timedelta(seconds=90),
         sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
         avvenuto_il=ora - dt.timedelta(seconds=30),
         sequenza=2,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
-        gara_id=gara.id
-    ).update(ultima=2)
 
     durante_sospensione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_corrente(gara.id)
@@ -335,19 +406,19 @@ async def test_punto_corrente_conserva_sequenza_dopo_evento_amministrativo(
     assert durante_sospensione.sequenza == 2
     assert durante_sospensione.tempo == dt.timedelta(seconds=60)
 
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
         avvenuto_il=ora - dt.timedelta(seconds=20),
         sequenza=3,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=ora - dt.timedelta(seconds=10),
         sequenza=4,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=(
             mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY
@@ -355,9 +426,6 @@ async def test_punto_corrente_conserva_sequenza_dopo_evento_amministrativo(
         avvenuto_il=ora - dt.timedelta(seconds=5),
         sequenza=5,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
-        gara_id=gara.id
-    ).update(ultima=5)
 
     dopo_termine = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_corrente(gara.id)
@@ -383,7 +451,7 @@ async def test_punto_gara_per_tempo_usa_la_connessione_transazionale(
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
     async with tortoise.transactions.in_transaction() as connessione:
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
             using_db=connessione,
             gara=gara,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
@@ -408,19 +476,19 @@ async def test_punto_gara_per_tempo_durante_sospensione_aperta(
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
         avvenuto_il=inizio + dt.timedelta(minutes=10),
         sequenza=2,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=(
             mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY
@@ -439,7 +507,7 @@ async def test_punto_gara_per_tempo_durante_sospensione_aperta(
     assert punto.sequenza == 2
     assert punto.tempo == dt.timedelta(minutes=10)
 
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
         avvenuto_il=inizio + dt.timedelta(minutes=20),
@@ -464,13 +532,13 @@ async def test_punto_gara_rifiuta_tempo_non_raggiunto_in_sospensione_aperta(
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
         avvenuto_il=inizio + dt.timedelta(seconds=30),
@@ -495,8 +563,11 @@ async def test_istante_a_sequenza_considera_i_timestamp_dei_record(
     inseritore = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="inseritore-timestamp", hash_password="hash"
     )
-    await mersenne_backend.persistenza.gara.RevisioneGara.create(
-        gara=gara, inseritore=inseritore, sequenza=1
+    await mersenne_backend.persistenza.gara.RevisioneGara.crea_importato(
+        gara=gara,
+        inseritore=inseritore,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+        sequenza=1,
     )
 
     istante = await mersenne_backend.persistenza.tempo.istante_a_sequenza(
@@ -531,16 +602,21 @@ async def test_consegne_effettive_applicano_una_revisione(
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara, num=1, nome="Problema", risposta_corretta=41
     )
-    consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
-        gara=gara,
-        squadra=squadra,
-        problema=problema,
-        inseritore=utente,
-        risposta_consegnata=10,
-        sequenza=1,
-        tempo_gara_millisecondi=1_000,
+    consegna = (
+        await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+            gara=gara,
+            squadra=squadra,
+            problema=problema,
+            inseritore=utente,
+            risposta_consegnata=10,
+            avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+            sequenza=1,
+            tempo_gara_millisecondi=1_000,
+        )
     )
-    await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(
+    await (
+        mersenne_backend.persistenza.consegna.RevisioneConsegna.crea_importato
+    )(
         gara=gara,
         consegna=consegna,
         inseritore=utente,
@@ -548,14 +624,18 @@ async def test_consegne_effettive_applicano_una_revisione(
             mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
         ),
         risposta_consegnata=42,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, 1, tzinfo=dt.UTC),
         sequenza=2,
         tempo_gara_millisecondi=2_000,
     )
-    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+    await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.crea_importato
+    )(
         gara=gara,
         problema=problema,
         inseritore=utente,
         risposta_corretta=42,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, 2, tzinfo=dt.UTC),
         sequenza=3,
         revisione_precedente_tipo=None,
         revisione_precedente_id=None,
@@ -637,15 +717,16 @@ async def test_bonus_manuale_persistito_con_sequenza_gara(
         gara=gara, num=1, nome="Squadra"
     )
 
-    bonus = (
-        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
-            gara=gara,
-            squadra=squadra,
-            inseritore=utente,
-            punti=-98,
-            sequenza=1,
-            tempo_gara_millisecondi=123456,
-        )
+    bonus = await (
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale.crea_importato
+    )(
+        gara=gara,
+        squadra=squadra,
+        inseritore=utente,
+        punti=-98,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+        sequenza=1,
+        tempo_gara_millisecondi=123456,
     )
 
     await bonus.fetch_related("gara", "squadra", "inseritore")
@@ -672,25 +753,27 @@ async def test_revisione_bonus_manuale_persistita_separatamente(
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
         gara=gara, num=1, nome="Squadra"
     )
-    bonus = (
-        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
-            gara=gara,
-            squadra=squadra,
-            inseritore=utente,
-            punti=-98,
-            sequenza=1,
-            tempo_gara_millisecondi=123456,
-        )
+    bonus = await (
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale.crea_importato
+    )(
+        gara=gara,
+        squadra=squadra,
+        inseritore=utente,
+        punti=-98,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
+        sequenza=1,
+        tempo_gara_millisecondi=123456,
     )
 
     revisione = await (
-        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.crea_importato
     )(
         gara=gara,
         bonus=bonus,
         inseritore=utente,
         tipo=mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.MODIFICA,
         punti=-50,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, 1, tzinfo=dt.UTC),
         tempo_gara_millisecondi=234567,
         sequenza=2,
     )
@@ -709,8 +792,8 @@ async def test_sequenza_gara_inizia_da_zero(database: None) -> None:
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
     sequenza = (
-        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-            gara=gara
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.id
         )
     )
 
@@ -724,18 +807,16 @@ async def test_sequenza_gara_inizia_da_zero(database: None) -> None:
 
 
 @pytest.mark.anyio
-async def test_assegna_prossima_crea_il_contatore_mancante(
+async def test_registra_evento_incrementa_il_contatore_inizializzato(
     database: None,
 ) -> None:
     """La prima sequenza crea il contatore tecnico della gara."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
 
-    async with tortoise.transactions.in_transaction() as connessione:
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara.id, connessione
-            )
-        )
+    evento = await mersenne_backend.persistenza.tempo.StatoGara.registra(
+        gara_id=gara.id,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+    )
 
-    assert sequenza == 1
+    assert evento.sequenza == 1

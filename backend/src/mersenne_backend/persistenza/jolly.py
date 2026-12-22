@@ -16,21 +16,19 @@ import tortoise.models
 
 import mersenne_backend.dominio.jolly
 import mersenne_backend.persistenza
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
 
 if typing.TYPE_CHECKING:
     import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
 
 
-class Jolly(tortoise.models.Model):
+class Jolly(mersenne_backend.persistenza.identita.Evento):
     """Scelta del jolly per una squadra e un problema."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="jolly",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "jolly"
+    conserva_al_reset: typing.ClassVar[bool] = False
+
     squadra = tortoise.fields.ForeignKeyField(
         "modelli.Squadra",
         related_name="jolly",
@@ -43,13 +41,12 @@ class Jolly(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     tempo_gara_millisecondi = tortoise.fields.IntField()
-    sequenza = tortoise.fields.IntField()
-    creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia dei jolly."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 class TipoRevisioneJolly(enum.StrEnum):
@@ -59,15 +56,15 @@ class TipoRevisioneJolly(enum.StrEnum):
     ELIMINAZIONE = "eliminazione"
 
 
-class RevisioneJolly(tortoise.models.Model):
+class RevisioneJolly(
+    mersenne_backend.persistenza.identita.EventoConTempoCorrettivo,
+    mersenne_backend.persistenza.identita.Evento,
+):
     """Revisione di un jolly già registrato."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_jolly",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_jolly"
+    conserva_al_reset: typing.ClassVar[bool] = False
+
     jolly = tortoise.fields.ForeignKeyField(
         "modelli.Jolly",
         related_name="revisioni",
@@ -88,19 +85,18 @@ class RevisioneJolly(tortoise.models.Model):
     )
     problema_id = tortoise.fields.IntField(null=True)
     tempo_gara_millisecondi = tortoise.fields.IntField(null=True)
-    sequenza = tortoise.fields.IntField()
     revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneJolly",
         related_name="sostituita_da",
         null=True,
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 async def proietta_jolly(

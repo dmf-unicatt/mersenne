@@ -19,6 +19,7 @@ import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.sequenza_gara
@@ -111,7 +112,7 @@ def _snapshot_consegna(evento: object) -> dict[str, object]:
         "risposta_consegnata": consegna.risposta_consegnata,
         "tempo_gara": consegna.tempo_gara,
         "corretta": consegna.corretta,
-        "consegnata_il": consegna.consegnata_il,
+        "avvenuto_il": consegna.avvenuto_il,
         "attiva": True,
     }
 
@@ -124,7 +125,7 @@ def _snapshot_jolly(evento: object) -> dict[str, object]:
         "squadra": jolly.squadra,
         "problema": jolly.problema,
         "tempo_gara": jolly.tempo_gara,
-        "creato_il": jolly.creato_il,
+        "avvenuto_il": jolly.avvenuto_il,
         "attiva": True,
     }
 
@@ -137,7 +138,7 @@ def _snapshot_bonus(evento: object) -> dict[str, object]:
         "squadra": bonus.squadra,
         "punti": bonus.punti,
         "tempo_gara": bonus.tempo_gara,
-        "creato_il": bonus.creato_il,
+        "avvenuto_il": bonus.avvenuto_il,
         "attiva": True,
     }
 
@@ -371,7 +372,6 @@ def _mappa_elementi_documento(
 
 def _normalizza_timestamp(valore: object) -> object:
     """Normalizza soltanto i campi che contengono timestamp assoluti."""
-    campi_timestamp = {"avvenuto_il", "creato_il", "creata_il", "consegnata_il"}
     if isinstance(valore, dict):
         return {
             str(chiave): (
@@ -380,7 +380,7 @@ def _normalizza_timestamp(valore: object) -> object:
                         contenuto
                     ).astimezone(dt.UTC)
                 )
-                if str(chiave) in campi_timestamp
+                if str(chiave) == "avvenuto_il"
                 else _normalizza_timestamp(contenuto)
             )
             for chiave, contenuto in valore.items()
@@ -470,20 +470,19 @@ def _definizioni_normalizzate(
     problemi = sorted(
         documento.problemi, key=lambda definizione: definizione.num
     )
-    return (
-        [
-            _normalizza_evento_riferimenti(
-                definizione.model_dump(mode="json"), mappa
-            )
-            for definizione in squadre
-        ],
-        [
-            _normalizza_evento_riferimenti(
-                definizione.model_dump(mode="json"), mappa
-            )
-            for definizione in problemi
-        ],
-    )
+    definizioni_squadre = [
+        _normalizza_evento_riferimenti(
+            definizione.model_dump(mode="json"), mappa
+        )
+        for definizione in squadre
+    ]
+    definizioni_problemi = [
+        _normalizza_evento_riferimenti(
+            definizione.model_dump(mode="json"), mappa
+        )
+        for definizione in problemi
+    ]
+    return (definizioni_squadre, definizioni_problemi)
 
 
 def _evento_con_riferimento(
@@ -635,12 +634,19 @@ def _verifica_dati_sorgente(
     mappa_elementi_importati = _mappa_elementi_documento(
         documento_importato, {}
     )
-    gara_importata = _normalizza_timestamp(
-        documento_importato.gara.model_dump(mode="json")
+    gara_importata = typing.cast(
+        "dict[str, object]",
+        _normalizza_timestamp(documento_importato.gara.model_dump(mode="json")),
     )
     gara_esportata = _normalizza_evento_riferimenti(
         documento_esportato.gara.model_dump(mode="json"), mappa
     )
+    gara_importata.pop("identita", None)
+    gara_esportata.pop("identita", None)
+    gara_importata.pop("esecuzione_id", None)
+    gara_esportata.pop("esecuzione_id", None)
+    gara_importata.pop("linea_autorita_id", None)
+    gara_esportata.pop("linea_autorita_id", None)
     if gara_importata != gara_esportata:
         raise ValueError("La gara riesportata non coincide")
     definizioni_importate = _definizioni_normalizzate(documento_importato, {})
@@ -654,6 +660,8 @@ def _verifica_dati_sorgente(
         if not elemento.evento.persistente:
             continue
         evento = elemento.evento.model_dump(mode="json")
+        evento.pop("esecuzione_id", None)
+        evento.pop("linea_autorita_id", None)
         _rimuovi_modifiche_invarianti(evento, documento_importato)
         evento = _normalizza_evento_riferimenti(
             evento, {}, mappa_elementi_importati
@@ -668,6 +676,8 @@ def _verifica_dati_sorgente(
         if not elemento.evento.persistente:
             continue
         evento = elemento.evento.model_dump(mode="json")
+        evento.pop("esecuzione_id", None)
+        evento.pop("linea_autorita_id", None)
         _rimuovi_modifiche_invarianti(evento, documento_esportato)
         evento = _normalizza_evento_riferimenti(evento, mappa, mappa_elementi)
         evento.pop("corretta", None)
@@ -930,6 +940,7 @@ async def importa_json_completo(
             squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
                 using_db=connessione,
                 gara_id=gara.id,
+                identita=definizione.identita,
                 chiave_sorteggio=definizione.chiave_sorteggio,
                 num=definizione.num,
                 nome=definizione.nome,
@@ -950,6 +961,7 @@ async def importa_json_completo(
                 await mersenne_backend.persistenza.problema.Problema.create(
                     using_db=connessione,
                     gara_id=gara.id,
+                    identita=definizione.identita,
                     num=definizione.num,
                     nome=definizione.nome,
                     risposta_corretta=definizione.risposta_corretta,
@@ -998,43 +1010,32 @@ async def importa_json_completo(
                 continue
             sequenze_persistenti.append(evento.sequenza)
             if isinstance(evento, mersenne_backend.io.json.EventoStato):
-                stato = (
-                    await mersenne_backend.persistenza.tempo.StatoGara.create(
-                        using_db=connessione,
-                        gara_id=gara.id,
-                        amministratore_id=utente.id,
-                        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara(
-                            evento.tipo
-                        ),
-                        avvenuto_il=evento.avvenuto_il,
-                        sequenza=evento.sequenza,
-                        creato_il=evento.creato_il,
-                    )
-                )
-                stato.creato_il = evento.creato_il
-                await stato.save(
-                    using_db=connessione, update_fields=["creato_il"]
+                await (
+                    mersenne_backend.persistenza.tempo.StatoGara.crea_importato
+                )(
+                    using_db=connessione,
+                    gara_id=gara.id,
+                    amministratore_id=utente.id,
+                    tipo=mersenne_backend.persistenza.tempo.TipoStatoGara(
+                        evento.tipo
+                    ),
+                    sequenza=evento.sequenza,
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 continue
             if isinstance(evento, mersenne_backend.io.json.EventoConsegna):
-                consegna = (
-                    await mersenne_backend.persistenza.consegna.Consegna.create(
-                        using_db=connessione,
-                        gara_id=gara.id,
-                        squadra_id=riferimenti_squadre[evento.squadra].id,
-                        problema_id=riferimenti_problemi[evento.problema].id,
-                        inseritore_id=utente.id,
-                        risposta_consegnata=evento.risposta_consegnata,
-                        sequenza=evento.sequenza,
-                        tempo_gara_millisecondi=_millisecondi(
-                            evento.tempo_gara
-                        ),
-                        consegnata_il=evento.consegnata_il,
-                    )
-                )
-                consegna.consegnata_il = evento.consegnata_il
-                await consegna.save(
-                    using_db=connessione, update_fields=["consegnata_il"]
+                consegna = await (
+                    mersenne_backend.persistenza.consegna.Consegna.crea_importato
+                )(
+                    using_db=connessione,
+                    gara_id=gara.id,
+                    squadra_id=riferimenti_squadre[evento.squadra].id,
+                    problema_id=riferimenti_problemi[evento.problema].id,
+                    inseritore_id=utente.id,
+                    risposta_consegnata=evento.risposta_consegnata,
+                    sequenza=evento.sequenza,
+                    tempo_gara_millisecondi=_millisecondi(evento.tempo_gara),
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 eventi_originari[evento.riferimento] = ("consegna", consegna)
                 snapshot_risorse[evento.riferimento] = _snapshot_consegna(
@@ -1045,7 +1046,9 @@ async def importa_json_completo(
                 )
                 continue
             if isinstance(evento, mersenne_backend.io.json.EventoJolly):
-                jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
+                jolly = await (
+                    mersenne_backend.persistenza.jolly.Jolly.crea_importato
+                )(
                     using_db=connessione,
                     gara_id=gara.id,
                     squadra_id=riferimenti_squadre[evento.squadra].id,
@@ -1053,11 +1056,7 @@ async def importa_json_completo(
                     inseritore_id=utente.id,
                     tempo_gara_millisecondi=_millisecondi(evento.tempo_gara),
                     sequenza=evento.sequenza,
-                    creato_il=evento.creato_il,
-                )
-                jolly.creato_il = evento.creato_il
-                await jolly.save(
-                    using_db=connessione, update_fields=["creato_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 eventi_originari[evento.riferimento] = ("jolly", jolly)
                 snapshot_risorse[evento.riferimento] = _snapshot_jolly(evento)
@@ -1068,7 +1067,7 @@ async def importa_json_completo(
             if isinstance(evento, mersenne_backend.io.json.EventoBonusManuale):
                 bonus = await (
                     mersenne_backend.persistenza.bonus_manuale.BonusManuale
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     squadra_id=riferimenti_squadre[evento.squadra].id,
@@ -1076,11 +1075,7 @@ async def importa_json_completo(
                     punti=evento.punti,
                     sequenza=evento.sequenza,
                     tempo_gara_millisecondi=_millisecondi(evento.tempo_gara),
-                    creato_il=evento.creato_il,
-                )
-                bonus.creato_il = evento.creato_il
-                await bonus.save(
-                    using_db=connessione, update_fields=["creato_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 eventi_originari[evento.riferimento] = ("bonus_manuale", bonus)
                 snapshot_risorse[evento.riferimento] = _snapshot_bonus(evento)
@@ -1141,7 +1136,7 @@ async def importa_json_completo(
                 )
                 revisione = await (
                     mersenne_backend.persistenza.consegna.RevisioneConsegna
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     consegna_id=originale[1].id,
@@ -1184,11 +1179,7 @@ async def importa_json_completo(
                         )
                     ),
                     revisione_precedente=precedente,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_consegne[evento.sequenza] = revisione
                 snapshot_predecessori[
@@ -1238,7 +1229,7 @@ async def importa_json_completo(
                 _verifica_snapshot(evento.snapshot, snapshot_atteso)
                 revisione = await (
                     mersenne_backend.persistenza.jolly.RevisioneJolly
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     jolly_id=originale[1].id,
@@ -1277,11 +1268,7 @@ async def importa_json_completo(
                     ),
                     sequenza=evento.sequenza,
                     revisione_precedente=precedente,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_jolly[evento.sequenza] = revisione
                 snapshot_predecessori[
@@ -1331,7 +1318,7 @@ async def importa_json_completo(
                 _verifica_snapshot(evento.snapshot, snapshot_atteso)
                 revisione = await (
                     mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     bonus_id=originale[1].id,
@@ -1375,11 +1362,7 @@ async def importa_json_completo(
                     ),
                     sequenza=evento.sequenza,
                     revisione_precedente=precedente,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_bonus[evento.sequenza] = revisione
                 snapshot_predecessori[
@@ -1412,7 +1395,7 @@ async def importa_json_completo(
                 _verifica_snapshot(evento.snapshot, snapshot_atteso)
                 revisione = await (
                     mersenne_backend.persistenza.gara.RevisioneGara
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     inseritore_id=utente.id,
@@ -1440,11 +1423,7 @@ async def importa_json_completo(
                     campi_modificati=list(campi),
                     sequenza=evento.sequenza,
                     revisione_precedente=precedente,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_gara[evento.sequenza] = revisione
                 snapshot_configurazioni[evento.sequenza] = snapshot_atteso
@@ -1484,7 +1463,7 @@ async def importa_json_completo(
                 _verifica_snapshot(evento.snapshot, snapshot_atteso)
                 revisione = await (
                     mersenne_backend.persistenza.problema.RevisioneUnariaProblema
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     problema_id=problema.id,
@@ -1503,11 +1482,7 @@ async def importa_json_completo(
                     sequenza=evento.sequenza,
                     revisione_precedente_tipo=precedente_tipo,
                     revisione_precedente_id=precedente_id,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_problemi[evento.sequenza] = ("unaria", revisione)
                 snapshot_predecessori[(evento.problema, evento.sequenza)] = (
@@ -1585,7 +1560,7 @@ async def importa_json_completo(
                     )
                 revisione = await (
                     mersenne_backend.persistenza.problema.RevisioneMultiariaProblema
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     inseritore_id=utente.id,
@@ -1597,11 +1572,7 @@ async def importa_json_completo(
                     sequenza=evento.sequenza,
                     revisioni_precedenti_tipo=tipi_precedenti,
                     revisioni_precedenti_id=id_precedenti,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_problemi[evento.sequenza] = ("multiaria", revisione)
                 continue
@@ -1639,7 +1610,7 @@ async def importa_json_completo(
                 _verifica_snapshot(evento.snapshot, snapshot_atteso)
                 revisione = await (
                     mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     squadra_id=squadra.id,
@@ -1657,11 +1628,7 @@ async def importa_json_completo(
                     sequenza=evento.sequenza,
                     revisione_precedente_tipo=precedente_tipo,
                     revisione_precedente_id=precedente_id,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_squadre[evento.sequenza] = ("unaria", revisione)
                 snapshot_predecessori[(evento.squadra, evento.sequenza)] = (
@@ -1732,7 +1699,7 @@ async def importa_json_completo(
                     )
                 revisione = await (
                     mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra
-                ).create(
+                ).crea_importato(
                     using_db=connessione,
                     gara_id=gara.id,
                     amministratore_id=utente.id,
@@ -1743,11 +1710,7 @@ async def importa_json_completo(
                     sequenza=evento.sequenza,
                     revisioni_precedenti_tipo=tipi_precedenti,
                     revisioni_precedenti_id=id_precedenti,
-                    creata_il=evento.creata_il,
-                )
-                revisione.creata_il = evento.creata_il
-                await revisione.save(
-                    using_db=connessione, update_fields=["creata_il"]
+                    avvenuto_il=evento.avvenuto_il,
                 )
                 revisioni_squadre[evento.sequenza] = ("multiaria", revisione)
                 continue
@@ -1756,9 +1719,15 @@ async def importa_json_completo(
             )
 
         ultima = max(sequenze_persistenti, default=0)
-        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-            using_db=connessione, gara_id=gara.id, ultima=ultima
+        sequenza_persistita = await (
+            mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+                gara_id=gara.id, using_db=connessione
+            )
         )
+        if sequenza_persistita.ultima != ultima:
+            raise RuntimeError(
+                "Il contatore non coincide con gli eventi importati"
+            )
         punto_verifica = _punto_da_documento(documento_validato.punto_finale)
         documento_esportato = None
         if verifica_viste or verifica_in_transazione is not None:

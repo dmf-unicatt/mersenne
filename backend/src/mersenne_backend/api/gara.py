@@ -22,6 +22,7 @@ import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
@@ -234,7 +235,7 @@ class RevisioneGaraRisposta(pydantic.BaseModel):
     campi_modificati: list[str]
     sequenza: int
     revisione_precedente_id: int | None
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -554,44 +555,45 @@ async def crea_gara(
 ) -> GaraRisposta:
     """Crea una gara con i parametri iniziali indicati."""
     del utente
-    gara = await mersenne_backend.persistenza.gara.Gara.create(
-        nome=dati.nome,
-        durata_secondi=dati.durata_secondi,
-        durata_crescita_secondi=dati.durata_crescita_secondi,
-        durata_oscuramento_secondi=dati.durata_oscuramento_secondi,
-        intervallo_incremento_punti_problema_secondi=(
-            dati.intervallo_incremento_punti_problema_secondi
-        ),
-        incremento_punti_problema_per_intervallo=dati.incremento_punti_problema_per_intervallo,
-        blocco_incremento_punti_problema_dopo_soluzioni_corrette=(
-            dati.blocco_incremento_punti_problema_dopo_soluzioni_corrette
-        ),
-        blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
-            dati.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
-        ),
-        max_risposte_errate_per_squadra_per_incremento_punti_problema=(
-            dati.max_risposte_errate_per_squadra_per_incremento_punti_problema
-        ),
-        incremento_punti_problema_per_risposta_errata=(
-            dati.incremento_punti_problema_per_risposta_errata
-        ),
-        penalita_punti_squadra_per_risposta_errata=(
-            dati.penalita_punti_squadra_per_risposta_errata
-        ),
-        bonus_punti_per_ordine_risposte_corrette=(
-            list(dati.bonus_punti_per_ordine_risposte_corrette)
-        ),
-        bonus_punti_per_soluzione_completa=(
-            list(dati.bonus_punti_per_soluzione_completa)
-        ),
-        criteri_spareggio=list(dati.criteri_spareggio),
-        punti_iniziali_squadra=dati.punti_iniziali_squadra,
-        moltiplicatore_jolly=dati.moltiplicatore_jolly,
-        criterio_assegnazione_premi=dati.criterio_assegnazione_premi,
-    )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara=gara
-    )
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await mersenne_backend.persistenza.gara.Gara.create(
+            using_db=connessione,
+            nome=dati.nome,
+            durata_secondi=dati.durata_secondi,
+            durata_crescita_secondi=dati.durata_crescita_secondi,
+            durata_oscuramento_secondi=dati.durata_oscuramento_secondi,
+            intervallo_incremento_punti_problema_secondi=(
+                dati.intervallo_incremento_punti_problema_secondi
+            ),
+            incremento_punti_problema_per_intervallo=(
+                dati.incremento_punti_problema_per_intervallo
+            ),
+            blocco_incremento_punti_problema_dopo_soluzioni_corrette=(
+                dati.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+            ),
+            blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette=(
+                dati.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette
+            ),
+            max_risposte_errate_per_squadra_per_incremento_punti_problema=(
+                dati.max_risposte_errate_per_squadra_per_incremento_punti_problema
+            ),
+            incremento_punti_problema_per_risposta_errata=(
+                dati.incremento_punti_problema_per_risposta_errata
+            ),
+            penalita_punti_squadra_per_risposta_errata=(
+                dati.penalita_punti_squadra_per_risposta_errata
+            ),
+            bonus_punti_per_ordine_risposte_corrette=(
+                list(dati.bonus_punti_per_ordine_risposte_corrette)
+            ),
+            bonus_punti_per_soluzione_completa=(
+                list(dati.bonus_punti_per_soluzione_completa)
+            ),
+            criteri_spareggio=list(dati.criteri_spareggio),
+            punti_iniziali_squadra=dati.punti_iniziali_squadra,
+            moltiplicatore_jolly=dati.moltiplicatore_jolly,
+            criterio_assegnazione_premi=dati.criterio_assegnazione_premi,
+        )
     return GaraRisposta.model_validate(gara)
 
 
@@ -695,18 +697,12 @@ async def revisiona_parametri_gara(
             raise fastapi.HTTPException(
                 status_code=422, detail=str(errore)
             ) from errore
-        sequenza = await (
-            mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         revisione = await (
             mersenne_backend.persistenza.gara.RevisioneGara
-        ).create(
+        ).registra(
             using_db=connessione,
             gara_id=gara_id,
             inseritore_id=amministratore.id,
-            sequenza=sequenza,
             revisione_precedente_id=revisione_precedente_id,
             campi_modificati=campi_modificati,
             **valori,
@@ -877,18 +873,10 @@ async def inizia_gara(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già iniziata"
             )
-        iniziata_il = dt.datetime.now(dt.UTC)
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.registra(
             using_db=connessione,
             gara_id=gara_id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
-            avvenuto_il=iniziata_il,
-            sequenza=sequenza,
         )
 
 
@@ -922,18 +910,10 @@ async def sospendi_gara(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già sospesa"
             )
-        sospesa_il = dt.datetime.now(dt.UTC)
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.registra(
             using_db=connessione,
             gara_id=gara_id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.SOSPENSIONE,
-            avvenuto_il=sospesa_il,
-            sequenza=sequenza,
         )
 
 
@@ -961,18 +941,10 @@ async def riprendi_gara(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è sospesa"
             )
-        ripresa_il = dt.datetime.now(dt.UTC)
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.registra(
             using_db=connessione,
             gara_id=gara_id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.RIPRESA,
-            avvenuto_il=ripresa_il,
-            sequenza=sequenza,
         )
 
 
@@ -1059,34 +1031,18 @@ async def termina_inserimenti_jolly(
                 )
             primo_problema = problemi[0]
             for squadra in squadre_mancanti:
-                sequenza_jolly = await (
-                    mersenne_backend.persistenza.sequenza_gara.assegna_prossima
-                )(gara_id, connessione)
-                await mersenne_backend.persistenza.jolly.Jolly.create(
+                await mersenne_backend.persistenza.jolly.Jolly.registra(
                     using_db=connessione,
                     gara_id=gara_id,
                     squadra_id=squadra.id,
                     problema_id=primo_problema.id,
                     inseritore_id=amministratore.id,
-                    creato_il=avvenuto_il_jolly,
-                    tempo_gara_millisecondi=(
-                        tempo_gara // dt.timedelta(milliseconds=1)
-                    ),
-                    sequenza=sequenza_jolly,
                 )
-        avvenuto_il = dt.datetime.now(dt.UTC)
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.registra(
             using_db=connessione,
             gara_id=gara_id,
             amministratore_id=amministratore.id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
-            avvenuto_il=avvenuto_il,
-            sequenza=sequenza,
         )
 
 
@@ -1114,18 +1070,10 @@ async def termina_gara(
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già terminata"
             )
-        terminata_il = dt.datetime.now(dt.UTC)
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.tempo.StatoGara.create(
+        await mersenne_backend.persistenza.tempo.StatoGara.registra(
             using_db=connessione,
             gara_id=gara_id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
-            avvenuto_il=terminata_il,
-            sequenza=sequenza,
         )
 
 
@@ -1139,114 +1087,8 @@ async def reset_gara(
 ) -> None:
     """Cancella gli eventi e lo stato temporale di una gara."""
     del amministratore
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(connessione)
-            .get_or_none(id=gara_id)
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        await (
-            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.filter(
-                gara_id=gara_id
-            )
-            .using_db(connessione)
-            .delete()
-        )
-        await (
-            mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
-                gara_id=gara_id
-            )
-            .using_db(connessione)
-            .delete()
-        )
-        await (
-            mersenne_backend.persistenza.jolly.RevisioneJolly.filter(
-                gara_id=gara_id
-            )
-            .using_db(connessione)
-            .delete()
-        )
-        await (
-            mersenne_backend.persistenza.jolly.Jolly.filter(gara_id=gara_id)
-            .using_db(connessione)
-            .delete()
-        )
-        await (
-            mersenne_backend.persistenza.consegna.RevisioneConsegna.filter(
-                gara_id=gara_id
-            )
-            .using_db(connessione)
-            .delete()
-        )
-        await (
-            mersenne_backend.persistenza.consegna.Consegna.filter(
-                gara_id=gara_id
-            )
-            .using_db(connessione)
-            .delete()
-        )
-        await (
-            mersenne_backend.persistenza.tempo.StatoGara.filter(gara_id=gara_id)
-            .using_db(connessione)
-            .delete()
-        )
-        revisioni_strutturali = []
-        for modello_revisione in (
-            mersenne_backend.persistenza.gara.RevisioneGara,
-            mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
-            mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
-            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra,
-            mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
-        ):
-            revisioni = await (
-                modello_revisione.filter(gara_id=gara_id)
-                .using_db(connessione)
-                .order_by("sequenza")
-            )
-            revisioni_strutturali.extend(
-                (revisione.sequenza, revisione) for revisione in revisioni
-            )
-        sequenze_originarie = [
-            sequenza for sequenza, _ in revisioni_strutturali
-        ]
-        if len(sequenze_originarie) != len(set(sequenze_originarie)):
-            raise RuntimeError(
-                "Sequenze strutturali duplicate nella cronologia della gara"
-            )
-        revisioni_strutturali.sort(key=lambda elemento: elemento[0])
-        for indice, (_, revisione) in enumerate(revisioni_strutturali, start=1):
-            revisione.sequenza = -indice
-            await revisione.save(
-                using_db=connessione, update_fields=["sequenza"]
-            )
-        for indice, (_, revisione) in enumerate(revisioni_strutturali, start=1):
-            revisione.sequenza = indice
-            await revisione.save(
-                using_db=connessione, update_fields=["sequenza"]
-            )
-        await (
-            mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara_id)
-            .using_db(connessione)
-            .update(sequenza_creazione=0, tempo_creazione_millisecondi=None)
-        )
-        await (
-            mersenne_backend.persistenza.problema.Problema.filter(
-                gara_id=gara_id
-            )
-            .using_db(connessione)
-            .update(sequenza_creazione=0, tempo_creazione_millisecondi=None)
-        )
-        await (
-            mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
-                gara_id=gara_id
-            )
-            .using_db(connessione)
-            .update(ultima=len(revisioni_strutturali))
-        )
+    if not await mersenne_backend.persistenza.identita.resetta_gara(gara_id):
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
 
 
 # Modelli e API problemi.

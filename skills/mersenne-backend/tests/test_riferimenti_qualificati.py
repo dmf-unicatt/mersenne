@@ -220,6 +220,36 @@ def test_alias_da_import_con_nome_locale_rifiutato(
     assert "non consentito: funzione" in risultato.stdout
 
 
+def test_alias_di_modulo_importato_rifiutato_sulla_dichiarazione(
+    checker_qualificati: types.ModuleType,
+) -> None:
+    """Un alias dell'import non aggira il controllo dei riferimenti."""
+    file = scrivi_sorgente(
+        checker_qualificati,
+        pathlib.Path("modulo.py"),
+        "import mersenne_backend.persistenza.sequenza_gara as contatore\n",
+    )
+    violazioni, errori = checker_qualificati.analizza_sorgente(
+        file.read_text(encoding="utf-8"), file
+    )
+    assert errori == []
+    assert len(violazioni) == 1
+    assert ":1:" in violazioni[0]
+    assert "non consentito: contatore" in violazioni[0]
+
+
+def test_alias_datetime_dt_rimane_autorizzato(
+    checker_qualificati: types.ModuleType,
+) -> None:
+    """Conserva l'alias esplicitamente ammesso dalle convenzioni."""
+    violazioni, errori = checker_qualificati.analizza_sorgente(
+        "import datetime as dt\nvalore = dt.datetime.now()\n",
+        pathlib.Path("modulo.py"),
+    )
+    assert violazioni == []
+    assert errori == []
+
+
 @pytest.mark.parametrize(
     "sorgente",
     [

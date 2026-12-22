@@ -9,6 +9,7 @@ import datetime as dt
 import itertools
 import re
 import typing
+import uuid
 
 import pydantic
 
@@ -102,13 +103,35 @@ Timestamp = typing.Annotated[
 ]
 
 
+def _parse_uuid_condivisibile(valore: object) -> uuid.UUID:
+    """Accetta UUID tipizzati o la loro forma testuale JSON canonica."""
+    if isinstance(valore, uuid.UUID):
+        return valore
+    if isinstance(valore, str):
+        try:
+            return uuid.UUID(valore)
+        except ValueError as errore:
+            raise ValueError(
+                "L'identità condivisibile non è un UUID"
+            ) from errore
+    raise ValueError("L'identità condivisibile non è un UUID")
+
+
+IdentitaCondivisibile = typing.Annotated[
+    uuid.UUID, pydantic.BeforeValidator(_parse_uuid_condivisibile)
+]
+
+
 def _verifica_dati_senza_identificativi_fisici(valore: object) -> None:
     """Rifiuta identificativi ORM e credenziali nei dizionari liberi."""
     if isinstance(valore, dict):
         for chiave, contenuto in valore.items():
             if (
                 chiave == "id"
-                or chiave.endswith("_id")
+                or (
+                    chiave.endswith("_id")
+                    and chiave not in {"esecuzione_id", "linea_autorita_id"}
+                )
                 or chiave in {"autore", "password", "token"}
             ):
                 raise ValueError(
@@ -231,6 +254,9 @@ class GaraIniziale(ModelloJson):
     """Configurazione iniziale e riferimento logico della gara."""
 
     riferimento: str = pydantic.Field(min_length=1)
+    identita: IdentitaCondivisibile
+    esecuzione_id: IdentitaCondivisibile
+    linea_autorita_id: IdentitaCondivisibile
     nome: str = pydantic.Field(min_length=1)
     chiave_sorteggio: int = pydantic.Field(gt=0, le=_CHIAVE_SORTEGGIO_MASSIMA)
     configurazione_iniziale: ConfigurazioneGara
@@ -240,6 +266,7 @@ class SquadraIniziale(ModelloJson):
     """Definizione originaria di una squadra."""
 
     riferimento: str = pydantic.Field(min_length=1)
+    identita: IdentitaCondivisibile
     chiave_sorteggio: int = pydantic.Field(gt=0, le=_CHIAVE_SORTEGGIO_MASSIMA)
     num: int = pydantic.Field(ge=1)
     nome: str = pydantic.Field(min_length=1)
@@ -252,6 +279,7 @@ class ProblemaIniziale(ModelloJson):
     """Definizione originaria di un problema."""
 
     riferimento: str = pydantic.Field(min_length=1)
+    identita: IdentitaCondivisibile
     num: int = pydantic.Field(ge=1)
     nome: str = pydantic.Field(min_length=1)
     risposta_corretta: int = pydantic.Field(ge=0, le=9999)
@@ -269,7 +297,7 @@ class SnapshotConsegna(ModelloJson):
     risposta_consegnata: int | None = pydantic.Field(ge=0, le=9999)
     tempo_gara: TempoGara
     corretta: bool
-    consegnata_il: Timestamp
+    avvenuto_il: Timestamp
     attiva: bool
 
 
@@ -280,7 +308,7 @@ class SnapshotJolly(ModelloJson):
     squadra: str
     problema: str
     tempo_gara: TempoGara
-    creato_il: Timestamp
+    avvenuto_il: Timestamp
     attiva: bool
 
 
@@ -291,7 +319,7 @@ class SnapshotBonusManuale(ModelloJson):
     squadra: str
     punti: int
     tempo_gara: TempoGara
-    creato_il: Timestamp
+    avvenuto_il: Timestamp
     attiva: bool
 
 
@@ -321,6 +349,9 @@ class EventoBase(ModelloJson):
 
     persistente: typing.Literal[True] = True
     sequenza: int = pydantic.Field(ge=1)
+    esecuzione_id: IdentitaCondivisibile
+    linea_autorita_id: IdentitaCondivisibile
+    avvenuto_il: Timestamp
     punto: PuntoRisposta
     tempo_registrazione: TempoGaraOpzionale
 
@@ -336,8 +367,6 @@ class EventoStato(EventoBase):
         "avvio", "sospensione", "ripresa", "termine", "fine_inserimento_jolly"
     ]
     stato: str
-    avvenuto_il: Timestamp
-    creato_il: Timestamp
     tempo_gara: TempoGaraOpzionale
 
 
@@ -368,7 +397,6 @@ class EventoConsegna(EventoBase):
     risposta_consegnata: int | None = pydantic.Field(ge=0, le=9999)
     tempo_gara: TempoGara
     corretta: bool
-    consegnata_il: Timestamp
 
 
 class EventoJolly(EventoBase):
@@ -380,7 +408,6 @@ class EventoJolly(EventoBase):
     squadra: str
     problema: str
     tempo_gara: TempoGara
-    creato_il: Timestamp
 
 
 class EventoBonusManuale(EventoBase):
@@ -392,7 +419,6 @@ class EventoBonusManuale(EventoBase):
     squadra: str
     punti: int
     tempo_gara: TempoGara
-    creato_il: Timestamp
 
 
 class EventoRevisioneOperativa(EventoBase):
@@ -401,7 +427,6 @@ class EventoRevisioneOperativa(EventoBase):
     riferimento: str
     riferimento_evento_originale: str
     riferimento_revisione_precedente: str | None
-    creata_il: Timestamp
     operazione: typing.Literal["MODIFICA", "ELIMINAZIONE"]
     campi_modificati: dict[str, object]
 
@@ -441,7 +466,6 @@ class EventoRevisioneGara(EventoBase):
     ]
     riferimento: str
     riferimento_revisione_precedente: str | None
-    creata_il: Timestamp
     operazione: typing.Literal["MODIFICA"]
     campi_modificati: dict[str, object]
     snapshot: ConfigurazioneGara
@@ -455,7 +479,6 @@ class EventoRevisioneProblema(EventoBase):
     problema: str
     riferimento_evento_originale: str
     predecessore: str
-    creata_il: Timestamp
     operazione: typing.Literal["MODIFICA", "ELIMINAZIONE"]
     campi_modificati: dict[str, object]
     snapshot: SnapshotProblema
@@ -469,7 +492,6 @@ class EventoRevisioneSquadra(EventoBase):
     squadra: str
     riferimento_evento_originale: str
     predecessore: str
-    creata_il: Timestamp
     operazione: typing.Literal["MODIFICA", "ELIMINAZIONE"]
     campi_modificati: dict[str, object]
     snapshot: SnapshotSquadra
@@ -491,7 +513,6 @@ class EventoRevisioneMultiariaProblemi(EventoBase):
 
     tipo: typing.Literal["revisione_multiaria_problemi"]
     riferimento: str
-    creata_il: Timestamp
     operazione: typing.Literal["MODIFICA"]
     elementi: list[ElementoRevisioneProblema] = pydantic.Field(min_length=2)
 
@@ -522,7 +543,6 @@ class EventoRevisioneMultiariaSquadre(EventoBase):
 
     tipo: typing.Literal["revisione_multiaria_squadre"]
     riferimento: str
-    creata_il: Timestamp
     operazione: typing.Literal["MODIFICA"]
     elementi: list[ElementoRevisioneSquadra] = pydantic.Field(min_length=2)
 
@@ -1982,6 +2002,14 @@ class DocumentoJsonBase[TipoCronologia: (Cronologia, CronologiaSorgente)](
     def verifica_documento(self) -> typing.Self:
         """Verifica le invarianti strutturali del documento."""
         _verifica_dati_senza_identificativi_fisici(self.model_dump())
+        _verifica_identita_uniche(
+            (squadra.identita for squadra in self.squadre),
+            "Le identità delle squadre nella gara",
+        )
+        _verifica_identita_uniche(
+            (problema.identita for problema in self.problemi),
+            "Le identità dei problemi nella gara",
+        )
         if self.modalita == "incrementale" and self.punto_iniziale is None:
             raise ValueError(
                 "Un documento incrementale deve contenere punto_iniziale"

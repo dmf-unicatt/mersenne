@@ -18,6 +18,7 @@ import mersenne_backend.dominio.tempo
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
@@ -35,15 +36,12 @@ class TipoStatoGara(enum.StrEnum):
     FINE_INSERIMENTO_JOLLY = "fine_inserimento_jolly"
 
 
-class StatoGara(tortoise.models.Model):
+class StatoGara(mersenne_backend.persistenza.identita.Evento):
     """Stato immutabile nella cronologia temporale della gara."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="stati",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "stato_gara"
+    conserva_al_reset: typing.ClassVar[bool] = False
+
     amministratore = tortoise.fields.ForeignKeyField(
         "modelli.Utente",
         related_name="stati_gara_amministrati",
@@ -51,44 +49,12 @@ class StatoGara(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     tipo = tortoise.fields.CharEnumField(TipoStatoGara, max_length=32)
-    avvenuto_il = tortoise.fields.DatetimeField()
-    sequenza = tortoise.fields.IntField()
-    creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia degli stati della gara."""
 
-        unique_together = (("gara", "sequenza"),)
-
-
-# Unica sorgente delle famiglie persistenti che partecipano alla cronologia
-# temporale.  Deve essere condivisa da tutte le risoluzioni dei punti.
-_MODELLI_TIMESTAMP = (
-    (mersenne_backend.persistenza.bonus_manuale.BonusManuale, "creato_il"),
-    (
-        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale,
-        "creata_il",
-    ),
-    (mersenne_backend.persistenza.consegna.Consegna, "consegnata_il"),
-    (mersenne_backend.persistenza.consegna.RevisioneConsegna, "creata_il"),
-    (mersenne_backend.persistenza.gara.RevisioneGara, "creata_il"),
-    (mersenne_backend.persistenza.jolly.Jolly, "creato_il"),
-    (mersenne_backend.persistenza.jolly.RevisioneJolly, "creata_il"),
-    (
-        mersenne_backend.persistenza.problema.RevisioneUnariaProblema,
-        "creata_il",
-    ),
-    (
-        mersenne_backend.persistenza.problema.RevisioneMultiariaProblema,
-        "creata_il",
-    ),
-    (mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra, "creata_il"),
-    (
-        mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra,
-        "creata_il",
-    ),
-    (StatoGara, "avvenuto_il"),
-)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 def _verifica_sequenza_non_negativa(sequenza: int) -> None:
@@ -149,15 +115,15 @@ async def istante_a_sequenza(
 ) -> dt.datetime | None:
     """Restituisce l'istante dell'ultimo evento entro una sequenza."""
     record_timestamp: list[dt.datetime] = []
-    for modello, campo_timestamp in _MODELLI_TIMESTAMP:
+    for modello in mersenne_backend.persistenza.identita.modelli_evento():
         query = modello.filter(
             gara_id=gara_id, sequenza__lte=limite_sequenza
-        ).order_by(f"-{campo_timestamp}")
+        ).order_by("-avvenuto_il")
         if connessione is not None:
             query = query.using_db(connessione)
         record = await query.first()
         if record is not None:
-            record_timestamp.append(record.__dict__[campo_timestamp])
+            record_timestamp.append(record.avvenuto_il)
     return max(record_timestamp) if record_timestamp else None
 
 
@@ -193,19 +159,11 @@ async def risolvi_punto_gara(
                 .using_db(connessione)
                 .first()
             )
-        ultima = 0 if sequenza is None else sequenza.ultima
         if sequenza is None:
-            ultime_sequenze: list[int] = []
-            for modello, _campo_timestamp in _MODELLI_TIMESTAMP:
-                query = modello.filter(gara_id=gara_id)
-                if connessione is not None:
-                    query = query.using_db(connessione)
-                valori = await query.order_by("-sequenza").values_list(
-                    "sequenza", flat=True
-                )
-                if valori:
-                    ultime_sequenze.append(typing.cast("int", valori[0]))
-            ultima = max(ultime_sequenze, default=0)
+            raise RuntimeError(
+                "Il contatore della sequenza della gara è assente"
+            )
+        ultima = sequenza.ultima
         if punto_gara.sequenza > ultima:
             raise ValueError("La sequenza del punto non è stata raggiunta")
         istante = await istante_a_sequenza(
@@ -272,9 +230,9 @@ async def risolvi_punto_gara(
             "Il tempo del punto non è rappresentabile dalla cronologia"
         )
     sequenze: list[int] = []
-    for modello, campo_timestamp in _MODELLI_TIMESTAMP:
+    for modello in mersenne_backend.persistenza.identita.modelli_evento():
         query = modello.filter(
-            gara_id=gara_id, **{f"{campo_timestamp}__lte": istante}
+            gara_id=gara_id, avvenuto_il__lte=istante
         ).order_by("-sequenza")
         if connessione is not None:
             query = query.using_db(connessione)
@@ -319,11 +277,9 @@ async def _timestamp_successivo(
     connessione: tortoise.backends.base.client.BaseDBAsyncClient | None,
 ) -> bool:
     """Indica se un punto temporale raggiunge un evento successivo."""
-    for modello, campo_timestamp in _MODELLI_TIMESTAMP:
+    for modello in mersenne_backend.persistenza.identita.modelli_evento():
         query = modello.filter(
-            gara_id=gara_id,
-            sequenza__gt=sequenza,
-            **{f"{campo_timestamp}__lt": istante},
+            gara_id=gara_id, sequenza__gt=sequenza, avvenuto_il__lt=istante
         )
         if connessione is not None:
             query = query.using_db(connessione)

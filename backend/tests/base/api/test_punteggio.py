@@ -101,15 +101,12 @@ async def test_classifica_oscurata_al_pubblico_fino_al_termine(
         f"/api/gare/{gara_id}/classifica-squadre"
     )
     assert prima_dell_avvio.status_code == 200
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=45),
         sequenza=1,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
-        gara_id=gara_id
-    ).update(ultima=2)
 
     oscurata = await client_pubblico.get(
         f"/api/gare/{gara_id}/classifica-squadre"
@@ -1059,6 +1056,14 @@ async def test_scenario_integrato_sorteggio_con_gruppi_variabili(
     ottenuto_prima_reset = documento_riesportato.model_dump(mode="json")
     atteso_prima_reset.pop("esportato_il", None)
     ottenuto_prima_reset.pop("esportato_il", None)
+    for documento in (atteso_prima_reset, ottenuto_prima_reset):
+        documento["gara"].pop("identita", None)
+        documento["gara"].pop("esecuzione_id", None)
+        documento["gara"].pop("linea_autorita_id", None)
+        for elemento in documento["cronologia"]:
+            evento = elemento["evento"]
+            evento.pop("esecuzione_id", None)
+            evento.pop("linea_autorita_id", None)
     assert ottenuto_prima_reset == atteso_prima_reset
     assert gara_importata.id != gara["id"]
     squadre_importate = await (
@@ -1542,15 +1547,12 @@ async def test_contatori_calcolano_la_crescita_temporale(
         "/api/gare", json={"nome": "Gara temporale"}
     )
     gara_id = gara.json()["id"]
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
         sequenza=1,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
-        gara_id=gara_id
-    ).update(ultima=1)
     await client_amministratore.post(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema temporale", "risposta_corretta": 42},
@@ -1571,6 +1573,7 @@ async def test_contatori_calcolano_la_crescita_temporale(
 @pytest.mark.anyio
 async def test_viste_correnti_calcolano_la_crescita_a_sequenza_invariata(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """La crescita temporale non richiede un nuovo evento nella cronologia."""
     gara = await client_amministratore.post(
@@ -1589,16 +1592,15 @@ async def test_viste_correnti_calcolano_la_crescita_a_sequenza_invariata(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema", "risposta_corretta": 42},
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    inizio = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=30)
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
-        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=30),
+        avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
-        gara_id=gara_id
-    ).update(ultima=2)
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.consegna.Consegna,
         gara_id=gara_id,
         squadra_id=squadra.json()["id"],
         problema_id=problema.json()["id"],
@@ -1608,7 +1610,7 @@ async def test_viste_correnti_calcolano_la_crescita_a_sequenza_invariata(
             )
         ).id,
         risposta_consegnata=42,
-        sequenza=2,
+        avvenuto_il=inizio,
         tempo_gara_millisecondi=0,
     )
 
@@ -1635,6 +1637,7 @@ async def test_viste_correnti_calcolano_la_crescita_a_sequenza_invariata(
 @pytest.mark.anyio
 async def test_contatori_bloccano_la_crescita_al_limite_configurato(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """La crescita si ferma alla soluzione della squadra soglia."""
     gara = await client_amministratore.post(
@@ -1646,11 +1649,12 @@ async def test_contatori_bloccano_la_crescita_al_limite_configurato(
         },
     )
     gara_id = gara.json()["id"]
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    inizio = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=10)
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
-        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=10),
-        sequenza=1,
+        avvenuto_il=inizio,
     )
     squadre = []
     for numero in (1, 2):
@@ -1669,21 +1673,20 @@ async def test_contatori_bloccano_la_crescita_al_limite_configurato(
             "risposta_corretta": 42,
         },
     )
-    for squadra_id in squadre:
-        consegna = await client_amministratore.post(
-            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
-            json={
-                "problema_id": problema.json()["id"],
-                "risposta_consegnata": 42,
-            },
+    inseritore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    for squadra_id, minuto in zip(squadre, (3, 5), strict=True):
+        await crea_evento_sintetico(
+            mersenne_backend.persistenza.consegna.Consegna,
+            gara_id=gara_id,
+            squadra_id=squadra_id,
+            problema_id=problema.json()["id"],
+            inseritore_id=inseritore.id,
+            risposta_consegnata=42,
+            avvenuto_il=inizio + dt.timedelta(minutes=minuto),
+            tempo_gara_millisecondi=minuto * 60_000,
         )
-        assert consegna.status_code == 201
-    consegne = await mersenne_backend.persistenza.consegna.Consegna.filter(
-        gara_id=gara_id
-    ).order_by("id")
-    for consegna, minuto in zip(consegne, (3, 5), strict=True):
-        consegna.tempo_gara_millisecondi = minuto * 60_000
-        await consegna.save(update_fields=["tempo_gara_millisecondi"])
 
     contatori = await client_amministratore.get(
         f"/api/gare/{gara_id}/contatori-problemi"

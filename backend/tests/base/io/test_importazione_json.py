@@ -15,6 +15,9 @@ import unittest.mock
 import pydantic
 import pytest
 
+if typing.TYPE_CHECKING:
+    import tortoise.backends.base.client
+
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.io.esportazione_json
 import mersenne_backend.io.importazione_json
@@ -22,6 +25,7 @@ import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.sequenza_gara
@@ -91,7 +95,7 @@ def persistenti(documento: dict[str, object]) -> list[dict[str, object]]:
 
 
 def senza_metadati(documento: dict[str, object]) -> dict[str, object]:
-    """Rimuove soltanto il timestamp non sorgente dell'esportazione."""
+    """Rimuove timestamp e identità rigenerate dal confronto semantico."""
     modello = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
         documento
     )
@@ -109,6 +113,24 @@ def senza_metadati(documento: dict[str, object]) -> dict[str, object]:
         for elemento, vista in zip(modello.cronologia, viste, strict=True)
         if elemento.evento.persistente
     ]
+    typing.cast("dict[str, object]", risultato["gara"]).pop("identita", None)
+    typing.cast("dict[str, object]", risultato["gara"]).pop(
+        "esecuzione_id", None
+    )
+    typing.cast("dict[str, object]", risultato["gara"]).pop(
+        "linea_autorita_id", None
+    )
+    for nome in ("squadre", "problemi"):
+        for definizione in typing.cast(
+            "list[dict[str, object]]", risultato[nome]
+        ):
+            definizione.pop("identita", None)
+    for elemento in typing.cast(
+        "list[dict[str, object]]", risultato["cronologia"]
+    ):
+        evento = typing.cast("dict[str, object]", elemento["evento"])
+        evento.pop("esecuzione_id", None)
+        evento.pop("linea_autorita_id", None)
     return risultato
 
 
@@ -120,7 +142,13 @@ def cronologia_espansa(documento: dict[str, object]) -> list[dict[str, object]]:
     viste = mersenne_backend.io.json.ricostruisci_viste(modello.cronologia)
     return [
         {
-            "evento": elemento.evento.model_dump(mode="json"),
+            "evento": {
+                chiave: valore
+                for chiave, valore in elemento.evento.model_dump(
+                    mode="json"
+                ).items()
+                if chiave not in {"esecuzione_id", "linea_autorita_id"}
+            },
             **vista.model_dump(mode="json"),
         }
         for elemento, vista in zip(modello.cronologia, viste, strict=True)
@@ -611,7 +639,7 @@ def test_utilita_importazione_rifiuta_cronologie_differenti() -> None:
             "sequenza": 4,
             "punto": {"sequenza": 4, "tempo": "00:01:10.000"},
             "tempo_registrazione": "00:01:10.000",
-            "creato_il": "2030-01-01T00:01:40Z",
+            "avvenuto_il": "2030-01-01T00:01:40Z",
             "riferimento": "bonus-manuale:PROT:4",
             "riferimento_evento_originale": "bonus-manuale:PROT:4",
             "tempo_gara": "00:01:10.000",
@@ -649,7 +677,7 @@ def test_utilita_importazione_rifiuta_famiglie_multiarie_differenti() -> None:
             "sequenza": evento_problemi["sequenza"],
             "punto": copy.deepcopy(evento_problemi["punto"]),
             "tempo_registrazione": evento_problemi["tempo_registrazione"],
-            "creata_il": evento_problemi["creata_il"],
+            "avvenuto_il": evento_problemi["avvenuto_il"],
             "riferimento": "revisione-multiaria-squadre:PROT:25",
         }
     )
@@ -744,7 +772,7 @@ async def test_importa_snapshot_con_timestamp_equivalente_in_utc(
         operazione="MODIFICA",
     )
     snapshot = typing.cast("dict[str, object]", evento["snapshot"])
-    snapshot["consegnata_il"] = "2030-01-01T01:01:40+01:00"
+    snapshot["avvenuto_il"] = "2030-01-01T01:01:40+01:00"
     amministratore = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="importatore-timestamp-equivalente",
         hash_password="hash",
@@ -1025,7 +1053,7 @@ async def test_importa_rifiuta_cronologia_incompatibile_con_il_dominio(
         (13, "tempo_gara", "00:01:51.000"),
         (18, "punti", 8),
         (20, "risposta_corretta", 9999),
-        (13, "consegnata_il", "2030-01-01T01:01:41+01:00"),
+        (13, "avvenuto_il", "2030-01-01T01:01:41+01:00"),
     ),
 )
 async def test_importa_rifiuta_snapshot_incompatibile_con_la_catena(
@@ -1742,16 +1770,14 @@ async def test_importa_e_riesporta_tempo_non_multiplo_del_secondo(
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
         gara_id=gara.id, num=1, nome="Squadra millisecondi"
     )
-    stato = await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara.id,
         amministratore_id=amministratore.id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=istante,
         sequenza=1,
     )
-    stato.creato_il = istante
-    await stato.save(update_fields=["creato_il"])
-    consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
         gara_id=gara.id,
         squadra_id=squadra.id,
         problema_id=problema.id,
@@ -1759,12 +1785,7 @@ async def test_importa_e_riesporta_tempo_non_multiplo_del_secondo(
         risposta_consegnata=42,
         sequenza=2,
         tempo_gara_millisecondi=1001,
-        consegnata_il=istante + dt.timedelta(milliseconds=1001),
-    )
-    consegna.consegnata_il = istante + dt.timedelta(milliseconds=1001)
-    await consegna.save(update_fields=["consegnata_il"])
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara_id=gara.id, ultima=2
+        avvenuto_il=istante + dt.timedelta(milliseconds=1001),
     )
     documento = (
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
@@ -1881,7 +1902,9 @@ async def test_importa_gara_non_avviata_con_revisione_strutturale(
         gara_id=gara.id, num=1, nome="Squadra"
     )
     istante = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+    await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.crea_importato
+    )(
         gara_id=gara.id,
         problema_id=problema.id,
         inseritore_id=amministratore.id,
@@ -1889,10 +1912,7 @@ async def test_importa_gara_non_avviata_con_revisione_strutturale(
         sequenza=1,
         revisione_precedente_tipo=None,
         revisione_precedente_id=None,
-        creata_il=istante,
-    )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara_id=gara.id, ultima=1
+        avvenuto_il=istante,
     )
     documento = (
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
@@ -1916,7 +1936,7 @@ async def test_importa_gara_non_avviata_con_revisione_strutturale(
         ).get()
     )
     assert revisione.nome == "Problema revisionato"
-    assert revisione.creata_il == istante
+    assert revisione.avvenuto_il == istante
     riesportato = (
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             importata.id,
@@ -1957,6 +1977,43 @@ async def test_importazione_fallita_annulla_i_record_creati(
             await mersenne_backend.io.importazione_json.importa_json_completo(
                 documento, amministratore.id
             )
+    await verifica_assenza_record_gara("Gara canonica")
+
+
+@pytest.mark.anyio
+async def test_importazione_rifiuta_contatore_divergente_e_annulla(
+    database: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Il contatore importato deve coincidere con gli eventi persistiti."""
+    del database
+    documento = documento_canonico()
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="importatore-contatore", hash_password="hash"
+    )
+    recupera_contatore = (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get
+    )
+
+    async def recupera_contatore_divergente(
+        cls: type[mersenne_backend.persistenza.sequenza_gara.SequenzaGara],
+        *,
+        gara_id: int,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    ) -> mersenne_backend.persistenza.sequenza_gara.SequenzaGara:
+        del cls
+        contatore = await recupera_contatore(gara_id=gara_id, using_db=using_db)
+        contatore.ultima += 1
+        return contatore
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara,
+        "get",
+        classmethod(recupera_contatore_divergente),
+    )
+    with pytest.raises(RuntimeError, match="contatore non coincide"):
+        await mersenne_backend.io.importazione_json.importa_json_completo(
+            documento, amministratore.id
+        )
     await verifica_assenza_record_gara("Gara canonica")
 
 
@@ -2288,7 +2345,7 @@ async def test_reimport_virtuale_alterato_senza_verifica_non_influenza_replay(
         )
     ).model_dump(mode="json")
     riesportata["esportato_il"] = riesportata_originale["esportato_il"]
-    assert riesportata == riesportata_originale
+    assert senza_metadati(riesportata) == senza_metadati(riesportata_originale)
     assert cronologia_espansa(riesportata) == cronologia_espansa(
         documento_originale
     )

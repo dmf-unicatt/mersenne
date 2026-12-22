@@ -12,6 +12,7 @@ import pytest
 import tortoise
 
 import mersenne_backend.persistenza.database
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.utente
 
 
@@ -64,6 +65,12 @@ async def test_inizializzazione_applicazione_protegge_schema_e_amministratore(
         del password
         chiamate.append("amministratore")
 
+    async def inizializza_installazione(
+        connessione: object | None = None,
+    ) -> None:
+        assert connessione is not None
+        chiamate.append("installazione")
+
     monkeypatch.setattr(
         mersenne_backend.persistenza.database,
         "inizializza_connessione_database",
@@ -78,6 +85,11 @@ async def test_inizializzazione_applicazione_protegge_schema_e_amministratore(
         mersenne_backend.persistenza.database.tortoise.Tortoise,
         "generate_schemas",
         genera_schema,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "inizializza_installazione",
+        inizializza_installazione,
     )
     monkeypatch.setattr(
         mersenne_backend.persistenza.utente,
@@ -97,6 +109,7 @@ async def test_inizializzazione_applicazione_protegge_schema_e_amministratore(
             f"[{mersenne_backend.persistenza.database.CHIAVE_LOCK_BOOTSTRAP}]"
         ),
         "schema",
+        "installazione",
         "amministratore",
         "rilascio",
     ]
@@ -187,6 +200,12 @@ async def test_inizializzazione_applicazione_sqlite_non_usa_il_lock(
         del password
         chiamate.append("amministratore")
 
+    async def inizializza_installazione(
+        connessione: object | None = None,
+    ) -> None:
+        assert connessione is None
+        chiamate.append("installazione")
+
     monkeypatch.setattr(
         mersenne_backend.persistenza.database,
         "inizializza_connessione_database",
@@ -198,6 +217,11 @@ async def test_inizializzazione_applicazione_sqlite_non_usa_il_lock(
         genera_schema,
     )
     monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "inizializza_installazione",
+        inizializza_installazione,
+    )
+    monkeypatch.setattr(
         mersenne_backend.persistenza.utente,
         "crea_amministratore_se_mancante",
         crea_amministratore,
@@ -207,7 +231,12 @@ async def test_inizializzazione_applicazione_sqlite_non_usa_il_lock(
         mersenne_backend.persistenza.database.inizializza_database_applicazione
     )("sqlite://:memory:", "password")
 
-    assert chiamate == ["connessione", "schema", "amministratore"]
+    assert chiamate == [
+        "connessione",
+        "schema",
+        "installazione",
+        "amministratore",
+    ]
 
 
 @pytest.mark.anyio
@@ -225,6 +254,11 @@ async def test_inizializza_connessione_abilita_fallback_globale(
         fallback.append(_enable_global_fallback)
 
     monkeypatch.setattr(tortoise.Tortoise, "init", inizializza)
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "verifica_famiglie_evento",
+        lambda: None,
+    )
 
     await (
         mersenne_backend.persistenza.database.inizializza_connessione_database(

@@ -7,6 +7,7 @@
 
 import secrets
 import typing
+import uuid
 
 import tortoise.backends.base.client
 import tortoise.fields
@@ -14,6 +15,7 @@ import tortoise.models
 
 import mersenne_backend.dominio.squadra
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
 
 if typing.TYPE_CHECKING:
@@ -26,6 +28,7 @@ class Squadra(tortoise.models.Model):
     """Squadra partecipante a una gara."""
 
     id = tortoise.fields.IntField(primary_key=True)
+    identita = tortoise.fields.UUIDField(default=uuid.uuid4)
     chiave_sorteggio = tortoise.fields.IntField(
         default=lambda: secrets.randbelow(2_147_483_647) + 1
     )
@@ -46,7 +49,11 @@ class Squadra(tortoise.models.Model):
     class Meta(tortoise.models.Model.Meta):
         """Vincoli della squadra nella singola gara."""
 
-        unique_together = (("gara", "num"), ("gara", "chiave_sorteggio"))
+        unique_together = (
+            ("gara", "identita"),
+            ("gara", "num"),
+            ("gara", "chiave_sorteggio"),
+        )
 
 
 async def assegna_chiave_sorteggio(
@@ -77,15 +84,12 @@ async def assegna_chiave_sorteggio(
     return candidata
 
 
-class RevisioneUnariaSquadra(tortoise.models.Model):
+class RevisioneUnariaSquadra(mersenne_backend.persistenza.identita.Evento):
     """Modifica storica e parziale di una squadra."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_unarie_squadre",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_unaria_squadra"
+    conserva_al_reset: typing.ClassVar[bool] = True
+
     squadra = tortoise.fields.ForeignKeyField(
         "modelli.Squadra",
         related_name="revisioni_unarie",
@@ -103,28 +107,24 @@ class RevisioneUnariaSquadra(tortoise.models.Model):
     num = tortoise.fields.SmallIntField(null=True)
     nome = tortoise.fields.CharField(max_length=200, null=True)
     ospite = tortoise.fields.BooleanField(null=True)
-    sequenza = tortoise.fields.IntField()
     revisione_precedente_tipo = tortoise.fields.CharField(
         max_length=20, null=True
     )
     revisione_precedente_id = tortoise.fields.IntField(null=True)
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
-class RevisioneMultiariaSquadra(tortoise.models.Model):
+class RevisioneMultiariaSquadra(mersenne_backend.persistenza.identita.Evento):
     """Modifica storica e atomica di più squadre."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_multiarie_squadre",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_multiaria_squadra"
+    conserva_al_reset: typing.ClassVar[bool] = True
+
     amministratore = tortoise.fields.ForeignKeyField(
         "modelli.Utente",
         related_name="revisioni_multiarie_squadre_effettuate",
@@ -134,15 +134,14 @@ class RevisioneMultiariaSquadra(tortoise.models.Model):
     num = tortoise.fields.JSONField()
     nomi = tortoise.fields.JSONField()
     ospiti = tortoise.fields.JSONField()
-    sequenza = tortoise.fields.IntField()
     revisioni_precedenti_tipo = tortoise.fields.JSONField()
     revisioni_precedenti_id = tortoise.fields.JSONField()
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 async def proietta_squadre(

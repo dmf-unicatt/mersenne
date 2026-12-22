@@ -109,11 +109,67 @@ una struttura diversa.
 | Ripresa della gara | `GaraResumeView` e aggiornamento dello stato della gara | Parziale: mersenne chiude l'ultima sospensione aperta in modo atomico e la proiezione di `StatoGara` usa la cronologia per derivare il tempo effettivo; restano da completare alcune differenze storiche nella gestione complessiva dello stato | `POST /api/gare/{id}/riprendi` |
 | Termine automatico della gara | `Gara.finished`, controllo degli orari in `Evento.maybe_save` | Differenza intenzionale: in mersenne la durata nominale serve al cronometro e non chiude automaticamente la gara; gli inseritori possono completare gli inserimenti fino al comando amministrativo `TERMINE`, mentre dopo quel comando solo l'amministratore può intervenire. Il caso è coperto da `test_consegna_consentita_dopo_la_durata_della_gara`; non è quindi previsto un termine automatico come in turing-dmf | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/termina` |
 | Riduzione/modifica del numero di problemi | `CreaGaraForm.clean`, `ModificaGaraForm`, `GaraParametriView` | Parziale: è disponibile l'eliminazione storicizzata di singoli problemi, ma non è automaticamente migrata l'intera gestione storica della riduzione o modifica della quantità complessiva dei problemi | `DELETE /api/gare/{id}/problemi/{problema_id}` |
-| Reset degli eventi e dei risultati | `GaraResetView`, `Gara` e cancellazione di `Evento`/sottoclassi | Migrata con semantica distruttiva: l'amministratore cancella consegne, jolly, bonus manuali e relative revisioni, oltre allo stato temporale; gara, squadre e problemi restano invariati. Le revisioni strutturali sono conservate, ma le loro sequenze vengono ordinate globalmente e rinumerate consecutivamente da 1, in modo atomico e preservando ID, predecessori tipizzati e ordine relativo; `SequenzaGara.ultima` viene riallineata all'ultima revisione conservata. Le eliminazioni strutturali sopravvivono al reset. I vecchi punti storici basati sulla sequenza sono semanticamente invalidati perché la cronologia viene ricostruita | `POST /api/gare/{id}/reset` |
+| Reset degli eventi e dei risultati | `GaraResetView`, `Gara` e cancellazione di `Evento`/sottoclassi | Migrata con semantica distruttiva: l'amministratore cancella consegne, jolly, bonus manuali e stato temporale; gara, squadre e problemi restano invariati. Le revisioni strutturali conservano PK, ordine relativo e collegamenti ai predecessori, ma ricevono nuove identità canoniche nella nuova esecuzione con sequenze consecutive da 1; l'allocatore riprende dalla massima sequenza conservata. Le eliminazioni strutturali sopravvivono al reset e le successive proiezioni usano i punti di gara effettivi | `POST /api/gare/{id}/reset` |
 | Cancellazione di una gara | `GaraDeleteView` | Migrata: solo l'amministratore può eliminare definitivamente la gara e tutti i dati associati | `DELETE /api/gare/{id}` |
 | Caricamento di una gara da file | `UploadGaraView`, `UploadGaraForm`, `Gara.create_from_dict` | Non migrata | Nessuno |
 | Scaricamento di una gara | `DownloadGaraView`, `Gara.dump_to_json`, `Gara.to_dict` | Non migrata | Nessuno |
 
+### Identità persistenti locali
+
+Le PK numeriche ORM restano locali. `Installazione` conserva un UUID singleton
+idempotente; `Gara` contiene un UUID globale, mentre gli UUID di `Squadra` e
+`Problema` sono univoci nell'ambito della rispettiva gara e del rispettivo
+tipo. Gli UUID sono obbligatori, assegnati alla creazione e indipendenti da
+nome, numero e PK locale. Ogni gara crea atomicamente la prima `Esecuzione`, la
+prima `LineaAutorita`, il contatore `SequenzaGara` e la relazione
+`PartecipazioneLocale`. Le generazioni delle esecuzioni e delle linee hanno
+predecessori della stessa gara. Importazioni indipendenti creano una nuova
+identità di gara e UUID deterministici delle risorse nello spazio di nomi di
+quella gara; la replica autorizzata non è implementata.
+
+`Evento` è una base ORM astratta: ciascuna famiglia concreta eredita la
+sequenza, le coordinate canoniche, `avvenuto_il` e `registrato_il`; ogni famiglia persiste
+il proprio payload in una sola tabella, senza una tabella concreta comune e
+senza duplicare i dati sportivi. Ogni modello concreto
+dichiara la propria famiglia e la politica di reset; l'inizializzazione
+individua i modelli registrati e verifica la completezza delle dichiarazioni.
+La chiave canonica è `(esecuzione_id, linea_autorita_id, sequenza)`; la
+famiglia è un discriminante obbligatorio del payload, non una componente della
+chiave. Ogni tabella concreta dichiara il vincolo SQL univoco sulla propria
+coordinata. La garanzia trasversale alle famiglie è applicativa e
+transazionale: il percorso di registrazione blocca la gara e la riga
+`SequenzaGara`, assegna la sequenza successiva e scrive l'evento nella stessa
+transazione. Le normali scritture ORM non accettano sequenze, coordinate o
+tempi autorevoli assegnati dal chiamante. Importazione e reset usano percorsi
+espliciti che verificano la sequenza allocata. Le
+scritture SQL dirette potrebbero comunque inserire la stessa coordinata in
+tabelle diverse e non fanno parte dei percorsi applicativi autorizzati.
+Prima della scrittura vengono verificati famiglia e appartenenza di gara
+dell'esecuzione e della linea. Le chiavi esterne SQL proteggono l'esistenza
+dei riferimenti; il controllo che gara, esecuzione e linea appartengano alla
+stessa gara è applicativo.
+
+Il JSON nativo versione 1 richiede gli UUID della gara, delle risorse,
+dell'esecuzione corrente e della linea corrente, oltre alle coordinate
+canoniche di ogni evento persistente. Le identità di squadra e problema sono
+conservate durante l'importazione indipendente, mentre ogni importazione crea
+una nuova gara, esecuzione e linea. Il journal esteso passa dallo stesso
+validatore; il journal tradizionale conserva il formato e riceve identità
+deterministiche delle risorse nello spazio di nomi della nuova gara.
+
+Il reset conserva l'identità della gara, la linea di autorità, la
+partecipazione e le PK delle revisioni strutturali; crea atomicamente una
+nuova esecuzione e rimuove gli eventi sportivi effimeri con i rispettivi
+payload. Le revisioni conservate mantengono ordine relativo e collegamenti ai
+predecessori, ma ricevono nuove coordinate canoniche nella nuova esecuzione e
+sequenze consecutive a partire da 1. L'allocatore riprende dall'ultima
+sequenza assegnata. L'operazione è transazionale e il formato JSON mantiene
+sequenze consecutive. L'inizializzazione crea solo l'identità
+dell'installazione: non scandisce né completa associazioni pregresse. Il
+progetto è ancora in costruzione e non richiede compatibilità con schemi
+precedenti.
+La replica, il distacco, la topologia operativa, il fencing e le tombstone
+distribuite non sono implementati.
 Gli URL Django coinvolti sono `gara/new`, `gara/upload`, `gara/<pk>`,
 `gara/<pk>/admin`, `gara/<pk>/parametri`, `gara/<pk>/download`,
 `gara/<pk>/reset`, `gara/<pk>/delete`, `gara/<pk>/pause` e
@@ -241,11 +297,11 @@ indipendentemente da chiamanti diversi. L'istante assoluto usato per risolvere
 una richiesta basata sul tempo resta un dettaglio interno della persistenza e
 non viene esposto nel punto risolto.
 
-La sequenza globale è già persistita per consegne, revisioni delle consegne,
-revisioni dei parametri dei problemi e revisioni dei parametri delle gare,
-con vincolo di unicità `(gara, sequenza)`. Le transazioni coordinate per tutte
-le tipologie di evento e il replay completo della classifica restano ancora da
-migrare.
+La sequenza globale è assegnata a tutte le famiglie tramite un solo
+allocatore transazionale. Il blocco della gara e del contatore serializza le
+scritture applicative; ciascuna tabella mantiene inoltre il vincolo univoco
+sulla coordinata canonica. La famiglia resta un discriminante del payload e
+non amplia la chiave.
 
 Il contatore tecnico della sequenza è già nel modello separato
 `persistenza.sequenza_gara.SequenzaGara`, fuori da `Gara`. Analogamente,
@@ -260,7 +316,7 @@ la creazione.
 | Funzionalità | Implementazione in `turing-dmf` | Stato | Endpoint mersenne |
 |---|---|---|---|
 | Registrazione di una risposta | modello `Consegna`, `InserimentoView`, `InserimentoForm` | Parziale: mersenne registra risposta, squadra, problema, inseritore, istante, tempo di gara in millisecondi e sequenza globale; la lettura applica già l'ordine tempo-sequenza, ma non tutte le regole temporali | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
-| Registrazione dell'istante della consegna | `Evento.orario` con `auto_now_add=True` | Parziale: presente in `Consegna.consegnata_il` | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
+| Istante originario e registrazione locale degli eventi | `Evento.avvenuto_il` e `Evento.registrato_il` | Migrata: `avvenuto_il` conserva l'istante sorgente; `registrato_il` è assegnato alla prima persistenza locale e non partecipa ai calcoli sportivi o ai formati di scambio | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
 | Verifica della risposta corretta/errata | `Consegna.maybe_save`, confronto con `Soluzione.risposta` | Parziale: mersenne salva la risposta consegnata e calcola `corretta` nel dominio confrontandola con la risposta corretta del problema proiettato; il valore derivato non è persistito né revisionato. Le funzioni di punteggio e contatori richiedono un esito già determinato e rifiutano esplicitamente `corretta=None`; `False` rappresenta invece una risposta errata | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
 | Numero di protocollo della consegna | `Evento.pk`, messaggio prodotto da `Consegna.maybe_save` | Parzialmente migrata: nei software storici precedenti a turing il numero di protocollo corrisponde al numero di sequenza dell'evento; in mersenne è quindi `Consegna.sequenza`, restituita da `ConsegnaRisposta`. Non è ancora migrato il messaggio testuale storico prodotto al momento della registrazione | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `GET /api/gare/{id}/consegne` |
 | Rifiuto di consegne prima dell'avvio | `Evento.maybe_save` | Migrata: mersenne rifiuta le consegne prima dell'avvio; durante sospensione e dopo la fine gara l'amministratore può comunque intervenire, mentre gli inseritori sono bloccati. La libertà dell'amministratore è una differenza intenzionale | `POST /api/gare/{id}/squadre/{squadra_id}/consegne` |
@@ -464,12 +520,14 @@ può essere omesso. Un corpo vuoto equivale al punto finale senza coordinate
 esplicite:
 
 ```json
+
 {
   "punto_finale": {
     "sequenza": 42,
     "tempo": "00:17:35.250"
   }
 }
+
 ```
 
 `punto_finale` identifica il punto finale della proiezione e non contiene una
@@ -493,6 +551,7 @@ Il corpo può contenere anche un
 `punto_iniziale`, per esempio:
 
 ```json
+
 {
   "punto_iniziale": {
     "sequenza": 20,
@@ -503,6 +562,7 @@ Il corpo può contenere anche un
     "tempo": "00:12:30.000"
   }
 }
+
 ```
 
 I due punti hanno ruoli distinti. `punto_finale` è il solo punto richiesto
@@ -522,6 +582,7 @@ contiene più viste aggregate, la stessa struttura potrà contenere più sezioni
 con i nomi dei rispettivi campi:
 
 ```json
+
 {
   "elementi_modificati": {
     "classifica_squadre": [{
@@ -536,6 +597,7 @@ con i nomi dei rispettivi campi:
     ]
   }
 }
+
 ```
 
 La mappa indica, per ogni sezione, quali elementi del dato completo possono
@@ -867,23 +929,28 @@ della cronologia. La `sequenza` resta dentro gli eventi persistenti perché è u
 dato semantico della gara, usato per replay, revisioni e numero di protocollo.
 Gli eventi virtuali non ricevono una sequenza globale artificiale.
 
+Ogni evento persistente condivide `avvenuto_il`, `registrato_il` e le
+coordinate canoniche. `avvenuto_il` conserva l'istante originario durante
+importazione e riassegnazione delle revisioni al reset; `registrato_il` è
+locale, automatico e non viene esportato, importato o usato per il tempo
+sportivo. Il punto sportivo e la sequenza restano distinti dai due timestamp.
+
 Una consegna contiene:
 
 - `riferimento` logico;
 - `sequenza`;
-- `consegnata_il`, cioè l'istante originale di registrazione;
+- `avvenuto_il`, cioè l'istante originario dell'evento;
 - riferimenti logici a squadra e problema;
 - `risposta_consegnata`;
 - `tempo_gara` in millisecondi o nella rappresentazione testuale equivalente.
 
-Non contiene `creata_il`: il modello persistente della consegna ha soltanto
-`consegnata_il`, che è anche il timestamp dell'evento originale. Una revisione
-di consegna contiene invece `creata_il`, perché indica quando la revisione è
-stata registrata, e può modificare retroattivamente risposta e tempo di gara.
+Le consegne e le revisioni condividono la stessa definizione di
+`avvenuto_il` ereditata da `Evento`; nessun timestamp specifico della famiglia
+sostituisce il campo comune.
 
-Un jolly contiene riferimento, sequenza, `creato_il`, riferimenti a
+Un jolly contiene riferimento, sequenza, `avvenuto_il`, riferimenti a
 squadra e problema e `tempo_gara`. Un bonus manuale contiene riferimento,
-sequenza, `creato_il`, riferimento alla squadra, punti e `tempo_gara`.
+sequenza, `avvenuto_il`, riferimento alla squadra, punti e `tempo_gara`.
 Le rispettive revisioni contengono inoltre il tipo di operazione e il
 riferimento logico all'oggetto revisionato. Le eliminazioni sono eventi di
 revisione logica e non rimuovono l'evento originario dal JSON.
@@ -896,7 +963,7 @@ gara, ordine e classifiche.
 Gli eventi virtuali di avanzamento tempo contengono `tipo`, con valore
 `avanzamento_tempo`, e `tempo_gara`. Sono generati durante l'esportazione a
 ogni periodo di incremento previsto dalla configurazione effettiva. Non hanno
-ID database, `creata_il` o sequenza globale persistente. Se una revisione
+ID database, timestamp di registrazione o sequenza globale persistente. Se una revisione
 modifica l'intervallo o il valore dell'incremento, gli eventi virtuali vengono
 rigenerati con i nuovi parametri durante il replay e non vengono trattati come
 righe persistenti da conservare o cancellare.
@@ -918,6 +985,7 @@ duplicare dati.
 Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persistenti e virtuali, e rappresentazione delle viste mediante variazioni delle quattro viste. Il primo elemento contiene lo snapshot completo; gli elementi successivi contengono variazioni. I dati delle viste sono calcolati dalle funzioni pure del dominio; l’import usa i dati sorgente e verifica progressivamente le viste ricalcolandole. Lo stesso scenario è serializzato nel journal mersenne esteso più avanti.
 
 ```json
+
 {
   "formato": "mersenne",
   "versione_formato": 1,
@@ -959,7 +1027,10 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
       "punti_iniziali_squadra": null,
       "moltiplicatore_jolly": 2,
       "criterio_assegnazione_premi": null
-    }
+    },
+    "identita": "710ed4c7-666b-501f-af47-497d90ba9192",
+    "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+    "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
   },
   "squadre": [
     {
@@ -969,7 +1040,8 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
       "nome": "Squadra Alfa",
       "ospite": false,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "153e9ef3-b3ba-5d5d-8e93-6821896ce178"
     },
     {
       "riferimento": "squadra:origine:2",
@@ -978,7 +1050,8 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
       "nome": "Squadra Beta",
       "ospite": false,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "1916dd88-eea5-52ac-b42f-28e3e4ae07b9"
     },
     {
       "riferimento": "squadra:origine:3",
@@ -987,7 +1060,8 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
       "nome": "Squadra Ospite",
       "ospite": true,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "be24b085-712d-5c50-a2d1-d9e3d386464d"
     }
   ],
   "problemi": [
@@ -998,7 +1072,8 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
       "risposta_corretta": 1234,
       "valore_iniziale": 20,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "05f92f17-4828-58a9-844f-ef7c28b2aac2"
     },
     {
       "riferimento": "problema:origine:2",
@@ -1007,7 +1082,8 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
       "risposta_corretta": 2345,
       "valore_iniziale": 20,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "04089f04-ad16-5fbf-a433-0bc7a2ae104f"
     }
   ],
   "cronologia": [
@@ -1023,8 +1099,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "avvio",
         "stato": "avvio",
         "avvenuto_il": "2030-01-01T00:00:00Z",
-        "creato_il": "2030-01-01T00:00:00Z",
-        "tempo_gara": "00:00:00.000"
+        "tempo_gara": "00:00:00.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "viste": {
         "classifica_squadre": [
@@ -1173,8 +1250,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "sospensione",
         "stato": "sospensione",
         "avvenuto_il": "2030-01-01T00:00:20Z",
-        "creato_il": "2030-01-01T00:00:20Z",
-        "tempo_gara": "00:00:20.000"
+        "tempo_gara": "00:00:20.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {}
     },
@@ -1190,8 +1268,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "ripresa",
         "stato": "ripresa",
         "avvenuto_il": "2030-01-01T00:00:50Z",
-        "creato_il": "2030-01-01T00:00:50Z",
-        "tempo_gara": "00:00:20.000"
+        "tempo_gara": "00:00:20.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {}
     },
@@ -1211,7 +1290,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "risposta_consegnata": 9999,
         "tempo_gara": "00:01:10.000",
         "corretta": false,
-        "consegnata_il": "2030-01-01T00:01:40Z"
+        "avvenuto_il": "2030-01-01T00:01:40Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1307,7 +1388,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "risposta_consegnata": 1234,
         "tempo_gara": "00:01:20.000",
         "corretta": true,
-        "consegnata_il": "2030-01-01T00:01:50Z"
+        "avvenuto_il": "2030-01-01T00:01:50Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1380,7 +1463,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "risposta_consegnata": 2345,
         "tempo_gara": "00:01:30.000",
         "corretta": true,
-        "consegnata_il": "2030-01-01T00:02:00Z"
+        "avvenuto_il": "2030-01-01T00:02:00Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1480,7 +1565,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "squadra": "squadra:origine:1",
         "problema": "problema:origine:2",
         "tempo_gara": "00:01:50.000",
-        "creato_il": "2030-01-01T00:02:20Z"
+        "avvenuto_il": "2030-01-01T00:02:20Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -1509,7 +1596,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "squadra": "squadra:origine:2",
         "problema": "problema:origine:1",
         "tempo_gara": "00:01:55.000",
-        "creato_il": "2030-01-01T00:02:25Z"
+        "avvenuto_il": "2030-01-01T00:02:25Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -1557,7 +1646,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "squadra": "squadra:origine:3",
         "problema": "problema:origine:1",
         "tempo_gara": "00:01:55.000",
-        "creato_il": "2030-01-01T00:02:25Z"
+        "avvenuto_il": "2030-01-01T00:02:25Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -1583,8 +1674,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "fine_inserimento_jolly",
         "stato": "fine_inserimento_jolly",
         "avvenuto_il": "2030-01-01T00:02:25Z",
-        "creato_il": "2030-01-01T00:02:25Z",
-        "tempo_gara": "00:01:55.000"
+        "tempo_gara": "00:01:55.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {}
     },
@@ -1694,7 +1786,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "risposta_consegnata": 2345,
         "tempo_gara": "00:02:10.000",
         "corretta": true,
-        "consegnata_il": "2030-01-01T00:02:40Z"
+        "avvenuto_il": "2030-01-01T00:02:40Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1781,7 +1875,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "squadra": "squadra:origine:1",
         "punti": 5,
         "tempo_gara": "00:02:15.000",
-        "creato_il": "2030-01-01T00:02:45Z"
+        "avvenuto_il": "2030-01-01T00:02:45Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1807,7 +1903,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "riferimento": "revisione-consegna:PROT:13",
         "riferimento_evento_originale": "consegna:PROT:4",
         "riferimento_revisione_precedente": "PROT:4",
-        "creata_il": "2030-01-01T00:03:00Z",
+        "avvenuto_il": "2030-01-01T00:03:00Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "risposta_consegnata": 1234,
@@ -1821,11 +1917,13 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "risposta_consegnata": 1234,
           "tempo_gara": "00:01:10.000",
           "corretta": true,
-          "consegnata_il": "2030-01-01T00:01:40Z",
+          "avvenuto_il": "2030-01-01T00:01:40Z",
           "attiva": true
         },
         "tempo_gara": "00:01:10.000",
-        "corretta": true
+        "corretta": true,
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -1965,7 +2063,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "riferimento": "revisione-consegna:PROT:14",
         "riferimento_evento_originale": "consegna:PROT:4",
         "riferimento_revisione_precedente": "PROT:13",
-        "creata_il": "2030-01-01T00:03:10Z",
+        "avvenuto_il": "2030-01-01T00:03:10Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "risposta_consegnata": 1234,
@@ -1979,11 +2077,13 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "risposta_consegnata": 1234,
           "tempo_gara": "00:02:30.000",
           "corretta": true,
-          "consegnata_il": "2030-01-01T00:01:40Z",
+          "avvenuto_il": "2030-01-01T00:01:40Z",
           "attiva": true
         },
         "tempo_gara": "00:02:30.000",
-        "corretta": true
+        "corretta": true,
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2070,7 +2170,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "riferimento": "revisione-consegna:PROT:15",
         "riferimento_evento_originale": "consegna:PROT:4",
         "riferimento_revisione_precedente": "PROT:14",
-        "creata_il": "2030-01-01T00:03:15Z",
+        "avvenuto_il": "2030-01-01T00:03:15Z",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
         "tipo": "eliminazione_consegna",
@@ -2081,11 +2181,13 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "risposta_consegnata": 1234,
           "tempo_gara": "00:02:30.000",
           "corretta": true,
-          "consegnata_il": "2030-01-01T00:01:40Z",
+          "avvenuto_il": "2030-01-01T00:01:40Z",
           "attiva": false
         },
         "tempo_gara": "00:02:30.000",
-        "corretta": true
+        "corretta": true,
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2146,7 +2248,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "riferimento": "revisione-jolly:PROT:16",
         "riferimento_evento_originale": "jolly:PROT:7",
         "riferimento_revisione_precedente": "PROT:7",
-        "creata_il": "2030-01-01T00:03:20Z",
+        "avvenuto_il": "2030-01-01T00:03:20Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "problema": "problema:origine:1"
@@ -2157,10 +2259,12 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "squadra": "squadra:origine:1",
           "problema": "problema:origine:1",
           "tempo_gara": "00:01:50.000",
-          "creato_il": "2030-01-01T00:02:20Z",
+          "avvenuto_il": "2030-01-01T00:02:20Z",
           "attiva": true
         },
-        "tempo_gara": "00:01:50.000"
+        "tempo_gara": "00:01:50.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2221,7 +2325,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "riferimento": "revisione-jolly:PROT:17",
         "riferimento_evento_originale": "jolly:PROT:7",
         "riferimento_revisione_precedente": "PROT:16",
-        "creata_il": "2030-01-01T00:03:25Z",
+        "avvenuto_il": "2030-01-01T00:03:25Z",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
         "tipo": "eliminazione_jolly",
@@ -2230,10 +2334,12 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "squadra": "squadra:origine:1",
           "problema": "problema:origine:1",
           "tempo_gara": "00:01:50.000",
-          "creato_il": "2030-01-01T00:02:20Z",
+          "avvenuto_il": "2030-01-01T00:02:20Z",
           "attiva": false
         },
-        "tempo_gara": "00:01:50.000"
+        "tempo_gara": "00:01:50.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -2259,7 +2365,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "riferimento": "revisione-bonus-manuale:PROT:18",
         "riferimento_evento_originale": "bonus-manuale:PROT:12",
         "riferimento_revisione_precedente": "PROT:12",
-        "creata_il": "2030-01-01T00:03:30Z",
+        "avvenuto_il": "2030-01-01T00:03:30Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "punti": 7
@@ -2270,10 +2376,12 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "squadra": "squadra:origine:1",
           "punti": 7,
           "tempo_gara": "00:02:15.000",
-          "creato_il": "2030-01-01T00:02:45Z",
+          "avvenuto_il": "2030-01-01T00:02:45Z",
           "attiva": true
         },
-        "tempo_gara": "00:02:15.000"
+        "tempo_gara": "00:02:15.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2377,7 +2485,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "riferimento": "revisione-bonus-manuale:PROT:19",
         "riferimento_evento_originale": "bonus-manuale:PROT:12",
         "riferimento_revisione_precedente": "PROT:18",
-        "creata_il": "2030-01-01T00:03:35Z",
+        "avvenuto_il": "2030-01-01T00:03:35Z",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
         "tipo": "eliminazione_bonus_manuale",
@@ -2386,10 +2494,12 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "squadra": "squadra:origine:1",
           "punti": 7,
           "tempo_gara": "00:02:15.000",
-          "creato_il": "2030-01-01T00:02:45Z",
+          "avvenuto_il": "2030-01-01T00:02:45Z",
           "attiva": false
         },
-        "tempo_gara": "00:02:15.000"
+        "tempo_gara": "00:02:15.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2417,7 +2527,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
         "predecessore": "DEF:1",
-        "creata_il": "2030-01-01T00:03:40Z",
+        "avvenuto_il": "2030-01-01T00:03:40Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "nome": "Problema 1 revisionato"
@@ -2429,7 +2539,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "nome": "Problema 1 revisionato",
           "risposta_corretta": 1234,
           "valore_iniziale": 20
-        }
+        },
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "punteggi_problemi": {
@@ -2456,7 +2568,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "squadra": "squadra:origine:1",
         "riferimento_evento_originale": "squadra:origine:1",
         "predecessore": "DEF:1",
-        "creata_il": "2030-01-01T00:03:45Z",
+        "avvenuto_il": "2030-01-01T00:03:45Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "nome": "Squadra Alfa revisionata"
@@ -2467,7 +2579,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "num": 1,
           "nome": "Squadra Alfa revisionata",
           "ospite": false
-        }
+        },
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {}
     },
@@ -2483,7 +2597,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "revisione_gara",
         "riferimento": "revisione-gara:PROT:22",
         "riferimento_revisione_precedente": null,
-        "creata_il": "2030-01-01T00:03:50Z",
+        "avvenuto_il": "2030-01-01T00:03:50Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "bonus_punti_per_ordine_risposte_corrette": [
@@ -2521,7 +2635,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "punti_iniziali_squadra": null,
           "moltiplicatore_jolly": 2,
           "criterio_assegnazione_premi": null
-        }
+        },
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2614,7 +2730,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "revisione_bonus_ordine",
         "riferimento": "revisione-gara:PROT:23",
         "riferimento_revisione_precedente": "PROT:22",
-        "creata_il": "2030-01-01T00:03:55Z",
+        "avvenuto_il": "2030-01-01T00:03:55Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "bonus_punti_per_ordine_risposte_corrette": [
@@ -2651,7 +2767,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "punti_iniziali_squadra": null,
           "moltiplicatore_jolly": 2,
           "criterio_assegnazione_premi": null
-        }
+        },
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2744,7 +2862,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "revisione_superbonus",
         "riferimento": "revisione-gara:PROT:24",
         "riferimento_revisione_precedente": "PROT:23",
-        "creata_il": "2030-01-01T00:04:00Z",
+        "avvenuto_il": "2030-01-01T00:04:00Z",
         "operazione": "MODIFICA",
         "campi_modificati": {
           "bonus_punti_per_soluzione_completa": [
@@ -2780,7 +2898,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "punti_iniziali_squadra": null,
           "moltiplicatore_jolly": 2,
           "criterio_assegnazione_premi": null
-        }
+        },
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2884,7 +3004,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tempo_registrazione": "00:03:35.000",
         "tipo": "revisione_multiaria_problemi",
         "riferimento": "revisione-multiaria-problemi:PROT:25",
-        "creata_il": "2030-01-01T00:04:05Z",
+        "avvenuto_il": "2030-01-01T00:04:05Z",
         "operazione": "MODIFICA",
         "elementi": [
           {
@@ -2921,7 +3041,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
               "valore_iniziale": 20
             }
           }
-        ]
+        ],
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -2990,7 +3112,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
         "predecessore": "PROT:25",
-        "creata_il": "2030-01-01T00:04:10Z",
+        "avvenuto_il": "2030-01-01T00:04:10Z",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
         "snapshot": {
@@ -3000,7 +3122,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "nome": "Problema 1 revisionato",
           "risposta_corretta": 1234,
           "valore_iniziale": 20
-        }
+        },
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -3092,7 +3216,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tempo_registrazione": "00:03:45.000",
         "tipo": "revisione_multiaria_squadre",
         "riferimento": "revisione-multiaria-squadre:PROT:27",
-        "creata_il": "2030-01-01T00:04:15Z",
+        "avvenuto_il": "2030-01-01T00:04:15Z",
         "operazione": "MODIFICA",
         "elementi": [
           {
@@ -3127,7 +3251,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
               "ospite": false
             }
           }
-        ]
+        ],
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -3162,7 +3288,7 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "squadra": "squadra:origine:1",
         "riferimento_evento_originale": "squadra:origine:1",
         "predecessore": "PROT:27",
-        "creata_il": "2030-01-01T00:04:20Z",
+        "avvenuto_il": "2030-01-01T00:04:20Z",
         "operazione": "ELIMINAZIONE",
         "campi_modificati": {},
         "snapshot": {
@@ -3171,7 +3297,9 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
           "num": 2,
           "nome": "Squadra Alfa revisionata",
           "ospite": false
-        }
+        },
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -3248,13 +3376,15 @@ Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persis
         "tipo": "termine",
         "stato": "termine",
         "avvenuto_il": "2030-01-01T00:04:30Z",
-        "creato_il": "2030-01-01T00:04:30Z",
-        "tempo_gara": "00:04:00.000"
+        "tempo_gara": "00:04:00.000",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {}
     }
   ]
 }
+
 ```
 
 L'importazione completa è già disponibile e:
@@ -3295,6 +3425,7 @@ contiene invece sempre i punti risolti dalla persistenza, con `sequenza` e
 `tempo` autorevoli. Per esempio:
 
 ```json
+
 {
   "punto_iniziale": {
     "sequenza": 20,
@@ -3305,6 +3436,7 @@ contiene invece sempre i punti risolti dalla persistenza, con `sequenza` e
     "tempo": "00:12:30.000"
   }
 }
+
 ```
 
 L'assenza di `punto_iniziale` richiede l'export dall'inizio della cronologia;
@@ -3376,6 +3508,7 @@ cronologia precedente non sono automaticamente compatibili.
 Esempio concreto di export incrementale, estratto dallo stesso scenario canonico (intervallo `(X,Y]`):
 
 ```json
+
 {
   "formato": "mersenne",
   "versione_formato": 1,
@@ -3412,7 +3545,10 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
       "punti_iniziali_squadra": null,
       "moltiplicatore_jolly": 2,
       "criterio_assegnazione_premi": null
-    }
+    },
+    "identita": "710ed4c7-666b-501f-af47-497d90ba9192",
+    "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+    "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
   },
   "squadre": [
     {
@@ -3422,7 +3558,8 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
       "nome": "Squadra Alfa",
       "ospite": false,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "153e9ef3-b3ba-5d5d-8e93-6821896ce178"
     },
     {
       "riferimento": "squadra:origine:2",
@@ -3431,7 +3568,8 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
       "nome": "Squadra Beta",
       "ospite": false,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "1916dd88-eea5-52ac-b42f-28e3e4ae07b9"
     },
     {
       "riferimento": "squadra:origine:3",
@@ -3440,7 +3578,8 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
       "nome": "Squadra Ospite",
       "ospite": true,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "be24b085-712d-5c50-a2d1-d9e3d386464d"
     }
   ],
   "problemi": [
@@ -3451,7 +3590,8 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
       "risposta_corretta": 1234,
       "valore_iniziale": 20,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "05f92f17-4828-58a9-844f-ef7c28b2aac2"
     },
     {
       "riferimento": "problema:origine:2",
@@ -3460,7 +3600,8 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
       "risposta_corretta": 2345,
       "valore_iniziale": 20,
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "04089f04-ad16-5fbf-a433-0bc7a2ae104f"
     }
   ],
   "modalita": "incrementale",
@@ -3676,7 +3817,9 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
         "risposta_consegnata": 2345,
         "tempo_gara": "00:02:10.000",
         "corretta": true,
-        "consegnata_il": "2030-01-01T00:02:40Z"
+        "avvenuto_il": "2030-01-01T00:02:40Z",
+        "esecuzione_id": "0f47691b-12bc-5b14-b15e-85e3e19b674c",
+        "linea_autorita_id": "5cd9ec2c-0f9d-573c-ae13-a416a062f6dd"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -3750,6 +3893,7 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
     }
   ]
 }
+
 ```
 
 Il journal esteso incrementale descrive lo stesso intervallo del JSON. La forma generale dell’intestazione è `--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:<chiave-gara> X=<sequenza>@<tempo> Y=<sequenza>@<tempo>`; `<tempo>` usa `HH:MM:SS.mmm`, mentre `sequenza` e `tempo` identificano i punti risolti. La specifica generale della sintassi del journal resta distinta dagli esempi concreti.
@@ -3792,6 +3936,7 @@ precedenti. Deve restituire un involucro contenente sia il risultato completo
 sia il punto autorevole del server, per esempio:
 
 ```json
+
 {
   "punto_corrente": {
     "sequenza": 42,
@@ -3799,6 +3944,7 @@ sia il punto autorevole del server, per esempio:
   },
   "dati": []
 }
+
 ```
 
 La sequenza identifica l'ultimo evento persistito; il tempo è il tempo di gara

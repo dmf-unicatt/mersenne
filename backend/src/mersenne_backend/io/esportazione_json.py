@@ -18,6 +18,7 @@ import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.contesto_proiezione
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
@@ -355,34 +356,21 @@ async def _eventi(
     for sequenza, famiglia, record in sorted(
         tutti, key=lambda evento: evento[0]
     ):
-        timestamp = _timestamp(
-            typing.cast(
-                "dt.datetime",
-                getattr(record, "avvenuto_il", None)
-                or getattr(record, "consegnata_il", None)
-                or getattr(record, "creato_il", None)
-                or getattr(record, "creata_il", None),
-            )
-        )
+        timestamp = _timestamp(typing.cast("dt.datetime", record.avvenuto_il))
         tempo = await _tempo_registrazione(cronologia, timestamp)
         punto = _punto(sequenza, tempo)
         base: dict[str, object] = {
             "persistente": True,
             "sequenza": sequenza,
+            "esecuzione_id": record.__dict__["esecuzione_id"],
+            "linea_autorita_id": record.__dict__["linea_autorita_id"],
+            "avvenuto_il": timestamp,
             "punto": punto,
             "tempo_registrazione": tempo,
         }
         if famiglia == "stato":
             tipo = record.tipo.value
-            base.update(
-                {
-                    "tipo": tipo,
-                    "stato": tipo,
-                    "avvenuto_il": _timestamp(record.avvenuto_il),
-                    "creato_il": _timestamp(record.creato_il),
-                    "tempo_gara": tempo,
-                }
-            )
+            base.update({"tipo": tipo, "stato": tipo, "tempo_gara": tempo})
         elif famiglia == "consegna":
             problema = (
                 await mersenne_backend.persistenza.problema.proietta_problemi(
@@ -413,7 +401,6 @@ async def _eventi(
                     ),
                     "corretta": record.risposta_consegnata
                     == problema_effettivo.risposta_corretta,
-                    "consegnata_il": _timestamp(record.consegnata_il),
                 }
             )
         elif famiglia == "jolly":
@@ -431,7 +418,6 @@ async def _eventi(
                     "tempo_gara": dt.timedelta(
                         milliseconds=record.tempo_gara_millisecondi
                     ),
-                    "creato_il": _timestamp(record.creato_il),
                 }
             )
         elif famiglia == "bonus":
@@ -449,7 +435,6 @@ async def _eventi(
                     "tempo_gara": dt.timedelta(
                         milliseconds=record.tempo_gara_millisecondi
                     ),
-                    "creato_il": _timestamp(record.creato_il),
                 }
             )
         elif famiglia == "revisione_gara":
@@ -482,7 +467,6 @@ async def _eventi(
                     "tipo": tipo,
                     "riferimento": _riferimento("revisione-gara", sequenza),
                     "riferimento_revisione_precedente": precedente,
-                    "creata_il": _timestamp(record.creata_il),
                     "operazione": "MODIFICA",
                     "campi_modificati": {
                         campo: snapshot[campo] for campo in modificati
@@ -565,7 +549,7 @@ async def _eventi(
                             if problema.id == stato.problema_id
                         )
                     ),
-                    "consegnata_il": _timestamp(originario.consegnata_il),
+                    "avvenuto_il": _timestamp(originario.avvenuto_il),
                     "attiva": record.tipo.value != "eliminazione",
                 }
                 tipo = (
@@ -586,7 +570,6 @@ async def _eventi(
                         ),
                         "riferimento_evento_originale": riferimento_originario,
                         "riferimento_revisione_precedente": precedente,
-                        "creata_il": _timestamp(record.creata_il),
                         "operazione": (
                             "ELIMINAZIONE"
                             if record.tipo.value == "eliminazione"
@@ -750,7 +733,7 @@ async def _eventi(
                         "squadra": riferimenti_squadre[stato.squadra_id],
                         "problema": riferimenti_problemi[stato.problema_id],
                         "tempo_gara": stato.tempo_gara,
-                        "creato_il": _timestamp(originario.creato_il),
+                        "avvenuto_il": _timestamp(originario.avvenuto_il),
                         "attiva": record.tipo.value != "eliminazione",
                     }
                     tipo = (
@@ -811,7 +794,7 @@ async def _eventi(
                         "squadra": riferimenti_squadre[stato.squadra_id],
                         "punti": stato.punti,
                         "tempo_gara": stato.tempo_gara,
-                        "creato_il": _timestamp(originario.creato_il),
+                        "avvenuto_il": _timestamp(originario.avvenuto_il),
                         "attiva": record.tipo.value != "eliminazione",
                     }
                     tipo = (
@@ -851,7 +834,7 @@ async def _eventi(
                         ),
                         "riferimento_evento_originale": riferimento_originario,
                         "riferimento_revisione_precedente": precedente,
-                        "creata_il": _timestamp(record.creata_il),
+                        "avvenuto_il": _timestamp(record.avvenuto_il),
                         "operazione": "ELIMINAZIONE"
                         if record.tipo.value == "eliminazione"
                         else "MODIFICA",
@@ -959,7 +942,7 @@ async def _eventi(
                             else "revisione-multiaria-squadre",
                             sequenza,
                         ),
-                        "creata_il": _timestamp(record.creata_il),
+                        "avvenuto_il": _timestamp(record.avvenuto_il),
                         "operazione": "MODIFICA",
                         "elementi": elementi,
                     }
@@ -1044,7 +1027,7 @@ async def _eventi(
                         f"{famiglia_risorsa}": riferimento,
                         "riferimento_evento_originale": riferimento,
                         "predecessore": precedente,
-                        "creata_il": _timestamp(record.creata_il),
+                        "avvenuto_il": _timestamp(record.avvenuto_il),
                         "operazione": "ELIMINAZIONE"
                         if record.tipo.value == "eliminazione"
                         else "MODIFICA",
@@ -1311,6 +1294,20 @@ async def _costruisci_documento(
         mersenne_backend.persistenza.contesto_proiezione.acquisisci_contesto_dati_operativi
     )(contesto_strutturale, punto_finale)
     gara = contesto_strutturale.gara
+    esecuzione = await (
+        mersenne_backend.persistenza.identita.Esecuzione.filter(gara_id=gara_id)
+        .order_by("-generazione")
+        .first()
+    )
+    linea_autorita = await (
+        mersenne_backend.persistenza.identita.LineaAutorita.filter(
+            gara_id=gara_id
+        )
+        .order_by("-generazione")
+        .first()
+    )
+    if esecuzione is None or linea_autorita is None:
+        raise RuntimeError("La gara non ha coordinate correnti persistite")
     squadre = list(contesto_strutturale.squadre)
     problemi = list(contesto_strutturale.problemi)
     if modalita == "completo":
@@ -1421,6 +1418,9 @@ async def _costruisci_documento(
         "punto_finale": _punto(punto_finale.sequenza, punto_finale.tempo),
         "gara": {
             "riferimento": "gara:origine",
+            "identita": gara.identita,
+            "esecuzione_id": esecuzione.identita,
+            "linea_autorita_id": linea_autorita.identita,
             "nome": gara.nome,
             "chiave_sorteggio": gara.chiave_sorteggio,
             "configurazione_iniziale": _configurazione_iniziale(gara),
@@ -1428,6 +1428,7 @@ async def _costruisci_documento(
         "squadre": [
             {
                 "riferimento": riferimenti_squadre[squadra.id],
+                "identita": squadra.identita,
                 "chiave_sorteggio": squadra.chiave_sorteggio,
                 "num": squadra.num,
                 "nome": squadra.nome,
@@ -1442,6 +1443,7 @@ async def _costruisci_documento(
         "problemi": [
             {
                 "riferimento": riferimenti_problemi[problema.id],
+                "identita": problema.identita,
                 "num": problema.num,
                 "nome": problema.nome,
                 "risposta_corretta": problema.risposta_corretta,

@@ -8,6 +8,7 @@
 import tortoise
 import tortoise.transactions
 
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.utente
 
 CHIAVE_LOCK_BOOTSTRAP = int.from_bytes(b"MERSENNE", byteorder="big")
@@ -32,6 +33,7 @@ def configurazione_database(url: str) -> dict[str, object]:
                     "mersenne_backend.persistenza.bonus_manuale",
                     "mersenne_backend.persistenza.consegna",
                     "mersenne_backend.persistenza.gara",
+                    "mersenne_backend.persistenza.identita",
                     "mersenne_backend.persistenza.jolly",
                     "mersenne_backend.persistenza.problema",
                     "mersenne_backend.persistenza.sequenza_gara",
@@ -48,7 +50,9 @@ def configurazione_database(url: str) -> dict[str, object]:
 async def inizializza_database(url: str) -> None:
     """Inizializza il database e crea lo schema mancante."""
     await tortoise.Tortoise.init(config=configurazione_database(url))
+    mersenne_backend.persistenza.identita.verifica_famiglie_evento()
     await tortoise.Tortoise.generate_schemas(safe=True)
+    await mersenne_backend.persistenza.identita.inizializza_installazione()
 
 
 async def inizializza_connessione_database(url: str) -> None:
@@ -56,6 +60,7 @@ async def inizializza_connessione_database(url: str) -> None:
     await tortoise.Tortoise.init(
         config=configurazione_database(url), _enable_global_fallback=True
     )
+    mersenne_backend.persistenza.identita.verifica_famiglie_evento()
 
 
 async def inizializza_database_applicazione(url: str, password: str) -> None:
@@ -69,10 +74,16 @@ async def inizializza_database_applicazione(url: str, password: str) -> None:
                 )
                 await tortoise.Tortoise.generate_schemas(safe=True)
                 await (
+                    mersenne_backend.persistenza.identita.inizializza_installazione
+                )(connessione)
+                await (
                     mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
                 )(password)
         else:
             await tortoise.Tortoise.generate_schemas(safe=True)
+            await (
+                mersenne_backend.persistenza.identita.inizializza_installazione
+            )()
             await (
                 mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
             )(password)

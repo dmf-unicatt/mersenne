@@ -251,6 +251,18 @@ def analizza_sorgente(
 
     nomi_importati, moduli_importati = importazioni_modulo(albero)
     errori: list[str] = []
+    for nodo in albero.body:
+        if not isinstance(nodo, ast.Import):
+            continue
+        for importazione in nodo.names:
+            if importazione.asname is None:
+                continue
+            if importazione.name == "datetime" and importazione.asname == "dt":
+                continue
+            errori.append(
+                f"{percorso}:{nodo.lineno}: alias locale di riferimento "
+                f"qualificato non consentito: {importazione.asname}"
+            )
     percorso_consentito = percorso_test_consentito(percorso)
     if not percorso_consentito:
         for commento in commenti:

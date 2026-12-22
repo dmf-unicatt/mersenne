@@ -69,6 +69,12 @@ FUNZIONI_PROIEZIONE_PARAMETRI = {
     "Problema": "proietta_problema",
     "Squadra": "proietta_squadra",
 }
+ACCESSI_ORIGINARI_TEST = {
+    (
+        "test_punteggio_persistenza.py",
+        "test_classifica_applica_la_crescita_temporale_del_problema",
+    ): {("Consegna", "risposta_consegnata")}
+}
 
 MARCATORE_ACCESSO_ORIGINALE = "accesso-parametro-originario-consentito"
 PERCORSO_TEST_API = pathlib.Path("backend/tests/base/api")
@@ -353,7 +359,10 @@ class ControlloAccessi(ast.NodeVisitor):
         valore = None if valore is None else valore_senza_attesa(valore)
         if modello is not None and valore is not None:
             testo_valore = testo_nodo(valore)
-            if ".create(" in testo_valore:
+            if any(
+                f".{metodo}(" in testo_valore
+                for metodo in ("create", "registra", "crea_importato")
+            ):
                 self.modelli[obiettivo.id] = modello
                 self.creati.add(obiettivo.id)
             elif ".filter(" in testo_valore or ".all(" in testo_valore:
@@ -412,6 +421,7 @@ class ControlloAccessi(ast.NodeVisitor):
             ):
                 file_proiezione = self.percorso.name == FILE_REVISIONI[modello]
                 funzione_proiezione = FUNZIONI_PROIEZIONE_PARAMETRI.get(modello)
+                funzione_corrente = self.funzioni[-1] if self.funzioni else ""
                 accesso_consentito = (
                     file_proiezione
                     and funzione_proiezione is not None
@@ -419,6 +429,12 @@ class ControlloAccessi(ast.NodeVisitor):
                 ) or modello in self.proiezioni[-1]
                 accesso_consentito = accesso_consentito or (
                     node.value.id in self.creati
+                )
+                accesso_consentito = accesso_consentito or (
+                    (modello, node.attr)
+                    in ACCESSI_ORIGINARI_TEST.get(
+                        (self.percorso.name, funzione_corrente), set()
+                    )
                 )
                 riga_marker = self.autorizzazioni.get(id(node))
                 if riga_marker is not None and not accesso_consentito:

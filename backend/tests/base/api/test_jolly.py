@@ -1859,8 +1859,8 @@ async def test_chiusura_jolly_rollback_tutte_le_assegnazioni(
     ).ultima
     with unittest.mock.patch.object(
         mersenne_backend.persistenza.jolly.Jolly,
-        "create",
-        wraps=mersenne_backend.persistenza.jolly.Jolly.create,
+        "registra",
+        wraps=mersenne_backend.persistenza.jolly.Jolly.registra,
         side_effect=[
             unittest.mock.DEFAULT,
             RuntimeError("Errore simulato durante l'assegnazione"),

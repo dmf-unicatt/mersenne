@@ -7,12 +7,16 @@
 
 import secrets
 import typing
+import uuid
 
+import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
+import tortoise.transactions
 
 import mersenne_backend.dominio.gara
 import mersenne_backend.persistenza
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
 
 if typing.TYPE_CHECKING:
@@ -23,6 +27,7 @@ class Gara(tortoise.models.Model):
     """Configurazione di una gara."""
 
     id = tortoise.fields.IntField(primary_key=True)
+    identita = tortoise.fields.UUIDField(unique=True, default=uuid.uuid4)
     chiave_sorteggio = tortoise.fields.IntField(
         default=lambda: secrets.randbelow(2_147_483_647) + 1
     )
@@ -72,16 +77,43 @@ class Gara(tortoise.models.Model):
         "modelli.Utente", related_name="gare_inserite"
     )
 
+    async def save(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+        update_fields: typing.Iterable[str] | None = None,
+        force_create: bool = False,
+        force_update: bool = False,
+    ) -> None:
+        """Crea gara e identità iniziali nella stessa transazione."""
+        if self._saved_in_db:
+            await super().save(
+                using_db=using_db,
+                update_fields=update_fields,
+                force_create=force_create,
+                force_update=force_update,
+            )
+            return
+        connessione = using_db or self._choose_db(True)
+        async with tortoise.transactions.in_transaction(
+            connessione.connection_name
+        ) as transazione:
+            await super().save(
+                using_db=transazione,
+                update_fields=update_fields,
+                force_create=force_create,
+                force_update=force_update,
+            )
+            await mersenne_backend.persistenza.identita.inizializza_gara(
+                self, transazione
+            )
 
-class RevisioneGara(tortoise.models.Model):
+
+class RevisioneGara(mersenne_backend.persistenza.identita.Evento):
     """Revisione di uno o più parametri della gara."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_parametri",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_gara"
+    conserva_al_reset: typing.ClassVar[bool] = True
+
     inseritore = tortoise.fields.ForeignKeyField(
         "modelli.Utente",
         related_name="revisioni_parametri_gara_effettuate",
@@ -123,19 +155,18 @@ class RevisioneGara(tortoise.models.Model):
         max_length=64, null=True
     )
     campi_modificati = tortoise.fields.JSONField(default=list)
-    sequenza = tortoise.fields.IntField()
     revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneGara",
         related_name="sostituita_da",
         null=True,
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 async def proietta_gara(

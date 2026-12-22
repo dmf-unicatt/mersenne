@@ -33,6 +33,7 @@ import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.sequenza_gara
@@ -907,6 +908,7 @@ def test_parser_copre_i_rami_di_validazione_del_payload(
     p.cardinalita_iniziale = (0, 2, 0)
     p.squadre[1] = mersenne_backend.io.json.SquadraIniziale.model_validate(
         {
+            "identita": "c2c49888-7a8a-4a83-b405-fd9c317394b7",
             "riferimento": "squadra:origine:1",
             "chiave_sorteggio": 1,
             "num": 1,
@@ -2441,7 +2443,7 @@ async def test_importa_journal_esteso_roundtrip_preserva_pre_avvio(
     assert termine.tempo_gara is None
     assert avvio.tempo_gara == dt.timedelta()
     assert consegna.tempo_gara == dt.timedelta(seconds=1)
-    assert revisione.creata_il < avvio.avvenuto_il
+    assert revisione.avvenuto_il < avvio.avvenuto_il
     assert chiusura.avvenuto_il < avvio.avvenuto_il
     assert termine.avvenuto_il < avvio.avvenuto_il
     assert riesportato.splitlines() == testo.splitlines()
@@ -3576,7 +3578,7 @@ def test_parser_legacy_conserva_precisione_e_ordine() -> None:
     seconda_consegna = typing.cast(
         "mersenne_backend.io.json.EventoConsegna", duplicata[3].evento
     )
-    assert seconda_consegna.consegnata_il == prima_consegna.consegnata_il
+    assert seconda_consegna.avvenuto_il == prima_consegna.avvenuto_il
     assert prima_consegna.tempo_gara == dt.timedelta(seconds=70)
     assert seconda_consegna.tempo_gara == dt.timedelta(seconds=70)
     assert seconda_consegna.tempo_registrazione == seconda_consegna.tempo_gara
@@ -3603,13 +3605,13 @@ def test_parser_legacy_conserva_precisione_e_ordine() -> None:
     )
     assert (
         mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            cronologia, prima_consegna.consegnata_il
+            cronologia, prima_consegna.avvenuto_il
         )
         == prima_consegna.tempo_gara
     )
     assert (
         mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            cronologia, seconda_consegna.consegnata_il
+            cronologia, seconda_consegna.avvenuto_il
         )
         == seconda_consegna.tempo_gara
     )
@@ -3690,7 +3692,7 @@ def test_parser_legacy_conserva_simultanei_al_primo_tempo() -> None:
         dt.timedelta(),
         dt.timedelta(),
     ]
-    assert jolly[1].creato_il == jolly[0].creato_il
+    assert jolly[1].avvenuto_il == jolly[0].avvenuto_il
     assert [evento.sequenza for evento in jolly] == [2, 3]
     assert cronologia[-1].evento.punto.tempo == dt.timedelta()
 
@@ -4482,6 +4484,11 @@ async def test_importa_journal_legacy_completo_e_riesporta_semanticamente(
         mersenne_backend.io.importazione_journal,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def imposta_tempo(secondi: int) -> None:
         Orologio.corrente = dt.datetime(

@@ -636,3 +636,55 @@ def test_istanza_creata_nel_flusso_corrente_e_ammessa(
         "verifica-accessi-parametri-originari.py", str(percorso)
     )
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
+
+
+@pytest.mark.parametrize("metodo", ["registra", "crea_importato"])
+def test_istanza_registrata_nel_flusso_corrente_e_ammessa(
+    metodo: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Gli ingressi evento autorizzati restituiscono una nuova istanza."""
+    percorso = scrivi(
+        tmp_path / "creazione.py",
+        "async def crea():\n"
+        f"    consegna = await persistenza.consegna.Consegna.{metodo}()\n"
+        "    return consegna.risposta_consegnata\n",
+    )
+    risultato = esegui_script(
+        "verifica-accessi-parametri-originari.py", str(percorso)
+    )
+    assert risultato.returncode == 0, risultato.stdout + risultato.stderr
+
+
+@pytest.mark.parametrize(
+    ("nome_funzione", "atteso"),
+    [
+        ("test_classifica_applica_la_crescita_temporale_del_problema", 0),
+        ("test_qualunque_altro_nome", 1),
+    ],
+)
+def test_origine_persistita_ammessa_solo_nel_regressivo_specifico(
+    nome_funzione: str,
+    atteso: int,
+    radice_repository: pathlib.Path,
+    tmp_path: pathlib.Path,
+) -> None:
+    """La lettura raw dei test resta limitata all'asserzione nominata."""
+    radice = tmp_path / "repository"
+    percorso = scrivi(
+        radice / "backend/tests/base/persistenza/test_punteggio_persistenza.py",
+        f"async def {nome_funzione}():\n"
+        "    consegna = await persistenza.consegna.Consegna.get(id=1)\n"
+        "    return consegna.risposta_consegnata\n",
+    )
+    risultato = esegui_checker_con_radice(
+        radice_repository
+        / "skills/mersenne-backend/verifica-accessi-parametri-originari.py",
+        radice,
+        str(percorso),
+        tmp_path,
+    )
+    assert risultato.returncode == atteso, risultato.stdout + risultato.stderr

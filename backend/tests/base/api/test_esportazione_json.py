@@ -28,12 +28,15 @@ import mersenne_backend.api.jolly
 import mersenne_backend.api.problema
 import mersenne_backend.api.squadra
 import mersenne_backend.dominio.punto_gara
+import mersenne_backend.dominio.tempo
 import mersenne_backend.io.esportazione_json
 import mersenne_backend.io.importazione_json
 import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
+import mersenne_backend.persistenza.contesto_proiezione
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
@@ -41,6 +44,35 @@ import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+
+
+def _senza_identita_condivisibili(
+    documento: dict[str, object],
+) -> dict[str, object]:
+    """Confronta il contenuto sportivo senza identità indipendenti."""
+    risultato = copy.deepcopy(documento)
+    gara = typing.cast("dict[str, object]", risultato["gara"])
+    gara.pop("identita", None)
+    gara.pop("esecuzione_id", None)
+    gara.pop("linea_autorita_id", None)
+    for nome in ("squadre", "problemi"):
+        for riga in typing.cast("list[dict[str, object]]", risultato[nome]):
+            riga.pop("identita", None)
+    for elemento in typing.cast(
+        "list[dict[str, object]]", risultato["cronologia"]
+    ):
+        evento = typing.cast("dict[str, object]", elemento["evento"])
+        evento.pop("esecuzione_id", None)
+        evento.pop("linea_autorita_id", None)
+    return risultato
+
+
+def _senza_coordinate_evento(evento: dict[str, object]) -> dict[str, object]:
+    """Rimuove soltanto la coppia canonica dal confronto del payload."""
+    risultato = copy.deepcopy(evento)
+    risultato.pop("esecuzione_id", None)
+    risultato.pop("linea_autorita_id", None)
+    return risultato
 
 
 def cronologia_con_viste(
@@ -296,6 +328,26 @@ async def test_esporta_json_completo_rifiuta_gara_inesistente(
 
 
 @pytest.mark.anyio
+async def test_esporta_json_rifiuta_coordinate_correnti_assenti(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """L'export completo richiede esecuzione e linea persistenti."""
+    risposta = await client_amministratore.post(
+        "/api/gare", json={"nome": "Export"}
+    )
+    gara_id = typing.cast("int", risposta.json()["id"])
+    await mersenne_backend.persistenza.identita.Esecuzione.filter(
+        gara_id=gara_id
+    ).delete()
+    with pytest.raises(
+        RuntimeError, match="non ha coordinate correnti persistite"
+    ):
+        await mersenne_backend.io.esportazione_json.esporta_json_completo(
+            gara_id
+        )
+
+
+@pytest.mark.anyio
 async def test_incrementale_verifica_creazioni_reali_rispetto_a_x(
     client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -326,6 +378,11 @@ async def test_incrementale_verifica_creazioni_reali_rispetto_a_x(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def imposta_tempo(secondi: int) -> None:
         Orologio.corrente = dt.datetime(
@@ -393,9 +450,9 @@ async def test_incrementale_verifica_creazioni_reali_rispetto_a_x(
             importata.id, punto_x
         )
     )
-    assert (completo.model_dump(mode="json") | {"esportato_il": None}) == (
-        riesportata.model_dump(mode="json") | {"esportato_il": None}
-    )
+    assert _senza_identita_condivisibili(
+        completo.model_dump(mode="json")
+    ) == _senza_identita_condivisibili(riesportata.model_dump(mode="json"))
     incrementale_importata = (
         await mersenne_backend.io.esportazione_json.esporta_json_incrementale(
             importata.id, punto_x, punto_x
@@ -506,7 +563,7 @@ async def test_esporta_json_completo_usa_persistenza_e_proiezioni(
     )
     assert revisione_evento.snapshot.durata_crescita_secondi == 200
     serializzato = documento.model_dump(mode="json")
-    assert "id" not in str(serializzato)
+    assert '"id":' not in json.dumps(serializzato)
     assert "autore" not in str(serializzato)
     serializzato_json = documento.model_dump_json()
     validato = mersenne_backend.io.json.valida_documento_json(serializzato_json)
@@ -594,61 +651,27 @@ async def test_esporta_json_completo_usa_persistenza_e_proiezioni(
 async def test_esporta_json_rifiuta_collisione_sequenza_fra_famiglie(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
-    """L'export rifiuta sequenze condivise fra tabelle persistenti."""
+    """Il flusso di creazione rifiuta una sequenza canonica già usata."""
     gara = (
         await client_amministratore.post("/api/gare", json={"nome": "Export"})
     ).json()
-    problema = (
-        await client_amministratore.post(
-            f"/api/gare/{gara['id']}/problemi",
-            json={"nome": "Problema", "risposta_corretta": 42},
-        )
-    ).json()
-    squadra = (
-        await client_amministratore.post(
-            f"/api/gare/{gara['id']}/squadre",
-            json={"num": 1, "nome": "Squadra"},
-        )
-    ).json()
-    assert (
-        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
-    ).status_code == 204
-    risposta_bonus = await client_amministratore.post(
-        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/bonus-manuali",
-        json={"punti": 1},
-    )
-    assert risposta_bonus.status_code == 201
-    sequenza_bonus = risposta_bonus.json()["sequenza"]
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
-    )
-    jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
+    stato = await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara["id"],
-        squadra_id=squadra["id"],
-        problema_id=problema["id"],
-        inseritore=amministratore,
-        tempo_gara_millisecondi=0,
-        sequenza=sequenza_bonus,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=dt.datetime.now(dt.UTC),
+        sequenza=1,
     )
-    assert jolly.sequenza == sequenza_bonus
-    assert (
-        await mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
-            gara_id=gara["id"], sequenza=sequenza_bonus
-        ).count()
-        == 1
-    )
-    assert (
-        await mersenne_backend.persistenza.jolly.Jolly.filter(
-            gara_id=gara["id"], sequenza=sequenza_bonus
-        ).count()
-        == 1
-    )
-
-    with pytest.raises(
-        ValueError, match="La cronologia non ha sequenze globali uniche"
-    ):
-        await mersenne_backend.io.esportazione_json.esporta_json_completo(
-            gara["id"]
+    with pytest.raises(ValueError, match="non coincide con quella allocata"):
+        await mersenne_backend.persistenza.gara.RevisioneGara.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
+            gara_id=gara["id"],
+            inseritore_id=(
+                await mersenne_backend.persistenza.utente.Utente.get(
+                    nome_utente="admin"
+                )
+            ).id,
+            sequenza=stato.sequenza,
+            durata_secondi=7210,
         )
 
 
@@ -682,6 +705,11 @@ async def test_esporta_json_incrementale_include_virtuali_e_intervallo(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def imposta_tempo(secondi: int) -> None:
         Orologio.corrente = dt.datetime(
@@ -952,6 +980,11 @@ async def test_virtuali_usano_la_configurazione_effettiva_dopo_revisione(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def imposta_tempo(secondi: int) -> None:
         Orologio.corrente = dt.datetime(
@@ -986,18 +1019,6 @@ async def test_virtuali_usano_la_configurazione_effettiva_dopo_revisione(
             json={"intervallo_incremento_punti_problema_secondi": 20},
         )
     ).status_code == 201
-    revisione = await (
-        mersenne_backend.persistenza.gara.RevisioneGara.filter(
-            gara_id=gara["id"]
-        )
-        .order_by("-sequenza")
-        .first()
-    )
-    assert revisione is not None
-    revisione.creata_il = dt.datetime(2030, 1, 1, tzinfo=dt.UTC) + dt.timedelta(
-        seconds=75
-    )
-    await revisione.save(update_fields=["creata_il"])
     documento = (
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             gara["id"],
@@ -1053,6 +1074,11 @@ async def test_virtuali_configurazione_temporale_completa_e_proiezioni(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def imposta_tempo(secondi: int) -> None:
         Orologio.corrente = dt.datetime(
@@ -1107,18 +1133,6 @@ async def test_virtuali_configurazione_temporale_completa_e_proiezioni(
             f"/api/gare/{gara['id']}/revisioni-parametri", json=valori
         )
         assert risposta.status_code == 201
-        revisione = await (
-            mersenne_backend.persistenza.gara.RevisioneGara.filter(
-                gara_id=gara["id"]
-            )
-            .order_by("-sequenza")
-            .first()
-        )
-        assert revisione is not None
-        revisione.creata_il = dt.datetime(
-            2030, 1, 1, tzinfo=dt.UTC
-        ) + dt.timedelta(seconds=secondi)
-        await revisione.save(update_fields=["creata_il"])
 
     await revisiona(
         60,
@@ -1289,6 +1303,11 @@ async def test_esportazione_oltre_fine_crescita_non_inverte_intervalli(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def imposta_tempo(secondi: int) -> None:
         Orologio.corrente = dt.datetime(
@@ -1377,6 +1396,11 @@ async def test_export_completo_e_incrementale_rifiutano_tempo_in_sospensione(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     gara = (
         await client_amministratore.post(
@@ -1441,6 +1465,11 @@ async def test_round_trip_completo_con_virtuali_dopo_ultimo_persistente(
         mersenne_backend.io.esportazione_json,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def imposta_tempo(secondi: int) -> None:
         Orologio.corrente = dt.datetime(
@@ -1512,6 +1541,15 @@ async def test_round_trip_completo_con_virtuali_dopo_ultimo_persistente(
     serializzato = documento.model_dump_json()
     validato = mersenne_backend.io.json.valida_documento_json(serializzato)
     assert validato.model_dump(mode="json") == documento.model_dump(mode="json")
+    assert documento.gara.identita is not None
+    assert all(squadra.identita is not None for squadra in documento.squadre)
+    assert all(problema.identita is not None for problema in documento.problemi)
+    assert all(
+        elemento.evento.esecuzione_id is not None
+        and elemento.evento.linea_autorita_id is not None
+        for elemento in documento.cronologia
+        if elemento.evento.persistente
+    )
     documento_omesso = (
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             gara["id"]
@@ -1533,6 +1571,24 @@ async def test_round_trip_completo_con_virtuali_dopo_ultimo_persistente(
         )
     )
     assert importata.id != gara["id"]
+    gara_origine = await mersenne_backend.persistenza.gara.Gara.get(
+        id=gara["id"]
+    )
+    assert importata.identita != gara_origine.identita
+    squadre_origine = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_origine.id
+    ).order_by("id")
+    squadre_importate = (
+        await mersenne_backend.persistenza.squadra.Squadra.filter(
+            gara_id=importata.id
+        ).order_by("id")
+    )
+    assert [elemento.identita for elemento in squadre_importate] == [
+        elemento.identita for elemento in squadre_origine
+    ]
+    assert len({elemento.identita for elemento in squadre_importate}) == len(
+        squadre_importate
+    )
     assert (
         await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
             gara_id=importata.id
@@ -1557,6 +1613,49 @@ async def test_round_trip_completo_con_virtuali_dopo_ultimo_persistente(
     documento_originale = documento.model_dump(mode="json")
     documento_nuovo = riesportata.model_dump(mode="json")
     documento_nuovo["esportato_il"] = documento_originale["esportato_il"]
+    esecuzione_origine = next(
+        elemento.evento.esecuzione_id
+        for elemento in documento.cronologia
+        if elemento.evento.persistente
+    )
+    esecuzione_importata = next(
+        elemento.evento.esecuzione_id
+        for elemento in riesportata.cronologia
+        if elemento.evento.persistente
+    )
+    assert esecuzione_importata != esecuzione_origine
+    assert (
+        documento_nuovo["gara"]["identita"]
+        != documento_originale["gara"]["identita"]
+    )
+    documento_nuovo["gara"].pop("identita")
+    documento_originale["gara"].pop("identita")
+    documento_nuovo["gara"].pop("esecuzione_id")
+    documento_originale["gara"].pop("esecuzione_id")
+    documento_nuovo["gara"].pop("linea_autorita_id")
+    documento_originale["gara"].pop("linea_autorita_id")
+    for riga_nuova, riga_originale in zip(
+        documento_nuovo["squadre"], documento_originale["squadre"], strict=True
+    ):
+        riga_nuova.pop("identita")
+        riga_originale.pop("identita")
+    for riga_nuova, riga_originale in zip(
+        documento_nuovo["problemi"],
+        documento_originale["problemi"],
+        strict=True,
+    ):
+        riga_nuova.pop("identita")
+        riga_originale.pop("identita")
+    for riga_nuova, riga_originale in zip(
+        documento_nuovo["cronologia"],
+        documento_originale["cronologia"],
+        strict=True,
+    ):
+        if riga_nuova["evento"]["persistente"]:
+            riga_nuova["evento"].pop("esecuzione_id")
+            riga_nuova["evento"].pop("linea_autorita_id")
+            riga_originale["evento"].pop("esecuzione_id")
+            riga_originale["evento"].pop("linea_autorita_id")
     assert documento_nuovo == documento_originale
 
 
@@ -1639,7 +1738,9 @@ async def test_round_trip_sorteggio_con_parita_reale(
     ottenuto = riesportata.model_dump(mode="json")
     atteso.pop("esportato_il", None)
     ottenuto.pop("esportato_il", None)
-    assert ottenuto == atteso
+    assert _senza_identita_condivisibili(ottenuto) == (
+        _senza_identita_condivisibili(atteso)
+    )
     assert importata.id != gara["id"]
     squadra_ids_originali = {squadra["id"] for squadra in squadre}
     squadre_importate = await (
@@ -1719,7 +1820,9 @@ async def test_round_trip_sorteggio_con_parita_reale(
     ottenuto_rinominata = riesportata_rinominata.model_dump(mode="json")
     atteso_rinominata.pop("esportato_il", None)
     ottenuto_rinominata.pop("esportato_il", None)
-    assert ottenuto_rinominata == atteso_rinominata
+    assert _senza_identita_condivisibili(ottenuto_rinominata) == (
+        _senza_identita_condivisibili(atteso_rinominata)
+    )
     nuova_squadra = await client_amministratore.post(
         f"/api/gare/{importata.id}/squadre",
         json={"num": 5, "nome": "Nuova squadra"},
@@ -1801,12 +1904,16 @@ async def test_esporta_revisione_consegna_con_solo_tempo_persistito(
         id=consegna.json()["id"]
     )
     async with tortoise.transactions.in_transaction() as connessione:
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara["id"], connessione
+        contatore = await (
+            mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+                gara_id=gara["id"], using_db=connessione
             )
         )
-        await mersenne_backend.persistenza.consegna.RevisioneConsegna.create(
+        sequenza = contatore.ultima + 1
+        await (
+            mersenne_backend.persistenza.consegna.RevisioneConsegna.crea_importato
+        )(
+            avvenuto_il=dt.datetime.now(dt.UTC),
             using_db=connessione,
             gara_id=gara["id"],
             consegna_id=originario.id,
@@ -2334,11 +2441,15 @@ async def test_esporta_json_completo_conserva_tutte_le_famiglie_di_eventi(
     for atteso, ottenuto in zip(
         documento.cronologia, riesportato_modello.cronologia, strict=True
     ):
-        assert atteso.evento == ottenuto.evento
+        assert _senza_coordinate_evento(
+            atteso.evento.model_dump(mode="json")
+        ) == _senza_coordinate_evento(ottenuto.evento.model_dump(mode="json"))
         assert vista_di_elemento(documento, atteso) == vista_di_elemento(
             riesportato_modello, ottenuto
         )
-    assert originale == riesportato
+    assert _senza_identita_condivisibili(originale) == (
+        _senza_identita_condivisibili(riesportato)
+    )
 
 
 @pytest.mark.anyio
@@ -2381,6 +2492,11 @@ async def test_esporta_json_conforme_scenario_canonico(
     )
     for modulo in moduli_orologio:
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     def localtime_deterministico(
         valore: dt.datetime | None = None,
@@ -2678,8 +2794,14 @@ async def test_esporta_json_conforme_scenario_canonico(
         canonico["gara"]["chiave_sorteggio"]
         == esportato["gara"]["chiave_sorteggio"]
     )
-    assert canonico["squadre"] == esportato["squadre"]
-    assert canonico["problemi"] == esportato["problemi"]
+    assert (
+        _senza_identita_condivisibili(canonico)["squadre"]
+        == (_senza_identita_condivisibili(esportato)["squadre"])
+    )
+    assert (
+        _senza_identita_condivisibili(canonico)["problemi"]
+        == (_senza_identita_condivisibili(esportato)["problemi"])
+    )
     assert esportato["punto_finale"] == canonico["punto_finale"]
 
     eventi_canonici = {
@@ -2711,7 +2833,9 @@ async def test_esporta_json_conforme_scenario_canonico(
     for sequenza in range(1, 30):
         atteso = eventi_canonici[sequenza]
         effettivo = eventi_esportati[sequenza]
-        assert atteso["evento"] == effettivo["evento"]
+        assert _senza_coordinate_evento(atteso["evento"]) == (
+            _senza_coordinate_evento(effettivo["evento"])
+        )
         for nome_vista in (
             "classifica_squadre",
             "stato_problemi",
@@ -2825,7 +2949,9 @@ async def test_esporta_json_conforme_scenario_canonico(
         incrementale_modello.cronologia,
         strict=True,
     ):
-        assert atteso["evento"] == effettivo["evento"]
+        assert _senza_coordinate_evento(atteso["evento"]) == (
+            _senza_coordinate_evento(effettivo["evento"])
+        )
         for nome_vista in (
             "classifica_squadre",
             "stato_problemi",
@@ -2868,10 +2994,9 @@ async def test_esporta_json_conforme_scenario_canonico(
     )
     assert evento_virtuale_incrementale.periodo_incremento == 4
     assert evento_virtuale_incrementale.punto.tempo == dt.timedelta(seconds=120)
-    assert (
+    assert _senza_coordinate_evento(
         consegna_incrementale.evento.model_dump(mode="json")
-        == eventi_canonici[11]["evento"]
-    )
+    ) == _senza_coordinate_evento(eventi_canonici[11]["evento"])
     assert virtuale_incrementale.viste is not None
     assert consegna_incrementale.variazioni_viste is not None
     assert vista_di_elemento(
@@ -3340,6 +3465,11 @@ async def test_allocatore_chiave_gestisce_il_massimo_importato(
             return getattr(dt, nome)
 
     monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.now(dt.UTC),
+    )
+    monkeypatch.setattr(
         mersenne_backend.persistenza.tempo, "dt", OrologioModulo()
     )
     documento = _documento_canonico()
@@ -3563,6 +3693,7 @@ async def test_esporta_json_con_revisione_strutturale_pre_avvio(
 @pytest.mark.anyio
 async def test_esporta_json_normalizza_punto_con_precisione_submillisecondo(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """Un punto persistente submillisecondo si riusa dopo la normalizzazione."""
     gara = (
@@ -3582,26 +3713,22 @@ async def test_esporta_json_normalizza_punto_con_precisione_submillisecondo(
             json={"num": 1, "nome": "Squadra"},
         )
     ).json()
-    assert (
-        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
-    ).status_code == 204
-    consegna = await client_amministratore.post(
-        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
-        json={"problema_id": problema["id"], "risposta_consegnata": 42},
-    )
-    assert consegna.status_code == 201
-    stato = await mersenne_backend.persistenza.tempo.StatoGara.get(
-        gara_id=gara["id"], sequenza=1
-    )
     base = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.filter(
-        id=stato.id
-    ).update(avvenuto_il=base)
-    await mersenne_backend.persistenza.consegna.Consegna.filter(
-        id=consegna.json()["id"]
-    ).update(
-        consegnata_il=base + dt.timedelta(seconds=70, microseconds=123456),
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
+        gara_id=gara["id"],
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=base,
+    )
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.consegna.Consegna,
+        gara_id=gara["id"],
+        squadra_id=squadra["id"],
+        problema_id=problema["id"],
+        inseritore_id=1,
+        risposta_consegnata=42,
         tempo_gara_millisecondi=70123,
+        avvenuto_il=base + dt.timedelta(seconds=70, microseconds=123456),
     )
     punto = mersenne_backend.dominio.punto_gara.PuntoGara(
         sequenza=2, tempo=dt.timedelta(seconds=70, microseconds=123456)
@@ -3924,3 +4051,60 @@ async def test_incrementale_json_rappresenta_jolly_d_ufficio_ai_confini(
     assert stato_chiusura.jolly_utilizzato is False
     assert classifica_chiusura.punti_problemi == 20
     assert viste_chiusura == await vista_completa(evento_chiusura.sequenza)
+
+
+@pytest.mark.anyio
+async def test_export_rifiuta_sequenze_duplicate_nel_contesto(
+    database: None,
+) -> None:
+    """Una vista incoerente non può diventare una cronologia JSON."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Export")
+    istante = dt.datetime.now(dt.UTC)
+    stato = await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
+        gara=gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        avvenuto_il=istante,
+        sequenza=1,
+    )
+    contesto_strutturale = (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiStrutturali
+    )(
+        gara=gara,
+        revisioni_gara=(),
+        squadre=(),
+        revisioni_unarie_squadre=(),
+        revisioni_multiarie_squadre=(),
+        problemi=(),
+        revisioni_unarie_problemi=(),
+        revisioni_multiarie_problemi=(),
+        chiavi_sorteggio_squadre=(),
+        limite_sequenza=1,
+    )
+    contesto_operativo = (
+        mersenne_backend.persistenza.contesto_proiezione.ContestoDatiOperativi(
+            strutturale=contesto_strutturale,
+            consegne=(),
+            revisioni_consegne=(),
+            jolly=(),
+            revisioni_jolly=(),
+            bonus_manuali=(),
+            revisioni_bonus_manuali=(),
+            stati=(stato, stato),
+            limite_sequenza=1,
+        )
+    )
+    with pytest.raises(ValueError, match="sequenze globali uniche"):
+        await mersenne_backend.io.esportazione_json._eventi(
+            gara,
+            mersenne_backend.persistenza.punto_gara.PuntoGara(
+                sequenza=1, tempo=None
+            ),
+            [],
+            [],
+            {},
+            {},
+            mersenne_backend.dominio.tempo.CronologiaGara(inizio=istante),
+            contesto_strutturale=contesto_strutturale,
+            contesto_operativo=contesto_operativo,
+        )

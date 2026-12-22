@@ -2,8 +2,7 @@
   "cronologia": [
     {
       "evento": {
-        "avvenuto_il": "2000-01-01T00:00:00Z",
-        "creato_il": "2000-01-01T00:00:00Z",
+        "avvenuto_il": "2025-04-11T15:14:09.792734Z",
         "persistente": true,
         "punto": {
           "sequenza": 1,
@@ -13,7 +12,9 @@
         "stato": "avvio",
         "tempo_gara": "00:00:00.000",
         "tempo_registrazione": "00:00:00.000",
-        "tipo": "avvio"
+        "tipo": "avvio",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07"
       },
       "viste": {
         "classifica_squadre": [
@@ -2486,7 +2487,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:04:26.472000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -2500,7 +2500,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:04:26.472",
         "tempo_registrazione": "00:04:26.472",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:18:36.264734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2787,7 +2790,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:05:20.726000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:5",
@@ -2801,7 +2803,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:05:20.726",
         "tempo_registrazione": "00:05:20.726",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:19:30.518734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -2910,7 +2915,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:05:47.925000Z",
         "persistente": true,
         "problema": "problema:origine:13",
         "punto": {
@@ -2923,7 +2927,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:05:47.925",
         "tempo_registrazione": "00:05:47.925",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:19:57.717734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -3343,7 +3350,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:07:49.806000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -3357,7 +3363,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:07:49.806",
         "tempo_registrazione": "00:07:49.806",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:21:59.598734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -3466,7 +3475,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:07:59.444000Z",
         "persistente": true,
         "problema": "problema:origine:13",
         "punto": {
@@ -3479,7 +3487,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:07:59.444",
         "tempo_registrazione": "00:07:59.444",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:22:09.236734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -3717,7 +3728,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:08:24.036000Z",
         "persistente": true,
         "problema": "problema:origine:16",
         "punto": {
@@ -3730,7 +3740,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:08:24.036",
         "tempo_registrazione": "00:08:24.036",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:22:33.828734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -3746,7 +3759,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:08:35.664000Z",
         "persistente": true,
         "problema": "problema:origine:1",
         "punto": {
@@ -3759,7 +3771,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:08:35.664",
         "tempo_registrazione": "00:08:35.664",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:22:45.456734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -3997,7 +4012,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:09:15.734000Z",
         "persistente": true,
         "problema": "problema:origine:8",
         "punto": {
@@ -4010,7 +4024,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:09:15.734",
         "tempo_registrazione": "00:09:15.734",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:23:25.526734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -4026,7 +4043,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:09:21.030000Z",
         "persistente": true,
         "problema": "problema:origine:4",
         "punto": {
@@ -4039,7 +4055,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:09:21.030",
         "tempo_registrazione": "00:09:21.030",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:23:30.822734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -4055,7 +4074,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:09:36.973000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -4069,7 +4087,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:09:36.973",
         "tempo_registrazione": "00:09:36.973",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:23:46.765734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -4161,7 +4182,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:09:46.496000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -4175,7 +4195,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:09:46.496",
         "tempo_registrazione": "00:09:46.496",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:23:56.288734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -4265,7 +4288,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:09:55.071000Z",
         "persistente": true,
         "problema": "problema:origine:1",
         "punto": {
@@ -4278,7 +4300,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:09:55.071",
         "tempo_registrazione": "00:09:55.071",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:24:04.863734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -4507,7 +4532,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:10:09.471000Z",
         "persistente": true,
         "problema": "problema:origine:4",
         "punto": {
@@ -4520,7 +4544,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:10:09.471",
         "tempo_registrazione": "00:10:09.471",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:24:19.263734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -4536,7 +4563,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:10:20.906000Z",
         "persistente": true,
         "problema": "problema:origine:14",
         "punto": {
@@ -4549,7 +4575,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:10:20.906",
         "tempo_registrazione": "00:10:20.906",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:24:30.698734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -4565,7 +4594,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:10:33.542000Z",
         "persistente": true,
         "problema": "problema:origine:16",
         "punto": {
@@ -4578,7 +4606,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:10:33.542",
         "tempo_registrazione": "00:10:33.542",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:24:43.334734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -4594,7 +4625,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:10:43.556000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:14",
@@ -4608,7 +4638,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:10:43.556",
         "tempo_registrazione": "00:10:43.556",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:24:53.348734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -4685,7 +4718,6 @@
     },
     {
       "evento": {
-        "creato_il": "2000-01-01T00:10:46.053000Z",
         "persistente": true,
         "problema": "problema:origine:2",
         "punto": {
@@ -4698,7 +4730,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "00:10:46.053",
         "tempo_registrazione": "00:10:46.053",
-        "tipo": "jolly"
+        "tipo": "jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:24:55.845734Z"
       },
       "variazioni_viste": {
         "stato_problemi": {
@@ -4923,7 +4958,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:11:01.774000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -4937,7 +4971,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:11:01.774",
         "tempo_registrazione": "00:11:01.774",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:25:11.566734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5018,7 +5055,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:11:03.529000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -5032,7 +5068,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:11:03.529",
         "tempo_registrazione": "00:11:03.529",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:25:13.321734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5091,7 +5130,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:11:16.123000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -5105,7 +5143,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:11:16.123",
         "tempo_registrazione": "00:11:16.123",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:25:25.915734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5182,7 +5223,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:11:31.856000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -5196,7 +5236,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:11:31.856",
         "tempo_registrazione": "00:11:31.856",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:25:41.648734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5276,7 +5319,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:11:43.291000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -5290,7 +5332,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:11:43.291",
         "tempo_registrazione": "00:11:43.291",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:25:53.083734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5549,8 +5594,7 @@
     },
     {
       "evento": {
-        "avvenuto_il": "2000-01-01T00:12:00Z",
-        "creato_il": "2000-01-01T00:12:00Z",
+        "avvenuto_il": "2025-04-11T15:26:09.792734Z",
         "persistente": true,
         "punto": {
           "sequenza": 24,
@@ -5560,7 +5604,9 @@
         "stato": "fine_inserimento_jolly",
         "tempo_gara": "00:12:00.000",
         "tempo_registrazione": "00:12:00.000",
-        "tipo": "fine_inserimento_jolly"
+        "tipo": "fine_inserimento_jolly",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5613,7 +5659,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:12:04.937000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -5627,7 +5672,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:12:04.937",
         "tempo_registrazione": "00:12:04.937",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:26:14.729734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5703,7 +5751,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:12:25.176000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -5717,7 +5764,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:12:25.176",
         "tempo_registrazione": "00:12:25.176",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:26:34.968734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -5802,7 +5852,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:12:54.659000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -5816,7 +5865,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:12:54.659",
         "tempo_registrazione": "00:12:54.659",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:27:04.451734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6122,7 +6174,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:13:08.294000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -6136,7 +6187,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:13:08.294",
         "tempo_registrazione": "00:13:08.294",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:27:18.086734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6195,7 +6249,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:13:28.041000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -6209,7 +6262,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:13:28.041",
         "tempo_registrazione": "00:13:28.041",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:27:37.833734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6268,7 +6324,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:13:35.849000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -6282,7 +6337,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:13:35.849",
         "tempo_registrazione": "00:13:35.849",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:27:45.641734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6354,7 +6412,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:13:45.582000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -6368,7 +6425,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:13:45.582",
         "tempo_registrazione": "00:13:45.582",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:27:55.374734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6445,7 +6505,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:13:47.483000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -6459,7 +6518,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:13:47.483",
         "tempo_registrazione": "00:13:47.483",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:27:57.275734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6733,7 +6795,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:14:33.367000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -6747,7 +6808,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:14:33.367",
         "tempo_registrazione": "00:14:33.367",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:28:43.159734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6806,7 +6870,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:14:38.862000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -6820,7 +6883,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:14:38.862",
         "tempo_registrazione": "00:14:38.862",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:28:48.654734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -6880,7 +6946,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:14:53.093000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -6894,7 +6959,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:14:53.093",
         "tempo_registrazione": "00:14:53.093",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:29:02.885734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -7195,7 +7263,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:15:36.838000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -7209,7 +7276,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:15:36.838",
         "tempo_registrazione": "00:15:36.838",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:29:46.630734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -7530,7 +7600,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:16:01.661000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -7544,7 +7613,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:16:01.661",
         "tempo_registrazione": "00:16:01.661",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:30:11.453734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -7642,7 +7714,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:16:52.254000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -7656,7 +7727,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:16:52.254",
         "tempo_registrazione": "00:16:52.254",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:31:02.046734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8175,7 +8249,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:18:00.952000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -8189,7 +8262,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:18:00.952",
         "tempo_registrazione": "00:18:00.952",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:32:10.744734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8248,7 +8324,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:18:35.829000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -8262,7 +8337,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:18:35.829",
         "tempo_registrazione": "00:18:35.829",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:32:45.621734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8352,7 +8430,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:18:45.420000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -8366,7 +8443,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "00:18:45.420",
         "tempo_registrazione": "00:18:45.420",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:32:55.212734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8439,7 +8519,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:18:50.221000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -8453,7 +8532,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:18:50.221",
         "tempo_registrazione": "00:18:50.221",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:33:00.013734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8720,7 +8802,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:19:07.569000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -8734,7 +8815,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:19:07.569",
         "tempo_registrazione": "00:19:07.569",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:33:17.361734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8823,7 +8907,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:19:18.393000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -8837,7 +8920,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:19:18.393",
         "tempo_registrazione": "00:19:18.393",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:33:28.185734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8918,7 +9004,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:19:33.480000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:6",
@@ -8932,7 +9017,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "00:19:33.480",
         "tempo_registrazione": "00:19:33.480",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:33:43.272734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -8991,7 +9079,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:19:48.717000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -9005,7 +9092,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:19:48.717",
         "tempo_registrazione": "00:19:48.717",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:33:58.509734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -9461,7 +9551,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:21:03.449000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -9475,7 +9564,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:21:03.449",
         "tempo_registrazione": "00:21:03.449",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:35:13.241734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -9543,7 +9635,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:21:30.264000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -9557,7 +9648,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:21:30.264",
         "tempo_registrazione": "00:21:30.264",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:35:40.056734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -9806,7 +9900,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:22:02.390000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -9820,7 +9913,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:22:02.390",
         "tempo_registrazione": "00:22:02.390",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:36:12.182734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -9905,7 +10001,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:22:15.425000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -9919,7 +10014,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:22:15.425",
         "tempo_registrazione": "00:22:15.425",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:36:25.217734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -10004,7 +10102,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:22:20.695000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -10018,7 +10115,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:22:20.695",
         "tempo_registrazione": "00:22:20.695",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:36:30.487734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -10068,7 +10168,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:22:47.351000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -10082,7 +10181,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:22:47.351",
         "tempo_registrazione": "00:22:47.351",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:36:57.143734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -10331,7 +10433,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:23:19.283000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -10345,7 +10446,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:23:19.283",
         "tempo_registrazione": "00:23:19.283",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:37:29.075734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -10413,7 +10517,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:23:22.916000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -10427,7 +10530,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:23:22.916",
         "tempo_registrazione": "00:23:22.916",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:37:32.708734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -11078,7 +11184,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:26:49.796000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:12",
@@ -11092,7 +11197,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:26:49.796",
         "tempo_registrazione": "00:26:49.796",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:40:59.588734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -11341,7 +11449,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:27:15.377000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -11355,7 +11462,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:27:15.377",
         "tempo_registrazione": "00:27:15.377",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:41:25.169734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -11405,7 +11515,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:27:22.909000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -11419,7 +11528,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:27:22.909",
         "tempo_registrazione": "00:27:22.909",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:41:32.701734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -11470,7 +11582,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:27:39.808000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -11484,7 +11595,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "00:27:39.808",
         "tempo_registrazione": "00:27:39.808",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:41:49.600734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -11732,7 +11846,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:28:11.227000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -11746,7 +11859,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:28:11.227",
         "tempo_registrazione": "00:28:11.227",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:42:21.019734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -11805,7 +11921,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:28:12.876000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:12",
@@ -11819,7 +11934,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:28:12.876",
         "tempo_registrazione": "00:28:12.876",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:42:22.668734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -12073,7 +12191,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:29:06.870000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -12087,7 +12204,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:29:06.870",
         "tempo_registrazione": "00:29:06.870",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:43:16.662734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -12137,7 +12257,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:29:18.067000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -12151,7 +12270,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "00:29:18.067",
         "tempo_registrazione": "00:29:18.067",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:43:27.859734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -12378,7 +12500,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:30:07.673000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -12392,7 +12513,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:30:07.673",
         "tempo_registrazione": "00:30:07.673",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:44:17.465734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -12442,7 +12566,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:30:31.396000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -12456,7 +12579,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:30:31.396",
         "tempo_registrazione": "00:30:31.396",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:44:41.188734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -12714,7 +12840,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:31:33.949000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:7",
@@ -12728,7 +12853,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:31:33.949",
         "tempo_registrazione": "00:31:33.949",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:45:43.741734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -12805,7 +12933,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:31:34.808000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -12819,7 +12946,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:31:34.808",
         "tempo_registrazione": "00:31:34.808",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:45:44.600734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -13061,7 +13191,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:32:08.863000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -13075,7 +13204,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:32:08.863",
         "tempo_registrazione": "00:32:08.863",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:46:18.655734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -13326,7 +13458,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:33:13.745000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -13340,7 +13471,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:33:13.745",
         "tempo_registrazione": "00:33:13.745",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:47:23.537734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -13841,7 +13975,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:35:07.137000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -13855,7 +13988,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:35:07.137",
         "tempo_registrazione": "00:35:07.137",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:49:16.929734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -13941,7 +14077,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:35:12.641000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -13955,7 +14090,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:35:12.641",
         "tempo_registrazione": "00:35:12.641",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:49:22.433734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -14005,7 +14143,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:35:27.451000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -14019,7 +14156,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:35:27.451",
         "tempo_registrazione": "00:35:27.451",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:49:37.243734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -14104,7 +14244,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:35:41.520000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -14118,7 +14257,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:35:41.520",
         "tempo_registrazione": "00:35:41.520",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:49:51.312734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -14168,7 +14310,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:35:49.736000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -14182,7 +14323,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:35:49.736",
         "tempo_registrazione": "00:35:49.736",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:49:59.528734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -14242,7 +14386,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:35:57.122000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:6",
@@ -14256,7 +14399,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:35:57.122",
         "tempo_registrazione": "00:35:57.122",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:50:06.914734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -14545,7 +14691,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:36:14.145000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:5",
@@ -14559,7 +14704,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:36:14.145",
         "tempo_registrazione": "00:36:14.145",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:50:23.937734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -14609,7 +14757,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:36:26.821000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -14623,7 +14770,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:36:26.821",
         "tempo_registrazione": "00:36:26.821",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:50:36.613734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -14903,7 +15053,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:37:43.826000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -14917,7 +15066,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:37:43.826",
         "tempo_registrazione": "00:37:43.826",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:51:53.618734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -15188,7 +15340,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:38:42.737000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:9",
@@ -15202,7 +15353,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:38:42.737",
         "tempo_registrazione": "00:38:42.737",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:52:52.529734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -15261,7 +15415,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:38:45.800000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -15275,7 +15428,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:38:45.800",
         "tempo_registrazione": "00:38:45.800",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:52:55.592734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -15537,7 +15693,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:39:36.694000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -15551,7 +15706,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:39:36.694",
         "tempo_registrazione": "00:39:36.694",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:53:46.486734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -15813,7 +15971,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:40:05.170000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -15827,7 +15984,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:40:05.170",
         "tempo_registrazione": "00:40:05.170",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:54:14.962734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -16136,7 +16296,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:41:47.070000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -16150,7 +16309,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:41:47.070",
         "tempo_registrazione": "00:41:47.070",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:55:56.862734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -16458,7 +16620,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:42:00.340000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -16472,7 +16633,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:42:00.340",
         "tempo_registrazione": "00:42:00.340",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:56:10.132734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -16540,7 +16704,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:42:23.735000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -16554,7 +16717,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "00:42:23.735",
         "tempo_registrazione": "00:42:23.735",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:56:33.527734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -16858,7 +17024,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:43:21.342000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:14",
@@ -16872,7 +17037,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:43:21.342",
         "tempo_registrazione": "00:43:21.342",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:57:31.134734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -17136,7 +17304,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:44:09.244000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -17150,7 +17317,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:44:09.244",
         "tempo_registrazione": "00:44:09.244",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:58:19.036734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -17227,7 +17397,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:44:56.602000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -17241,7 +17410,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "00:44:56.602",
         "tempo_registrazione": "00:44:56.602",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:59:06.394734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -17495,7 +17667,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:45:44.718000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:9",
@@ -17509,7 +17680,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:45:44.718",
         "tempo_registrazione": "00:45:44.718",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T15:59:54.510734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -18243,7 +18417,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:48:09.425000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -18257,7 +18430,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:48:09.425",
         "tempo_registrazione": "00:48:09.425",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:02:19.217734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -18547,7 +18723,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:49:06.824000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -18561,7 +18736,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "00:49:06.824",
         "tempo_registrazione": "00:49:06.824",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:03:16.616734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -18835,7 +19013,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:50:03.653000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -18849,7 +19026,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "00:50:03.653",
         "tempo_registrazione": "00:50:03.653",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:04:13.445734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -18926,7 +19106,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:50:23.954000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -18940,7 +19119,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:50:23.954",
         "tempo_registrazione": "00:50:23.954",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:04:33.746734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -19217,7 +19399,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:51:21.170000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -19231,7 +19412,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "00:51:21.170",
         "tempo_registrazione": "00:51:21.170",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:05:30.962734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -19495,7 +19679,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:52:01.519000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:10",
@@ -19509,7 +19692,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "00:52:01.519",
         "tempo_registrazione": "00:52:01.519",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:06:11.311734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -19568,7 +19754,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:52:52.891000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:16",
@@ -19582,7 +19767,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:52:52.891",
         "tempo_registrazione": "00:52:52.891",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:07:02.683734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -19853,7 +20041,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:53:56.947000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:12",
@@ -19867,7 +20054,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:53:56.947",
         "tempo_registrazione": "00:53:56.947",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:08:06.739734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -20146,7 +20336,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:54:16.761000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:14",
@@ -20160,7 +20349,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "00:54:16.761",
         "tempo_registrazione": "00:54:16.761",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:08:26.553734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -20469,7 +20661,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:55:11.663000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -20483,7 +20674,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "00:55:11.663",
         "tempo_registrazione": "00:55:11.663",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:09:21.455734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -20775,7 +20969,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:56:57.908000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:6",
@@ -20789,7 +20982,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:56:57.908",
         "tempo_registrazione": "00:56:57.908",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:11:07.700734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -21101,7 +21297,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:57:04.204000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -21115,7 +21310,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "00:57:04.204",
         "tempo_registrazione": "00:57:04.204",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:11:13.996734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -21192,7 +21390,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:57:41.734000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:7",
@@ -21206,7 +21403,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "00:57:41.734",
         "tempo_registrazione": "00:57:41.734",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:11:51.526734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -21712,7 +21912,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T00:59:10.912000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -21726,7 +21925,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "00:59:10.912",
         "tempo_registrazione": "00:59:10.912",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:13:20.704734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -21999,7 +22201,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:00:05.456000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -22013,7 +22214,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "01:00:05.456",
         "tempo_registrazione": "01:00:05.456",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:14:15.248734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22095,7 +22299,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:00:26.503000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -22109,7 +22312,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "01:00:26.503",
         "tempo_registrazione": "01:00:26.503",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:14:36.295734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22186,7 +22392,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:00:29.395000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:9",
@@ -22200,7 +22405,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "01:00:29.395",
         "tempo_registrazione": "01:00:29.395",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:14:39.187734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22250,7 +22458,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:00:39.089000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -22264,7 +22471,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "01:00:39.089",
         "tempo_registrazione": "01:00:39.089",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:14:48.881734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22314,7 +22524,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:00:50.382000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -22328,7 +22537,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "01:00:50.382",
         "tempo_registrazione": "01:00:50.382",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:15:00.174734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22378,7 +22590,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:00:53.273000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:6",
@@ -22392,7 +22603,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:00:53.273",
         "tempo_registrazione": "01:00:53.273",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:15:03.065734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22822,7 +23036,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:02:12.291000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -22836,7 +23049,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "01:02:12.291",
         "tempo_registrazione": "01:02:12.291",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:16:22.083734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22904,7 +23120,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:02:30.258000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:9",
@@ -22918,7 +23133,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "01:02:30.258",
         "tempo_registrazione": "01:02:30.258",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:16:40.050734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -22978,7 +23196,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:02:44.872000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -22992,7 +23209,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "01:02:44.872",
         "tempo_registrazione": "01:02:44.872",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:16:54.664734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -23042,7 +23262,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:02:57.714000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -23056,7 +23275,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "01:02:57.714",
         "tempo_registrazione": "01:02:57.714",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:17:07.506734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -23404,7 +23626,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:04:12.054000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:7",
@@ -23418,7 +23639,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:04:12.054",
         "tempo_registrazione": "01:04:12.054",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:18:21.846734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -23495,7 +23719,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:04:43.565000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -23509,7 +23732,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "01:04:43.565",
         "tempo_registrazione": "01:04:43.565",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:18:53.357734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -23726,7 +23952,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:05:28.424000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -23740,7 +23965,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "01:05:28.424",
         "tempo_registrazione": "01:05:28.424",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:19:38.216734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -23790,7 +24018,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:05:51.702000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:5",
@@ -23804,7 +24031,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "01:05:51.702",
         "tempo_registrazione": "01:05:51.702",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:20:01.494734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -23985,7 +24215,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:06:09.042000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -23999,7 +24228,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:06:09.042",
         "tempo_registrazione": "01:06:09.042",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:20:18.834734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -24049,7 +24281,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:06:12.921000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -24063,7 +24294,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "01:06:12.921",
         "tempo_registrazione": "01:06:12.921",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:20:22.713734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -24113,7 +24347,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:06:57.914000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -24127,7 +24360,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:06:57.914",
         "tempo_registrazione": "01:06:57.914",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:21:07.706734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -24307,7 +24543,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:07:13.752000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -24321,7 +24556,10 @@
         "squadra": "squadra:origine:10",
         "tempo_gara": "01:07:13.752",
         "tempo_registrazione": "01:07:13.752",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:21:23.544734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -24747,7 +24985,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:10:33.265000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -24761,7 +24998,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:10:33.265",
         "tempo_registrazione": "01:10:33.265",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:24:43.057734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -24811,7 +25051,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:10:37.513000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -24825,7 +25064,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "01:10:37.513",
         "tempo_registrazione": "01:10:37.513",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:24:47.305734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -24884,7 +25126,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:11:11.203000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -24898,7 +25139,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "01:11:11.203",
         "tempo_registrazione": "01:11:11.203",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:25:20.995734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -24957,7 +25201,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:11:35.600000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:5",
@@ -24971,7 +25214,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:11:35.600",
         "tempo_registrazione": "01:11:35.600",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:25:45.392734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25030,7 +25276,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:11:45.937000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -25044,7 +25289,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "01:11:45.937",
         "tempo_registrazione": "01:11:45.937",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:25:55.729734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25094,7 +25342,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:11:58.887000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:6",
@@ -25108,7 +25355,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "01:11:58.887",
         "tempo_registrazione": "01:11:58.887",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:26:08.679734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25167,7 +25417,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:12:08.967000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -25181,7 +25430,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "01:12:08.967",
         "tempo_registrazione": "01:12:08.967",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:26:18.759734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25249,7 +25501,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:13:03.398000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -25263,7 +25514,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "01:13:03.398",
         "tempo_registrazione": "01:13:03.398",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:27:13.190734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25322,7 +25576,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:13:16.631000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:8",
@@ -25336,7 +25589,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "01:13:16.631",
         "tempo_registrazione": "01:13:16.631",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:27:26.423734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25395,7 +25651,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:13:29.786000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -25409,7 +25664,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "01:13:29.786",
         "tempo_registrazione": "01:13:29.786",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:27:39.578734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25459,7 +25717,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:14:54.773000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:5",
@@ -25473,7 +25730,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "01:14:54.773",
         "tempo_registrazione": "01:14:54.773",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:29:04.565734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25523,7 +25783,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:15:20.857000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:16",
@@ -25537,7 +25796,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:15:20.857",
         "tempo_registrazione": "01:15:20.857",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:29:30.649734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25596,7 +25858,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:15:38.739000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -25610,7 +25871,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "01:15:38.739",
         "tempo_registrazione": "01:15:38.739",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:29:48.531734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25660,7 +25924,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:15:45.545000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:15",
@@ -25674,7 +25937,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "01:15:45.545",
         "tempo_registrazione": "01:15:45.545",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:29:55.337734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25724,7 +25990,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:15:52.258000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:12",
@@ -25738,7 +26003,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "01:15:52.258",
         "tempo_registrazione": "01:15:52.258",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:30:02.050734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25788,7 +26056,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:16:21.523000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -25802,7 +26069,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "01:16:21.523",
         "tempo_registrazione": "01:16:21.523",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:30:31.315734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25861,7 +26131,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:16:49.826000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -25875,7 +26144,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:16:49.826",
         "tempo_registrazione": "01:16:49.826",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:30:59.618734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -25943,7 +26215,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:16:52.491000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:12",
@@ -25957,7 +26228,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "01:16:52.491",
         "tempo_registrazione": "01:16:52.491",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:31:02.283734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26038,7 +26312,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:17:09.310000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:9",
@@ -26052,7 +26325,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "01:17:09.310",
         "tempo_registrazione": "01:17:09.310",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:31:19.102734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26102,7 +26378,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:17:27.287000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -26116,7 +26391,10 @@
         "squadra": "squadra:origine:3",
         "tempo_gara": "01:17:27.287",
         "tempo_registrazione": "01:17:27.287",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:31:37.079734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26166,7 +26444,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:18:12.546000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -26180,7 +26457,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "01:18:12.546",
         "tempo_registrazione": "01:18:12.546",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:32:22.338734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26257,7 +26537,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:18:46.258000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -26271,7 +26550,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:18:46.258",
         "tempo_registrazione": "01:18:46.258",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:32:56.050734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26321,7 +26603,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:19:00.125000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -26335,7 +26616,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:19:00.125",
         "tempo_registrazione": "01:19:00.125",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:33:09.917734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26385,7 +26669,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:19:52.114000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -26399,7 +26682,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:19:52.114",
         "tempo_registrazione": "01:19:52.114",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:34:01.906734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26467,7 +26753,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:19:54.460000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -26481,7 +26766,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:19:54.460",
         "tempo_registrazione": "01:19:54.460",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:34:04.252734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26531,7 +26819,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:20:12.967000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -26545,7 +26832,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "01:20:12.967",
         "tempo_registrazione": "01:20:12.967",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:34:22.759734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26595,7 +26885,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:20:41.046000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -26609,7 +26898,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "01:20:41.046",
         "tempo_registrazione": "01:20:41.046",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:34:50.838734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26668,7 +26960,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:21:08.363000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -26682,7 +26973,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:21:08.363",
         "tempo_registrazione": "01:21:08.363",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:35:18.155734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26767,7 +27061,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:21:54.084000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:2",
@@ -26781,7 +27074,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "01:21:54.084",
         "tempo_registrazione": "01:21:54.084",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:36:03.876734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26831,7 +27127,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:22:53.936000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -26845,7 +27140,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "01:22:53.936",
         "tempo_registrazione": "01:22:53.936",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:37:03.728734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26895,7 +27193,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:22:59.825000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:14",
@@ -26909,7 +27206,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "01:22:59.825",
         "tempo_registrazione": "01:22:59.825",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:37:09.617734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -26968,7 +27268,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:23:11.594000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:6",
@@ -26982,7 +27281,10 @@
         "squadra": "squadra:origine:9",
         "tempo_gara": "01:23:11.594",
         "tempo_registrazione": "01:23:11.594",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:37:21.386734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27041,7 +27343,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:23:30.133000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -27055,7 +27356,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "01:23:30.133",
         "tempo_registrazione": "01:23:30.133",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:37:39.925734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27136,7 +27440,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:24:12.240000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:5",
@@ -27150,7 +27453,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "01:24:12.240",
         "tempo_registrazione": "01:24:12.240",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:38:22.032734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27231,7 +27537,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:24:40.801000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -27245,7 +27550,10 @@
         "squadra": "squadra:origine:5",
         "tempo_gara": "01:24:40.801",
         "tempo_registrazione": "01:24:40.801",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:38:50.593734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27304,7 +27612,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:24:56.458000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:9",
@@ -27318,7 +27625,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:24:56.458",
         "tempo_registrazione": "01:24:56.458",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:39:06.250734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27386,7 +27696,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:26:56.794000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:9",
@@ -27400,7 +27709,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:26:56.794",
         "tempo_registrazione": "01:26:56.794",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:41:06.586734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27477,7 +27789,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:27:43.534000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -27491,7 +27802,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "01:27:43.534",
         "tempo_registrazione": "01:27:43.534",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:41:53.326734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27541,7 +27855,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:27:45.262000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:4",
@@ -27555,7 +27868,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "01:27:45.262",
         "tempo_registrazione": "01:27:45.262",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:41:55.054734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27632,7 +27948,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:28:07.327000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:5",
@@ -27646,7 +27961,10 @@
         "squadra": "squadra:origine:1",
         "tempo_gara": "01:28:07.327",
         "tempo_registrazione": "01:28:07.327",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:42:17.119734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27696,7 +28014,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:28:36.637000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:11",
@@ -27710,7 +28027,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:28:36.637",
         "tempo_registrazione": "01:28:36.637",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:42:46.429734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27760,7 +28080,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:28:51.295000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -27774,7 +28093,10 @@
         "squadra": "squadra:origine:7",
         "tempo_gara": "01:28:51.295",
         "tempo_registrazione": "01:28:51.295",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:43:01.087734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27824,7 +28146,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:28:57.597000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:6",
@@ -27838,7 +28159,10 @@
         "squadra": "squadra:origine:6",
         "tempo_gara": "01:28:57.597",
         "tempo_registrazione": "01:28:57.597",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:43:07.389734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27888,7 +28212,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:29:20.874000Z",
         "corretta": true,
         "persistente": true,
         "problema": "problema:origine:1",
@@ -27902,7 +28225,10 @@
         "squadra": "squadra:origine:8",
         "tempo_gara": "01:29:20.874",
         "tempo_registrazione": "01:29:20.874",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:43:30.666734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -27979,7 +28305,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:29:33.695000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -27993,7 +28318,10 @@
         "squadra": "squadra:origine:2",
         "tempo_gara": "01:29:33.695",
         "tempo_registrazione": "01:29:33.695",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:43:43.487734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -28043,7 +28371,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:29:51.019000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:13",
@@ -28057,7 +28384,10 @@
         "squadra": "squadra:origine:4",
         "tempo_gara": "01:29:51.019",
         "tempo_registrazione": "01:29:51.019",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:44:00.811734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -28107,7 +28437,6 @@
     },
     {
       "evento": {
-        "consegnata_il": "2000-01-01T01:30:04.601000Z",
         "corretta": false,
         "persistente": true,
         "problema": "problema:origine:3",
@@ -28121,7 +28450,10 @@
         "squadra": "squadra:origine:11",
         "tempo_gara": "01:30:04.601",
         "tempo_registrazione": "01:30:04.601",
-        "tipo": "consegna"
+        "tipo": "consegna",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07",
+        "avvenuto_il": "2025-04-11T16:44:14.393734Z"
       },
       "variazioni_viste": {
         "classifica_squadre": {
@@ -28171,8 +28503,7 @@
     },
     {
       "evento": {
-        "avvenuto_il": "2000-01-01T01:30:04.601000Z",
-        "creato_il": "2000-01-01T01:30:04.601000Z",
+        "avvenuto_il": "2025-04-11T16:44:14.393734Z",
         "persistente": true,
         "punto": {
           "sequenza": 168,
@@ -28182,12 +28513,14 @@
         "stato": "termine",
         "tempo_gara": "01:30:04.601",
         "tempo_registrazione": "01:30:04.601",
-        "tipo": "termine"
+        "tipo": "termine",
+        "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+        "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07"
       },
       "variazioni_viste": {}
     }
   ],
-  "esportato_il": "2000-01-01T01:30:04.601000Z",
+  "esportato_il": "2025-04-11T16:44:14.393734Z",
   "formato": "mersenne",
   "gara": {
     "chiave_sorteggio": 1608053485,
@@ -28231,7 +28564,10 @@
       "punti_iniziali_squadra": 160
     },
     "nome": "DreaMsfida",
-    "riferimento": "gara:origine"
+    "riferimento": "gara:origine",
+    "identita": "11a50c15-ceee-5e4e-9ec0-52e2f6bfe71f",
+    "esecuzione_id": "46b779c7-ea31-5278-943c-c37ee14ecd3a",
+    "linea_autorita_id": "539291c9-f760-59a9-80eb-45b74a61ed07"
   },
   "modalita": "completo",
   "problemi": [
@@ -28242,7 +28578,8 @@
       "risposta_corretta": 6000,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "56dc7fa1-a82b-5cf9-972f-3f8bdef1ba6e"
     },
     {
       "nome": "Quesito 2",
@@ -28251,7 +28588,8 @@
       "risposta_corretta": 7,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "9b69ef11-23e8-5332-8e3b-3324cc6d7481"
     },
     {
       "nome": "Quesito 3",
@@ -28260,7 +28598,8 @@
       "risposta_corretta": 15,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "cab6b4f9-a153-5d6a-ba5d-67fe113e90ce"
     },
     {
       "nome": "Quesito 4",
@@ -28269,7 +28608,8 @@
       "risposta_corretta": 7,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "2bb2cf88-61bf-5c48-a83a-2eb3f9ea18ba"
     },
     {
       "nome": "Quesito 5",
@@ -28278,7 +28618,8 @@
       "risposta_corretta": 11,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "219950a2-9e0e-52b0-ae96-c6fa2f661ea0"
     },
     {
       "nome": "Quesito 6",
@@ -28287,7 +28628,8 @@
       "risposta_corretta": 1225,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "8e9b725d-ef40-5cd5-b35f-1d16b4e1be60"
     },
     {
       "nome": "Quesito 7",
@@ -28296,7 +28638,8 @@
       "risposta_corretta": 100,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "4d7914dc-6a92-5e1e-b776-66e6e7ba8141"
     },
     {
       "nome": "Quesito 8",
@@ -28305,7 +28648,8 @@
       "risposta_corretta": 168,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "12c95d89-9d84-59da-a432-308c7820b6d7"
     },
     {
       "nome": "Quesito 9",
@@ -28314,7 +28658,8 @@
       "risposta_corretta": 4400,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "8f62d4da-2bb7-5c20-91f7-a4b8d86a583f"
     },
     {
       "nome": "Quesito 10",
@@ -28323,7 +28668,8 @@
       "risposta_corretta": 7215,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "40f85e26-ddd0-5fc9-a7b6-bdc5ceab33b8"
     },
     {
       "nome": "Quesito 11",
@@ -28332,7 +28678,8 @@
       "risposta_corretta": 232,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "145c8cbb-04bf-53e0-8561-2559574c33f7"
     },
     {
       "nome": "Quesito 12",
@@ -28341,7 +28688,8 @@
       "risposta_corretta": 2651,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "32bd954b-c185-5d96-82d3-955cdaee3e6b"
     },
     {
       "nome": "Quesito 13",
@@ -28350,7 +28698,8 @@
       "risposta_corretta": 4608,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "2f6d3437-6749-5266-8c99-23b9fc78c20f"
     },
     {
       "nome": "Quesito 14",
@@ -28359,7 +28708,8 @@
       "risposta_corretta": 268,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "c4bd708d-ccc3-5d9f-9dd3-653d4890e6aa"
     },
     {
       "nome": "Quesito 15",
@@ -28368,7 +28718,8 @@
       "risposta_corretta": 50,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "88c9a0cc-088e-5009-9bfe-d0d18ea7966f"
     },
     {
       "nome": "Quesito 16",
@@ -28377,7 +28728,8 @@
       "risposta_corretta": 18,
       "sequenza_creazione": 0,
       "tempo_creazione": null,
-      "valore_iniziale": 20
+      "valore_iniziale": 20,
+      "identita": "f85ea05f-780b-5576-bbb0-3a29d74d8171"
     }
   ],
   "punto_finale": {
@@ -28393,7 +28745,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:1",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "123b1de7-3688-56ff-a627-a6000cf48c9e"
     },
     {
       "chiave_sorteggio": 2,
@@ -28402,7 +28755,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:2",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "64f3ab7a-9096-572c-abea-8aaee5a89082"
     },
     {
       "chiave_sorteggio": 3,
@@ -28411,7 +28765,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:3",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "23d594ae-ea83-5ccd-bcfd-ff876b2ae0c4"
     },
     {
       "chiave_sorteggio": 4,
@@ -28420,7 +28775,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:4",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "6870b3eb-93d9-5837-b841-3cd2ecc64369"
     },
     {
       "chiave_sorteggio": 5,
@@ -28429,7 +28785,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:5",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "6f9b5fb9-68d1-5d45-a63f-ecc396d282ac"
     },
     {
       "chiave_sorteggio": 6,
@@ -28438,7 +28795,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:6",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "8c26d422-ea7d-5361-9f4c-c8c28943f50b"
     },
     {
       "chiave_sorteggio": 7,
@@ -28447,7 +28805,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:7",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "2740bbd9-8185-5503-b8d8-2756c6972bb9"
     },
     {
       "chiave_sorteggio": 8,
@@ -28456,7 +28815,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:8",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "3a1a5e16-e0ab-51ee-a4b8-c1a2e2acfcf1"
     },
     {
       "chiave_sorteggio": 9,
@@ -28465,7 +28825,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:9",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "235d2be9-e176-52fd-8a9f-6bca4c71e4fa"
     },
     {
       "chiave_sorteggio": 10,
@@ -28474,7 +28835,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:10",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "de1e2903-2aed-5934-9179-4132415c7df1"
     },
     {
       "chiave_sorteggio": 11,
@@ -28483,7 +28845,8 @@
       "ospite": false,
       "riferimento": "squadra:origine:11",
       "sequenza_creazione": 0,
-      "tempo_creazione": null
+      "tempo_creazione": null,
+      "identita": "2c831335-593d-59a4-b9a5-69394b4d4ee0"
     }
   ],
   "versione_formato": 1

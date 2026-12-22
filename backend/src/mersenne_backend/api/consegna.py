@@ -57,7 +57,7 @@ class ConsegnaRisposta(pydantic.BaseModel):
     corretta: bool
     tempo_gara: dt.timedelta
     sequenza: int
-    consegnata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -102,7 +102,7 @@ class RevisioneConsegnaRisposta(pydantic.BaseModel):
     risposta_consegnata: int | None
     sequenza: int
     tempo_gara_millisecondi: int | None
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -200,32 +200,21 @@ async def crea_consegna(
             raise fastapi.HTTPException(
                 status_code=404, detail="Squadra non trovata"
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        consegnata_il = dt.datetime.now(dt.UTC)
-        tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                gara_id, connessione=connessione
-            ),
-            consegnata_il,
-        )
-        if tempo_gara is None:
+        if not await mersenne_backend.persistenza.tempo.gara_iniziata(
+            gara_id, connessione=connessione
+        ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è ancora iniziata"
             )
-        consegna = await mersenne_backend.persistenza.consegna.Consegna.create(
-            using_db=connessione,
-            gara_id=gara_id,
-            squadra_id=squadra_id,
-            problema_id=problema.id,
-            inseritore_id=utente.id,
-            risposta_consegnata=dati.risposta_consegnata,
-            sequenza=sequenza,
-            tempo_gara_millisecondi=tempo_gara // dt.timedelta(milliseconds=1),
-            consegnata_il=consegnata_il,
+        consegna = (
+            await mersenne_backend.persistenza.consegna.Consegna.registra(
+                using_db=connessione,
+                gara_id=gara_id,
+                squadra_id=squadra_id,
+                problema_id=problema.id,
+                inseritore_id=utente.id,
+                risposta_consegnata=dati.risposta_consegnata,
+            )
         )
     consegna_effettiva = next(
         consegna_proiettata
@@ -255,7 +244,7 @@ async def crea_consegna(
         corretta=typing.cast("bool", consegna_effettiva.corretta),
         tempo_gara=dt.timedelta(milliseconds=consegna.tempo_gara_millisecondi),
         sequenza=consegna.sequenza,
-        consegnata_il=consegna.consegnata_il,
+        avvenuto_il=consegna.avvenuto_il,
     )
 
 
@@ -329,7 +318,7 @@ async def _elenca_consegne(
                 corretta=typing.cast("bool", consegna_effettiva.corretta),
                 tempo_gara=consegna_effettiva.tempo_gara,
                 sequenza=consegna_effettiva.sequenza,
-                consegnata_il=consegna.consegnata_il,
+                avvenuto_il=consegna.avvenuto_il,
             )
         )
     return risultato
@@ -636,25 +625,19 @@ async def revisiona_consegna(
                 )
         else:
             tempo_gara_millisecondi = None
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         revisione = await (
-            mersenne_backend.persistenza.consegna.RevisioneConsegna.create(
-                using_db=connessione,
-                gara_id=gara_id,
-                consegna_id=consegna_id,
-                inseritore_id=inseritore.id,
-                tipo=dati.tipo,
-                squadra_id=dati.squadra_id,
-                problema_id=dati.problema_id,
-                risposta_consegnata=dati.risposta_consegnata,
-                sequenza=sequenza,
-                tempo_gara_millisecondi=tempo_gara_millisecondi,
-                revisione_precedente=ultima_revisione,
-            )
+            mersenne_backend.persistenza.consegna.RevisioneConsegna
+        ).registra(
+            using_db=connessione,
+            gara_id=gara_id,
+            consegna_id=consegna_id,
+            inseritore_id=inseritore.id,
+            tipo=dati.tipo,
+            squadra_id=dati.squadra_id,
+            problema_id=dati.problema_id,
+            risposta_consegnata=dati.risposta_consegnata,
+            tempo_gara_millisecondi=tempo_gara_millisecondi,
+            revisione_precedente=ultima_revisione,
         )
     return RevisioneConsegnaRisposta.model_validate(revisione)
 

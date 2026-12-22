@@ -19,6 +19,7 @@ import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.sequenza_gara
@@ -104,7 +105,7 @@ class RevisioneUnariaSquadraRisposta(pydantic.BaseModel):
     revisione_precedente_tipo: str | None
     revisione_precedente_id: int | None
     tipo: str
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -122,7 +123,7 @@ class RevisioneMultiariaSquadraRisposta(pydantic.BaseModel):
     sequenza: int
     revisioni_precedenti_tipo: list[str | None]
     revisioni_precedenti_id: list[int | None]
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -427,15 +428,10 @@ async def revisiona_parametri_squadra(
             raise fastapi.HTTPException(
                 422, "La revisione precedente non è l'ultima"
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         if altra_squadra is not None:
             revisione = await (
                 mersenne_backend.persistenza.squadra.RevisioneMultiariaSquadra
-            ).create(
+            ).registra(
                 using_db=connessione,
                 gara_id=gara_id,
                 amministratore_id=amministratore.id,
@@ -443,7 +439,6 @@ async def revisiona_parametri_squadra(
                 num=[dati.num, squadra_effettiva.num],
                 nomi=[dati.nome, None],
                 ospiti=[dati.ospite, None],
-                sequenza=sequenza,
                 revisioni_precedenti_tipo=[
                     ultime[squadra_id][0],
                     ultime[altra_squadra.id][0],
@@ -456,7 +451,7 @@ async def revisiona_parametri_squadra(
         else:
             revisione = await (
                 mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra
-            ).create(
+            ).registra(
                 using_db=connessione,
                 gara_id=gara_id,
                 squadra_id=squadra_id,
@@ -466,7 +461,6 @@ async def revisiona_parametri_squadra(
                 ospite=dati.ospite
                 if "ospite" in dati.model_fields_set
                 else None,
-                sequenza=sequenza,
                 revisione_precedente_tipo=richiesto[0],
                 revisione_precedente_id=richiesto[1],
             )
@@ -475,7 +469,7 @@ async def revisiona_parametri_squadra(
                 await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                     gara_id,
                     mersenne_backend.dominio.punto_gara.PuntoGara(
-                        sequenza=sequenza
+                        sequenza=revisione.sequenza
                     ),
                     connessione=connessione,
                 )
@@ -556,20 +550,14 @@ async def elimina_squadra(
         ultima = max(
             revisioni, key=lambda revisione: revisione.sequenza, default=None
         )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         revisione = await (
-            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create
+            mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.registra
         )(
             using_db=connessione,
             gara_id=gara_id,
             squadra_id=squadra_id,
             amministratore_id=amministratore.id,
             tipo=mersenne_backend.dominio.squadra.TipoOperazioneRevisioneSquadra.ELIMINAZIONE,
-            sequenza=sequenza,
             revisione_precedente_tipo=(
                 None
                 if ultima is None
@@ -587,7 +575,7 @@ async def elimina_squadra(
         await mersenne_backend.persistenza.squadra.proietta_squadre(
             gara_id,
             mersenne_backend.persistenza.punto_gara.PuntoGara(
-                sequenza=sequenza, tempo=punto.tempo
+                sequenza=revisione.sequenza, tempo=punto.tempo
             ),
             connessione=connessione,
         )

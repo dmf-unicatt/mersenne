@@ -54,7 +54,7 @@ class JollyRisposta(pydantic.BaseModel):
     inseritore_id: int | None
     tempo_gara: dt.timedelta
     sequenza: int
-    creato_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -94,7 +94,7 @@ class RevisioneJollyRisposta(pydantic.BaseModel):
     problema_id: int | None
     tempo_gara: dt.timedelta | None
     sequenza: int
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
 
 @router.post(
@@ -224,31 +224,18 @@ async def crea_jolly(
             raise fastapi.HTTPException(
                 status_code=409, detail="La squadra ha già un jolly"
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        creato_il = dt.datetime.now(dt.UTC)
-        tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                gara_id, connessione=connessione
-            ),
-            creato_il,
-        )
-        if tempo_gara is None:
+        if not await mersenne_backend.persistenza.tempo.gara_iniziata(
+            gara_id, connessione=connessione
+        ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è ancora iniziata"
             )
-        jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
+        jolly = await mersenne_backend.persistenza.jolly.Jolly.registra(
             using_db=connessione,
             gara_id=gara_id,
             squadra_id=squadra_id,
             problema_id=dati.problema_id,
             inseritore_id=utente.id,
-            tempo_gara_millisecondi=tempo_gara // dt.timedelta(milliseconds=1),
-            sequenza=sequenza,
-            creato_il=creato_il,
         )
     return JollyRisposta(
         id=jolly.id,
@@ -258,7 +245,7 @@ async def crea_jolly(
         inseritore_id=utente.id,
         tempo_gara=dt.timedelta(milliseconds=jolly.tempo_gara_millisecondi),
         sequenza=jolly.sequenza,
-        creato_il=jolly.creato_il,
+        avvenuto_il=jolly.avvenuto_il,
     )
 
 
@@ -327,7 +314,7 @@ async def _elenca_jolly(
                 ),
                 tempo_gara=jolly_effettivo.tempo_gara,
                 sequenza=jolly_persistito.sequenza,
-                creato_il=jolly_persistito.creato_il,
+                avvenuto_il=jolly_persistito.avvenuto_il,
             )
         )
     return risultato
@@ -664,13 +651,8 @@ async def revisiona_jolly(
                     "Il tempo di gara della revisione non può essere futuro"
                 ),
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         revisione = await (
-            mersenne_backend.persistenza.jolly.RevisioneJolly.create
+            mersenne_backend.persistenza.jolly.RevisioneJolly.registra
         )(
             using_db=connessione,
             gara_id=gara_id,
@@ -680,7 +662,6 @@ async def revisiona_jolly(
             squadra_id=dati.squadra_id,
             problema_id=dati.problema_id,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
-            sequenza=sequenza,
             revisione_precedente=precedente,
         )
     return RevisioneJollyRisposta(
@@ -697,7 +678,7 @@ async def revisiona_jolly(
             else dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi)
         ),
         sequenza=revisione.sequenza,
-        creata_il=revisione.creata_il,
+        avvenuto_il=revisione.avvenuto_il,
     )
 
 
@@ -772,7 +753,7 @@ async def elenca_revisioni_jolly(
                 )
             ),
             sequenza=revisione.sequenza,
-            creata_il=revisione.creata_il,
+            avvenuto_il=revisione.avvenuto_il,
         )
         for revisione in revisioni
     ]
@@ -824,12 +805,7 @@ async def elimina_jolly(
             raise fastapi.HTTPException(
                 status_code=409, detail="Il jolly è già eliminato"
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
-        await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
+        await (mersenne_backend.persistenza.jolly.RevisioneJolly.registra)(
             using_db=connessione,
             gara_id=gara_id,
             jolly_id=jolly_id,
@@ -845,6 +821,5 @@ async def elimina_jolly(
                 if precedente is None
                 else precedente.tempo_gara_millisecondi
             ),
-            sequenza=sequenza,
             revisione_precedente=precedente,
         )

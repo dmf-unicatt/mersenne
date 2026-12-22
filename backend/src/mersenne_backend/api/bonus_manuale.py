@@ -54,7 +54,7 @@ class BonusManualeRisposta(pydantic.BaseModel):
     punti: int
     tempo_gara: dt.timedelta
     sequenza: int
-    creato_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -94,7 +94,7 @@ class RevisioneBonusManualeRisposta(pydantic.BaseModel):
     punti: int | None
     tempo_gara: dt.timedelta | None
     sequenza: int
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
 
 @router.post(
@@ -148,33 +148,19 @@ async def crea_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Squadra non trovata"
             )
-        creato_il = dt.datetime.now(dt.UTC)
-        tempo_gara = mersenne_backend.dominio.tempo.calcola_tempo_di_gara(
-            await mersenne_backend.persistenza.tempo.cronologia_dominio(
-                gara_id, connessione=connessione
-            ),
-            creato_il,
-        )
-        if tempo_gara is None:
+        if not await mersenne_backend.persistenza.tempo.gara_iniziata(
+            gara_id, connessione=connessione
+        ):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è ancora iniziata"
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         bonus = await (
-            mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
+            mersenne_backend.persistenza.bonus_manuale.BonusManuale.registra(
                 using_db=connessione,
                 gara_id=gara_id,
                 squadra_id=squadra_id,
                 inseritore_id=amministratore.id,
                 punti=dati.punti,
-                sequenza=sequenza,
-                tempo_gara_millisecondi=tempo_gara
-                // dt.timedelta(milliseconds=1),
-                creato_il=creato_il,
             )
         )
     return BonusManualeRisposta(
@@ -185,7 +171,7 @@ async def crea_bonus_manuale(
         punti=bonus.punti,
         tempo_gara=dt.timedelta(milliseconds=bonus.tempo_gara_millisecondi),
         sequenza=bonus.sequenza,
-        creato_il=bonus.creato_il,
+        avvenuto_il=bonus.avvenuto_il,
     )
 
 
@@ -242,7 +228,7 @@ async def _elenca_bonus_manuali(
                 punti=bonus_effettivo.punti,
                 tempo_gara=bonus_effettivo.tempo_gara,
                 sequenza=bonus_manuale.sequenza,
-                creato_il=bonus_manuale.creato_il,
+                avvenuto_il=bonus_manuale.avvenuto_il,
             )
         )
     return risultato
@@ -444,13 +430,8 @@ async def revisiona_bonus_manuale(
                     "Il tempo di gara della revisione non può essere futuro"
                 ),
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         revisione = await (
-            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.registra
         )(
             using_db=connessione,
             gara_id=gara_id,
@@ -460,7 +441,6 @@ async def revisiona_bonus_manuale(
             squadra_id=dati.squadra_id,
             punti=dati.punti,
             tempo_gara_millisecondi=tempo_gara_millisecondi,
-            sequenza=sequenza,
             revisione_precedente=precedente,
         )
     return RevisioneBonusManualeRisposta(
@@ -473,7 +453,7 @@ async def revisiona_bonus_manuale(
         punti=revisione.punti,
         tempo_gara=dt.timedelta(milliseconds=revisione.tempo_gara_millisecondi),
         sequenza=revisione.sequenza,
-        creata_il=revisione.creata_il,
+        avvenuto_il=revisione.avvenuto_il,
     )
 
 
@@ -534,7 +514,7 @@ async def elenca_revisioni_bonus_manuale(
                 )
             ),
             sequenza=revisione.sequenza,
-            creata_il=revisione.creata_il,
+            avvenuto_il=revisione.avvenuto_il,
         )
         for revisione in revisioni
     ]
@@ -586,13 +566,8 @@ async def elimina_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=409, detail="Il bonus manuale è già eliminato"
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         await (
-            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+            mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.registra
         )(
             using_db=connessione,
             gara_id=gara_id,
@@ -601,6 +576,5 @@ async def elimina_bonus_manuale(
             tipo=mersenne_backend.persistenza.bonus_manuale.TipoRevisioneBonusManuale.ELIMINAZIONE,
             punti=None,
             tempo_gara_millisecondi=None,
-            sequenza=sequenza,
             revisione_precedente=precedente,
         )

@@ -11,8 +11,6 @@ import pathlib
 import typing
 
 import pytest
-import tortoise.backends.base.client
-import tortoise.exceptions
 
 if typing.TYPE_CHECKING:
     import httpx
@@ -39,6 +37,7 @@ import mersenne_backend.io.json
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
@@ -256,6 +255,7 @@ async def test_revisioni_operative_possono_cambiare_risorse_effettive(
 @pytest.mark.anyio
 async def test_revisioni_operative_integrate_conservano_catene_e_proiezioni(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """Consegne, jolly e bonus conservano catene e proiezioni storiche."""
     gara = (
@@ -285,13 +285,12 @@ async def test_revisioni_operative_integrate_conservano_catene_e_proiezioni(
             json={"nome": "Due", "risposta_corretta": 42},
         )
     ).json()
-    assert (
-        await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
-    ).status_code == 204
-    await mersenne_backend.persistenza.tempo.StatoGara.filter(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara["id"],
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
-    ).update(avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5))
+        avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5),
+    )
 
     consegna = await client_amministratore.post(
         f"/api/gare/{gara['id']}/squadre/{squadra_uno['id']}/consegne",
@@ -611,6 +610,13 @@ async def test_revisioni_operative_integrate_conservano_catene_e_proiezioni(
         for dati in (dati_originali, dati_riesportati):
             dati["esportato_il"] = None
             dati["punto_finale"]["tempo"] = None
+            dati["gara"].pop("identita", None)
+            dati["gara"].pop("esecuzione_id", None)
+            dati["gara"].pop("linea_autorita_id", None)
+            for elemento in dati["cronologia"]:
+                evento = elemento["evento"]
+                evento.pop("esecuzione_id", None)
+                evento.pop("linea_autorita_id", None)
         assert dati_riesportati == dati_originali
     for importata_json in importate_json:
         risposta = await client_amministratore.get(
@@ -822,6 +828,11 @@ async def test_eventi_operativi_conservano_1001_millisecondi(
         mersenne_backend.persistenza.tempo,
     ):
         monkeypatch.setattr(modulo, "dt", OrologioModulo())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.identita,
+        "ora_corrente_utc",
+        lambda: Orologio.corrente,
+    )
 
     gara = (
         await client_amministratore.post(
@@ -1337,17 +1348,18 @@ async def test_premio_a_parita_va_alla_risposta_consegnata_prima(
 @pytest.mark.anyio
 async def test_eliminazione_consegna_esclude_dai_contatori(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """Una consegna eliminata non contribuisce più ai contatori."""
     gara = await client_amministratore.post(
         "/api/gare", json={"nome": "Gara eliminazione"}
     )
     gara_id = gara.json()["id"]
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(hours=3),
-        sequenza=1,
     )
     squadra = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
@@ -1645,6 +1657,7 @@ async def test_revisioni_consegna_formano_una_catena_lineare(
 @pytest.mark.anyio
 async def test_revisione_tempo_oltre_crescita_conserva_penalita_e_storico(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """Spostare un errore oltre la crescita modifica solo l'incremento."""
     gara = (
@@ -1679,20 +1692,27 @@ async def test_revisione_tempo_oltre_crescita_conserva_penalita_e_storico(
             },
         )
     ).json()
-    assert (
-        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
-    ).status_code == 204
-    await mersenne_backend.persistenza.tempo.StatoGara.filter(
+    avvio = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=110)
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
-    ).update(avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=90))
-
-    consegna = await client_amministratore.post(
-        f"/api/gare/{gara_id}/squadre/{squadra['id']}/consegne",
-        json={"problema_id": problema["id"], "risposta_consegnata": 0},
+        avvenuto_il=avvio,
     )
-    assert consegna.status_code == 201
-    sequenza_consegna = consegna.json()["sequenza"]
+    consegna = typing.cast(
+        "mersenne_backend.persistenza.consegna.Consegna",
+        await crea_evento_sintetico(
+            mersenne_backend.persistenza.consegna.Consegna,
+            gara_id=gara_id,
+            squadra_id=squadra["id"],
+            problema_id=problema["id"],
+            inseritore_id=1,
+            risposta_consegnata=0,
+            tempo_gara_millisecondi=90 * 60 * 1_000,
+            avvenuto_il=avvio + dt.timedelta(minutes=90),
+        ),
+    )
+    sequenza_consegna = consegna.sequenza
     prima = await client_amministratore.get(
         f"/api/gare/{gara_id}/contatori-problemi"
     )
@@ -1713,13 +1733,8 @@ async def test_revisione_tempo_oltre_crescita_conserva_penalita_e_storico(
         + contatori_prima["crescita_punti_per_tempo"]
         + contatori_prima["incremento_punti_per_risposte_errate"]
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.filter(
-        gara_id=gara_id,
-        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
-    ).update(avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=110))
-
     revisione = await client_amministratore.post(
-        f"/api/gare/{gara_id}/consegne/{consegna.json()['id']}/revisioni",
+        f"/api/gare/{gara_id}/consegne/{consegna.id}/revisioni",
         json={
             "tipo": "modifica",
             "risposta_consegnata": 0,
@@ -1799,6 +1814,7 @@ async def test_revisione_tempo_oltre_crescita_conserva_penalita_e_storico(
 @pytest.mark.anyio
 async def test_consegna_consentita_dopo_la_durata_della_gara(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
     crea_client_inseritore: typing.Callable[
         ..., typing.Awaitable[httpx.AsyncClient]
     ],
@@ -1813,11 +1829,11 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         json={"durata_secondi": 60, "durata_crescita_secondi": 30},
     )
     assert revisione.status_code == 201
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(hours=3),
-        sequenza=1,
     )
     squadra = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
@@ -1977,12 +1993,15 @@ async def test_revisioni_consegna_non_condividono_la_sequenza(
     consegna_modello = await modello.consegna
     inseritore = await modello.inseritore
 
-    with pytest.raises(tortoise.exceptions.IntegrityError):
-        await (mersenne_backend.persistenza.consegna.RevisioneConsegna).create(
+    with pytest.raises(ValueError, match="sequenza richiesta"):
+        await (
+            mersenne_backend.persistenza.consegna.RevisioneConsegna
+        ).crea_importato(
             gara_id=gara_id,
             consegna_id=consegna_modello.id,
             inseritore_id=inseritore.id,
             tipo="modifica",
             risposta_consegnata=43,
+            avvenuto_il=modello.avvenuto_il,
             sequenza=modello.sequenza,
         )

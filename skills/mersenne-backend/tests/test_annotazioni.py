@@ -74,3 +74,32 @@ def test_annotazioni_quoted_identificano_la_riga(
     risultato = esegui_script("verifica-annotazioni.py", str(percorso))
     assert risultato.returncode == 1
     assert f":{riga}: annotazione tra virgolette" in risultato.stdout
+
+
+@pytest.mark.parametrize(
+    "soppressione",
+    [
+        "# noqa: UP037",
+        "# noqa: TC002",
+        "# noqa: TC004",
+        "# noqa: E501, UP037, TC002",
+        "# noqa",
+        "# noqa: TC",
+        "# noqa: ANN",
+    ],
+)
+def test_soppressioni_non_aggirano_le_convenzioni_annotazioni(
+    soppressione: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Rifiuta soppressioni specifiche, multiple e generiche."""
+    percorso = tmp_path / "modulo.py"
+    percorso.write_text(f"valore: int = 1  {soppressione}\n", encoding="utf-8")
+    risultato = esegui_script("verifica-annotazioni.py", str(percorso))
+    assert risultato.returncode == 1
+    assert (
+        "soppressione Ruff delle annotazioni non consentita" in risultato.stdout
+    )

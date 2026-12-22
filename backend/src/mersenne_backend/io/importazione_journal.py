@@ -14,6 +14,7 @@ import dataclasses
 import datetime as dt
 import re
 import typing
+import uuid
 
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
@@ -671,6 +672,11 @@ class _Parser:
         self.riferimento_temporale = riferimento_temporale or dt.datetime.now(
             dt.UTC
         )
+        self.identita_gara = uuid.uuid4()
+        self.esecuzione_id = uuid.uuid5(self.identita_gara, "esecuzione:1")
+        self.linea_autorita_id = uuid.uuid5(
+            self.identita_gara, "linea-autorita:1"
+        )
         self.origine_assoluta = self.riferimento_temporale
         self.squadre: dict[int, mersenne_backend.io.json.SquadraIniziale] = {}
         self.problemi: dict[int, mersenne_backend.io.json.ProblemaIniziale] = {}
@@ -779,6 +785,8 @@ class _Parser:
         return {
             "persistente": True,
             "sequenza": sequenza,
+            "esecuzione_id": self.esecuzione_id,
+            "linea_autorita_id": self.linea_autorita_id,
             "punto": _punto(sequenza, tempo),
             "tempo_registrazione": tempo,
         }
@@ -818,6 +826,10 @@ class _Parser:
                 mersenne_backend.io.json.ProblemaIniziale.model_validate(
                     {
                         "riferimento": _origine("problema", numero),
+                        "identita": uuid.uuid5(
+                            self.identita_gara,
+                            f"problema:{_origine('problema', numero)}",
+                        ),
                         "num": numero,
                         "nome": nome,
                         "risposta_corretta": int(corrispondenza[3]),
@@ -863,6 +875,10 @@ class _Parser:
                 mersenne_backend.io.json.SquadraIniziale.model_validate(
                     {
                         "riferimento": _origine("squadra", numero),
+                        "identita": uuid.uuid5(
+                            self.identita_gara,
+                            f"squadra:{_origine('squadra', numero)}",
+                        ),
                         "chiave_sorteggio": chiave_sorteggio,
                         "num": numero,
                         "nome": _non_escapa(corrispondenza["nome"]),
@@ -943,7 +959,6 @@ class _Parser:
                 # assoluto. Un microsecondo derivato dal protocollo mantiene
                 # l'ordine degli stati simultanei senza alterare il cronometro.
                 "avvenuto_il": self._timestamp_evento(tempo),
-                "creato_il": self._timestamp_evento(tempo),
                 "tempo_gara": tempo,
             }
         )
@@ -979,14 +994,14 @@ class _Parser:
                     == self._risposta_problema(
                         typing.cast("int", numero_problema)
                     ),
-                    "consegnata_il": self._timestamp_evento(tempo),
+                    "avvenuto_il": self._timestamp_evento(tempo),
                 }
             )
         elif famiglia == "jolly":
-            base["creato_il"] = self._timestamp_evento(tempo)
+            base["avvenuto_il"] = self._timestamp_evento(tempo)
         else:
             base["punti"] = typing.cast("int", punti)
-            base["creato_il"] = self._timestamp_evento(tempo)
+            base["avvenuto_il"] = self._timestamp_evento(tempo)
         return base
 
     def _evento_operativo(
@@ -1017,7 +1032,7 @@ class _Parser:
                 risposta_consegnata=int(risposta),
                 tempo_gara=tempo,
                 corretta=bool(snapshot["corretta"]),
-                consegnata_il=snapshot["consegnata_il"],
+                avvenuto_il=snapshot["avvenuto_il"],
             )
             self.origini[evento.riferimento] = ("consegna", snapshot, sequenza)
             self.snapshot_protocollo[sequenza] = snapshot
@@ -1035,7 +1050,7 @@ class _Parser:
                 squadra=snapshot["squadra"],
                 problema=snapshot["problema"],
                 tempo_gara=tempo,
-                creato_il=snapshot["creato_il"],
+                avvenuto_il=snapshot["avvenuto_il"],
             )
             self.origini[evento.riferimento] = ("jolly", snapshot, sequenza)
             self.snapshot_protocollo[sequenza] = snapshot
@@ -1054,7 +1069,7 @@ class _Parser:
             squadra=snapshot["squadra"],
             punti=punti,
             tempo_gara=tempo,
-            creato_il=snapshot["creato_il"],
+            avvenuto_il=snapshot["avvenuto_il"],
         )
         self.origini[evento.riferimento] = ("bonus-manuale", snapshot, sequenza)
         self.snapshot_protocollo[sequenza] = snapshot
@@ -1120,9 +1135,7 @@ class _Parser:
         )
         if precedente_snapshot is None:
             raise ValueError("Snapshot predecessore inesistente")
-        for campo in ("consegnata_il", "creato_il"):
-            if campo in precedente_snapshot:
-                snapshot[campo] = precedente_snapshot[campo]
+        snapshot["avvenuto_il"] = precedente_snapshot["avvenuto_il"]
         modello = {
             "consegna": mersenne_backend.io.json.SnapshotConsegna,
             "jolly": mersenne_backend.io.json.SnapshotJolly,
@@ -1132,8 +1145,7 @@ class _Parser:
         modificati.pop("riferimento", None)
         modificati.pop("corretta", None)
         modificati.pop("attiva", None)
-        modificati.pop("consegnata_il", None)
-        modificati.pop("creato_il", None)
+        modificati.pop("avvenuto_il", None)
         if isinstance(modificati.get("tempo_gara"), dt.timedelta):
             modificati["tempo_gara"] = (
                 mersenne_backend.io.json._serializza_tempo(
@@ -1146,7 +1158,7 @@ class _Parser:
             "riferimento": _riferimento(f"revisione-{famiglia}", sequenza),
             "riferimento_evento_originale": originario,
             "riferimento_revisione_precedente": precedente,
-            "creata_il": self._timestamp_evento(tempo),
+            "avvenuto_il": self._timestamp_evento(tempo),
             "operazione": "MODIFICA",
             "campi_modificati": modificati,
             "snapshot": modello,
@@ -1354,7 +1366,7 @@ class _Parser:
                     else "revisione-multiaria-squadre",
                     sequenza,
                 ),
-                creata_il=self._timestamp_evento(tempo),
+                avvenuto_il=self._timestamp_evento(tempo),
                 operazione="MODIFICA",
                 elementi=elementi,
             )
@@ -1381,7 +1393,7 @@ class _Parser:
             squadra=origine if not problema else None,
             riferimento_evento_originale=origine,
             predecessore=predecessore,
-            creata_il=self._timestamp_evento(tempo),
+            avvenuto_il=self._timestamp_evento(tempo),
             operazione="ELIMINAZIONE" if eliminazione else "MODIFICA",
             campi_modificati=campi,
             snapshot=modello,
@@ -1482,7 +1494,7 @@ class _Parser:
             riferimento_revisione_precedente=(
                 None if precedente is None else f"PROT:{precedente}"
             ),
-            creata_il=self._timestamp_evento(tempo),
+            avvenuto_il=self._timestamp_evento(tempo),
             operazione="MODIFICA",
             campi_modificati=campi,
             snapshot=modello,
@@ -2048,6 +2060,9 @@ class _Parser:
         gara = mersenne_backend.io.json.GaraIniziale.model_validate(
             {
                 "riferimento": "gara:journal:1",
+                "identita": self.identita_gara,
+                "esecuzione_id": self.esecuzione_id,
+                "linea_autorita_id": self.linea_autorita_id,
                 "nome": self.nome_gara,
                 "chiave_sorteggio": int(corrispondenza["chiave"]),
                 "configurazione_iniziale": configurazione_iniziale,
@@ -2064,8 +2079,14 @@ class _Parser:
                 "punto_iniziale": None,
                 "punto_finale": punto_finale,
                 "gara": gara,
-                "squadre": list(self.squadre.values()),
-                "problemi": list(self.problemi.values()),
+                "squadre": [
+                    squadra.model_copy(update={"identita": squadra.identita})
+                    for squadra in self.squadre.values()
+                ],
+                "problemi": [
+                    problema.model_copy(update={"identita": problema.identita})
+                    for problema in self.problemi.values()
+                ],
                 "cronologia": [_cronologia(evento) for evento in self.eventi],
             }
         )
@@ -2200,7 +2221,7 @@ class _Parser:
                 "riferimento": _riferimento(f"revisione-{famiglia}", sequenza),
                 "riferimento_evento_originale": originario,
                 "riferimento_revisione_precedente": precedente,
-                "creata_il": self._timestamp_evento(tempo),
+                "avvenuto_il": self._timestamp_evento(tempo),
                 "operazione": "ELIMINAZIONE",
                 "campi_modificati": {},
                 "snapshot": snapshot_costruito,
@@ -2858,6 +2879,9 @@ def analizza_journal_legacy_completo(
             configurazione
         )
     )
+    identita_gara = uuid.uuid4()
+    esecuzione_id = uuid.uuid5(identita_gara, "esecuzione:1")
+    linea_autorita_id = uuid.uuid5(identita_gara, "linea-autorita:1")
     problemi: list[dict[str, object]] = []
     squadre: list[dict[str, object]] = []
     indice = 4
@@ -3004,6 +3028,8 @@ def analizza_journal_legacy_completo(
         base = {
             "persistente": True,
             "sequenza": sequenza,
+            "esecuzione_id": esecuzione_id,
+            "linea_autorita_id": linea_autorita_id,
             "punto": punto,
             "tempo_registrazione": tempo,
         }
@@ -3021,7 +3047,6 @@ def analizza_journal_legacy_completo(
                     "tipo": tipo,
                     "stato": tipo,
                     "avvenuto_il": timestamp,
-                    "creato_il": timestamp,
                     "tempo_gara": tempo,
                 }
             )
@@ -3049,7 +3074,7 @@ def analizza_journal_legacy_completo(
                     "risposta_consegnata": 1 - typing.cast("int", evento.esito),
                     "tempo_gara": tempo,
                     "corretta": evento.esito == 1,
-                    "consegnata_il": timestamp,
+                    "avvenuto_il": timestamp,
                 }
             )
         elif evento.codice == "120":
@@ -3062,7 +3087,7 @@ def analizza_journal_legacy_completo(
                     "squadra": riferimenti_squadre[squadra_numero],
                     "problema": riferimenti_problemi[problema_numero],
                     "tempo_gara": tempo,
-                    "creato_il": timestamp,
+                    "avvenuto_il": timestamp,
                 }
             )
         else:
@@ -3076,7 +3101,7 @@ def analizza_journal_legacy_completo(
                         "squadra": riferimenti_squadre[squadra_numero],
                         "punti": evento.punti,
                         "tempo_gara": tempo,
-                        "creato_il": timestamp,
+                        "avvenuto_il": timestamp,
                     }
                 )
             )
@@ -3087,6 +3112,9 @@ def analizza_journal_legacy_completo(
     gara = mersenne_backend.io.json.GaraIniziale.model_validate(
         {
             "riferimento": "gara:legacy:1",
+            "identita": identita_gara,
+            "esecuzione_id": esecuzione_id,
+            "linea_autorita_id": linea_autorita_id,
             "nome": nome_gara,
             "chiave_sorteggio": 1,
             "configurazione_iniziale": configurazione_model.model_dump(
@@ -3106,13 +3134,25 @@ def analizza_journal_legacy_completo(
                 "gara": gara,
                 "squadre": [
                     mersenne_backend.io.json.SquadraIniziale.model_validate(
-                        squadra
+                        {
+                            **squadra,
+                            "identita": uuid.uuid5(
+                                identita_gara,
+                                f"squadra:{squadra['riferimento']}",
+                            ),
+                        }
                     )
                     for squadra in squadre
                 ],
                 "problemi": [
                     mersenne_backend.io.json.ProblemaIniziale.model_validate(
-                        problema
+                        {
+                            **problema,
+                            "identita": uuid.uuid5(
+                                identita_gara,
+                                f"problema:{problema['riferimento']}",
+                            ),
+                        }
                     )
                     for problema in problemi
                 ],

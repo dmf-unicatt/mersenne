@@ -68,9 +68,22 @@ def _dati_sorgente(
 def _normalizza_percorso_json(
     documento: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
 ) -> dict[str, object]:
-    """Esclude solo l'istante variabile di generazione dell'export."""
+    """Esclude metadati generati senza alterare il confronto sportivo."""
     dati = copy.deepcopy(_dati_sorgente(documento))
     dati.pop("esportato_il")
+
+    def rimuovi_identita_evento(valore: object) -> None:
+        if isinstance(valore, dict):
+            valore.pop("esecuzione_id", None)
+            valore.pop("linea_autorita_id", None)
+            valore.pop("identita", None)
+            for elemento in valore.values():
+                rimuovi_identita_evento(elemento)
+        elif isinstance(valore, list):
+            for elemento in valore:
+                rimuovi_identita_evento(elemento)
+
+    rimuovi_identita_evento(dati)
     return dati
 
 
@@ -320,7 +333,7 @@ def test_normalizzazione_json_conserva_dati_sorgente_e_timestamp() -> None:
     def modifica_timestamp_consegna(
         copia: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
     ) -> None:
-        consegna(copia).consegnata_il += delta
+        consegna(copia).avvenuto_il += delta
 
     def modifica_timestamp_avvio(
         copia: mersenne_backend.io.json.DocumentoJsonSorgenteModello,
@@ -344,7 +357,7 @@ def test_normalizzazione_json_conserva_dati_sorgente_e_timestamp() -> None:
                 mersenne_backend.io.json.EventoRevisioneConsegna,
             )
         )
-        revisione.creata_il += delta
+        revisione.avvenuto_il += delta
 
     def modifica_tempo_creazione(
         copia: mersenne_backend.io.json.DocumentoJsonSorgenteModello,

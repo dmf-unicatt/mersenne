@@ -499,6 +499,7 @@ async def test_revisione_consegna_ricalcola_bonus_ordinato(
 @pytest.mark.anyio
 async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """L'ordine dei bonus segue il tempo modificato della consegna."""
     gara = await client_amministratore.post(
@@ -515,11 +516,11 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema", "risposta_corretta": 42},
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
-        sequenza=1,
     )
     consegna_uno = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra_uno.json()['id']}/consegne",
@@ -561,6 +562,7 @@ async def test_revisione_tempo_consegna_ricalcola_bonus_ordinato(
 @pytest.mark.anyio
 async def test_revisione_tempo_ricalcola_superbonus(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """Il superbonus segue il tempo modificato dell'ultimo problema."""
     gara = await client_amministratore.post(
@@ -580,11 +582,11 @@ async def test_revisione_tempo_ricalcola_superbonus(
         )
         for numero in (1, 2)
     ]
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2),
-        sequenza=1,
     )
     consegne: dict[int, httpx.Response] = {}
     for squadra in (squadra_uno, squadra_due):
@@ -643,7 +645,7 @@ async def test_prosecuzione_api_bonus_con_tempo_predecessore_nullo(
     squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
         gara_id=gara.id, num=1, nome="Squadra bonus"
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara_id=gara.id,
         amministratore_id=amministratore.id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
@@ -651,18 +653,20 @@ async def test_prosecuzione_api_bonus_con_tempo_predecessore_nullo(
         sequenza=1,
     )
     bonus = await (
-        mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale.crea_importato(
             gara_id=gara.id,
             squadra_id=squadra.id,
             inseritore_id=amministratore.id,
             punti=5,
             sequenza=2,
+            avvenuto_il=istante_avvio + dt.timedelta(seconds=135),
             tempo_gara_millisecondi=135_000,
         )
     )
     prima_revisione = await (
-        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.create
+        mersenne_backend.persistenza.bonus_manuale.RevisioneBonusManuale.crea_importato
     )(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara_id=gara.id,
         bonus_id=bonus.id,
         inseritore_id=amministratore.id,
@@ -672,10 +676,6 @@ async def test_prosecuzione_api_bonus_con_tempo_predecessore_nullo(
         sequenza=3,
         revisione_precedente=None,
     )
-    await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
-        gara_id=gara.id, ultima=3
-    )
-
     revisione_api = await client_amministratore.post(
         f"/api/gare/{gara.id}/bonus-manuali/{bonus.id}/revisioni",
         json={"punti": 9},

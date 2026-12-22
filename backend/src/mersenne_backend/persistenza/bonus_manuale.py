@@ -15,21 +15,19 @@ import tortoise.models
 
 import mersenne_backend.dominio.bonus_manuale
 import mersenne_backend.persistenza
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
 
 if typing.TYPE_CHECKING:
     import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
 
 
-class BonusManuale(tortoise.models.Model):
+class BonusManuale(mersenne_backend.persistenza.identita.Evento):
     """Assegnazione di punti manuali a una squadra durante una gara."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="bonus_manuali",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "bonus_manuale"
+    conserva_al_reset: typing.ClassVar[bool] = False
+
     squadra = tortoise.fields.ForeignKeyField(
         "modelli.Squadra",
         related_name="bonus_manuali",
@@ -41,14 +39,13 @@ class BonusManuale(tortoise.models.Model):
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
     punti = tortoise.fields.SmallIntField()
-    sequenza = tortoise.fields.IntField()
     tempo_gara_millisecondi = tortoise.fields.BigIntField()
-    creato_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia dei bonus manuali."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 class TipoRevisioneBonusManuale(enum.StrEnum):
@@ -58,15 +55,15 @@ class TipoRevisioneBonusManuale(enum.StrEnum):
     ELIMINAZIONE = "eliminazione"
 
 
-class RevisioneBonusManuale(tortoise.models.Model):
+class RevisioneBonusManuale(
+    mersenne_backend.persistenza.identita.EventoConTempoCorrettivo,
+    mersenne_backend.persistenza.identita.Evento,
+):
     """Revisione immutabile di un bonus manuale."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_bonus_manuali",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_bonus_manuale"
+    conserva_al_reset: typing.ClassVar[bool] = False
+
     bonus = tortoise.fields.ForeignKeyField(
         "modelli.BonusManuale",
         related_name="revisioni",
@@ -87,19 +84,18 @@ class RevisioneBonusManuale(tortoise.models.Model):
     )
     punti = tortoise.fields.SmallIntField(null=True)
     tempo_gara_millisecondi = tortoise.fields.BigIntField(null=True)
-    sequenza = tortoise.fields.IntField()
     revisione_precedente = tortoise.fields.ForeignKeyField(
         "modelli.RevisioneBonusManuale",
         related_name="sostituita_da",
         null=True,
         on_delete=tortoise.fields.OnDelete.RESTRICT,
     )
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia delle revisioni."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 async def proietta_bonus_manuali(

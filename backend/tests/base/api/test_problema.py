@@ -12,11 +12,12 @@ import pathlib
 import typing
 
 import pytest
+import tortoise
 import tortoise.backends.base.client
-import tortoise.exceptions
 
 if typing.TYPE_CHECKING:
     import httpx
+    import tortoise.exceptions
 
 import mersenne_backend.api.consegna
 import mersenne_backend.api.punteggio
@@ -380,6 +381,7 @@ async def test_contatori_problema_leggibili_dall_api(
 @pytest.mark.anyio
 async def test_classifica_applica_la_crescita_temporale_del_problema(
     client_amministratore: httpx.AsyncClient,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """La classifica usa il valore maturato nella fase di crescita corrente."""
     gara = await client_amministratore.post(
@@ -393,11 +395,11 @@ async def test_classifica_applica_la_crescita_temporale_del_problema(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema", "risposta_corretta": 42},
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara_id=gara_id,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime.now(dt.UTC) - dt.timedelta(hours=3),
-        sequenza=2,
     )
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
@@ -532,10 +534,11 @@ async def test_revisioni_parametri_problema_non_condividono_la_sequenza(
     problema_modello = await modello.problema
     inseritore = await modello.inseritore
 
-    with pytest.raises(tortoise.exceptions.IntegrityError):
+    with pytest.raises(ValueError, match="sequenza richiesta"):
         await (
             mersenne_backend.persistenza.problema.RevisioneUnariaProblema
-        ).create(
+        ).crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
             gara_id=gara_id,
             problema_id=problema_modello.id,
             inseritore_id=inseritore.id,

@@ -18,6 +18,7 @@ import mersenne_backend.api.utente
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punto_gara
 import mersenne_backend.persistenza.sequenza_gara
@@ -92,7 +93,7 @@ class RevisioneUnariaProblemaRisposta(pydantic.BaseModel):
     revisione_precedente_tipo: str | None
     revisione_precedente_id: int | None
     tipo: str
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -111,7 +112,7 @@ class RevisioneMultiariaProblemaRisposta(pydantic.BaseModel):
     sequenza: int
     revisioni_precedenti_tipo: list[str | None]
     revisioni_precedenti_id: list[int | None]
-    creata_il: typing.Any
+    avvenuto_il: pydantic.AwareDatetime
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 
@@ -408,14 +409,9 @@ async def revisiona_parametri_problema(
             raise fastapi.HTTPException(
                 422, "La revisione precedente non è l'ultima del problema"
             )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         if altro_problema is not None:
             revisione = await (
-                mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.create
+                mersenne_backend.persistenza.problema.RevisioneMultiariaProblema.registra
             )(
                 using_db=connessione,
                 gara_id=gara_id,
@@ -425,7 +421,6 @@ async def revisiona_parametri_problema(
                 nomi=[dati.nome, None],
                 risposte_corrette=[dati.risposta_corretta, None],
                 valori_iniziali=[dati.valore_iniziale, None],
-                sequenza=sequenza,
                 revisioni_precedenti_tipo=[
                     ultime_revisioni[problema_id][0],
                     ultime_revisioni[altro_problema.id][0],
@@ -437,7 +432,7 @@ async def revisiona_parametri_problema(
             )
         else:
             revisione = await (
-                mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create
+                mersenne_backend.persistenza.problema.RevisioneUnariaProblema.registra
             )(
                 using_db=connessione,
                 gara_id=gara_id,
@@ -449,14 +444,13 @@ async def revisiona_parametri_problema(
                 valore_iniziale=dati.valore_iniziale,
                 revisione_precedente_tipo=predecessore_richiesto[0],
                 revisione_precedente_id=predecessore_richiesto[1],
-                sequenza=sequenza,
             )
         try:
             punto_candidato = (
                 await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
                     gara_id,
                     mersenne_backend.dominio.punto_gara.PuntoGara(
-                        sequenza=sequenza
+                        sequenza=revisione.sequenza
                     ),
                     connessione=connessione,
                 )
@@ -536,20 +530,14 @@ async def elimina_problema(
         ultima = max(
             revisioni, key=lambda revisione: revisione.sequenza, default=None
         )
-        sequenza = (
-            await mersenne_backend.persistenza.sequenza_gara.assegna_prossima(
-                gara_id, connessione
-            )
-        )
         revisione = await (
-            mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create
+            mersenne_backend.persistenza.problema.RevisioneUnariaProblema.registra
         )(
             using_db=connessione,
             gara_id=gara_id,
             problema_id=problema_id,
             inseritore_id=amministratore.id,
             tipo=mersenne_backend.dominio.problema.TipoOperazioneRevisioneProblema.ELIMINAZIONE,
-            sequenza=sequenza,
             revisione_precedente_tipo=(
                 None
                 if ultima is None
@@ -567,7 +555,7 @@ async def elimina_problema(
         await mersenne_backend.persistenza.problema.proietta_problemi(
             gara_id,
             mersenne_backend.persistenza.punto_gara.PuntoGara(
-                sequenza=sequenza, tempo=punto.tempo
+                sequenza=revisione.sequenza, tempo=punto.tempo
             ),
             connessione=connessione,
         )

@@ -18,6 +18,9 @@ import pytest
 
 import mersenne_backend.config.impostazioni
 import mersenne_backend.persistenza.database
+import mersenne_backend.persistenza.gara
+import mersenne_backend.persistenza.identita
+import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.utente
 
 
@@ -173,3 +176,36 @@ async def database(
         await mersenne_backend.persistenza.database.chiudi_database()
         if database_postgres:
             await _elimina_database_postgres(url)
+
+
+@pytest.fixture
+def crea_evento_sintetico() -> typing.Callable[..., typing.Awaitable[object]]:
+    """Crea eventi storici di fixture tramite l'ingresso d'importazione."""
+
+    async def crea(
+        modello: type[mersenne_backend.persistenza.identita.Evento],
+        *,
+        avvenuto_il: dt.datetime,
+        gara: mersenne_backend.persistenza.gara.Gara | None = None,
+        gara_id: int | None = None,
+        **campi: typing.Any,  # noqa: ANN401 - payload ORM dinamico
+    ) -> object:
+        if (gara is None) == (gara_id is None):
+            raise ValueError("Indicare esattamente una gara o gara_id")
+        id_gara = gara.id if gara is not None else gara_id
+        if id_gara is None:
+            raise ValueError("La gara della fixture non è disponibile")
+        contatore = (
+            await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+                gara_id=id_gara
+            )
+        )
+        if gara is not None:
+            campi["gara"] = gara
+        else:
+            campi["gara_id"] = id_gara
+        return await modello.crea_importato(
+            contatore.ultima + 1, avvenuto_il=avvenuto_il, **campi
+        )
+
+    return crea

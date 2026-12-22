@@ -6,12 +6,14 @@
 """Modello persistente e proiezione dei parametri di un problema."""
 
 import typing
+import uuid
 
 import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
 
 import mersenne_backend.dominio.problema
+import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
 
 if typing.TYPE_CHECKING:
@@ -22,6 +24,7 @@ class Problema(tortoise.models.Model):
     """Problema persistito con i parametri originari della gara."""
 
     id = tortoise.fields.IntField(primary_key=True)
+    identita = tortoise.fields.UUIDField(default=uuid.uuid4)
     gara = tortoise.fields.ForeignKeyField(
         "modelli.Gara",
         related_name="problemi",
@@ -37,18 +40,15 @@ class Problema(tortoise.models.Model):
     class Meta(tortoise.models.Model.Meta):
         """Vincoli del problema nella singola gara."""
 
-        unique_together = (("gara", "num"),)
+        unique_together = (("gara", "identita"), ("gara", "num"))
 
 
-class RevisioneUnariaProblema(tortoise.models.Model):
+class RevisioneUnariaProblema(mersenne_backend.persistenza.identita.Evento):
     """Modifica storica e parziale di un problema."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_unarie_problemi",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_unaria_problema"
+    conserva_al_reset: typing.ClassVar[bool] = True
+
     problema = tortoise.fields.ForeignKeyField(
         "modelli.Problema",
         related_name="revisioni_unarie",
@@ -67,28 +67,24 @@ class RevisioneUnariaProblema(tortoise.models.Model):
     nome = tortoise.fields.CharField(max_length=200, null=True)
     risposta_corretta = tortoise.fields.IntField(null=True)
     valore_iniziale = tortoise.fields.IntField(null=True)
-    sequenza = tortoise.fields.IntField()
     revisione_precedente_tipo = tortoise.fields.CharField(
         max_length=20, null=True
     )
     revisione_precedente_id = tortoise.fields.IntField(null=True)
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
-class RevisioneMultiariaProblema(tortoise.models.Model):
+class RevisioneMultiariaProblema(mersenne_backend.persistenza.identita.Evento):
     """Modifica storica e atomica di più problemi."""
 
-    id = tortoise.fields.IntField(primary_key=True)
-    gara = tortoise.fields.ForeignKeyField(
-        "modelli.Gara",
-        related_name="revisioni_multiarie_problemi",
-        on_delete=tortoise.fields.OnDelete.CASCADE,
-    )
+    famiglia_evento: typing.ClassVar[str] = "revisione_multiaria_problema"
+    conserva_al_reset: typing.ClassVar[bool] = True
+
     inseritore = tortoise.fields.ForeignKeyField(
         "modelli.Utente",
         related_name="revisioni_multiarie_problemi_effettuate",
@@ -99,15 +95,14 @@ class RevisioneMultiariaProblema(tortoise.models.Model):
     nomi = tortoise.fields.JSONField()
     risposte_corrette = tortoise.fields.JSONField()
     valori_iniziali = tortoise.fields.JSONField()
-    sequenza = tortoise.fields.IntField()
     revisioni_precedenti_tipo = tortoise.fields.JSONField()
     revisioni_precedenti_id = tortoise.fields.JSONField()
-    creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
 
-    class Meta(tortoise.models.Model.Meta):
+    class Meta(mersenne_backend.persistenza.identita.Evento.Meta):
         """Vincoli della cronologia persistita."""
 
-        unique_together = (("gara", "sequenza"),)
+        abstract = False
+        manager = mersenne_backend.persistenza.identita._GestoreEventi()
 
 
 async def _proietta_problemi(

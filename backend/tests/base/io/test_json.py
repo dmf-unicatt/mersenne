@@ -15,7 +15,7 @@ import typing
 import pydantic
 import pytest
 
-import mersenne_backend.io.json as schema
+import mersenne_backend.io.json
 
 
 def configurazione() -> dict[str, object]:
@@ -125,6 +125,14 @@ def documento(
         ),
         default={"sequenza": None, "tempo": None},
     )
+    for evento in eventi:
+        if evento.get("persistente", True):
+            evento.setdefault(
+                "esecuzione_id", "00000000-0000-4000-8000-000000000001"
+            )
+            evento.setdefault(
+                "linea_autorita_id", "00000000-0000-4000-8000-000000000002"
+            )
     risultato: dict[str, object] = {
         "formato": "mersenne",
         "versione_formato": 1,
@@ -133,6 +141,9 @@ def documento(
         "punto_finale": punto_finale,
         "gara": {
             "riferimento": "gara:1",
+            "identita": "00000000-0000-4000-8000-000000000003",
+            "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+            "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
             "chiave_sorteggio": 101,
             "nome": "Gara",
             "configurazione_iniziale": configurazione(),
@@ -140,6 +151,7 @@ def documento(
         "squadre": [
             {
                 "riferimento": "squadra:origine:1",
+                "identita": "00000000-0000-4000-8000-000000000004",
                 "chiave_sorteggio": 11,
                 "num": 1,
                 "nome": "Squadra",
@@ -151,6 +163,7 @@ def documento(
         "problemi": [
             {
                 "riferimento": "problema:origine:1",
+                "identita": "00000000-0000-4000-8000-000000000005",
                 "num": 1,
                 "nome": "Problema",
                 "risposta_corretta": 42,
@@ -178,12 +191,13 @@ def evento_stato(sequenza: int = 1) -> dict[str, object]:
     return {
         "tipo": "avvio",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": sequenza,
         "punto": {"sequenza": sequenza, "tempo": tempo},
         "tempo_registrazione": tempo,
-        "creato_il": "2030-01-01T00:00:00Z",
-        "stato": "avvio",
         "avvenuto_il": "2030-01-01T00:00:00Z",
+        "stato": "avvio",
         "tempo_gara": tempo,
     }
 
@@ -259,23 +273,25 @@ def con_snapshot(
     documento: dict[str, object], indice: int
 ) -> dict[str, object]:
     """Promuove un elemento canonico al primo snapshot di un incrementale."""
-    modello = schema.DocumentoJsonNativo.model_validate(documento)
+    modello = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+        documento
+    )
     cronologia = typing.cast("list[dict[str, object]]", documento["cronologia"])
     elemento = copy.deepcopy(cronologia[indice])
     elemento.pop("variazioni_viste", None)
-    elemento["viste"] = list(schema.ricostruisci_viste(modello.cronologia))[
-        indice
-    ].model_dump(mode="json")
+    elemento["viste"] = list(
+        mersenne_backend.io.json.ricostruisci_viste(modello.cronologia)
+    )[indice].model_dump(mode="json")
     return elemento
 
 
 def test_valida_documento_completo_con_configurazione_completa() -> None:
     """La struttura completa conserva configurazione, punti e viste."""
-    risultato = schema.valida_documento_json(
+    risultato = mersenne_backend.io.json.valida_documento_json(
         json.dumps(documento([evento_stato()]))
     )
 
-    assert isinstance(risultato, schema.DocumentoJsonNativo)
+    assert isinstance(risultato, mersenne_backend.io.json.DocumentoJsonNativo)
     assert risultato.gara.configurazione_iniziale.punti_iniziali_squadra is None
     assert risultato.cronologia[0].viste is not None
     assert (
@@ -288,15 +304,65 @@ def test_esempi_canonici_completo_e_incrementale_sono_validi_e_stabili() -> (
 ):
     """Gli esempi approvati sono validi e non cambiano in serializzazione."""
     completo, incrementale = documenti_canonici()
-    modello_completo = schema.DocumentoJsonNativo.model_validate(completo)
-    modello_incrementale = schema.DocumentoJsonNativo.model_validate(
-        incrementale
+    modello_completo = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(completo)
+    )
+    modello_incrementale = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            incrementale
+        )
     )
 
     assert modello_completo.model_dump(mode="json") == completo
     assert modello_incrementale.model_dump(mode="json") == incrementale
     assert modello_completo.modalita == "completo"
     assert modello_incrementale.modalita == "incrementale"
+
+
+@pytest.mark.parametrize("valore", ["non-un-uuid", 17])
+def test_identita_condivisibile_rifiuta_forme_non_uuid(valore: object) -> None:
+    """Le identità condivisibili accettano solo UUID validi."""
+    completo, _ = documenti_canonici()
+    gara = typing.cast("dict[str, object]", completo["gara"])
+    gara["identita"] = valore
+    with pytest.raises(pydantic.ValidationError, match="non è un UUID"):
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(completo)
+
+
+def test_identita_risorse_univoche_nel_solo_ambito_tipo_gara() -> None:
+    """Team e problemi condividono UUID soltanto entro il proprio ambito."""
+    completo, _ = documenti_canonici()
+    squadre = typing.cast("list[dict[str, object]]", completo["squadre"])
+    problemi = typing.cast("list[dict[str, object]]", completo["problemi"])
+    squadre[0]["identita"] = problemi[0]["identita"]
+    mersenne_backend.io.json.DocumentoJsonNativo.model_validate(completo)
+
+    seconda_squadra = copy.deepcopy(squadre[0])
+    seconda_squadra.update(
+        riferimento="squadra:origine:2",
+        num=2,
+        chiave_sorteggio=12,
+        identita=squadre[0]["identita"],
+    )
+    squadre.append(seconda_squadra)
+    with pytest.raises(
+        pydantic.ValidationError, match="identità delle squadre"
+    ):
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(completo)
+
+
+def test_coordinate_canoniche_persistenti_devono_essere_complete() -> None:
+    """Un evento persistente non può avere una sola coordinata canonica."""
+    completo, _ = documenti_canonici()
+    cronologia = typing.cast("list[dict[str, object]]", completo["cronologia"])
+    evento = next(
+        typing.cast("dict[str, object]", elemento["evento"])
+        for elemento in cronologia
+        if typing.cast("dict[str, object]", elemento["evento"])["persistente"]
+    )
+    evento.pop("linea_autorita_id")
+    with pytest.raises(pydantic.ValidationError, match="linea_autorita_id"):
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(completo)
 
 
 def test_documento_ammette_jolly_dopo_un_eliminazione() -> None:
@@ -322,7 +388,7 @@ def test_documento_ammette_jolly_dopo_un_eliminazione() -> None:
     evento["punto"] = {"sequenza": sequenza, "tempo": punto_finale["tempo"]}
     punto_finale["sequenza"] = sequenza
     cronologia.append(duplicato)
-    schema.DocumentoJsonNativo.model_validate(documento)
+    mersenne_backend.io.json.DocumentoJsonNativo.model_validate(documento)
     sorgente = copy.deepcopy(documento)
     sorgente["cronologia"] = [
         {"evento": elemento["evento"]}
@@ -330,7 +396,9 @@ def test_documento_ammette_jolly_dopo_un_eliminazione() -> None:
             "list[dict[str, object]]", sorgente["cronologia"]
         )
     ]
-    schema.DocumentoJsonSorgenteModello.model_validate(sorgente)
+    mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(
+        sorgente
+    )
 
 
 def test_modello_sorgente_esclude_le_viste_derivate() -> None:
@@ -343,10 +411,14 @@ def test_modello_sorgente_esclude_le_viste_derivate() -> None:
             "list[dict[str, object]]", completo_sorgente["cronologia"]
         )
     ]
-    sorgente = schema.DocumentoJsonSorgenteModello.model_validate(
-        completo_sorgente
+    sorgente = (
+        mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(
+            completo_sorgente
+        )
     )
-    assert not isinstance(sorgente, schema.DocumentoJsonNativo)
+    assert not isinstance(
+        sorgente, mersenne_backend.io.json.DocumentoJsonNativo
+    )
     assert all(
         not hasattr(elemento, "classifica_squadre")
         for elemento in sorgente.cronologia
@@ -357,22 +429,28 @@ def test_modello_sorgente_esclude_le_viste_derivate() -> None:
     )
     assert all("classifica_squadre" not in elemento for elemento in cronologia)
     with pytest.raises(pydantic.ValidationError):
-        schema.DocumentoJsonSorgenteModello.model_validate(completo)
+        mersenne_backend.io.json.DocumentoJsonSorgenteModello.model_validate(
+            completo
+        )
     with pytest.raises(pydantic.ValidationError):
-        schema.DocumentoJsonNativo.model_validate(sorgente)
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(sorgente)
 
 
 def test_conversione_da_arricchito_isola_gli_eventi_mutabili() -> None:
     """La conversione sorgente non condivide gli eventi con l'arricchito."""
     completo, _ = documenti_canonici()
-    arricchito = schema.DocumentoJsonNativo.model_validate(completo)
-    sorgente = schema.DocumentoJsonSorgente(arricchito).documento
+    arricchito = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+        completo
+    )
+    sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(
+        arricchito
+    ).documento
 
     evento_sorgente = typing.cast(
-        "schema.EventoStato", sorgente.cronologia[0].evento
+        "mersenne_backend.io.json.EventoStato", sorgente.cronologia[0].evento
     )
     evento_arricchito = typing.cast(
-        "schema.EventoStato", arricchito.cronologia[0].evento
+        "mersenne_backend.io.json.EventoStato", arricchito.cronologia[0].evento
     )
     assert evento_sorgente is not evento_arricchito
     evento_sorgente.sequenza = (evento_sorgente.sequenza or 0) + 1
@@ -386,8 +464,12 @@ def test_conversione_sorgente_conserva_tutti_i_dati_non_derivati(
     """La conversione completa e incrementale elimina soltanto le viste."""
     completo, incrementale = documenti_canonici()
     dati = (completo, incrementale)[indice]
-    arricchito = schema.DocumentoJsonNativo.model_validate(dati)
-    sorgente = schema.DocumentoJsonSorgente(arricchito).documento
+    arricchito = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+        dati
+    )
+    sorgente = mersenne_backend.io.json.DocumentoJsonSorgente(
+        arricchito
+    ).documento
 
     atteso = copy.deepcopy(dati)
     atteso["cronologia"] = [
@@ -425,7 +507,9 @@ def test_riferimento_logico_gara_non_collide_con_la_catena_interna() -> None:
     documento = typing.cast(
         "dict[str, object]", rinomina(copy.deepcopy(completo))
     )
-    validato = schema.DocumentoJsonNativo.model_validate(documento)
+    validato = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+        documento
+    )
     assert validato.squadre[0].riferimento == "gara"
 
 
@@ -436,23 +520,23 @@ def test_documento_completo_vuoto_non_raggiunge_punti_non_rappresentabili() -> (
     dati = documento([])
     dati["punto_finale"] = {"sequenza": 27, "tempo": None}
     with pytest.raises(pydantic.ValidationError, match="senza eventi"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     dati = documento([])
     dati["punto_finale"] = {"sequenza": 0, "tempo": "00:00:00.000"}
     with pytest.raises(pydantic.ValidationError, match="tempo zero"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     dati = documento([])
     dati["punto_finale"] = {"sequenza": None, "tempo": "00:00:00.000"}
     with pytest.raises(pydantic.ValidationError, match="sequenza del punto"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     dati = documento([])
     with pytest.raises(
         pydantic.ValidationError, match=r"sequenza.*punto finale"
     ):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_documento_canonico_rifiuta_metadati_di_creazione_incoerenti() -> None:
@@ -466,7 +550,7 @@ def test_documento_canonico_rifiuta_metadati_di_creazione_incoerenti() -> None:
         squadra["sequenza_creazione"] = sequenza
         squadra["tempo_creazione"] = tempo
         with pytest.raises(pydantic.ValidationError):
-            schema.valida_documento_json(json.dumps(dati))
+            mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     rifiuta(999, "00:00:00.000")
     rifiuta(0, "00:00:05.000")
@@ -478,7 +562,7 @@ def test_documento_canonico_rifiuta_metadati_di_creazione_incoerenti() -> None:
 def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
     """I metadati non possono riferirsi a uno stato temporale incoerente."""
     completo, _ = documenti_canonici()
-    schema.valida_documento_json(json.dumps(completo))
+    mersenne_backend.io.json.valida_documento_json(json.dumps(completo))
 
     creazione_dopo_punto_finale = typing.cast(
         "dict[str, typing.Any]", copy.deepcopy(completo)
@@ -487,7 +571,9 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
         {"sequenza_creazione": 29, "tempo_creazione": "00:04:01.000"}
     )
     with pytest.raises(pydantic.ValidationError, match="segue il punto finale"):
-        schema.valida_documento_json(json.dumps(creazione_dopo_punto_finale))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(creazione_dopo_punto_finale)
+        )
 
     creazione_dopo_utilizzo = typing.cast(
         "dict[str, typing.Any]", copy.deepcopy(completo)
@@ -502,7 +588,9 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
         pydantic.ValidationError,
         match="è successiva a un evento che la utilizza",
     ):
-        schema.valida_documento_json(json.dumps(creazione_dopo_utilizzo))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(creazione_dopo_utilizzo)
+        )
 
     senza_secondo_evento = typing.cast(
         "dict[str, typing.Any]", copy.deepcopy(completo)
@@ -515,7 +603,9 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
     senza_secondo_evento["squadre"][0]["sequenza_creazione"] = 2
     senza_secondo_evento["squadre"][0]["tempo_creazione"] = None
     with pytest.raises(pydantic.ValidationError, match="non appartiene"):
-        schema.valida_documento_json(json.dumps(senza_secondo_evento))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(senza_secondo_evento)
+        )
 
     pre_avvio = typing.cast(
         "dict[str, typing.Any]", documento([evento_stato()])
@@ -526,7 +616,7 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
     pre_avvio["squadre"][0]["sequenza_creazione"] = 1
     pre_avvio["squadre"][0]["tempo_creazione"] = "00:00:00.000"
     with pytest.raises(pydantic.ValidationError, match="prima dell'avvio"):
-        schema.valida_documento_json(json.dumps(pre_avvio))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(pre_avvio))
 
     tempo_precedente = typing.cast(
         "dict[str, typing.Any]", documento([evento_stato(), evento_stato(2)])
@@ -543,7 +633,9 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
     tempo_precedente["squadre"][0]["sequenza_creazione"] = 2
     tempo_precedente["squadre"][0]["tempo_creazione"] = "00:00:05.000"
     with pytest.raises(pydantic.ValidationError, match="precede"):
-        schema.valida_documento_json(json.dumps(tempo_precedente))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(tempo_precedente)
+        )
 
     sospensione = typing.cast(
         "dict[str, typing.Any]", documento([evento_stato()])
@@ -552,7 +644,7 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
         {"tipo": "sospensione", "stato": "sospensione"}
     )
     with pytest.raises(pydantic.ValidationError, match="prima dell'avvio"):
-        schema.valida_documento_json(json.dumps(sospensione))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(sospensione))
 
     sospensione = evento_stato(2)
     sospensione.update(
@@ -582,7 +674,9 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
     )
     creazione_in_sospensione["squadre"][0]["sequenza_creazione"] = 2
     creazione_in_sospensione["squadre"][0]["tempo_creazione"] = "00:00:20.000"
-    schema.valida_documento_json(json.dumps(creazione_in_sospensione))
+    mersenne_backend.io.json.valida_documento_json(
+        json.dumps(creazione_in_sospensione)
+    )
 
     completo, _ = documenti_canonici()
     for sequenza, tempo in (
@@ -596,7 +690,7 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
         with pytest.raises(
             pydantic.ValidationError, match="supera la cronologia successiva"
         ):
-            schema.valida_documento_json(json.dumps(dati))
+            mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     _, incrementale = documenti_canonici()
     for sequenza, tempo in (
@@ -610,19 +704,19 @@ def test_metadati_creazione_verificano_tempo_e_sequenza_locali() -> None:
         dati["squadre"][0]["sequenza_creazione"] = sequenza
         dati["squadre"][0]["tempo_creazione"] = tempo
         with pytest.raises(pydantic.ValidationError):
-            schema.valida_documento_json(json.dumps(dati))
+            mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     dati = typing.cast("dict[str, typing.Any]", copy.deepcopy(incrementale))
     dati["squadre"][0]["sequenza_creazione"] = 10
     dati["squadre"][0]["tempo_creazione"] = "00:01:54.000"
-    schema.valida_documento_json(json.dumps(dati))
+    mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     """Ogni modifica negativa parte da un documento canonico valido."""
     completo, _ = documenti_canonici()
     completo = typing.cast("dict[str, typing.Any]", completo)
-    schema.valida_documento_json(json.dumps(completo))
+    mersenne_backend.io.json.valida_documento_json(json.dumps(completo))
 
     def evento(
         dati: dict[str, typing.Any],
@@ -644,7 +738,7 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
         dati = copy.deepcopy(completo)
         modifica(dati)
         with pytest.raises(pydantic.ValidationError):
-            schema.valida_documento_json(json.dumps(dati))
+            mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     rifiuta(lambda dati: dati.__setitem__("versione_formato", 999))
 
@@ -854,7 +948,7 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
                 "sequenza": 28,
                 "punto": {"sequenza": 28, "tempo": "00:04:10.000"},
                 "tempo_registrazione": "00:04:10.000",
-                "creata_il": "2030-01-01T00:04:10Z",
+                "avvenuto_il": "2030-01-01T00:04:10Z",
                 "riferimento": "revisione-consegna:PROT:28",
                 "riferimento_revisione_precedente": "PROT:14",
             }
@@ -908,7 +1002,7 @@ def test_documenti_canonici_rifiutano_incoerenze_locali() -> None:
     incrementale["punto_iniziale"] = {"sequenza": 30, "tempo": "00:04:10.000"}
     incrementale["punto_finale"] = {"sequenza": 29, "tempo": "00:04:00.000"}
     with pytest.raises(pydantic.ValidationError, match=r"iniziale|finale"):
-        schema.valida_documento_json(json.dumps(incrementale))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(incrementale))
 
 
 def test_incrementale_ammette_la_prima_revisione_gara_locale() -> None:
@@ -926,10 +1020,13 @@ def test_incrementale_ammette_la_prima_revisione_gara_locale() -> None:
     )
     cronologia[0]["evento"]["riferimento_revisione_precedente"] = None
 
-    risultato = schema.valida_documento_json(json.dumps(incrementale))
+    risultato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(incrementale)
+    )
     assert risultato.cronologia[0].evento.sequenza == 22
     evento = typing.cast(
-        "schema.EventoRevisioneGara", risultato.cronologia[0].evento
+        "mersenne_backend.io.json.EventoRevisioneGara",
+        risultato.cronologia[0].evento,
     )
     assert evento.riferimento_revisione_precedente is None
 
@@ -940,7 +1037,7 @@ def test_documento_completo_vuoto_non_raggiunge_una_sequenza() -> None:
     dati["punto_finale"] = {"sequenza": 10**9, "tempo": None}
 
     with pytest.raises(pydantic.ValidationError, match="sequenza"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_punti_iniziale_finale_e_virtuali_rispettano_l_ordine_temporale() -> (
@@ -954,7 +1051,7 @@ def test_punti_iniziale_finale_e_virtuali_rispettano_l_ordine_temporale() -> (
     incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:03:00.000"}
     incrementale["punto_finale"] = {"sequenza": 9, "tempo": "00:02:10.000"}
     with pytest.raises(pydantic.ValidationError):
-        schema.valida_documento_json(json.dumps(incrementale))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(incrementale))
 
     incrementale = copy.deepcopy(completo)
     incrementale["modalita"] = "incrementale"
@@ -978,7 +1075,7 @@ def test_punti_iniziale_finale_e_virtuali_rispettano_l_ordine_temporale() -> (
     consegna["evento"]["punto"]["tempo"] = "00:01:56.000"
     consegna["evento"]["tempo_registrazione"] = "00:01:56.000"
     with pytest.raises(pydantic.ValidationError, match="tempi"):
-        schema.valida_documento_json(json.dumps(incrementale))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(incrementale))
 
 
 def test_catene_lineari_ammettono_base_incrementale_e_riferimenti_opachi() -> (
@@ -1009,7 +1106,9 @@ def test_catene_lineari_ammettono_base_incrementale_e_riferimenti_opachi() -> (
         evento["snapshot"]["riferimento"] = riferimenti_opachi
 
     assert (
-        schema.valida_documento_json(json.dumps(completo)).modalita
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(completo)
+        ).modalita
         == "completo"
     )
 
@@ -1031,13 +1130,16 @@ def test_catene_lineari_ammettono_base_incrementale_e_riferimenti_opachi() -> (
         con_snapshot(completo, indice_prima_revisione),
         copy.deepcopy(completo["cronologia"][indice_seconda_revisione]),
     ]
-    risultato = schema.valida_documento_json(json.dumps(incrementale))
+    risultato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(incrementale)
+    )
     assert risultato.punto_iniziale is not None
     assert risultato.punto_iniziale.sequenza == 12
     assert risultato.punto_finale.sequenza == 14
     evento_prima_revisione_validato = risultato.cronologia[0].evento
     assert isinstance(
-        evento_prima_revisione_validato, schema.EventoRevisioneConsegna
+        evento_prima_revisione_validato,
+        mersenne_backend.io.json.EventoRevisioneConsegna,
     )
     assert (
         evento_prima_revisione_validato.riferimento
@@ -1057,7 +1159,9 @@ def test_incrementale_solo_temporale_conserva_la_sequenza_di_base() -> None:
     incrementale["punto_iniziale"] = {"sequenza": 10, "tempo": "00:01:55.000"}
     incrementale["punto_finale"] = {"sequenza": 10, "tempo": "00:02:10.000"}
 
-    risultato = schema.valida_documento_json(json.dumps(incrementale))
+    risultato = mersenne_backend.io.json.valida_documento_json(
+        json.dumps(incrementale)
+    )
     assert risultato.punto_iniziale is not None
     assert risultato.punto_iniziale.sequenza == risultato.punto_finale.sequenza
 
@@ -1067,7 +1171,9 @@ def test_incrementale_solo_temporale_conserva_la_sequenza_di_base() -> None:
     )
     incrementale_con_evento["cronologia"].pop()
     with pytest.raises(pydantic.ValidationError, match="intervallo"):
-        schema.valida_documento_json(json.dumps(incrementale_con_evento))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(incrementale_con_evento)
+        )
 
 
 def test_modalita_incrementale_richiede_punto_iniziale() -> None:
@@ -1078,15 +1184,19 @@ def test_modalita_incrementale_richiede_punto_iniziale() -> None:
         punto_iniziale={"sequenza": 0, "tempo": "00:00:00.000"},
     )
 
-    assert schema.valida_documento_json(json.dumps(dati)).punto_iniziale
+    assert mersenne_backend.io.json.valida_documento_json(
+        json.dumps(dati)
+    ).punto_iniziale
     dati["punto_iniziale"] = {"sequenza": None, "tempo": None}
     dati["punto_finale"] = {"sequenza": None, "tempo": None}
     dati["cronologia"] = []
-    assert schema.valida_documento_json(json.dumps(dati)).punto_iniziale
+    assert mersenne_backend.io.json.valida_documento_json(
+        json.dumps(dati)
+    ).punto_iniziale
 
     dati.pop("punto_iniziale")
     with pytest.raises(pydantic.ValidationError, match="punto_iniziale"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_documento_completo_rifiuta_punto_iniziale() -> None:
@@ -1097,7 +1207,7 @@ def test_documento_completo_rifiuta_punto_iniziale() -> None:
     )
 
     with pytest.raises(pydantic.ValidationError, match="punto_iniziale"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_sequenze_persistenti_coerenti_con_il_punto() -> None:
@@ -1107,12 +1217,16 @@ def test_sequenze_persistenti_coerenti_con_il_punto() -> None:
     secondo["punto"] = {"sequenza": 1, "tempo": "00:00:00.000"}
 
     with pytest.raises(pydantic.ValidationError, match="punto"):
-        schema.valida_documento_json(json.dumps(documento([primo, secondo])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([primo, secondo]))
+        )
 
     secondo["punto"] = {"sequenza": 2, "tempo": "00:00:00.000"}
     secondo["sequenza"] = 1
     with pytest.raises(pydantic.ValidationError, match=r"uniche|ordinate"):
-        schema.valida_documento_json(json.dumps(documento([primo, secondo])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([primo, secondo]))
+        )
 
 
 def test_evento_virtuale_non_consuma_sequenza() -> None:
@@ -1128,7 +1242,7 @@ def test_evento_virtuale_non_consuma_sequenza() -> None:
         "periodo_incremento": 1,
     }
     assert (
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(documento([evento_stato(), virtuale]))
         )
         .cronologia[1]
@@ -1150,10 +1264,12 @@ def test_revisioni_strutturali_unarie_e_multiarie() -> None:
     unaria = {
         "tipo": "revisione_problema",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 1,
         "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
         "tempo_registrazione": "00:00:00.000",
-        "creata_il": "2030-01-01T00:00:00Z",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
         "riferimento": "revisione-problema:PROT:1",
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
@@ -1162,7 +1278,9 @@ def test_revisioni_strutturali_unarie_e_multiarie() -> None:
         "campi_modificati": {"num": 2},
         "snapshot": snapshot,
     }
-    evento = schema.EventoRevisioneProblema.model_validate(unaria)
+    evento = mersenne_backend.io.json.EventoRevisioneProblema.model_validate(
+        unaria
+    )
     assert evento.predecessore == "DEF:1"
 
     elemento = {
@@ -1175,12 +1293,14 @@ def test_revisioni_strutturali_unarie_e_multiarie() -> None:
     }
     multiaria = {
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 2,
         "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
         "tempo_registrazione": "00:00:01.000",
         "tipo": "revisione_multiaria_problemi",
         "riferimento": "revisione-multiaria-problemi:PROT:2",
-        "creata_il": "2030-01-01T00:00:01Z",
+        "avvenuto_il": "2030-01-01T00:00:01Z",
         "operazione": "MODIFICA",
         "elementi": [
             elemento,
@@ -1195,7 +1315,7 @@ def test_revisioni_strutturali_unarie_e_multiarie() -> None:
     }
     assert (
         len(
-            schema.EventoRevisioneMultiariaProblemi.model_validate(
+            mersenne_backend.io.json.EventoRevisioneMultiariaProblemi.model_validate(
                 multiaria
             ).elementi
         )
@@ -1229,7 +1349,7 @@ def test_revisioni_strutturali_unarie_e_multiarie() -> None:
             "snapshot": squadra["snapshot"],
         }
     )
-    assert schema.EventoRevisioneSquadra.model_validate(
+    assert mersenne_backend.io.json.EventoRevisioneSquadra.model_validate(
         squadra_evento
     ).squadra == ("squadra:origine:1")
     multi_squadra = {
@@ -1249,7 +1369,7 @@ def test_revisioni_strutturali_unarie_e_multiarie() -> None:
     }
     assert (
         len(
-            schema.EventoRevisioneMultiariaSquadre.model_validate(
+            mersenne_backend.io.json.EventoRevisioneMultiariaSquadre.model_validate(
                 multi_squadra
             ).elementi
         )
@@ -1262,10 +1382,12 @@ def test_rifiuta_predecessore_non_corrente_dopo_revisioni_valide() -> None:
     revisione_iniziale: dict[str, object] = {
         "tipo": "revisione_problema",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 2,
         "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
         "tempo_registrazione": "00:00:01.000",
-        "creata_il": "2030-01-01T00:00:01Z",
+        "avvenuto_il": "2030-01-01T00:00:01Z",
         "riferimento": "revisione-problema:PROT:2",
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
@@ -1286,7 +1408,7 @@ def test_rifiuta_predecessore_non_corrente_dopo_revisioni_valide() -> None:
         "sequenza": 3,
         "punto": {"sequenza": 3, "tempo": "00:00:02.000"},
         "tempo_registrazione": "00:00:02.000",
-        "creata_il": "2030-01-01T00:00:02Z",
+        "avvenuto_il": "2030-01-01T00:00:02Z",
         "riferimento": "revisione-problema:PROT:3",
         "campi_modificati": {"num": 3},
         "snapshot": {
@@ -1297,7 +1419,7 @@ def test_rifiuta_predecessore_non_corrente_dopo_revisioni_valide() -> None:
     with pytest.raises(
         ValueError, match="Il predecessore iniziale non è la testa valida"
     ):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(
                 documento(
                     [evento_stato(), revisione_iniziale, revisione_obsoleta]
@@ -1319,10 +1441,12 @@ def test_rifiuta_predecessore_def_con_cifre_unicode_non_canoniche(
     revisione: dict[str, object] = {
         "tipo": "revisione_problema",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 2,
         "punto": {"sequenza": 2, "tempo": "00:00:01.000"},
         "tempo_registrazione": "00:00:01.000",
-        "creata_il": "2030-01-01T00:00:01Z",
+        "avvenuto_il": "2030-01-01T00:00:01Z",
         "riferimento": "revisione-problema:PROT:2",
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
@@ -1355,14 +1479,14 @@ def test_rifiuta_predecessore_def_con_cifre_unicode_non_canoniche(
     )
     punteggi_problemi[0]["num"] = 11
 
-    schema.valida_documento_json(json.dumps(dati))
+    mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     revisione["predecessore"] = "DEF:1\u0661"
     with pytest.raises(
         pydantic.ValidationError,
         match="Il predecessore iniziale non è la testa valida",
     ):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_operazioni_e_snapshot_distinguono_modifica_ed_eliminazione() -> None:
@@ -1370,10 +1494,12 @@ def test_operazioni_e_snapshot_distinguono_modifica_ed_eliminazione() -> None:
     dati = {
         "tipo": "revisione_problema",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 1,
         "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
         "tempo_registrazione": "00:00:00.000",
-        "creata_il": "2030-01-01T00:00:00Z",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
         "riferimento": "revisione-problema:PROT:1",
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
@@ -1390,7 +1516,7 @@ def test_operazioni_e_snapshot_distinguono_modifica_ed_eliminazione() -> None:
         },
     }
     assert (
-        schema.EventoRevisioneProblema.model_validate(
+        mersenne_backend.io.json.EventoRevisioneProblema.model_validate(
             {**dati, "tipo": "eliminazione_problema"}
         ).operazione
         == "ELIMINAZIONE"
@@ -1400,33 +1526,36 @@ def test_operazioni_e_snapshot_distinguono_modifica_ed_eliminazione() -> None:
 def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
     """I validatori coprono i casi locali non rappresentabili."""
     assert (
-        schema.PuntoRisposta.model_validate(
+        mersenne_backend.io.json.PuntoRisposta.model_validate(
             {"sequenza": None, "tempo": dt.timedelta()}
         ).tempo
         == dt.timedelta()
     )
     with pytest.raises(pydantic.ValidationError, match="formato"):
-        schema.PuntoRisposta.model_validate(
+        mersenne_backend.io.json.PuntoRisposta.model_validate(
             {"sequenza": 1, "tempo": "non-un-tempo"}
         )
     with pytest.raises(pydantic.ValidationError, match="negativa"):
-        schema.PuntoRisposta.model_validate(
+        mersenne_backend.io.json.PuntoRisposta.model_validate(
             {"sequenza": -1, "tempo": "00:00:00.000"}
         )
 
     configurazione_non_valida = configurazione()
     configurazione_non_valida["durata_crescita_secondi"] = 301
     with pytest.raises(pydantic.ValidationError, match="crescita"):
-        schema.ConfigurazioneGara.model_validate(configurazione_non_valida)
+        mersenne_backend.io.json.ConfigurazioneGara.model_validate(
+            configurazione_non_valida
+        )
 
     stato = evento_stato()
     stato["avvenuto_il"] = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
     assert isinstance(
-        schema.EventoStato.model_validate(stato).avvenuto_il, dt.datetime
+        mersenne_backend.io.json.EventoStato.model_validate(stato).avvenuto_il,
+        dt.datetime,
     )
     stato["avvenuto_il"] = "non-un-timestamp"
     with pytest.raises(pydantic.ValidationError, match="Timestamp"):
-        schema.EventoStato.model_validate(stato)
+        mersenne_backend.io.json.EventoStato.model_validate(stato)
 
     snapshot_problema = {
         "riferimento": "problema:origine:1",
@@ -1447,16 +1576,18 @@ def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
     multiaria_problemi = {
         "tipo": "revisione_multiaria_problemi",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 1,
         "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
         "tempo_registrazione": "00:00:00.000",
         "riferimento": "revisione-multiaria-problemi:PROT:1",
-        "creata_il": "2030-01-01T00:00:00Z",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
         "operazione": "MODIFICA",
         "elementi": [elemento_problema, elemento_problema],
     }
     with pytest.raises(pydantic.ValidationError, match="ripete un problema"):
-        schema.EventoRevisioneMultiariaProblemi.model_validate(
+        mersenne_backend.io.json.EventoRevisioneMultiariaProblemi.model_validate(
             multiaria_problemi
         )
 
@@ -1478,20 +1609,26 @@ def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
     multiaria_squadre = {
         "tipo": "revisione_multiaria_squadre",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 1,
         "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
         "tempo_registrazione": "00:00:00.000",
         "riferimento": "revisione-multiaria-squadre:PROT:1",
-        "creata_il": "2030-01-01T00:00:00Z",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
         "operazione": "MODIFICA",
         "elementi": [elemento_squadra, elemento_squadra],
     }
     with pytest.raises(pydantic.ValidationError, match="ripete una squadra"):
-        schema.EventoRevisioneMultiariaSquadre.model_validate(multiaria_squadre)
+        mersenne_backend.io.json.EventoRevisioneMultiariaSquadre.model_validate(
+            multiaria_squadre
+        )
 
     revisione = {
         "tipo": "revisione_problema",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 1,
         "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
         "tempo_registrazione": "00:00:00.000",
@@ -1499,7 +1636,7 @@ def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
         "predecessore": "DEF:1",
-        "creata_il": "2030-01-01T00:00:00Z",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
         "operazione": "MODIFICA",
         "campi_modificati": {},
         "snapshot": snapshot_problema,
@@ -1508,7 +1645,9 @@ def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
         [{**revisione, "predecessore": "RISORSA:1"}]
     )
     with pytest.raises(pydantic.ValidationError, match="Predecessore"):
-        schema.valida_documento_json(json.dumps(con_predecessore_non_valido))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(con_predecessore_non_valido)
+        )
 
     con_riferimento_duplicato = documento(
         [
@@ -1522,7 +1661,9 @@ def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
         ]
     )
     with pytest.raises(pydantic.ValidationError, match="riferimenti logici"):
-        schema.valida_documento_json(json.dumps(con_riferimento_duplicato))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(con_riferimento_duplicato)
+        )
 
     eventi_inversi: list[dict[str, object]] = [
         {
@@ -1539,7 +1680,9 @@ def test_validatori_rifiutano_tempi_durata_catene_e_ordine_invalidi() -> None:
     ]
     con_ordine_inverso = documento(eventi_inversi)
     with pytest.raises(pydantic.ValidationError, match="ordinate"):
-        schema.valida_documento_json(json.dumps(con_ordine_inverso))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(con_ordine_inverso)
+        )
 
 
 def test_campi_sconosciuti_e_riferimenti_duplicati_sono_rifiutati() -> None:
@@ -1547,12 +1690,13 @@ def test_campi_sconosciuti_e_riferimenti_duplicati_sono_rifiutati() -> None:
     dati = documento([evento_stato()])
     typing.cast("dict[str, object]", dati["gara"])["id"] = 1
     with pytest.raises(pydantic.ValidationError, match="extra"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     dati = documento([evento_stato()])
     typing.cast("list[dict[str, object]]", dati["squadre"]).append(
         {
             "riferimento": "squadra:origine:1",
+            "identita": "00000000-0000-4000-8000-000000000006",
             "chiave_sorteggio": 12,
             "num": 2,
             "nome": "Duplicata",
@@ -1562,7 +1706,7 @@ def test_campi_sconosciuti_e_riferimenti_duplicati_sono_rifiutati() -> None:
         }
     )
     with pytest.raises(pydantic.ValidationError, match="riferimenti"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_chiavi_sorteggio_delle_squadre_devono_essere_uniche() -> None:
@@ -1571,6 +1715,7 @@ def test_chiavi_sorteggio_delle_squadre_devono_essere_uniche() -> None:
     typing.cast("list[dict[str, object]]", dati["squadre"]).append(
         {
             "riferimento": "squadra:origine:2",
+            "identita": "00000000-0000-4000-8000-000000000006",
             "chiave_sorteggio": 11,
             "num": 2,
             "nome": "Seconda squadra",
@@ -1580,7 +1725,7 @@ def test_chiavi_sorteggio_delle_squadre_devono_essere_uniche() -> None:
         }
     )
     with pytest.raises(pydantic.ValidationError, match="chiavi di sorteggio"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_chiavi_sorteggio_non_accettano_id_orm_o_valori_non_positivi() -> None:
@@ -1588,11 +1733,13 @@ def test_chiavi_sorteggio_non_accettano_id_orm_o_valori_non_positivi() -> None:
     dati = documento([evento_stato()])
     typing.cast("dict[str, object]", dati["gara"])["chiave_sorteggio"] = 0
     with pytest.raises(pydantic.ValidationError):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     evento: dict[str, object] = {
         "tipo": "revisione_problema",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 1,
         "punto": {"sequenza": 1, "tempo": "00:00:00.000"},
         "tempo_registrazione": "00:00:00.000",
@@ -1600,7 +1747,7 @@ def test_chiavi_sorteggio_non_accettano_id_orm_o_valori_non_positivi() -> None:
         "problema": "problema:origine:1",
         "riferimento_evento_originale": "problema:origine:1",
         "predecessore": "DEF:1",
-        "creata_il": "2030-01-01T00:00:00Z",
+        "avvenuto_il": "2030-01-01T00:00:00Z",
         "operazione": "MODIFICA",
         "campi_modificati": {"utente_id": 4},
         "snapshot": {
@@ -1614,19 +1761,21 @@ def test_chiavi_sorteggio_non_accettano_id_orm_o_valori_non_positivi() -> None:
     }
     dati = documento([evento])
     with pytest.raises(pydantic.ValidationError, match="identificativi"):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
 
 def test_parseri_temporali_e_campi_modificati_rifiutano_tipi_invalidi() -> None:
     """I parser locali rifiutano intervalli, precisioni e tipi non ammessi."""
     with pytest.raises(ValueError, match="inferiori"):
-        schema._parse_tempo("00:60:00.000")
+        mersenne_backend.io.json._parse_tempo("00:60:00.000")
     with pytest.raises(ValueError, match="non negativo"):
-        schema._parse_tempo(dt.timedelta(hours=100))
+        mersenne_backend.io.json._parse_tempo(dt.timedelta(hours=100))
     with pytest.raises(ValueError, match="precisione"):
-        schema._parse_tempo(dt.timedelta(microseconds=1))
+        mersenne_backend.io.json._parse_tempo(dt.timedelta(microseconds=1))
     assert (
-        schema._valore_serializzato(dt.datetime(2030, 1, 1, tzinfo=dt.UTC))
+        mersenne_backend.io.json._valore_serializzato(
+            dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
+        )
         == "2030-01-01T00:00:00Z"
     )
 
@@ -1681,14 +1830,16 @@ def test_parseri_temporali_e_campi_modificati_rifiutano_tipi_invalidi() -> None:
     ]
     for campi, snapshot, tipi, operazione, messaggio in casi:
         with pytest.raises(ValueError, match=messaggio):
-            schema._verifica_campi_modificati(campi, snapshot, tipi, operazione)
-    schema._verifica_campi_modificati(
+            mersenne_backend.io.json._verifica_campi_modificati(
+                campi, snapshot, tipi, operazione
+            )
+    mersenne_backend.io.json._verifica_campi_modificati(
         {"campo": True}, {"campo": True}, {"campo": "bool"}, "MODIFICA"
     )
-    schema._verifica_campi_modificati(
+    mersenne_backend.io.json._verifica_campi_modificati(
         {"campo": None}, {"campo": None}, {"campo": "str_nullable"}, "MODIFICA"
     )
-    schema._verifica_campi_modificati(
+    mersenne_backend.io.json._verifica_campi_modificati(
         {"campo": ["uno"]},
         {"campo": ["uno"]},
         {"campo": "lista_str"},
@@ -1709,7 +1860,7 @@ def test_tempo_nullo_non_riappare_dopo_che_e_stato_definito() -> None:
     consegna["punto"]["tempo"] = None
     consegna["tempo_registrazione"] = None
     with pytest.raises(pydantic.ValidationError, match="tornare nullo"):
-        schema.valida_documento_json(json.dumps(completo))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(completo))
 
 
 def test_avvio_richiede_il_tempo_zero() -> None:
@@ -1725,7 +1876,7 @@ def test_avvio_richiede_il_tempo_zero() -> None:
     avvio["tempo_registrazione"] = None
     avvio["tempo_gara"] = None
     with pytest.raises(pydantic.ValidationError, match="tempo di gara zero"):
-        schema.valida_documento_json(json.dumps(completo))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(completo))
 
     completo, _ = documenti_canonici()
     completo = typing.cast("dict[str, typing.Any]", completo)
@@ -1738,7 +1889,7 @@ def test_avvio_richiede_il_tempo_zero() -> None:
     avvio["tempo_registrazione"] = "00:00:01.000"
     avvio["tempo_gara"] = "00:00:01.000"
     with pytest.raises(pydantic.ValidationError, match="tempo di gara zero"):
-        schema.valida_documento_json(json.dumps(completo))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(completo))
 
 
 def test_incrementale_con_tempo_iniziale_non_puo_terminare_nullo() -> None:
@@ -1749,7 +1900,7 @@ def test_incrementale_con_tempo_iniziale_non_puo_terminare_nullo() -> None:
     incrementale["punto_iniziale"] = {"sequenza": 8, "tempo": "00:01:55.000"}
     incrementale["punto_finale"] = {"sequenza": 8, "tempo": None}
     with pytest.raises(pydantic.ValidationError, match="tempo risolto"):
-        schema.valida_documento_json(json.dumps(incrementale))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(incrementale))
 
     completo, _ = documenti_canonici()
     completo = typing.cast("dict[str, typing.Any]", completo)
@@ -1762,7 +1913,7 @@ def test_incrementale_con_tempo_iniziale_non_puo_terminare_nullo() -> None:
     sospensione["tempo_registrazione"] = None
     sospensione["tempo_gara"] = None
     with pytest.raises(pydantic.ValidationError, match="tornare nullo"):
-        schema.valida_documento_json(json.dumps(completo))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(completo))
 
 
 @pytest.mark.parametrize("indice_definizione", ["squadre", "problemi"])
@@ -1779,7 +1930,7 @@ def test_incrementale_rifiuta_tempo_con_sequenza_creazione_zero(
     incrementale[indice_definizione][0]["tempo_creazione"] = "00:00:05.000"
 
     with pytest.raises(pydantic.ValidationError, match="sequenza zero"):
-        schema.valida_documento_json(json.dumps(incrementale))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(incrementale))
 
 
 def test_completo_ammette_creazione_al_tempo_congelato() -> None:
@@ -1791,7 +1942,9 @@ def test_completo_ammette_creazione_al_tempo_congelato() -> None:
     completo["squadre"][0]["sequenza_creazione"] = 2
     completo["squadre"][0]["tempo_creazione"] = "00:00:20.000"
 
-    assert schema.valida_documento_json(json.dumps(completo)).punto_finale.tempo
+    assert mersenne_backend.io.json.valida_documento_json(
+        json.dumps(completo)
+    ).punto_finale.tempo
 
 
 @pytest.mark.parametrize(
@@ -1810,24 +1963,26 @@ def test_completo_rifiuta_tempo_non_congelato_durante_sospensione(
     completo["squadre"][0]["tempo_creazione"] = tempo_creazione
 
     with pytest.raises(pydantic.ValidationError, match="sospensione aperta"):
-        schema.valida_documento_json(json.dumps(completo))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(completo))
 
 
 def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
     """Le regole locali distinguono operazioni, snapshot e predecessori."""
-    punto = schema.PuntoRisposta.model_construct(
+    punto = mersenne_backend.io.json.PuntoRisposta.model_construct(
         sequenza=1, tempo=dt.timedelta(seconds=1)
     )
-    virtuale = schema.EventoAvanzamentoTempo.model_construct(
+    virtuale = mersenne_backend.io.json.EventoAvanzamentoTempo.model_construct(
         punto=punto, tempo_gara=dt.timedelta(seconds=2)
     )
     with pytest.raises(ValueError, match="punto"):
-        schema._verifica_evento_locale(virtuale)
+        mersenne_backend.io.json._verifica_evento_locale(virtuale)
 
-    snapshot_consegna = schema.SnapshotConsegna.model_construct(attiva=False)
+    snapshot_consegna = (
+        mersenne_backend.io.json.SnapshotConsegna.model_construct(attiva=False)
+    )
     with pytest.raises(ValueError, match="snapshot"):
-        schema._verifica_evento_locale(
-            schema.EventoRevisioneConsegna.model_construct(
+        mersenne_backend.io.json._verifica_evento_locale(
+            mersenne_backend.io.json.EventoRevisioneConsegna.model_construct(
                 tipo="revisione_consegna",
                 operazione="MODIFICA",
                 snapshot=snapshot_consegna,
@@ -1835,29 +1990,35 @@ def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
             )
         )
     with pytest.raises(ValueError, match="Operazione"):
-        schema._verifica_evento_locale(
-            schema.EventoRevisioneConsegna.model_construct(
+        mersenne_backend.io.json._verifica_evento_locale(
+            mersenne_backend.io.json.EventoRevisioneConsegna.model_construct(
                 tipo="revisione_consegna",
                 operazione="ELIMINAZIONE",
-                snapshot=schema.SnapshotConsegna.model_construct(attiva=True),
+                snapshot=mersenne_backend.io.json.SnapshotConsegna.model_construct(
+                    attiva=True
+                ),
                 campi_modificati={},
             )
         )
 
     for classe, tipo, snapshot in (
         (
-            schema.EventoRevisioneJolly,
+            mersenne_backend.io.json.EventoRevisioneJolly,
             "revisione_jolly",
-            schema.SnapshotJolly.model_construct(attiva=False),
+            mersenne_backend.io.json.SnapshotJolly.model_construct(
+                attiva=False
+            ),
         ),
         (
-            schema.EventoRevisioneBonusManuale,
+            mersenne_backend.io.json.EventoRevisioneBonusManuale,
             "revisione_bonus_manuale",
-            schema.SnapshotBonusManuale.model_construct(attiva=False),
+            mersenne_backend.io.json.SnapshotBonusManuale.model_construct(
+                attiva=False
+            ),
         ),
     ):
         with pytest.raises(ValueError, match="snapshot"):
-            schema._verifica_evento_locale(
+            mersenne_backend.io.json._verifica_evento_locale(
                 classe.model_construct(
                     tipo=tipo,
                     operazione="MODIFICA",
@@ -1866,7 +2027,7 @@ def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
                 )
             )
         with pytest.raises(ValueError, match="Operazione"):
-            schema._verifica_evento_locale(
+            mersenne_backend.io.json._verifica_evento_locale(
                 classe.model_construct(
                     tipo=tipo,
                     operazione="ELIMINAZIONE",
@@ -1875,10 +2036,10 @@ def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
                 )
             )
 
-    config = schema.ConfigurazioneGara.model_construct()
+    config = mersenne_backend.io.json.ConfigurazioneGara.model_construct()
     with pytest.raises(ValueError, match="deve essere una modifica"):
-        schema._verifica_evento_locale(
-            schema.EventoRevisioneGara.model_construct(
+        mersenne_backend.io.json._verifica_evento_locale(
+            mersenne_backend.io.json.EventoRevisioneGara.model_construct(
                 tipo="revisione_gara",
                 operazione="ELIMINAZIONE",
                 campi_modificati={},
@@ -1886,8 +2047,8 @@ def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
             )
         )
     with pytest.raises(ValueError, match="specializzata"):
-        schema._verifica_evento_locale(
-            schema.EventoRevisioneGara.model_construct(
+        mersenne_backend.io.json._verifica_evento_locale(
+            mersenne_backend.io.json.EventoRevisioneGara.model_construct(
                 tipo="revisione_bonus_ordine",
                 operazione="MODIFICA",
                 campi_modificati={"durata_secondi": 1},
@@ -1895,8 +2056,8 @@ def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
             )
         )
     with pytest.raises(ValueError, match="specializzata"):
-        schema._verifica_evento_locale(
-            schema.EventoRevisioneGara.model_construct(
+        mersenne_backend.io.json._verifica_evento_locale(
+            mersenne_backend.io.json.EventoRevisioneGara.model_construct(
                 tipo="revisione_superbonus",
                 operazione="MODIFICA",
                 campi_modificati={"durata_secondi": 1},
@@ -1905,41 +2066,53 @@ def test_validatori_eventi_e_predecessori_coprono_i_rami_locali() -> None:
         )
 
     for classe, messaggio in (
-        (schema.EventoRevisioneProblema, "problema"),
-        (schema.EventoRevisioneSquadra, "squadra"),
-        (schema.EventoRevisioneMultiariaProblemi, "multiaria di problemi"),
-        (schema.EventoRevisioneMultiariaSquadre, "multiaria di squadre"),
+        (mersenne_backend.io.json.EventoRevisioneProblema, "problema"),
+        (mersenne_backend.io.json.EventoRevisioneSquadra, "squadra"),
+        (
+            mersenne_backend.io.json.EventoRevisioneMultiariaProblemi,
+            "multiaria di problemi",
+        ),
+        (
+            mersenne_backend.io.json.EventoRevisioneMultiariaSquadre,
+            "multiaria di squadre",
+        ),
     ):
         with pytest.raises(ValueError, match=messaggio):
-            schema._verifica_evento_locale(
+            mersenne_backend.io.json._verifica_evento_locale(
                 classe.model_construct(
                     tipo="revisione_problema"
-                    if classe is schema.EventoRevisioneProblema
+                    if classe
+                    is mersenne_backend.io.json.EventoRevisioneProblema
                     else "revisione_squadra"
-                    if classe is schema.EventoRevisioneSquadra
+                    if classe is mersenne_backend.io.json.EventoRevisioneSquadra
                     else "revisione_multiaria_problemi"
-                    if classe is schema.EventoRevisioneMultiariaProblemi
+                    if classe
+                    is mersenne_backend.io.json.EventoRevisioneMultiariaProblemi
                     else "revisione_multiaria_squadre",
                     operazione="ELIMINAZIONE",
                 )
             )
 
     with pytest.raises(ValueError, match="predecessore"):
-        schema._verifica_predecessore_locale(
+        mersenne_backend.io.json._verifica_predecessore_locale(
             "DEF:1", 2, set(), None, False, "squadra:origine:1", {}
         )
     with pytest.raises(ValueError, match="presente"):
-        schema._verifica_predecessore_locale(
+        mersenne_backend.io.json._verifica_predecessore_locale(
             "PROT:1", 2, set(), None, True, "squadra:origine:1", {}
         )
     with pytest.raises(ValueError, match="altra risorsa"):
-        schema._verifica_predecessore_risorsa(
+        mersenne_backend.io.json._verifica_predecessore_risorsa(
             1, "squadra:origine:2", {1: {"squadra:origine:1"}}
         )
     assert (
-        schema._confronta_punti(
-            schema.PuntoRisposta.model_construct(sequenza=None, tempo=None),
-            schema.PuntoRisposta.model_construct(sequenza=None, tempo=None),
+        mersenne_backend.io.json._confronta_punti(
+            mersenne_backend.io.json.PuntoRisposta.model_construct(
+                sequenza=None, tempo=None
+            ),
+            mersenne_backend.io.json.PuntoRisposta.model_construct(
+                sequenza=None, tempo=None
+            ),
         )
         == 0
     )
@@ -1956,7 +2129,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         dati = copy.deepcopy(completo)
         modifica(dati)
         with pytest.raises(pydantic.ValidationError):
-            schema.valida_documento_json(json.dumps(dati))
+            mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     rifiuta(
         lambda dati: dati["problemi"][1].__setitem__(
@@ -1992,7 +2165,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         pydantic.ValidationError,
         match="Il bonus manuale indica riferimenti incoerenti",
     ):
-        schema.valida_documento_json(json.dumps(dati))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
     rifiuta(
         lambda dati: evento_canonico(
             dati, tipo="revisione_consegna", sequenza=13
@@ -2032,7 +2205,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     evento["riferimento_evento_originale"] = ""
     evento["snapshot"]["riferimento"] = ""
     with pytest.raises(pydantic.ValidationError, match="vuoto"):
-        schema.valida_documento_json(json.dumps(incrementale))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(incrementale))
 
     documento_iniziale = documento(
         [evento_stato()],
@@ -2041,7 +2214,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         punto_finale={"sequenza": 1, "tempo": "00:00:01.000"},
     )
     with pytest.raises(pydantic.ValidationError, match="iniziale"):
-        schema.valida_documento_json(json.dumps(documento_iniziale))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento_iniziale)
+        )
 
     virtuale: dict[str, object] = {
         "tipo": "avanzamento_tempo",
@@ -2059,7 +2234,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         punto_iniziale={"sequenza": 1, "tempo": "00:00:01.000"},
     )
     with pytest.raises(pydantic.ValidationError, match="intervallo"):
-        schema.valida_documento_json(json.dumps(outside_initial))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(outside_initial)
+        )
 
     beyond_final = documento(
         [
@@ -2078,7 +2255,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         punto_finale={"sequenza": 2, "tempo": "00:00:01.000"},
     )
     with pytest.raises(pydantic.ValidationError, match="finale"):
-        schema.valida_documento_json(json.dumps(beyond_final))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(beyond_final))
 
     no_persistenti = typing.cast(
         "dict[str, typing.Any]",
@@ -2092,12 +2269,16 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     no_persistenti["cronologia"][0]["evento"]["punto"]["sequenza"] = 2
     no_persistenti["cronologia"][0]["evento"]["punto_richiesto"]["sequenza"] = 2
     with pytest.raises(pydantic.ValidationError, match="persistente"):
-        schema.valida_documento_json(json.dumps(no_persistenti))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(no_persistenti)
+        )
 
     punto_finale_mancante = documento([evento_stato()])
     punto_finale_mancante["punto_finale"] = {"sequenza": 1, "tempo": None}
     with pytest.raises(pydantic.ValidationError, match="tempo risolto"):
-        schema.valida_documento_json(json.dumps(punto_finale_mancante))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(punto_finale_mancante)
+        )
 
     documento_virtuale_finale = documento(
         [evento_stato(), copy.deepcopy(virtuale)]
@@ -2107,7 +2288,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "tempo": "00:00:00.000",
     }
     with pytest.raises(pydantic.ValidationError, match="precede"):
-        schema.valida_documento_json(json.dumps(documento_virtuale_finale))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento_virtuale_finale)
+        )
 
     evento_problema = copy.deepcopy(
         evento_canonico(completo, tipo="revisione_problema", sequenza=20)[1]
@@ -2125,7 +2308,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     evento_problema["riferimento_evento_originale"] = "problema:inesistente"
     evento_problema["snapshot"]["riferimento"] = "problema:inesistente"
     with pytest.raises(pydantic.ValidationError, match="problema inesistente"):
-        schema.valida_documento_json(json.dumps(documento([evento_problema])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([evento_problema]))
+        )
 
     evento_problema = copy.deepcopy(
         evento_canonico(completo, tipo="revisione_problema", sequenza=20)[1]
@@ -2141,12 +2326,16 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     )
     evento_problema["snapshot"]["riferimento"] = "problema:altra"
     with pytest.raises(pydantic.ValidationError, match="snapshot"):
-        schema.valida_documento_json(json.dumps(documento([evento_problema])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([evento_problema]))
+        )
 
     evento_problema["snapshot"]["riferimento"] = "problema:origine:1"
     evento_problema["predecessore"] = "DEF:999"
     with pytest.raises(pydantic.ValidationError, match="definizione"):
-        schema.valida_documento_json(json.dumps(documento([evento_problema])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([evento_problema]))
+        )
 
     evento_squadra = copy.deepcopy(
         evento_canonico(completo, tipo="revisione_squadra", sequenza=21)[1]
@@ -2164,7 +2353,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     evento_squadra["riferimento_evento_originale"] = "squadra:inesistente"
     evento_squadra["snapshot"]["riferimento"] = "squadra:inesistente"
     with pytest.raises(pydantic.ValidationError, match="squadra inesistente"):
-        schema.valida_documento_json(json.dumps(documento([evento_squadra])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([evento_squadra]))
+        )
 
     evento_squadra = copy.deepcopy(
         evento_canonico(completo, tipo="revisione_squadra", sequenza=21)[1]
@@ -2180,12 +2371,16 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     )
     evento_squadra["snapshot"]["riferimento"] = "squadra:altra"
     with pytest.raises(pydantic.ValidationError, match="snapshot"):
-        schema.valida_documento_json(json.dumps(documento([evento_squadra])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([evento_squadra]))
+        )
 
     evento_squadra["snapshot"]["riferimento"] = "squadra:origine:1"
     evento_squadra["predecessore"] = "DEF:999"
     with pytest.raises(pydantic.ValidationError, match="definizione"):
-        schema.valida_documento_json(json.dumps(documento([evento_squadra])))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(documento([evento_squadra]))
+        )
 
     evento_multi_problema = copy.deepcopy(
         evento_canonico(
@@ -2210,7 +2405,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "problema:inesistente"
     )
     with pytest.raises(pydantic.ValidationError, match="problema inesistente"):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(documento([evento_multi_problema]))
         )
 
@@ -2233,7 +2428,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "problema:altra"
     )
     with pytest.raises(pydantic.ValidationError, match="multiario"):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(documento([evento_multi_problema]))
         )
 
@@ -2242,7 +2437,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     )
     evento_multi_problema["elementi"][0]["predecessore"] = "DEF:999"
     with pytest.raises(pydantic.ValidationError, match="definizione"):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(documento([evento_multi_problema]))
         )
 
@@ -2269,7 +2464,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "squadra:inesistente"
     )
     with pytest.raises(pydantic.ValidationError, match="squadra inesistente"):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(documento([evento_multi_squadra]))
         )
 
@@ -2292,7 +2487,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "squadra:altra"
     )
     with pytest.raises(pydantic.ValidationError, match="multiario"):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(documento([evento_multi_squadra]))
         )
 
@@ -2301,7 +2496,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     )
     evento_multi_squadra["elementi"][0]["predecessore"] = "DEF:999"
     with pytest.raises(pydantic.ValidationError, match="definizione"):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(documento([evento_multi_squadra]))
         )
 
@@ -2325,7 +2520,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         punto_iniziale={"sequenza": 0, "tempo": "00:00:00.000"},
     )
     with pytest.raises(pydantic.ValidationError, match="vuoto"):
-        schema.valida_documento_json(json.dumps(incrementale_minimo))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(incrementale_minimo)
+        )
 
     fuori_ordine = typing.cast(
         "dict[str, typing.Any]", documento([evento_stato(1), evento_stato(2)])
@@ -2346,7 +2543,7 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "tempo": "00:00:00.000",
     }
     with pytest.raises(pydantic.ValidationError, match="ordinati"):
-        schema.valida_documento_json(json.dumps(fuori_ordine))
+        mersenne_backend.io.json.valida_documento_json(json.dumps(fuori_ordine))
 
     fuori_ordine_registrazione = typing.cast(
         "dict[str, typing.Any]", documento([evento_stato(1), evento_stato(2)])
@@ -2365,7 +2562,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "00:00:01.000"
     )
     with pytest.raises(pydantic.ValidationError, match="registrazione"):
-        schema.valida_documento_json(json.dumps(fuori_ordine_registrazione))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(fuori_ordine_registrazione)
+        )
 
     con_punto_incoerente = typing.cast(
         "dict[str, typing.Any]", documento([evento_stato(1), evento_stato(2)])
@@ -2379,10 +2578,14 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
         "tempo": "00:00:00.000",
     }
     with pytest.raises(pydantic.ValidationError, match="sequenza"):
-        schema.valida_documento_json(json.dumps(con_punto_incoerente))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(con_punto_incoerente)
+        )
 
-    con_riferimento_stato = schema.DocumentoJsonNativo.model_validate(
-        documento([evento_stato()])
+    con_riferimento_stato = (
+        mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+            documento([evento_stato()])
+        )
     )
     con_riferimento_stato.cronologia[0].evento.__dict__["riferimento"] = (
         "stato:PROT:1"
@@ -2392,23 +2595,27 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     )
     assert verifica_documento() is con_riferimento_stato
 
-    punto_virtuale = schema.PuntoRisposta.model_construct(
+    punto_virtuale = mersenne_backend.io.json.PuntoRisposta.model_construct(
         sequenza=1, tempo=dt.timedelta(seconds=1)
     )
-    evento_virtuale = schema.EventoAvanzamentoTempo.model_construct(
-        sequenza=1, punto=punto_virtuale, tempo_gara=dt.timedelta(seconds=1)
+    evento_virtuale = (
+        mersenne_backend.io.json.EventoAvanzamentoTempo.model_construct(
+            sequenza=1, punto=punto_virtuale, tempo_gara=dt.timedelta(seconds=1)
+        )
     )
     documento_fittizio = types.SimpleNamespace(
         model_dump=lambda: {},
         modalita="incrementale",
         punto_iniziale=punto_virtuale,
         punto_finale=punto_virtuale,
+        gara=types.SimpleNamespace(identita=None),
         squadre=[],
         problemi=[],
         cronologia=[types.SimpleNamespace(evento=evento_virtuale)],
     )
     verifica_documento = typing.cast(
-        "typing.Any", schema.DocumentoJsonNativo.verifica_documento
+        "typing.Any",
+        mersenne_backend.io.json.DocumentoJsonNativo.verifica_documento,
     )
     with pytest.raises(ValueError, match="consumare sequenza"):
         verifica_documento(documento_fittizio)
@@ -2425,7 +2632,9 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
     with pytest.raises(
         pydantic.ValidationError, match="ultima sequenza persistente"
     ):
-        schema.valida_documento_json(json.dumps(punto_virtuale_incoerente))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(punto_virtuale_incoerente)
+        )
 
     sequenza_virtuale_incoerente = typing.cast(
         "dict[str, typing.Any]", copy.deepcopy(completo)
@@ -2449,12 +2658,14 @@ def test_documento_verifica_rami_di_riferimenti_e_punti() -> None:
             "sequenza persistente"
         ),
     ):
-        schema.valida_documento_json(json.dumps(sequenza_virtuale_incoerente))
+        mersenne_backend.io.json.valida_documento_json(
+            json.dumps(sequenza_virtuale_incoerente)
+        )
 
 
 def test_variazioni_round_trip_serializzato() -> None:
     """Le variazioni conservano null espliciti e sotto-righe annidate."""
-    precedente = schema.Viste.model_validate(viste())
+    precedente = mersenne_backend.io.json.Viste.model_validate(viste())
     dati_correnti = copy.deepcopy(viste())
     classifica = dati_correnti["classifica_squadre"][0]
     classifica["punteggio_totale"] = 60
@@ -2470,16 +2681,18 @@ def test_variazioni_round_trip_serializzato() -> None:
     nuovo_contatore = copy.deepcopy(contatore)
     nuovo_contatore["problema"] = "problema:origine:2"
     dati_correnti["contatori_problemi"].append(nuovo_contatore)
-    corrente = schema.Viste.model_validate(dati_correnti)
+    corrente = mersenne_backend.io.json.Viste.model_validate(dati_correnti)
 
-    variazioni = schema.calcola_variazioni(precedente, corrente)
+    variazioni = mersenne_backend.io.json.calcola_variazioni(
+        precedente, corrente
+    )
     serializzate = json.loads(variazioni.model_dump_json())
     assert serializzate["classifica_squadre"]["modifica"][0] == {
         "squadra": "squadra:origine:1",
         "punteggio_totale": 60,
         "premio_problema": "problema:origine:1",
     }
-    nullable = schema.ModificaClassifica(
+    nullable = mersenne_backend.io.json.ModificaClassifica(
         squadra="squadra:origine:1", premio_problema=None
     )
     assert nullable.model_dump(mode="json") == {
@@ -2489,8 +2702,9 @@ def test_variazioni_round_trip_serializzato() -> None:
     assert serializzate["contatori_problemi"]["per_squadra"][
         "problema:origine:1"
     ]["aggiorna"]["squadra:origine:2"]
-    ricostruita = schema.applica_variazioni(
-        precedente, schema.VariazioniViste.model_validate(serializzate)
+    ricostruita = mersenne_backend.io.json.applica_variazioni(
+        precedente,
+        mersenne_backend.io.json.VariazioniViste.model_validate(serializzate),
     )
     assert ricostruita.model_dump(mode="json") == corrente.model_dump(
         mode="json"
@@ -2501,69 +2715,80 @@ def test_variazioni_gestiscono_aggiunte_rimozioni_e_ordine() -> None:
     """Le identità logiche guidano aggiunta, rimozione e riordinamento."""
     precedente_dati = viste()
     riga = precedente_dati["classifica_squadre"][0]
-    precedente = schema.Viste.model_validate(precedente_dati)
+    precedente = mersenne_backend.io.json.Viste.model_validate(precedente_dati)
     corrente_dati = copy.deepcopy(precedente_dati)
     corrente_dati["classifica_squadre"] = [
         {**riga, "squadra": "squadra:origine:2", "posizione": 1}
     ]
-    corrente = schema.Viste.model_validate(corrente_dati)
-    variazioni = schema.calcola_variazioni(precedente, corrente)
+    corrente = mersenne_backend.io.json.Viste.model_validate(corrente_dati)
+    variazioni = mersenne_backend.io.json.calcola_variazioni(
+        precedente, corrente
+    )
     assert variazioni.classifica_squadre is not None
     assert variazioni.classifica_squadre.rimuovi == ["squadra:origine:1"]
     assert [
         riga.squadra for riga in variazioni.classifica_squadre.aggiungi
     ] == ["squadra:origine:2"]
-    assert schema.applica_variazioni(precedente, variazioni) == corrente
+    assert (
+        mersenne_backend.io.json.applica_variazioni(precedente, variazioni)
+        == corrente
+    )
 
 
 def test_rifiuta_cronologie_e_variazioni_invalide() -> None:
     """Le cronologie e le operazioni sulle viste non valide sono rifiutate."""
-    evento = schema.EventoStato.model_validate(evento_stato())
-    con_delta_iniziale = schema.Cronologia(
-        evento=evento, variazioni_viste=schema.VariazioniViste()
+    evento = mersenne_backend.io.json.EventoStato.model_validate(evento_stato())
+    con_delta_iniziale = mersenne_backend.io.json.Cronologia(
+        evento=evento,
+        variazioni_viste=mersenne_backend.io.json.VariazioniViste(),
     )
     with pytest.raises(ValueError, match="iniziare con uno snapshot"):
-        list(schema.ricostruisci_viste([con_delta_iniziale]))
+        list(mersenne_backend.io.json.ricostruisci_viste([con_delta_iniziale]))
 
-    snapshot_iniziale = schema.Cronologia(
-        evento=evento, viste=schema.Viste.model_validate(viste())
+    snapshot_iniziale = mersenne_backend.io.json.Cronologia(
+        evento=evento,
+        viste=mersenne_backend.io.json.Viste.model_validate(viste()),
     )
-    elemento_successivo_senza_delta = schema.Cronologia(
-        evento=schema.EventoStato.model_validate(evento_stato(2)),
-        viste=schema.Viste.model_validate(viste()),
+    elemento_successivo_senza_delta = mersenne_backend.io.json.Cronologia(
+        evento=mersenne_backend.io.json.EventoStato.model_validate(
+            evento_stato(2)
+        ),
+        viste=mersenne_backend.io.json.Viste.model_validate(viste()),
     )
     with pytest.raises(
         ValueError, match="Gli elementi successivi devono essere delta"
     ):
         list(
-            schema.ricostruisci_viste(
+            mersenne_backend.io.json.ricostruisci_viste(
                 [snapshot_iniziale, elemento_successivo_senza_delta]
             )
         )
 
-    precedente = schema.Viste.model_validate(viste())
-    modifica_inesistente = schema.VariazioniViste(
-        classifica_squadre=schema.VariazioneClassifica(
+    precedente = mersenne_backend.io.json.Viste.model_validate(viste())
+    modifica_inesistente = mersenne_backend.io.json.VariazioniViste(
+        classifica_squadre=mersenne_backend.io.json.VariazioneClassifica(
             modifica=[
-                schema.ModificaClassifica(
+                mersenne_backend.io.json.ModificaClassifica(
                     squadra="squadra:origine:999", punteggio_totale=1
                 )
             ]
         )
     )
     with pytest.raises(ValueError, match="modifica una riga inesistente"):
-        schema.applica_variazioni(precedente, modifica_inesistente)
+        mersenne_backend.io.json.applica_variazioni(
+            precedente, modifica_inesistente
+        )
 
-    ordine_invalido = schema.VariazioniViste(
-        classifica_squadre=schema.VariazioneClassifica(
+    ordine_invalido = mersenne_backend.io.json.VariazioniViste(
+        classifica_squadre=mersenne_backend.io.json.VariazioneClassifica(
             ordine=["squadra:origine:999"]
         )
     )
     with pytest.raises(ValueError, match="ordine"):
-        schema.applica_variazioni(precedente, ordine_invalido)
+        mersenne_backend.io.json.applica_variazioni(precedente, ordine_invalido)
 
     with pytest.raises(pydantic.ValidationError):
-        schema.valida_documento_json(
+        mersenne_backend.io.json.valida_documento_json(
             json.dumps(
                 documento(
                     [evento_stato()],
@@ -2581,50 +2806,62 @@ def test_rifiuta_cronologie_e_variazioni_invalide() -> None:
 
 def test_variazioni_rifiutano_righe_e_sottorighe_inesistenti() -> None:
     """Le variazioni rifiutano aggiunte, rimozioni e riferimenti inesistenti."""
-    evento = schema.EventoStato.model_validate(evento_stato())
-    delta = schema.Cronologia(
-        evento=evento, variazioni_viste=schema.VariazioniViste()
+    evento = mersenne_backend.io.json.EventoStato.model_validate(evento_stato())
+    delta = mersenne_backend.io.json.Cronologia(
+        evento=evento,
+        variazioni_viste=mersenne_backend.io.json.VariazioniViste(),
     )
     assert not hasattr(delta, "viste_complete")
-    snapshot = schema.Cronologia(
-        evento=evento, viste=schema.Viste.model_validate(viste())
+    snapshot = mersenne_backend.io.json.Cronologia(
+        evento=evento,
+        viste=mersenne_backend.io.json.Viste.model_validate(viste()),
     )
     assert snapshot.viste is not None
 
-    precedente = schema.Viste.model_validate(viste())
+    precedente = mersenne_backend.io.json.Viste.model_validate(viste())
     riga = precedente.classifica_squadre[0]
-    aggiunta_duplicata = schema.VariazioniViste(
-        classifica_squadre=schema.VariazioneClassifica(aggiungi=[riga])
+    aggiunta_duplicata = mersenne_backend.io.json.VariazioniViste(
+        classifica_squadre=mersenne_backend.io.json.VariazioneClassifica(
+            aggiungi=[riga]
+        )
     )
     with pytest.raises(ValueError, match="già presente"):
-        schema.applica_variazioni(precedente, aggiunta_duplicata)
+        mersenne_backend.io.json.applica_variazioni(
+            precedente, aggiunta_duplicata
+        )
 
-    rimozione_inesistente = schema.VariazioniViste(
-        classifica_squadre=schema.VariazioneClassifica(
+    rimozione_inesistente = mersenne_backend.io.json.VariazioniViste(
+        classifica_squadre=mersenne_backend.io.json.VariazioneClassifica(
             rimuovi=["squadra:origine:999"]
         )
     )
     with pytest.raises(ValueError, match="rimuove una riga inesistente"):
-        schema.applica_variazioni(precedente, rimozione_inesistente)
+        mersenne_backend.io.json.applica_variazioni(
+            precedente, rimozione_inesistente
+        )
 
-    squadra_inesistente = schema.VariazioniViste(
-        contatori_problemi=schema.VariazioneContatori(
+    squadra_inesistente = mersenne_backend.io.json.VariazioniViste(
+        contatori_problemi=mersenne_backend.io.json.VariazioneContatori(
             per_squadra={
-                "problema:origine:1": schema.VariazionePerSquadra(
-                    rimuovi=["squadra:origine:999"]
+                "problema:origine:1": (
+                    mersenne_backend.io.json.VariazionePerSquadra(
+                        rimuovi=["squadra:origine:999"]
+                    )
                 )
             }
         )
     )
     with pytest.raises(ValueError, match="squadra inesistente"):
-        schema.applica_variazioni(precedente, squadra_inesistente)
+        mersenne_backend.io.json.applica_variazioni(
+            precedente, squadra_inesistente
+        )
 
 
 def test_variazioni_rifiutano_operazioni_duplicate_e_incompatibili() -> None:
     """Le operazioni sulle viste hanno identità e combinazioni non ambigue."""
-    precedente = schema.Viste.model_validate(viste())
+    precedente = mersenne_backend.io.json.Viste.model_validate(viste())
     riga = precedente.classifica_squadre[0]
-    modifica = schema.ModificaClassifica(
+    modifica = mersenne_backend.io.json.ModificaClassifica(
         squadra=riga.squadra, punteggio_totale=1
     )
 
@@ -2633,23 +2870,29 @@ def test_variazioni_rifiutano_operazioni_duplicate_e_incompatibili() -> None:
         copy.deepcopy(duplicato_snapshot["classifica_squadre"][0])
     )
     with pytest.raises(pydantic.ValidationError, match="identità duplicate"):
-        schema.Viste.model_validate(duplicato_snapshot)
+        mersenne_backend.io.json.Viste.model_validate(duplicato_snapshot)
 
     casi = (
         (
-            schema.VariazioneClassifica(ordine=[riga.squadra, riga.squadra]),
+            mersenne_backend.io.json.VariazioneClassifica(
+                ordine=[riga.squadra, riga.squadra]
+            ),
             "ordine.*identità duplicate",
         ),
         (
-            schema.VariazioneClassifica(rimuovi=[riga.squadra, riga.squadra]),
+            mersenne_backend.io.json.VariazioneClassifica(
+                rimuovi=[riga.squadra, riga.squadra]
+            ),
             "rimozioni.*identità duplicate",
         ),
         (
-            schema.VariazioneClassifica(modifica=[modifica, modifica]),
+            mersenne_backend.io.json.VariazioneClassifica(
+                modifica=[modifica, modifica]
+            ),
             "modifiche.*identità duplicate",
         ),
         (
-            schema.VariazioneClassifica(
+            mersenne_backend.io.json.VariazioneClassifica(
                 modifica=[modifica], rimuovi=[riga.squadra]
             ),
             "modifica e rimuove",
@@ -2657,43 +2900,49 @@ def test_variazioni_rifiutano_operazioni_duplicate_e_incompatibili() -> None:
     )
     for variazione, messaggio in casi:
         with pytest.raises(ValueError, match=messaggio):
-            schema.applica_variazioni(
+            mersenne_backend.io.json.applica_variazioni(
                 precedente,
-                schema.VariazioniViste(classifica_squadre=variazione),
+                mersenne_backend.io.json.VariazioniViste(
+                    classifica_squadre=variazione
+                ),
             )
 
     aggiunta_e_rimozione = riga.model_copy(
         update={"squadra": "squadra:origine:2"}
     )
     with pytest.raises(ValueError, match="operazioni incompatibili"):
-        schema.applica_variazioni(
+        mersenne_backend.io.json.applica_variazioni(
             precedente,
-            schema.VariazioniViste(
-                classifica_squadre=schema.VariazioneClassifica(
+            mersenne_backend.io.json.VariazioniViste(
+                classifica_squadre=mersenne_backend.io.json.VariazioneClassifica(
                     aggiungi=[aggiunta_e_rimozione],
                     rimuovi=["squadra:origine:2"],
                 )
             ),
         )
 
-    problema_inesistente = schema.VariazioniViste(
-        contatori_problemi=schema.VariazioneContatori(
+    problema_inesistente = mersenne_backend.io.json.VariazioniViste(
+        contatori_problemi=mersenne_backend.io.json.VariazioneContatori(
             per_squadra={
-                "problema:origine:999": schema.VariazionePerSquadra(
-                    aggiorna={
-                        "squadra:origine:1": precedente.contatori_problemi[
-                            0
-                        ].per_squadra["squadra:origine:1"]
-                    }
+                "problema:origine:999": (
+                    mersenne_backend.io.json.VariazionePerSquadra(
+                        aggiorna={
+                            "squadra:origine:1": precedente.contatori_problemi[
+                                0
+                            ].per_squadra["squadra:origine:1"]
+                        }
+                    )
                 )
             }
         )
     )
     with pytest.raises(ValueError, match="problema inesistente"):
-        schema.applica_variazioni(precedente, problema_inesistente)
+        mersenne_backend.io.json.applica_variazioni(
+            precedente, problema_inesistente
+        )
 
     with pytest.raises(pydantic.ValidationError, match="aggiorna e rimuove"):
-        schema.VariazionePerSquadra(
+        mersenne_backend.io.json.VariazionePerSquadra(
             aggiorna={
                 "squadra:origine:1": precedente.contatori_problemi[
                     0
@@ -2702,14 +2951,14 @@ def test_variazioni_rifiutano_operazioni_duplicate_e_incompatibili() -> None:
             rimuovi=["squadra:origine:1"],
         )
     with pytest.raises(pydantic.ValidationError, match="sotto-riga duplicata"):
-        schema.VariazionePerSquadra(
+        mersenne_backend.io.json.VariazionePerSquadra(
             rimuovi=["squadra:origine:1", "squadra:origine:1"]
         )
 
 
 def test_variazioni_rifiutano_aggiunte_duplicate_di_nuove_identita() -> None:
     """Le aggiunte duplicate sono rifiutate anche per identità nuove."""
-    precedente = schema.Viste.model_validate(viste())
+    precedente = mersenne_backend.io.json.Viste.model_validate(viste())
     nuova_classifica = type(precedente.classifica_squadre[0]).model_validate(
         {
             **precedente.classifica_squadre[0].model_dump(mode="python"),
@@ -2738,32 +2987,32 @@ def test_variazioni_rifiutano_aggiunte_duplicate_di_nuove_identita() -> None:
     casi = (
         (
             "classifica_squadre",
-            schema.VariazioniViste(
-                classifica_squadre=schema.VariazioneClassifica(
+            mersenne_backend.io.json.VariazioniViste(
+                classifica_squadre=mersenne_backend.io.json.VariazioneClassifica(
                     aggiungi=[nuova_classifica, nuova_classifica]
                 )
             ),
         ),
         (
             "stato_problemi",
-            schema.VariazioniViste(
-                stato_problemi=schema.VariazioneStato(
+            mersenne_backend.io.json.VariazioniViste(
+                stato_problemi=mersenne_backend.io.json.VariazioneStato(
                     aggiungi=[nuovo_stato, nuovo_stato]
                 )
             ),
         ),
         (
             "contatori_problemi",
-            schema.VariazioniViste(
-                contatori_problemi=schema.VariazioneContatori(
+            mersenne_backend.io.json.VariazioniViste(
+                contatori_problemi=mersenne_backend.io.json.VariazioneContatori(
                     aggiungi=[nuovi_contatori, nuovi_contatori]
                 )
             ),
         ),
         (
             "punteggi_problemi",
-            schema.VariazioniViste(
-                punteggi_problemi=schema.VariazionePunteggi(
+            mersenne_backend.io.json.VariazioniViste(
+                punteggi_problemi=mersenne_backend.io.json.VariazionePunteggi(
                     aggiungi=[nuovo_punteggio, nuovo_punteggio]
                 )
             ),
@@ -2771,12 +3020,12 @@ def test_variazioni_rifiutano_aggiunte_duplicate_di_nuove_identita() -> None:
     )
     for _nome, variazioni in casi:
         with pytest.raises(ValueError, match="identità duplicate"):
-            schema.applica_variazioni(precedente, variazioni)
+            mersenne_backend.io.json.applica_variazioni(precedente, variazioni)
 
 
 def test_applicazione_variazioni_preserva_lo_stato_precedente() -> None:
     """Il riuso non altera snapshot e sotto-righe precedenti."""
-    precedente = schema.Viste.model_validate(viste())
+    precedente = mersenne_backend.io.json.Viste.model_validate(viste())
     snapshot_precedente = precedente.model_dump(mode="json")
     contatore = precedente.contatori_problemi[0]
     squadra = "squadra:origine:1"
@@ -2787,36 +3036,42 @@ def test_applicazione_variazioni_preserva_lo_stato_precedente() -> None:
             "risposte_corrette": dati_precedenti.risposte_corrette + 1,
         }
     )
-    variazioni = schema.VariazioniViste(
-        contatori_problemi=schema.VariazioneContatori(
+    variazioni = mersenne_backend.io.json.VariazioniViste(
+        contatori_problemi=mersenne_backend.io.json.VariazioneContatori(
             per_squadra={
-                contatore.problema: schema.VariazionePerSquadra(
-                    aggiorna={squadra: dati_nuovi}
+                contatore.problema: (
+                    mersenne_backend.io.json.VariazionePerSquadra(
+                        aggiorna={squadra: dati_nuovi}
+                    )
                 )
             }
         )
     )
 
-    risultato = schema.applica_variazioni(precedente, variazioni)
+    risultato = mersenne_backend.io.json.applica_variazioni(
+        precedente, variazioni
+    )
 
     assert risultato.contatori_problemi[0].per_squadra[squadra] == dati_nuovi
     assert (
         precedente.contatori_problemi[0].per_squadra[squadra] == dati_precedenti
     )
     assert precedente.model_dump(mode="json") == snapshot_precedente
-    senza_variazioni = schema.applica_variazioni(
+    senza_variazioni = mersenne_backend.io.json.applica_variazioni(
         precedente,
-        schema.VariazioniViste(
-            classifica_squadre=schema.VariazioneClassifica()
+        mersenne_backend.io.json.VariazioniViste(
+            classifica_squadre=mersenne_backend.io.json.VariazioneClassifica()
         ),
     )
     assert (
         senza_variazioni.classifica_squadre[0]
         is precedente.classifica_squadre[0]
     )
-    senza_contatori = schema.applica_variazioni(
+    senza_contatori = mersenne_backend.io.json.applica_variazioni(
         precedente,
-        schema.VariazioniViste(contatori_problemi=schema.VariazioneContatori()),
+        mersenne_backend.io.json.VariazioniViste(
+            contatori_problemi=mersenne_backend.io.json.VariazioneContatori()
+        ),
     )
     assert (
         senza_contatori.contatori_problemi[0]
@@ -2835,8 +3090,8 @@ def test_verifica_riferimenti_delle_viste() -> None:
         dati = copy.deepcopy(viste())
         modifica(dati)
         with pytest.raises(ValueError):
-            schema._verifica_riferimenti_viste(
-                schema.Viste.model_validate(dati),
+            mersenne_backend.io.json._verifica_riferimenti_viste(
+                mersenne_backend.io.json.Viste.model_validate(dati),
                 riferimenti_squadre,
                 riferimenti_problemi,
             )
@@ -2877,7 +3132,9 @@ def test_verifica_riferimenti_delle_viste() -> None:
 def test_unicita_storica_dei_jolly_rifiuta_i_rami_di_errore() -> None:
     """La storia dei jolly rifiuta duplicati, origini mancanti e conflitti."""
     completo, _ = documenti_canonici()
-    modello = schema.DocumentoJsonNativo.model_validate(completo)
+    modello = mersenne_backend.io.json.DocumentoJsonNativo.model_validate(
+        completo
+    )
     indice_jolly, _ = evento_canonico(completo, tipo="jolly", sequenza=7)
     jolly = modello.cronologia[indice_jolly]
     indice_revisione, _ = evento_canonico(
@@ -2887,26 +3144,30 @@ def test_unicita_storica_dei_jolly_rifiuta_i_rami_di_errore() -> None:
         operazione="MODIFICA",
     )
     revisione = modello.cronologia[indice_revisione]
-    assert isinstance(revisione.evento, schema.EventoRevisioneJolly)
+    assert isinstance(
+        revisione.evento, mersenne_backend.io.json.EventoRevisioneJolly
+    )
 
     with pytest.raises(ValueError, match="originario è duplicato"):
-        schema._verifica_unicita_jolly_nella_cronologia(
+        mersenne_backend.io.json._verifica_unicita_jolly_nella_cronologia(
             [jolly, jolly], completo=True
         )
 
-    revisione_sconosciuta = schema.EventoRevisioneJolly.model_validate(
-        revisione.evento.model_dump(mode="json")
-        | {"riferimento_evento_originale": "jolly:PROT:inesistente"}
+    revisione_sconosciuta = (
+        mersenne_backend.io.json.EventoRevisioneJolly.model_validate(
+            revisione.evento.model_dump(mode="json")
+            | {"riferimento_evento_originale": "jolly:PROT:inesistente"}
+        )
     )
     elemento_sconosciuto = revisione.model_copy(
         update={"evento": revisione_sconosciuta}
     )
     with pytest.raises(ValueError, match="precede il jolly originario"):
-        schema._verifica_unicita_jolly_nella_cronologia(
+        mersenne_backend.io.json._verifica_unicita_jolly_nella_cronologia(
             [elemento_sconosciuto], completo=True
         )
 
-    secondo_jolly = schema.EventoJolly.model_validate(
+    secondo_jolly = mersenne_backend.io.json.EventoJolly.model_validate(
         jolly.evento.model_dump(mode="json")
         | {
             "riferimento": "jolly:PROT:8",
@@ -2915,36 +3176,40 @@ def test_unicita_storica_dei_jolly_rifiuta_i_rami_di_errore() -> None:
         }
     )
     elemento_secondo_jolly = jolly.model_copy(update={"evento": secondo_jolly})
-    revisione_conflitto = schema.EventoRevisioneJolly.model_validate(
-        revisione.evento.model_dump(mode="json")
-        | {
-            "snapshot": {
-                **revisione.evento.snapshot.model_dump(mode="json"),
-                "squadra": secondo_jolly.squadra,
+    revisione_conflitto = (
+        mersenne_backend.io.json.EventoRevisioneJolly.model_validate(
+            revisione.evento.model_dump(mode="json")
+            | {
+                "snapshot": {
+                    **revisione.evento.snapshot.model_dump(mode="json"),
+                    "squadra": secondo_jolly.squadra,
+                }
             }
-        }
+        )
     )
     elemento_conflitto = revisione.model_copy(
         update={"evento": revisione_conflitto}
     )
     with pytest.raises(ValueError, match="più di un jolly"):
-        schema._verifica_unicita_jolly_nella_cronologia(
+        mersenne_backend.io.json._verifica_unicita_jolly_nella_cronologia(
             [jolly, elemento_secondo_jolly, elemento_conflitto], completo=True
         )
 
-    revisione_trasferimento = schema.EventoRevisioneJolly.model_validate(
-        revisione.evento.model_dump(mode="json")
-        | {
-            "snapshot": {
-                **revisione.evento.snapshot.model_dump(mode="json"),
-                "squadra": "squadra:origine:2",
+    revisione_trasferimento = (
+        mersenne_backend.io.json.EventoRevisioneJolly.model_validate(
+            revisione.evento.model_dump(mode="json")
+            | {
+                "snapshot": {
+                    **revisione.evento.snapshot.model_dump(mode="json"),
+                    "squadra": "squadra:origine:2",
+                }
             }
-        }
+        )
     )
     elemento_trasferimento = revisione.model_copy(
         update={"evento": revisione_trasferimento}
     )
-    jolly_successivo = schema.EventoJolly.model_validate(
+    jolly_successivo = mersenne_backend.io.json.EventoJolly.model_validate(
         jolly.evento.model_dump(mode="json")
         | {
             "riferimento": "jolly:PROT:29",
@@ -2955,7 +3220,7 @@ def test_unicita_storica_dei_jolly_rifiuta_i_rami_di_errore() -> None:
     elemento_jolly_successivo = jolly.model_copy(
         update={"evento": jolly_successivo}
     )
-    schema._verifica_unicita_jolly_nella_cronologia(
+    mersenne_backend.io.json._verifica_unicita_jolly_nella_cronologia(
         [jolly, elemento_trasferimento, elemento_jolly_successivo],
         completo=True,
     )
@@ -2989,7 +3254,7 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
                 "sequenza": sequenza,
                 "punto": {"sequenza": sequenza, "tempo": tempo},
                 "tempo_registrazione": tempo,
-                "creata_il": f"2030-01-01T00:03:{sequenza:02d}Z",
+                "avvenuto_il": f"2030-01-01T00:03:{sequenza:02d}Z",
                 "riferimento": f"revisione-jolly:PROT:{sequenza}",
                 "riferimento_evento_originale": riferimento,
                 "riferimento_revisione_precedente": predecessore,
@@ -3020,7 +3285,7 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
                 "riferimento": riferimento,
                 "riferimento_evento_originale": riferimento,
                 "squadra": squadra,
-                "creato_il": f"2030-01-01T00:03:{sequenza:02d}Z",
+                "avvenuto_il": f"2030-01-01T00:03:{sequenza:02d}Z",
                 "tempo_gara": tempo,
             }
         )
@@ -3052,11 +3317,11 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
 
     def valida(
         dati: dict[str, typing.Any],
-        modello: type[schema.DocumentoJsonNativo]
-        | type[schema.DocumentoJsonSorgenteModello],
+        modello: type[mersenne_backend.io.json.DocumentoJsonNativo]
+        | type[mersenne_backend.io.json.DocumentoJsonSorgenteModello],
     ) -> None:
         contenuto = copy.deepcopy(dati)
-        if modello is schema.DocumentoJsonSorgenteModello:
+        if modello is mersenne_backend.io.json.DocumentoJsonSorgenteModello:
             contenuto["cronologia"] = [
                 {"evento": elemento["evento"]}
                 for elemento in contenuto["cronologia"]
@@ -3095,8 +3360,8 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
     for eventi in rifiutati:
         dati = documento(list(eventi))
         for modello in (
-            schema.DocumentoJsonNativo,
-            schema.DocumentoJsonSorgenteModello,
+            mersenne_backend.io.json.DocumentoJsonNativo,
+            mersenne_backend.io.json.DocumentoJsonSorgenteModello,
         ):
             with pytest.raises(
                 pydantic.ValidationError, match="più di un jolly"
@@ -3104,8 +3369,8 @@ def test_incrementali_verificano_jolly_esterni_all_intervallo() -> None:
                 valida(dati, modello)
     for eventi in ammessi:
         dati = documento(list(eventi))
-        valida(dati, schema.DocumentoJsonNativo)
-        valida(dati, schema.DocumentoJsonSorgenteModello)
+        valida(dati, mersenne_backend.io.json.DocumentoJsonNativo)
+        valida(dati, mersenne_backend.io.json.DocumentoJsonSorgenteModello)
 
 
 @pytest.mark.parametrize("problema_secondo", [1, 2])
@@ -3116,6 +3381,8 @@ def test_documenti_json_rifiutano_jolly_duplicati_per_squadra(
     primo = {
         "tipo": "jolly",
         "persistente": True,
+        "esecuzione_id": "00000000-0000-4000-8000-000000000001",
+        "linea_autorita_id": "00000000-0000-4000-8000-000000000002",
         "sequenza": 2,
         "punto": {"sequenza": 2, "tempo": "00:00:10.000"},
         "tempo_registrazione": "00:00:10.000",
@@ -3124,7 +3391,7 @@ def test_documenti_json_rifiutano_jolly_duplicati_per_squadra(
         "squadra": "squadra:origine:1",
         "problema": "problema:origine:1",
         "tempo_gara": "00:00:10.000",
-        "creato_il": "2030-01-01T00:00:10Z",
+        "avvenuto_il": "2030-01-01T00:00:10Z",
     }
     secondo = copy.deepcopy(primo)
     secondo.update(
@@ -3136,7 +3403,7 @@ def test_documenti_json_rifiutano_jolly_duplicati_per_squadra(
             "riferimento_evento_originale": "jolly:PROT:3",
             "problema": f"problema:origine:{problema_secondo}",
             "tempo_gara": "00:00:11.000",
-            "creato_il": "2030-01-01T00:00:11Z",
+            "avvenuto_il": "2030-01-01T00:00:11Z",
         }
     )
     dati = documento(
@@ -3147,6 +3414,7 @@ def test_documenti_json_rifiutano_jolly_duplicati_per_squadra(
         problemi.append(
             {
                 "riferimento": "problema:origine:2",
+                "identita": "00000000-0000-4000-8000-000000000007",
                 "num": 2,
                 "nome": "Problema 2",
                 "risposta_corretta": 43,
@@ -3164,11 +3432,13 @@ def test_documenti_json_rifiutano_jolly_duplicati_per_squadra(
         )
     ]
     for modello in (
-        schema.DocumentoJsonNativo,
-        schema.DocumentoJsonSorgenteModello,
+        mersenne_backend.io.json.DocumentoJsonNativo,
+        mersenne_backend.io.json.DocumentoJsonSorgenteModello,
     ):
         contenuto = (
-            con_viste if modello is schema.DocumentoJsonNativo else senza_viste
+            con_viste
+            if modello is mersenne_backend.io.json.DocumentoJsonNativo
+            else senza_viste
         )
         with pytest.raises(pydantic.ValidationError, match="più di un jolly"):
             modello.model_validate(contenuto)
@@ -3184,7 +3454,7 @@ def test_verifica_casi_limite_delle_revisioni() -> None:
         dati = copy.deepcopy(typing.cast("dict[str, typing.Any]", completo))
         modifica(dati)
         with pytest.raises(pydantic.ValidationError, match=messaggio):
-            schema.valida_documento_json(json.dumps(dati))
+            mersenne_backend.io.json.valida_documento_json(json.dumps(dati))
 
     def eliminazione_seconda(dati: dict[str, typing.Any]) -> None:
         indice, _ = evento_canonico(
@@ -3199,7 +3469,7 @@ def test_verifica_casi_limite_delle_revisioni() -> None:
                 "sequenza": 30,
                 "punto": {"sequenza": 30, "tempo": "00:04:10.000"},
                 "tempo_registrazione": "00:04:10.000",
-                "creata_il": "2030-01-01T00:04:10Z",
+                "avvenuto_il": "2030-01-01T00:04:10Z",
                 "riferimento": "revisione-problema:PROT:30",
                 "predecessore": "PROT:26",
             }

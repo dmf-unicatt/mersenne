@@ -26,6 +26,7 @@ import mersenne_backend.persistenza.jolly
 import mersenne_backend.persistenza.problema
 import mersenne_backend.persistenza.punteggio
 import mersenne_backend.persistenza.punto_gara
+import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
@@ -243,7 +244,8 @@ async def test_revisione_storica_dei_criteri_con_contesti_condivisi(
         (squadre[0], problemi[1]),
     )
     for sequenza, (squadra, problema) in enumerate(consegne, start=1):
-        await mersenne_backend.persistenza.consegna.Consegna.create(
+        await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
             gara=gara,
             squadra=squadra,
             problema=problema,
@@ -273,16 +275,19 @@ async def test_revisione_storica_dei_criteri_con_contesti_condivisi(
         for _, contributo in classifica_prima.classifica
     } == {98}
 
-    revisione = await mersenne_backend.persistenza.gara.RevisioneGara.create(
-        gara=gara,
-        inseritore=utente,
-        criteri_spareggio=[
-            "punteggio_jolly",
-            "punteggi_risposte_corrette",
-            "numero_squadra",
-        ],
-        campi_modificati=["criteri_spareggio"],
-        sequenza=5,
+    revisione = (
+        await mersenne_backend.persistenza.gara.RevisioneGara.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
+            gara=gara,
+            inseritore=utente,
+            criteri_spareggio=[
+                "punteggio_jolly",
+                "punteggi_risposte_corrette",
+                "numero_squadra",
+            ],
+            campi_modificati=["criteri_spareggio"],
+            sequenza=5,
+        )
     )
     punto_dopo = mersenne_backend.persistenza.punto_gara.PuntoGara(
         5, dt.timedelta(seconds=10)
@@ -412,13 +417,14 @@ async def test_eliminazione_problema_esclude_i_contributi_successivi(
             gara=gara, num=2, nome="Attivo", risposta_corretta=43
         )
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
         sequenza=1,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra,
         problema=problema_eliminato,
@@ -427,7 +433,8 @@ async def test_eliminazione_problema_esclude_i_contributi_successivi(
         sequenza=2,
         tempo_gara_millisecondi=1_000,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra,
         problema=problema_attivo,
@@ -436,7 +443,10 @@ async def test_eliminazione_problema_esclude_i_contributi_successivi(
         sequenza=3,
         tempo_gara_millisecondi=2_000,
     )
-    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+    await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.crea_importato
+    )(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         id=10,
         gara=gara,
         problema=problema_eliminato,
@@ -499,7 +509,7 @@ async def test_eliminazione_squadra_ricalcola_contatori_e_classifica(
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
@@ -512,7 +522,8 @@ async def test_eliminazione_squadra_ricalcola_contatori_e_classifica(
         (squadre[2], 42, 5, 4_000),
     )
     for squadra, risposta, sequenza, millisecondi in consegne:
-        await mersenne_backend.persistenza.consegna.Consegna.create(
+        await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
             gara=gara,
             squadra=squadra,
             problema=problema,
@@ -521,7 +532,10 @@ async def test_eliminazione_squadra_ricalcola_contatori_e_classifica(
             sequenza=sequenza,
             tempo_gara_millisecondi=millisecondi,
         )
-    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
+    await (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.crea_importato
+    )(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         id=20,
         gara=gara,
         squadra=squadre[0],
@@ -632,13 +646,14 @@ async def test_eliminazioni_escludono_jolly_bonus_e_ricalcolano_superbonus(
         )
         for num in (1, 2)
     ]
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
         sequenza=1,
     )
-    await mersenne_backend.persistenza.jolly.Jolly.create(
+    await mersenne_backend.persistenza.jolly.Jolly.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         id=30,
         gara=gara,
         squadra=squadre[1],
@@ -654,7 +669,8 @@ async def test_eliminazioni_escludono_jolly_bonus_e_ricalcolano_superbonus(
         (squadre[0], problemi[0]),
         (squadre[0], problemi[1]),
     ):
-        await mersenne_backend.persistenza.consegna.Consegna.create(
+        await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
             gara=gara,
             squadra=squadra,
             problema=problema,
@@ -664,24 +680,30 @@ async def test_eliminazioni_escludono_jolly_bonus_e_ricalcolano_superbonus(
             tempo_gara_millisecondi=sequenza * 1_000,
         )
         sequenza += 1
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
         sequenza=sequenza,
     )
     sequenza += 1
-    await mersenne_backend.persistenza.bonus_manuale.BonusManuale.create(
-        id=30,
-        gara=gara,
-        squadra=squadre[1],
-        inseritore=utente,
-        punti=25,
-        sequenza=sequenza,
-        tempo_gara_millisecondi=5_000,
+    await (
+        mersenne_backend.persistenza.bonus_manuale.BonusManuale.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
+            id=30,
+            gara=gara,
+            squadra=squadre[1],
+            inseritore=utente,
+            punti=25,
+            sequenza=sequenza,
+            tempo_gara_millisecondi=5_000,
+        )
     )
     sequenza += 1
-    await mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.create(
+    await (
+        mersenne_backend.persistenza.squadra.RevisioneUnariaSquadra.crea_importato
+    )(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         id=31,
         gara=gara,
         squadra=squadre[1],
@@ -694,7 +716,10 @@ async def test_eliminazioni_escludono_jolly_bonus_e_ricalcolano_superbonus(
         revisione_precedente_id=None,
     )
     sequenza += 1
-    await mersenne_backend.persistenza.problema.RevisioneUnariaProblema.create(
+    await (
+        mersenne_backend.persistenza.problema.RevisioneUnariaProblema.crea_importato
+    )(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         id=32,
         gara=gara,
         problema=problemi[1],
@@ -751,6 +776,7 @@ async def test_eliminazioni_escludono_jolly_bonus_e_ricalcolano_superbonus(
 @pytest.mark.anyio
 async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
     database: None,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """I contatori storici usano la configurazione e gli eventi del limite."""
     del database
@@ -766,13 +792,13 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
-        sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=inizio + dt.timedelta(seconds=33),
@@ -803,6 +829,7 @@ async def test_contatori_possono_essere_calcolati_a_una_sequenza_storica(
 @pytest.mark.anyio
 async def test_classifica_include_lo_scatto_al_tempo_della_soluzione(
     database: None,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """La classifica include lo scatto simultaneo e blocca quelli successivi."""
     del database
@@ -825,16 +852,17 @@ async def test_classifica_include_lo_scatto_al_tempo_della_soluzione(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
-        sequenza=1,
     )
     for sequenza, squadra, secondi in zip(
         (2, 3), squadre, (60, 61), strict=True
     ):
-        await mersenne_backend.persistenza.consegna.Consegna.create(
+        await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
             gara=gara,
             squadra=squadra,
             problema=problema,
@@ -843,7 +871,7 @@ async def test_classifica_include_lo_scatto_al_tempo_della_soluzione(
             sequenza=sequenza,
             tempo_gara_millisecondi=secondi * 1000,
         )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=inizio + dt.timedelta(seconds=61),
@@ -868,6 +896,7 @@ async def test_classifica_include_lo_scatto_al_tempo_della_soluzione(
 @pytest.mark.anyio
 async def test_contatori_arrestano_la_crescita_al_limite_configurato(
     database: None,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """Il calcolo persistente non conta periodi oltre la soglia configurata."""
     del database
@@ -891,13 +920,14 @@ async def test_contatori_arrestano_la_crescita_al_limite_configurato(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
-        sequenza=1,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra_uno,
         problema=problema,
@@ -906,7 +936,8 @@ async def test_contatori_arrestano_la_crescita_al_limite_configurato(
         sequenza=2,
         tempo_gara_millisecondi=11_000,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra_due,
         problema=problema,
@@ -915,7 +946,7 @@ async def test_contatori_arrestano_la_crescita_al_limite_configurato(
         sequenza=3,
         tempo_gara_millisecondi=15_000,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=inizio + dt.timedelta(seconds=40),
@@ -945,6 +976,7 @@ async def test_contatori_arrestano_la_crescita_al_limite_configurato(
 @pytest.mark.anyio
 async def test_contatori_usano_la_revisione_temporale_retroattiva(
     database: None,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """La revisione temporale ricalcola gli scatti dall'inizio."""
     del database
@@ -952,7 +984,7 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
         nome_utente="amministratore-revisione-tempo", hash_password="hash"
     )
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
-    await mersenne_backend.persistenza.gara.RevisioneGara.create(
+    await mersenne_backend.persistenza.gara.RevisioneGara.registra(
         gara=gara,
         inseritore=utente,
         intervallo_incremento_punti_problema_secondi=11,
@@ -961,23 +993,22 @@ async def test_contatori_usano_la_revisione_temporale_retroattiva(
             "intervallo_incremento_punti_problema_secondi",
             "incremento_punti_problema_per_intervallo",
         ],
-        sequenza=2,
     )
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=33)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
-        sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=inizio + dt.timedelta(seconds=33),
-        sequenza=3,
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
@@ -1022,7 +1053,7 @@ async def test_classifica_usa_numero_squadra_se_i_criteri_mancano(
     await mersenne_backend.persistenza.squadra.Squadra.create(
         gara=gara, num=1, nome="Squadra"
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
@@ -1063,23 +1094,23 @@ async def test_classifica_usa_il_valore_del_problema_al_punto_di_proiezione(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
         gara=gara,
         squadra=squadra,
         problema=problema,
         inseritore=utente,
         risposta_consegnata=42,
-        consegnata_il=inizio + dt.timedelta(seconds=10),
+        avvenuto_il=inizio + dt.timedelta(seconds=10),
         sequenza=2,
         tempo_gara_millisecondi=10_000,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=inizio + dt.timedelta(seconds=30),
@@ -1169,33 +1200,33 @@ async def test_classifica_include_incrementi_per_errori_di_altre_squadre(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
         gara=gara,
         squadra=squadra_due,
         problema=problema,
         inseritore=utente,
         risposta_consegnata=0,
-        consegnata_il=inizio + dt.timedelta(seconds=5),
+        avvenuto_il=inizio + dt.timedelta(seconds=5),
         sequenza=2,
         tempo_gara_millisecondi=5_000,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
         gara=gara,
         squadra=squadra_uno,
         problema=problema,
         inseritore=utente,
         risposta_consegnata=42,
-        consegnata_il=inizio + dt.timedelta(seconds=6),
+        avvenuto_il=inizio + dt.timedelta(seconds=6),
         sequenza=3,
         tempo_gara_millisecondi=6_000,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.TERMINE,
         avvenuto_il=inizio + dt.timedelta(seconds=30),
@@ -1278,6 +1309,7 @@ async def test_classifica_gara_non_iniziata_usa_i_valori_iniziali(
 @pytest.mark.anyio
 async def test_contributi_ignorano_jolly_di_un_altro_problema(
     database: None,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """Un jolly assegnato a un altro problema non entra nei contributi."""
     del database
@@ -1291,25 +1323,31 @@ async def test_contributi_ignorano_jolly_di_un_altro_problema(
     problema = await mersenne_backend.persistenza.problema.Problema.create(
         gara=gara, num=1, nome="Problema", risposta_corretta=42
     )
-    await mersenne_backend.persistenza.jolly.Jolly.create(
-        gara=gara,
-        squadra=squadra,
-        problema_id=problema.id + 1,
-        inseritore=utente,
-        tempo_gara_millisecondi=1_000,
-        sequenza=2,
+    altro_problema = (
+        await mersenne_backend.persistenza.problema.Problema.create(
+            gara=gara, num=2, nome="Altro problema", risposta_corretta=43
+        )
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
-        sequenza=1,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.jolly.Jolly,
+        gara=gara,
+        squadra=squadra,
+        problema_id=altro_problema.id,
+        inseritore=utente,
+        avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, 1, tzinfo=dt.UTC),
+        tempo_gara_millisecondi=1_000,
+    )
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         avvenuto_il=dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC),
-        sequenza=3,
     )
     punto_proiezione = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
@@ -1366,13 +1404,14 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
         valore_iniziale=30,
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
+    jolly = await mersenne_backend.persistenza.jolly.Jolly.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra,
         problema_id=problema_a.id,
@@ -1380,39 +1419,48 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
         tempo_gara_millisecondi=1_000,
         sequenza=2,
     )
-    consegna_a = await mersenne_backend.persistenza.consegna.Consegna.create(
-        gara=gara,
-        squadra=squadra,
-        problema=problema_a,
-        inseritore=utente,
-        risposta_consegnata=41,
-        sequenza=3,
-        tempo_gara_millisecondi=2_000,
+    consegna_a = (
+        await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
+            gara=gara,
+            squadra=squadra,
+            problema=problema_a,
+            inseritore=utente,
+            risposta_consegnata=41,
+            sequenza=3,
+            tempo_gara_millisecondi=2_000,
+        )
     )
-    consegna_b = await mersenne_backend.persistenza.consegna.Consegna.create(
-        gara=gara,
-        squadra=squadra,
-        problema=problema_b,
-        inseritore=utente,
-        risposta_consegnata=42,
-        sequenza=4,
-        tempo_gara_millisecondi=3_000,
+    consegna_b = (
+        await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
+            gara=gara,
+            squadra=squadra,
+            problema=problema_b,
+            inseritore=utente,
+            risposta_consegnata=42,
+            sequenza=4,
+            tempo_gara_millisecondi=3_000,
+        )
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         amministratore_id=utente.id,
         avvenuto_il=inizio + dt.timedelta(seconds=4),
         sequenza=5,
     )
-    revisione = await mersenne_backend.persistenza.jolly.RevisioneJolly.create(
-        gara=gara,
-        jolly=jolly,
-        inseritore=utente,
-        tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
-        problema_id=problema_b.id,
-        tempo_gara_millisecondi=1_000,
-        sequenza=6,
+    revisione = (
+        await mersenne_backend.persistenza.jolly.RevisioneJolly.crea_importato(
+            avvenuto_il=dt.datetime.now(dt.UTC),
+            gara=gara,
+            jolly=jolly,
+            inseritore=utente,
+            tipo=mersenne_backend.persistenza.jolly.TipoRevisioneJolly.MODIFICA,
+            problema_id=problema_b.id,
+            tempo_gara_millisecondi=1_000,
+            sequenza=6,
+        )
     )
 
     punto_precedente = (
@@ -1633,6 +1681,7 @@ async def test_revisione_jolly_trasferisce_l_effetto_tra_problemi(
 @pytest.mark.anyio
 async def test_jolly_dinamico_eredita_il_moltiplicatore_della_soluzione(
     database: None,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
 ) -> None:
     """La crescita segue la prima soluzione effettiva di ciascuna squadra."""
     del database
@@ -1661,51 +1710,55 @@ async def test_jolly_dinamico_eredita_il_moltiplicatore_della_soluzione(
         valore_iniziale=20,
     )
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.jolly.Jolly.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.jolly.Jolly,
         gara=gara,
         squadra=squadra_a,
         problema_id=problema.id,
         inseritore=utente,
+        avvenuto_il=inizio,
         tempo_gara_millisecondi=0,
-        sequenza=2,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.consegna.Consegna,
         gara=gara,
         squadra=squadra_b,
         problema=problema,
         inseritore=utente,
         risposta_consegnata=42,
+        avvenuto_il=inizio,
         tempo_gara_millisecondi=0,
-        sequenza=3,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.consegna.Consegna,
         gara=gara,
         squadra=squadra_a,
         problema=problema,
         inseritore=utente,
         risposta_consegnata=42,
+        avvenuto_il=inizio + dt.timedelta(seconds=1),
         tempo_gara_millisecondi=1_000,
-        sequenza=4,
     )
-    await mersenne_backend.persistenza.jolly.Jolly.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.jolly.Jolly,
         gara=gara,
         squadra=squadra_b,
         problema_id=problema.id,
         inseritore=utente,
+        avvenuto_il=inizio + dt.timedelta(seconds=1),
         tempo_gara_millisecondi=1_000,
-        sequenza=5,
     )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         avvenuto_il=inizio + dt.timedelta(seconds=1),
-        sequenza=6,
     )
 
     contributi_per_tempo = []
@@ -1764,6 +1817,7 @@ async def test_jolly_dinamico_eredita_il_moltiplicatore_della_soluzione(
 @pytest.mark.anyio
 async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
     database: None,
+    crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
     monkeypatch: pytest.MonkeyPatch,
     problema_jolly_num: int,
     numeri_problemi_con_consegna: tuple[int, ...],
@@ -1795,47 +1849,58 @@ async def test_classifica_associa_il_punteggio_jolly_al_problema_corretto(
         for num in (1, 2, 3)
     ]
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    jolly = await mersenne_backend.persistenza.jolly.Jolly.create(
-        gara=gara,
-        squadra=squadra,
-        problema_id=problemi[problema_jolly_num - 1].id,
-        inseritore=utente,
-        tempo_gara_millisecondi=1_000,
-        sequenza=2,
+    jolly = typing.cast(
+        "mersenne_backend.persistenza.jolly.Jolly",
+        await crea_evento_sintetico(
+            mersenne_backend.persistenza.jolly.Jolly,
+            gara=gara,
+            squadra=squadra,
+            problema_id=problemi[problema_jolly_num - 1].id,
+            inseritore=utente,
+            avvenuto_il=inizio + dt.timedelta(seconds=1),
+            tempo_gara_millisecondi=1_000,
+        ),
     )
     for sequenza, numero_problema in enumerate(
         numeri_problemi_con_consegna, start=3
     ):
         problema = problemi[numero_problema - 1]
-        await mersenne_backend.persistenza.consegna.Consegna.create(
+        await crea_evento_sintetico(
+            mersenne_backend.persistenza.consegna.Consegna,
             gara=gara,
             squadra=squadra,
             problema=problema,
             inseritore=utente,
             risposta_consegnata=problema.risposta_corretta,
-            sequenza=sequenza,
+            avvenuto_il=inizio + dt.timedelta(seconds=sequenza),
             tempo_gara_millisecondi=sequenza * 1_000,
         )
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await crea_evento_sintetico(
+        mersenne_backend.persistenza.tempo.StatoGara,
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
         amministratore_id=utente.id,
         avvenuto_il=inizio + dt.timedelta(seconds=5),
-        sequenza=5,
     )
     punto_pre_chiusura = (
         await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
             gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=3)
         )
     )
+    sequenza_finale = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.id
+        )
+    ).ultima
     punto = await mersenne_backend.persistenza.tempo.risolvi_punto_gara(
-        gara.id, mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=5)
+        gara.id,
+        mersenne_backend.dominio.punto_gara.PuntoGara(sequenza=sequenza_finale),
     )
     punteggi_jolly_per_proiezione: list[dict[int, int]] = []
     # alias-riferimento-qualificato-consentito
@@ -1916,13 +1981,14 @@ async def test_classifica_riporta_zero_per_i_problemi_senza_contributi(
         for num in (1, 2, 3)
     ]
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra,
         problema=problemi[1],
@@ -2008,13 +2074,14 @@ async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
         for num in (1, 2, 3)
     ]
     inizio = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.UTC)
-    await mersenne_backend.persistenza.tempo.StatoGara.create(
+    await mersenne_backend.persistenza.tempo.StatoGara.crea_importato(
         gara=gara,
         tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
         avvenuto_il=inizio,
         sequenza=1,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra,
         problema=problemi[0],
@@ -2023,7 +2090,8 @@ async def test_classifica_conserva_i_contributi_negativi_nei_punteggi_problemi(
         sequenza=2,
         tempo_gara_millisecondi=1_000,
     )
-    await mersenne_backend.persistenza.consegna.Consegna.create(
+    await mersenne_backend.persistenza.consegna.Consegna.crea_importato(
+        avvenuto_il=dt.datetime.now(dt.UTC),
         gara=gara,
         squadra=squadra,
         problema=problemi[2],
