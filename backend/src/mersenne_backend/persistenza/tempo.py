@@ -54,7 +54,7 @@ class StatoGara(mersenne_backend.persistenza.identita.Evento):
         """Vincoli della cronologia degli stati della gara."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 def _verifica_sequenza_non_negativa(sequenza: int) -> None:

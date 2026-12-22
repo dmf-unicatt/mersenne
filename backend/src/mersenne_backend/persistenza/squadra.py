@@ -12,16 +12,33 @@ import uuid
 import tortoise.backends.base.client
 import tortoise.fields
 import tortoise.models
+import tortoise.transactions
 
 import mersenne_backend.dominio.squadra
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
+import mersenne_backend.persistenza.scritture_protette
 
 if typing.TYPE_CHECKING:
     import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
 
 CHIAVE_SORTEGGIO_MASSIMA = 2_147_483_647
+
+
+class _QuerySetSquadra(
+    mersenne_backend.persistenza.scritture_protette.QuerySetScrittureProtette
+):
+    """Blocca aggiornamenti collettivi che aggirano l'autorità locale."""
+
+    errore_aggiornamento = "Le squadre non si aggiornano via QuerySet"
+    errore_creazione_collettiva = (
+        "Le squadre si creano nel percorso autorizzato"
+    )
+    errore_aggiornamento_collettivo = (
+        "Le squadre non si aggiornano via QuerySet"
+    )
+    errore_eliminazione = "Le squadre si eliminano insieme alla gara"
 
 
 class Squadra(tortoise.models.Model):
@@ -46,6 +63,43 @@ class Squadra(tortoise.models.Model):
         "modelli.Utente", related_name="squadre_inserite"
     )
 
+    async def save(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+        update_fields: typing.Iterable[str] | None = None,
+        force_create: bool = False,
+        force_update: bool = False,
+    ) -> None:
+        """Protegge creazione e modifica con l'autorità corrente della gara."""
+        connessione = using_db or self._choose_db(True)
+        async with tortoise.transactions.in_transaction(
+            connessione.connection_name
+        ) as transazione:
+            gara_id = typing.cast(
+                "int", object.__getattribute__(self, "gara_id")
+            )
+            await (
+                mersenne_backend.persistenza.identita.verifica_scrivibilita_locale
+            )(gara_id, transazione)
+            if self._saved_in_db or force_update:
+                await (
+                    mersenne_backend.persistenza.scritture_protette.verifica_riferimenti_risorsa_immutabili
+                )(self, gara_id, self.identita, transazione)
+            await super().save(
+                using_db=transazione,
+                update_fields=update_fields,
+                force_create=force_create,
+                force_update=force_update,
+            )
+
+    async def delete(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    ) -> None:
+        """Impedisce cancellazioni fisiche fuori dalla cascata della gara."""
+        del self, using_db
+        raise RuntimeError("Le squadre si eliminano insieme alla gara")
+
     class Meta(tortoise.models.Model.Meta):
         """Vincoli della squadra nella singola gara."""
 
@@ -53,6 +107,9 @@ class Squadra(tortoise.models.Model):
             ("gara", "identita"),
             ("gara", "num"),
             ("gara", "chiave_sorteggio"),
+        )
+        manager = mersenne_backend.persistenza.scritture_protette.gestore(
+            _QuerySetSquadra
         )
 
 
@@ -116,7 +173,7 @@ class RevisioneUnariaSquadra(mersenne_backend.persistenza.identita.Evento):
         """Vincoli della cronologia persistita."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 class RevisioneMultiariaSquadra(mersenne_backend.persistenza.identita.Evento):
@@ -141,7 +198,7 @@ class RevisioneMultiariaSquadra(mersenne_backend.persistenza.identita.Evento):
         """Vincoli della cronologia persistita."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 async def proietta_squadre(

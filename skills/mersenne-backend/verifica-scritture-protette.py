@@ -302,6 +302,37 @@ def _scritture_coordinate_protette(
     return sorted(set(errori)), errori_modelli
 
 
+def _assegnazioni_dirette_inseritori(
+    percorso: pathlib.Path, albero: ast.Module
+) -> list[int]:
+    """Individua modifiche dirette delle assegnazioni degli inseritori."""
+    parti = percorso.resolve().as_posix().split("/")
+    if "backend" not in parti or "src" not in parti:
+        return []
+    if (
+        percorso.resolve()
+        .as_posix()
+        .endswith(
+            "/backend/src/mersenne_backend/persistenza/assegnazione_inseritori.py"
+        )
+    ):
+        return []
+    righe: list[int] = []
+    for nodo in ast.walk(albero):
+        if not isinstance(nodo, ast.Call) or not isinstance(
+            nodo.func, ast.Attribute
+        ):
+            continue
+        relazione = nodo.func.value
+        if (
+            nodo.func.attr in {"add", "remove", "clear"}
+            and isinstance(relazione, ast.Attribute)
+            and relazione.attr == "inseritori"
+        ):
+            righe.append(nodo.lineno)
+    return sorted(set(righe))
+
+
 def main() -> int:
     """Controlla le dichiarazioni dei modelli e le scritture ricevute."""
     errore = False
@@ -313,6 +344,7 @@ def main() -> int:
         righe_coordinate, errori_modelli = _scritture_coordinate_protette(
             percorso, albero
         )
+        righe_assegnazioni = _assegnazioni_dirette_inseritori(percorso, albero)
         for riga in righe_coordinate:
             print(  # noqa: T201
                 f"{percorso}:{riga}: scrittura diretta di "
@@ -321,6 +353,12 @@ def main() -> int:
             errore = True
         for messaggio in errori_modelli:
             print(messaggio)  # noqa: T201
+            errore = True
+        for riga in righe_assegnazioni:
+            print(  # noqa: T201
+                f"{percorso}:{riga}: mutazione diretta della relazione "
+                "inseritori non consentita"
+            )
             errore = True
     return int(errore)
 

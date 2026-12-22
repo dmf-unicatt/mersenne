@@ -46,7 +46,7 @@ class Jolly(mersenne_backend.persistenza.identita.Evento):
         """Vincoli della cronologia dei jolly."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 class TipoRevisioneJolly(enum.StrEnum):
@@ -96,7 +96,7 @@ class RevisioneJolly(
         """Vincoli della cronologia persistita."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 async def proietta_jolly(

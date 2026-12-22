@@ -13,12 +13,14 @@ import typing
 
 import pydantic
 import pytest
+import tortoise
+import tortoise.backends.base.client
+import tortoise.transactions
 
 if typing.TYPE_CHECKING:
     import collections.abc
 
     import httpx
-    import tortoise.backends.base.client
 
 import mersenne_backend.api.consegna
 import mersenne_backend.api.gara
@@ -3138,17 +3140,35 @@ async def test_reset_rifiuta_gara_senza_generazione_iniziale(
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
-    await mersenne_backend.persistenza.identita.Esecuzione.filter(
-        gara_id=gara_esecuzione["id"]
-    ).delete()
-    with pytest.raises(RuntimeError, match="esecuzione persistita"):
+    nome_tabella_esecuzione = tortoise.Tortoise.apps["modelli"][
+        "Esecuzione"
+    ]._meta.db_table
+    await tortoise.Tortoise.get_connection("default").execute_query(
+        f'DELETE FROM "{nome_tabella_esecuzione}" '
+        f'WHERE "gara_id" = {gara_esecuzione["id"]}'
+    )
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
         await mersenne_backend.api.gara.reset_gara(
             gara_esecuzione["id"], amministratore
         )
-    await mersenne_backend.persistenza.identita.LineaAutorita.filter(
-        gara_id=gara_linea["id"]
-    ).delete()
-    with pytest.raises(RuntimeError, match="linea di autorità persistita"):
+    nome_tabella = tortoise.Tortoise.apps["modelli"][
+        "PartecipazioneLocale"
+    ]._meta.db_table
+    await tortoise.Tortoise.get_connection("default").execute_query(
+        f'DELETE FROM "{nome_tabella}" WHERE "gara_id" = {gara_linea["id"]}'
+    )
+    nome_tabella_linea = tortoise.Tortoise.apps["modelli"][
+        "LineaAutorita"
+    ]._meta.db_table
+    await tortoise.Tortoise.get_connection("default").execute_query(
+        f'DELETE FROM "{nome_tabella_linea}" '
+        f'WHERE "gara_id" = {gara_linea["id"]}'
+    )
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
         await mersenne_backend.api.gara.reset_gara(
             gara_linea["id"], amministratore
         )
@@ -3158,3 +3178,65 @@ async def test_reset_rifiuta_gara_senza_generazione_iniziale(
         ).count()
         == 1
     )
+
+
+@pytest.mark.anyio
+async def test_gara_discendente_rifiuta_mutazione_amministrativa(
+    database: None, client_amministratore: httpx.AsyncClient
+) -> None:
+    """L'autorità sportiva prevale sul ruolo amministrativo dell'utente."""
+    del database
+    risposta_creazione = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara sintetica"}
+    )
+    gara_id = risposta_creazione.json()["id"]
+    sequenza_prima = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    )
+    ultima_sequenza_prima = sequenza_prima.ultima
+    partecipazione = (
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara_id
+        )
+    )
+    connessione = tortoise.Tortoise.get_connection("default")
+    tabella = partecipazione._meta.db_table
+    campo_ruolo = (
+        partecipazione._meta.fields_map["ruolo"].source_field or "ruolo"
+    )
+    campo_identita = (
+        partecipazione._meta.fields_map["identita"].source_field or "identita"
+    )
+    await connessione.execute_query(
+        f'UPDATE "{tabella}" SET "{campo_ruolo}" = \'discendente\' '
+        f"WHERE \"{campo_identita}\" = '{partecipazione.identita}'"
+    )
+
+    risposta = await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+
+    assert risposta.status_code == 409
+    assert risposta.json()["detail"] == (
+        "L'installazione locale non ha autorità di scrittura per la gara"
+    )
+    risposta_reset = await client_amministratore.post(
+        f"/api/gare/{gara_id}/reset"
+    )
+    risposta_eliminazione = await client_amministratore.delete(
+        f"/api/gare/{gara_id}"
+    )
+    assert risposta_reset.status_code == 409
+    assert risposta_eliminazione.status_code == 409
+    assert not await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara_id
+    ).exists()
+    assert await mersenne_backend.persistenza.gara.Gara.filter(
+        id=gara_id
+    ).exists()
+    sequenza_dopo = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    )
+    assert sequenza_dopo.ultima == ultima_sequenza_prima

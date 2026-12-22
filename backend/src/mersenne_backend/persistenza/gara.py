@@ -18,9 +18,23 @@ import mersenne_backend.dominio.gara
 import mersenne_backend.persistenza
 import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.punto_gara
+import mersenne_backend.persistenza.scritture_protette
 
 if typing.TYPE_CHECKING:
     import mersenne_backend.persistenza.contesto_proiezione  # noqa: TC004
+
+
+class _QuerySetGara(
+    mersenne_backend.persistenza.scritture_protette.QuerySetScrittureProtette
+):
+    """Blocca scritture collettive che aggirano l'autorità della gara."""
+
+    errore_aggiornamento = "La gara non si aggiorna via QuerySet"
+    errore_creazione_collettiva = (
+        "La gara si crea nel percorso di inizializzazione"
+    )
+    errore_aggiornamento_collettivo = "La gara non si aggiorna via QuerySet"
+    errore_eliminazione = "La gara si elimina tramite il modello autorizzato"
 
 
 class Gara(tortoise.models.Model):
@@ -77,6 +91,13 @@ class Gara(tortoise.models.Model):
         "modelli.Utente", related_name="gare_inserite"
     )
 
+    class Meta(tortoise.models.Model.Meta):
+        """Protegge i percorsi di scrittura della configurazione."""
+
+        manager = mersenne_backend.persistenza.scritture_protette.gestore(
+            _QuerySetGara
+        )
+
     async def save(
         self,
         using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
@@ -86,12 +107,19 @@ class Gara(tortoise.models.Model):
     ) -> None:
         """Crea gara e identità iniziali nella stessa transazione."""
         if self._saved_in_db:
-            await super().save(
-                using_db=using_db,
-                update_fields=update_fields,
-                force_create=force_create,
-                force_update=force_update,
-            )
+            connessione = using_db or self._choose_db(True)
+            async with tortoise.transactions.in_transaction(
+                connessione.connection_name
+            ) as transazione:
+                await (
+                    mersenne_backend.persistenza.identita.verifica_scrivibilita_locale
+                )(self.id, transazione)
+                await super().save(
+                    using_db=transazione,
+                    update_fields=update_fields,
+                    force_create=force_create,
+                    force_update=force_update,
+                )
             return
         connessione = using_db or self._choose_db(True)
         async with tortoise.transactions.in_transaction(
@@ -106,6 +134,20 @@ class Gara(tortoise.models.Model):
             await mersenne_backend.persistenza.identita.inizializza_gara(
                 self, transazione
             )
+
+    async def delete(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    ) -> None:
+        """Consente la cancellazione solo all'autorità locale della gara."""
+        connessione = using_db or self._choose_db(True)
+        async with tortoise.transactions.in_transaction(
+            connessione.connection_name
+        ) as transazione:
+            await (
+                mersenne_backend.persistenza.identita.verifica_scrivibilita_locale
+            )(self.id, transazione)
+            await super().delete(using_db=transazione)
 
 
 class RevisioneGara(mersenne_backend.persistenza.identita.Evento):
@@ -166,7 +208,7 @@ class RevisioneGara(mersenne_backend.persistenza.identita.Evento):
         """Vincoli della cronologia persistita."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 async def proietta_gara(

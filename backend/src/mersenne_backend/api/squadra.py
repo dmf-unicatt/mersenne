@@ -18,6 +18,7 @@ import mersenne_backend.api.utente
 import mersenne_backend.dominio.problema
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
+import mersenne_backend.persistenza.assegnazione_inseritori
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.problema
@@ -689,7 +690,9 @@ async def assegna_inseritore_squadra(
         )
         if inseritore is None:
             raise fastapi.HTTPException(404, "Inseritore non trovato")
-        await squadra.inseritori.add(inseritore, using_db=connessione)
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(squadra, inseritore, "aggiungi", connessione)
 
 
 @router.delete(
@@ -747,4 +750,6 @@ async def rimuovi_inseritore_squadra(
             .get_or_none()
         )
         if inseritore is not None:
-            await squadra.inseritori.remove(inseritore, using_db=connessione)
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(squadra, inseritore, "rimuovi", connessione)

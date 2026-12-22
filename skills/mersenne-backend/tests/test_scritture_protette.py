@@ -234,3 +234,51 @@ def test_checker_rifiuta_scritture_dirette_del_contatore(
     risultato = esegui_script("verifica-scritture-protette.py", str(percorso))
     assert risultato.returncode == 1
     assert "scrittura diretta di coordinate" in risultato.stdout
+
+
+@pytest.mark.parametrize("metodo", ["add", "remove", "clear"])
+def test_checker_rifiuta_mutazioni_dirette_degli_inseritori(
+    metodo: str,
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Le assegnazioni usano il percorso transazionale autorizzato."""
+    percorso = tmp_path / "backend/src/modulo.py"
+    percorso.parent.mkdir(parents=True)
+    percorso.write_text(f"gara.inseritori.{metodo}(utente)\n")
+    risultato = esegui_script("verifica-scritture-protette.py", str(percorso))
+    assert risultato.returncode == 1
+    assert "mutazione diretta della relazione inseritori" in risultato.stdout
+
+
+def test_checker_non_vieta_mutazioni_di_collezioni_python(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Il controllo riguarda solo attributi chiamati inseritori."""
+    percorso = tmp_path / "backend/src/modulo.py"
+    percorso.parent.mkdir(parents=True)
+    percorso.write_text("insieme.add(utente)\n")
+    risultato = esegui_script("verifica-scritture-protette.py", str(percorso))
+    assert risultato.returncode == 0
+
+
+def test_checker_consente_mutazioni_nel_percorso_autorizzato(
+    esegui_script: collections.abc.Callable[
+        ..., subprocess.CompletedProcess[str]
+    ],
+    tmp_path: pathlib.Path,
+) -> None:
+    """Le assegnazioni sono modificabili solo tramite la funzione comune."""
+    percorso = (
+        tmp_path
+        / "backend/src/mersenne_backend/persistenza/assegnazione_inseritori.py"
+    )
+    percorso.parent.mkdir(parents=True)
+    percorso.write_text("gara.inseritori.add(utente)\n")
+    risultato = esegui_script("verifica-scritture-protette.py", str(percorso))
+    assert risultato.returncode == 0

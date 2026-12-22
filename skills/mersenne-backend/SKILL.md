@@ -67,6 +67,7 @@ Per la semantica funzionale della gara, dei parametri, degli eventi, dei ruoli e
 
 - mersenne è in fase di sviluppo: il codice persistente non deve introdurre compatibilità, migrazioni o backfill per precedenti schemi del database, salvo requisito esplicito. La normale riapertura dello schema corrente deve comunque preservare i dati e le identità.
 - Nei nuovi identificatori del progetto preferire una nomenclatura italiana coerente; mantenere i termini tecnici consolidati e i nomi imposti dalle API esterne.
+- Evitare sigle e abbreviazioni interne non immediatamente comprensibili; preferire nomi italiani completi e descrittivi. Nei commenti e nelle docstring privilegiare il concetto applicativo rispetto alle abbreviazioni implementative. Mantenere le sigle tecniche standard quando appropriate e non rinominare identificatori imposti da librerie esterne o alterare alias già autorizzati.
 
 - Per gli esiti usare sempre `corretto`, `corretta` e derivate; non usare `giusto` o derivate. Usare sempre `errato`, `errata`, `errate` e derivate; non usare `sbagliato` o derivate.
 - Non usare `e_` nei nomi delle funzioni come abbreviazione di "è"; usare un nome esplicito, per esempio `attualmente_`.

@@ -8,6 +8,8 @@
 import asyncio
 import datetime as dt
 import types
+import typing
+import uuid
 
 import pytest
 import tortoise
@@ -15,15 +17,88 @@ import tortoise.backends.base.client
 import tortoise.transactions
 
 import mersenne_backend.dominio.punto_gara
+import mersenne_backend.persistenza.assegnazione_inseritori
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.problema
+import mersenne_backend.persistenza.scritture_protette
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+
+
+async def elimina_partecipazione_per_stato_incoerente(gara_id: int) -> None:
+    """Costruisce solo con SQL il caso negativo di partecipazione assente."""
+    nome_tabella = tortoise.Tortoise.apps["modelli"][
+        "PartecipazioneLocale"
+    ]._meta.db_table
+    await tortoise.Tortoise.get_connection("default").execute_query(
+        f'DELETE FROM "{nome_tabella}" WHERE "gara_id" = {gara_id}'
+    )
+
+
+async def elimina_righe_coordinate_per_gara(
+    nome_modello: str, gara_id: int
+) -> None:
+    """Costruisce via SQL uno stato incoerente per un test negativo."""
+    nome_tabella = tortoise.Tortoise.apps["modelli"][
+        nome_modello
+    ]._meta.db_table
+    await tortoise.Tortoise.get_connection("default").execute_query(
+        f'DELETE FROM "{nome_tabella}" WHERE "gara_id" = {gara_id}'
+    )
+
+
+async def crea_esecuzione_sintetica(
+    gara_id: int, generazione: int, precedente_id: uuid.UUID
+) -> mersenne_backend.persistenza.identita.Esecuzione:
+    """Crea una generazione soltanto per una fixture isolata."""
+    token = (
+        mersenne_backend.persistenza.identita._scrittura_esecuzione_autorizzata
+    ).set("reset")
+    try:
+        return await mersenne_backend.persistenza.identita.Esecuzione.create(
+            gara_id=gara_id,
+            generazione=generazione,
+            precedente_id=precedente_id,
+        )
+    finally:
+        (
+            mersenne_backend.persistenza.identita._scrittura_esecuzione_autorizzata
+        ).reset(token)
+
+
+async def salva_esecuzione_sintetica(
+    esecuzione: mersenne_backend.persistenza.identita.Esecuzione,
+) -> None:
+    """Salva una generazione valida per una fixture isolata."""
+    token = (
+        mersenne_backend.persistenza.identita._scrittura_esecuzione_autorizzata
+    ).set("reset")
+    try:
+        await esecuzione.save()
+    finally:
+        (
+            mersenne_backend.persistenza.identita._scrittura_esecuzione_autorizzata
+        ).reset(token)
+
+
+async def salva_linea_sintetica(
+    linea: mersenne_backend.persistenza.identita.LineaAutorita,
+) -> None:
+    """Salva una linea valida per una fixture isolata."""
+    token = (
+        mersenne_backend.persistenza.identita._scrittura_linea_autorizzata
+    ).set(True)
+    try:
+        await linea.save()
+    finally:
+        (
+            mersenne_backend.persistenza.identita._scrittura_linea_autorizzata
+        ).reset(token)
 
 
 @pytest.mark.anyio
@@ -125,12 +200,28 @@ async def test_creazione_gara_inizializza_identita_correlate(
     assert await mersenne_backend.persistenza.identita.LineaAutorita.filter(
         gara_id=gara.id, generazione=1
     ).exists()
-    assert (
-        await mersenne_backend.persistenza.identita.PartecipazioneLocale.filter(
-            gara_id=gara.id
-        ).count()
-        == 1
+    partecipazione = (
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara.id, installazione_id=1
+        )
     )
+    linea = await mersenne_backend.persistenza.identita.LineaAutorita.get(
+        gara_id=gara.id, generazione=1
+    )
+    assert partecipazione.ruolo == (
+        mersenne_backend.persistenza.identita.RuoloPartecipazione.AUTORITA
+    )
+    assert (
+        object.__getattribute__(partecipazione, "linea_autorita_id")
+        == linea.identita
+    )
+    with pytest.raises(RuntimeError, match="si crea con l'inizializzazione"):
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.create(
+            installazione_id=1,
+            gara_id=gara.id,
+            linea_autorita_id=linea.identita,
+            ruolo=mersenne_backend.persistenza.identita.RuoloPartecipazione.AUTORITA,
+        )
 
 
 @pytest.mark.anyio
@@ -230,6 +321,673 @@ async def test_evento_concreto_riceve_coordinate_canoniche_automatiche(
         )
     )
     assert contatore.ultima == 1
+
+
+@pytest.mark.anyio
+async def test_ruolo_discendente_blocca_mutazioni_senza_consumare_sequenze(
+    database: None,
+) -> None:
+    """Il ruolo non autorevole blocca gli ingressi prima dell'allocazione."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra sintetica"
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=1, nome="Problema sintetico", risposta_corretta=42
+    )
+    partecipazione = (
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara.id
+        )
+    )
+    connessione = tortoise.Tortoise.get_connection("default")
+    tabella = partecipazione._meta.db_table
+    campo_ruolo = (
+        partecipazione._meta.fields_map["ruolo"].source_field or "ruolo"
+    )
+    campo_identita = (
+        partecipazione._meta.fields_map["identita"].source_field or "identita"
+    )
+    await connessione.execute_query(
+        f'UPDATE "{tabella}" SET "{campo_ruolo}" = \'discendente\' '
+        f"WHERE \"{campo_identita}\" = '{partecipazione.identita}'"
+    )
+
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.tempo.StatoGara.registra(
+            gara_id=gara.id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        )
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.squadra.Squadra.create(
+            gara_id=gara.id, num=2, nome="Altra squadra"
+        )
+    (
+        squadra_letta,
+        creata,
+    ) = await mersenne_backend.persistenza.squadra.Squadra.get_or_create(
+        id=squadra.id,
+        defaults={"gara_id": gara.id, "num": 1, "nome": "Squadra sintetica"},
+    )
+    assert squadra_letta.id == squadra.id
+    assert not creata
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.squadra.Squadra.update_or_create(
+            id=squadra.id, defaults={"nome": "Nome non autorizzato"}
+        )
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.problema.Problema.update_or_create(
+            id=problema.id, defaults={"nome": "Nome non autorizzato"}
+        )
+
+    with pytest.raises(RuntimeError, match="non si aggiorna via QuerySet"):
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.filter(
+            gara_id=gara.id
+        ).update(
+            ruolo=(
+                mersenne_backend.persistenza.identita.RuoloPartecipazione.AUTORITA
+            )
+        )
+
+    altra_gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Altra gara"
+    )
+    await mersenne_backend.persistenza.tempo.StatoGara.registra(
+        gara=altra_gara,
+        tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+    )
+    assert (
+        await mersenne_backend.persistenza.tempo.StatoGara.filter(
+            gara_id=altra_gara.id
+        ).count()
+        == 1
+    )
+
+    contatore = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.id
+        )
+    )
+    assert contatore.ultima == 0
+    assert not await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara.id
+    ).exists()
+
+
+@pytest.mark.anyio
+async def test_scritture_collettive_non_aggirano_i_percorsi_autorizzati(
+    database: None,
+) -> None:
+    """I manager ORM respingono le mutazioni collettive non protette."""
+    del database
+    with pytest.raises(RuntimeError, match="gara non si aggiorna"):
+        await mersenne_backend.persistenza.gara.Gara.all().update(nome="x")
+    with pytest.raises(RuntimeError, match="gara si crea"):
+        mersenne_backend.persistenza.gara.Gara.bulk_create([])
+    with pytest.raises(RuntimeError, match="gara non si aggiorna"):
+        mersenne_backend.persistenza.gara.Gara.bulk_update([], fields=["nome"])
+    with pytest.raises(RuntimeError, match="gara si elimina"):
+        mersenne_backend.persistenza.gara.Gara.all().delete()
+
+    with pytest.raises(RuntimeError, match="problemi non si aggiornano"):
+        await mersenne_backend.persistenza.problema.Problema.all().update(num=2)
+    with pytest.raises(RuntimeError, match="problemi si creano"):
+        mersenne_backend.persistenza.problema.Problema.bulk_create([])
+    with pytest.raises(RuntimeError, match="problemi non si aggiornano"):
+        mersenne_backend.persistenza.problema.Problema.bulk_update(
+            [], fields=["num"]
+        )
+
+    with pytest.raises(RuntimeError, match="squadre non si aggiornano"):
+        await mersenne_backend.persistenza.squadra.Squadra.all().update(num=2)
+    with pytest.raises(RuntimeError, match="squadre si creano"):
+        mersenne_backend.persistenza.squadra.Squadra.bulk_create([])
+    with pytest.raises(RuntimeError, match="squadre non si aggiornano"):
+        mersenne_backend.persistenza.squadra.Squadra.bulk_update(
+            [], fields=["num"]
+        )
+
+    with pytest.raises(RuntimeError, match="partecipazione non si aggiorna"):
+        await (
+            mersenne_backend.persistenza.identita.PartecipazioneLocale.all().update
+        )(ruolo="x")
+    with pytest.raises(RuntimeError, match="partecipazione si crea"):
+        mersenne_backend.persistenza.identita.PartecipazioneLocale.bulk_create(
+            []
+        )
+    with pytest.raises(RuntimeError, match="partecipazione non si aggiorna"):
+        mersenne_backend.persistenza.identita.PartecipazioneLocale.bulk_update(
+            [], fields=["ruolo"]
+        )
+
+
+@pytest.mark.anyio
+async def test_assegnazioni_inseritori_usano_un_percorso_autorizzato(
+    database: None,
+) -> None:
+    """Le modifiche delle assegnazioni rispettano l'autorità della gara."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra sintetica"
+    )
+    inseritore = await mersenne_backend.persistenza.utente.Utente.create(
+        id=1,
+        nome_utente="inseritore sintetico",
+        hash_password="hash sintetico di prova",
+    )
+    with pytest.raises(TypeError, match="transazione attiva"):
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(
+            gara,
+            inseritore,
+            "aggiungi",
+            tortoise.Tortoise.get_connection("default"),
+        )
+    async with tortoise.transactions.in_transaction() as connessione:
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(gara, inseritore, "aggiungi", connessione)
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(squadra, inseritore, "aggiungi", connessione)
+        assert (
+            await gara.inseritori.filter(id=inseritore.id)
+            .using_db(connessione)
+            .exists()
+        )
+        assert (
+            await squadra.inseritori.filter(id=inseritore.id)
+            .using_db(connessione)
+            .exists()
+        )
+        with pytest.raises(ValueError, match="non riconosciuta"):
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(
+                gara,
+                inseritore,
+                typing.cast("typing.Any", "rimuovi-tutto"),
+                connessione,
+            )
+        assert (
+            await gara.inseritori.filter(id=inseritore.id)
+            .using_db(connessione)
+            .exists()
+        )
+        with pytest.raises(ValueError, match="richiede un inseritore"):
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(gara, None, "aggiungi", connessione)
+        with pytest.raises(ValueError, match="richiede un inseritore"):
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(gara, None, "rimuovi", connessione)
+        with pytest.raises(TypeError, match="non supporta inseritori"):
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(
+                typing.cast("mersenne_backend.persistenza.gara.Gara", object()),
+                inseritore,
+                "aggiungi",
+                connessione,
+            )
+        squadra_non_persistita = mersenne_backend.persistenza.squadra.Squadra(
+            id=999999, gara_id=gara.id, num=99, nome="Squadra sintetica"
+        )
+        with pytest.raises(ValueError, match="non esiste più"):
+            await (
+                mersenne_backend.persistenza.scritture_protette.verifica_riferimenti_risorsa_immutabili
+            )(squadra_non_persistita, gara.id, uuid.uuid4(), connessione)
+        squadra_altra_identita = mersenne_backend.persistenza.squadra.Squadra(
+            id=squadra.id,
+            gara_id=gara.id,
+            num=1,
+            nome="Squadra sintetica",
+            identita=uuid.uuid4(),
+        )
+        with pytest.raises(
+            ValueError, match="riferirsi alla squadra persistita"
+        ):
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(squadra_altra_identita, inseritore, "svuota", connessione)
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(gara, inseritore, "rimuovi", connessione)
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(squadra, None, "svuota", connessione)
+        assert (
+            not await gara.inseritori.filter(id=inseritore.id)
+            .using_db(connessione)
+            .exists()
+        )
+        assert (
+            not await squadra.inseritori.filter(id=inseritore.id)
+            .using_db(connessione)
+            .exists()
+        )
+
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(gara, inseritore, "aggiungi", connessione)
+        partecipazione = await (
+            mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+                gara_id=gara.id, using_db=connessione
+            )
+        )
+        campo_ruolo = (
+            partecipazione._meta.fields_map["ruolo"].source_field or "ruolo"
+        )
+        campo_identita = (
+            partecipazione._meta.fields_map["identita"].source_field
+            or "identita"
+        )
+        await connessione.execute_query(
+            f'UPDATE "{partecipazione._meta.db_table}" '
+            f"SET \"{campo_ruolo}\" = 'discendente' "
+            f"WHERE \"{campo_identita}\" = '{partecipazione.identita}'"
+        )
+        with pytest.raises(
+            mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+        ):
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(gara, None, "svuota", connessione)
+        assert (
+            await gara.inseritori.filter(id=inseritore.id)
+            .using_db(connessione)
+            .exists()
+        )
+
+
+@pytest.mark.anyio
+async def test_assegnazione_inseritore_rollback_include_la_relazione(
+    database: None,
+) -> None:
+    """L'annullamento della transazione ripristina le assegnazioni."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    inseritore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore rollback sintetico",
+        hash_password="hash sintetico di prova",
+    )
+    with pytest.raises(RuntimeError, match="annullamento sintetico"):
+        async with tortoise.transactions.in_transaction() as connessione:
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(gara, inseritore, "aggiungi", connessione)
+            raise RuntimeError("annullamento sintetico")
+    assert not await gara.inseritori.filter(id=inseritore.id).exists()
+
+
+@pytest.mark.anyio
+async def test_cancellazioni_orm_protette_e_cascata_autorizzata(
+    database: None,
+) -> None:
+    """Le risorse si cancellano solo con la cascata autorizzata della gara."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra sintetica"
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=1, nome="Problema sintetico", risposta_corretta=42
+    )
+    partecipazione = (
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara.id
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="squadre si eliminano"):
+        await squadra.delete()
+    with pytest.raises(RuntimeError, match="squadre si eliminano"):
+        mersenne_backend.persistenza.squadra.Squadra.filter(
+            id=squadra.id
+        ).order_by("id").delete()
+    with pytest.raises(RuntimeError, match="problemi si eliminano"):
+        await problema.delete()
+    with pytest.raises(RuntimeError, match="problemi si eliminano"):
+        mersenne_backend.persistenza.problema.Problema.filter(
+            id=problema.id
+        ).delete()
+    with pytest.raises(RuntimeError, match="partecipazione si elimina"):
+        await partecipazione.delete()
+    with pytest.raises(RuntimeError, match="partecipazione si elimina"):
+        mersenne_backend.persistenza.identita.PartecipazioneLocale.filter(
+            gara_id=gara.id
+        ).delete()
+
+    await gara.delete()
+    assert not await mersenne_backend.persistenza.squadra.Squadra.filter(
+        id=squadra.id
+    ).exists()
+    assert not await mersenne_backend.persistenza.problema.Problema.filter(
+        id=problema.id
+    ).exists()
+    assert not await (
+        mersenne_backend.persistenza.identita.PartecipazioneLocale.filter(
+            gara_id=gara.id
+        ).exists()
+    )
+
+
+@pytest.mark.anyio
+async def test_risorsa_non_cambia_gara_o_identita_dopo_la_creazione(
+    database: None,
+) -> None:
+    """La mutazione di una risorsa non può trasferirne gara o identità."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    altra_gara = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Altra gara"
+    )
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra sintetica"
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=1, nome="Problema sintetico", risposta_corretta=42
+    )
+
+    squadra.gara_id = altra_gara.id
+    with pytest.raises(ValueError, match="identità e la gara di appartenenza"):
+        await squadra.save()
+    problema.identita = uuid.uuid4()
+    with pytest.raises(ValueError, match="identità e la gara di appartenenza"):
+        await problema.save()
+
+    squadra_persistita = await mersenne_backend.persistenza.squadra.Squadra.get(
+        id=squadra.id
+    )
+    problema_persistito = (
+        await mersenne_backend.persistenza.problema.Problema.get(id=problema.id)
+    )
+    assert (
+        typing.cast(
+            "int", object.__getattribute__(squadra_persistita, "gara_id")
+        )
+        == gara.id
+    )
+    assert squadra_persistita.identita == squadra.identita
+    assert (
+        typing.cast(
+            "int", object.__getattribute__(problema_persistito, "gara_id")
+        )
+        == gara.id
+    )
+    assert problema_persistito.identita != problema.identita
+
+
+@pytest.mark.anyio
+async def test_ingressi_orm_alternativi_rispettano_lautorita(
+    database: None,
+) -> None:
+    """Le letture sono consentite, le varianti che scrivono no."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra sintetica"
+    )
+    problema = await mersenne_backend.persistenza.problema.Problema.create(
+        gara=gara, num=1, nome="Problema sintetico", risposta_corretta=42
+    )
+    partecipazione = (
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara.id
+        )
+    )
+    campo_ruolo = (
+        partecipazione._meta.fields_map["ruolo"].source_field or "ruolo"
+    )
+    campo_identita = (
+        partecipazione._meta.fields_map["identita"].source_field or "identita"
+    )
+    await tortoise.Tortoise.get_connection("default").execute_query(
+        f'UPDATE "{partecipazione._meta.db_table}" '
+        f"SET \"{campo_ruolo}\" = 'discendente' "
+        f"WHERE \"{campo_identita}\" = '{partecipazione.identita}'"
+    )
+
+    (
+        squadra_esistente,
+        creata,
+    ) = await mersenne_backend.persistenza.squadra.Squadra.get_or_create(
+        gara_id=gara.id, num=1, defaults={"nome": "Nome non applicato"}
+    )
+    assert not creata
+    assert squadra_esistente.id == squadra.id
+
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.squadra.Squadra.get_or_create(
+            gara_id=gara.id, num=2, defaults={"nome": "Creazione vietata"}
+        )
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.squadra.Squadra.update_or_create(
+            gara_id=gara.id, num=1, defaults={"nome": "Aggiornamento vietato"}
+        )
+
+    squadra_persistita = await mersenne_backend.persistenza.squadra.Squadra.get(
+        id=squadra.id
+    )
+    assert squadra_persistita.id == squadra.id
+
+    gara.nome = "Modifica vietata"
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await gara.save()
+    squadra.nome = "Modifica vietata"
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await squadra.save()
+    problema.nome = "Modifica vietata"
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await problema.save()
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await gara.delete()
+
+    contatore_prima = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.id
+        )
+    ).ultima
+    for (
+        modello_evento
+    ) in mersenne_backend.persistenza.identita.modelli_evento():
+        with pytest.raises(
+            mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+        ):
+            await modello_evento.registra(gara_id=gara.id)
+    contatore_dopo = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara.id
+        )
+    ).ultima
+    assert contatore_dopo == contatore_prima
+
+
+@pytest.mark.anyio
+async def test_partecipazione_persistita_non_si_salva_di_nuovo(
+    database: None,
+) -> None:
+    """Un record di partecipazione esistente non si modifica via save."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    partecipazione = (
+        await mersenne_backend.persistenza.identita.PartecipazioneLocale.get(
+            gara_id=gara.id
+        )
+    )
+    with pytest.raises(RuntimeError, match="si crea con l'inizializzazione"):
+        await partecipazione.save()
+
+    linea = await mersenne_backend.persistenza.identita.LineaAutorita.get(
+        gara_id=gara.id, generazione=1
+    )
+    token = (
+        mersenne_backend.persistenza.identita._inizializzazione_partecipazione
+    ).set(True)
+    modelli = tortoise.Tortoise.apps["modelli"]
+    try:
+        partecipazione_non_valida = modelli["PartecipazioneLocale"](
+            installazione_id=1,
+            gara_id=gara.id,
+            linea_autorita_id=uuid.UUID(int=0),
+            ruolo=(
+                mersenne_backend.persistenza.identita.RuoloPartecipazione.AUTORITA
+            ),
+        )
+        with pytest.raises(ValueError, match="linea della gara"):
+            await partecipazione_non_valida.save()
+    finally:
+        (
+            mersenne_backend.persistenza.identita._inizializzazione_partecipazione
+        ).reset(token)
+    assert object.__getattribute__(linea, "gara_id") == gara.id
+
+
+@pytest.mark.anyio
+async def test_coordinate_autoritative_non_si_modificano_direttamente(
+    database: None,
+) -> None:
+    """Esecuzioni e linee cambiano solo nei percorsi iniziali autorizzati."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    esecuzione = await mersenne_backend.persistenza.identita.Esecuzione.get(
+        gara_id=gara.id
+    )
+    linea = await mersenne_backend.persistenza.identita.LineaAutorita.get(
+        gara_id=gara.id
+    )
+
+    with pytest.raises(
+        RuntimeError, match="soltanto durante inizializzazione o reset"
+    ):
+        await esecuzione.save(update_fields=["creata_il"])
+    with pytest.raises(
+        RuntimeError, match="soltanto durante l'inizializzazione"
+    ):
+        await linea.save(update_fields=["creata_il"])
+    with pytest.raises(
+        RuntimeError, match="soltanto durante inizializzazione o reset"
+    ):
+        await mersenne_backend.persistenza.identita.Esecuzione.create(
+            gara=gara, generazione=2, precedente=esecuzione
+        )
+    with pytest.raises(
+        RuntimeError, match="soltanto durante l'inizializzazione della gara"
+    ):
+        await mersenne_backend.persistenza.identita.LineaAutorita.create(
+            gara=gara, generazione=2, precedente=linea
+        )
+    with pytest.raises(RuntimeError, match="esecuzione si elimina"):
+        await esecuzione.delete()
+    with pytest.raises(RuntimeError, match="linea si elimina"):
+        await linea.delete()
+    with pytest.raises(RuntimeError, match="non si aggiornano via QuerySet"):
+        mersenne_backend.persistenza.identita.Esecuzione.filter(
+            gara_id=gara.id
+        ).update(generazione=2)
+    with pytest.raises(RuntimeError, match="non si eliminano via QuerySet"):
+        mersenne_backend.persistenza.identita.LineaAutorita.filter(
+            gara_id=gara.id
+        ).delete()
+
+    await gara.delete()
+    assert not await mersenne_backend.persistenza.identita.Esecuzione.filter(
+        gara_id=gara.id
+    ).exists()
+    assert not await mersenne_backend.persistenza.identita.LineaAutorita.filter(
+        gara_id=gara.id
+    ).exists()
+
+
+@pytest.mark.anyio
+async def test_ingressi_rilevano_identita_persistenti_mancanti(
+    database: None,
+) -> None:
+    """Gli ingressi rifiutano gare senza partecipazione o generazioni."""
+    del database
+    async with tortoise.transactions.in_transaction() as connessione:
+        with pytest.raises(
+            mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+        ):
+            await (
+                mersenne_backend.persistenza.identita.verifica_scrivibilita_locale
+            )(999, connessione)
+
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    await elimina_partecipazione_per_stato_incoerente(gara.id)
+    async with tortoise.transactions.in_transaction() as connessione:
+        with pytest.raises(
+            mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+        ):
+            await (
+                mersenne_backend.persistenza.identita.verifica_scrivibilita_locale
+            )(gara.id, connessione)
+
+    gara_con_esecuzione = await mersenne_backend.persistenza.gara.Gara.create(
+        nome="Gara senza esecuzione"
+    )
+    await elimina_righe_coordinate_per_gara(
+        "Esecuzione", gara_con_esecuzione.id
+    )
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.tempo.StatoGara.registra(
+            gara_id=gara_con_esecuzione.id,
+            tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
+        )
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
+        await mersenne_backend.persistenza.identita.resetta_gara(
+            gara_con_esecuzione.id
+        )
+
+
+@pytest.mark.anyio
+async def test_reset_rileva_linea_persistente_mancante(database: None) -> None:
+    """La ricollocazione si ferma se manca la linea della gara."""
+    del database
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    esecuzione_precedente = (
+        await mersenne_backend.persistenza.identita.Esecuzione.get(
+            gara_id=gara.id, generazione=1
+        )
+    )
+    esecuzione_nuova = await crea_esecuzione_sintetica(
+        gara.id, 2, esecuzione_precedente.identita
+    )
+    await elimina_partecipazione_per_stato_incoerente(gara.id)
+    await elimina_righe_coordinate_per_gara("LineaAutorita", gara.id)
+    async with tortoise.transactions.in_transaction() as connessione:
+        with pytest.raises(RuntimeError, match="linea di autorità persistita"):
+            await mersenne_backend.persistenza.identita._resetta_eventi_gara(
+                gara.id, esecuzione_precedente, esecuzione_nuova, connessione
+            )
 
 
 @pytest.mark.anyio
@@ -356,7 +1114,7 @@ async def test_generazioni_esecuzione_validano_predecessore_e_gara(
     successiva = mersenne_backend.persistenza.identita.Esecuzione(
         gara=gara, generazione=2, precedente=precedente
     )
-    await successiva.save()
+    await salva_esecuzione_sintetica(successiva)
     assert (
         await mersenne_backend.persistenza.identita.Esecuzione.filter(
             gara_id=gara.id
@@ -402,7 +1160,7 @@ async def test_generazioni_linea_validano_predecessore_e_gara(
     successiva = mersenne_backend.persistenza.identita.LineaAutorita(
         gara=gara, generazione=2, precedente=precedente
     )
-    await successiva.save()
+    await salva_linea_sintetica(successiva)
     assert (
         await mersenne_backend.persistenza.identita.LineaAutorita.filter(
             gara_id=gara.id
@@ -476,7 +1234,7 @@ async def test_evento_rifiuta_famiglie_non_dichiarate_e_coordinate_immutabili(
             gara_id=gara.id
         ),
     )
-    await successiva.save()
+    await salva_esecuzione_sintetica(successiva)
     evento_persistito.linea_autorita_id = (
         await mersenne_backend.persistenza.identita.LineaAutorita.get(
             gara_id=gara.id
@@ -611,7 +1369,9 @@ async def test_creazione_evento_verifica_input_e_gara(database: None) -> None:
             {},
             "ordinaria",
         )
-    with pytest.raises(ValueError, match="gara dell'evento non esiste"):
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
         await mersenne_backend.persistenza.identita._crea_evento(
             mersenne_backend.persistenza.tempo.StatoGara,
             None,
@@ -685,13 +1445,12 @@ async def test_evento_segnala_identita_iniziali_assenti(database: None) -> None:
     """Una gara senza coordinate iniziali non può acquisire eventi."""
     del database
     gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
-    await mersenne_backend.persistenza.identita.Esecuzione.filter(
-        gara_id=gara.id
-    ).delete()
-    await mersenne_backend.persistenza.identita.LineaAutorita.filter(
-        gara_id=gara.id
-    ).delete()
-    with pytest.raises(RuntimeError, match="non ha un'esecuzione"):
+    await elimina_partecipazione_per_stato_incoerente(gara.id)
+    await elimina_righe_coordinate_per_gara("Esecuzione", gara.id)
+    await elimina_righe_coordinate_per_gara("LineaAutorita", gara.id)
+    with pytest.raises(
+        mersenne_backend.persistenza.identita.ScritturaLocaleNegata
+    ):
         await mersenne_backend.persistenza.tempo.StatoGara.registra(
             gara=gara,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.AVVIO,
@@ -708,8 +1467,8 @@ async def test_reset_verifica_appartenenza_e_predecessore_delle_esecuzioni(
     precedente = await mersenne_backend.persistenza.identita.Esecuzione.get(
         gara_id=gara.id
     )
-    successiva = await mersenne_backend.persistenza.identita.Esecuzione.create(
-        gara=gara, generazione=2, precedente=precedente
+    successiva = await crea_esecuzione_sintetica(
+        gara.id, 2, precedente.identita
     )
     connessione = precedente._choose_db(True)
     async with tortoise.transactions.in_transaction(

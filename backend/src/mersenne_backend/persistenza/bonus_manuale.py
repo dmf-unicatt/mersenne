@@ -45,7 +45,7 @@ class BonusManuale(mersenne_backend.persistenza.identita.Evento):
         """Vincoli della cronologia dei bonus manuali."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 class TipoRevisioneBonusManuale(enum.StrEnum):
@@ -95,7 +95,7 @@ class RevisioneBonusManuale(
         """Vincoli della cronologia delle revisioni."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 async def proietta_bonus_manuali(

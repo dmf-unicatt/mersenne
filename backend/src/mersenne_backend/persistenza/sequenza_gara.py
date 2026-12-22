@@ -10,49 +10,30 @@ import typing
 
 import tortoise.backends.base.client
 import tortoise.fields
-import tortoise.manager
 import tortoise.models
-import tortoise.queryset
+
+import mersenne_backend.persistenza.scritture_protette
 
 _scrittura_contatore_autorizzata: contextvars.ContextVar[str | None] = (
     contextvars.ContextVar("scrittura_contatore_autorizzata", default=None)
 )
 
 
-class _QuerySetSequenza(tortoise.queryset.QuerySet):
+class _QuerySetSequenza(
+    mersenne_backend.persistenza.scritture_protette.QuerySetScrittureProtette
+):
     """Blocca scritture collettive del contatore fuori dai percorsi interni."""
 
-    def update(self, **kwargs: typing.Any) -> typing.NoReturn:  # noqa: ANN401
-        """Il contatore non si aggiorna attraverso QuerySet."""
-        del kwargs
-        raise RuntimeError(
-            "Il contatore è gestito esclusivamente dai percorsi interni"
-        )
-
-    def delete(self) -> tortoise.queryset.DeleteQuery:
-        """Il contatore non si elimina direttamente."""
-        raise RuntimeError("Il contatore non si elimina direttamente")
-
-    def bulk_create(self, *args: object, **kwargs: object) -> typing.NoReturn:
-        """La creazione collettiva non può inizializzare contatori."""
-        del args, kwargs
-        raise RuntimeError("Il contatore si inizializza insieme alla gara")
-
-    def bulk_update(self, *args: object, **kwargs: object) -> typing.NoReturn:
-        """L'aggiornamento collettivo non può alterare i contatori."""
-        del args, kwargs
-        raise RuntimeError(
-            "Il contatore è gestito esclusivamente dai percorsi interni"
-        )
-
-
-class _GestoreSequenza(tortoise.manager.Manager):
-    """Fornisce un QuerySet che rifiuta modifiche collettive."""
-
-    def get_queryset(self) -> _QuerySetSequenza:
-        return _QuerySetSequenza(
-            typing.cast("type[tortoise.models.Model]", self._model)
-        )
+    errore_aggiornamento = (
+        "Il contatore è gestito esclusivamente dai percorsi interni"
+    )
+    errore_creazione_collettiva = (
+        "Il contatore si inizializza insieme alla gara"
+    )
+    errore_aggiornamento_collettivo = (
+        "Il contatore è gestito esclusivamente dai percorsi interni"
+    )
+    errore_eliminazione = "Il contatore non si elimina direttamente"
 
 
 class SequenzaGara(tortoise.models.Model):
@@ -69,7 +50,9 @@ class SequenzaGara(tortoise.models.Model):
     class Meta(tortoise.models.Model.Meta):
         """Registra il gestore che protegge le scritture collettive."""
 
-        manager = _GestoreSequenza()
+        manager = mersenne_backend.persistenza.scritture_protette.gestore(
+            _QuerySetSequenza
+        )
 
     @classmethod
     async def create(

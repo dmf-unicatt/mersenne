@@ -56,6 +56,37 @@ possono essere fornite anche dall'ambiente del processo. I file `.env.*` sono
 esclusi da Git e dal contesto Docker tramite `.gitignore` e il symlink
 `.dockerignore` verso `.gitignore`.
 
+### Autorità locale per gara
+
+Ogni gara locale viene inizializzata atomicamente con un'identità stabile
+dell'installazione, una prima esecuzione sportiva, una linea di autorità, il
+contatore della sequenza e una partecipazione esplicita dell'installazione
+locale con ruolo autorevole. Il ruolo è specifico della gara e non deriva dal
+ruolo amministrativo dell'utente. La partecipazione resta stabile durante il
+reset sportivo, che crea una nuova esecuzione senza trasferire l'autorità.
+
+Le scritture sportive e le modifiche locali a gara, squadre, problemi e
+assegnazioni degli inseritori verificano l'autorità dentro la transazione che
+protegge la mutazione. Una partecipazione assente, discendente o incoerente
+viene rifiutata prima degli effetti della scrittura; le letture restano
+disponibili. Non sono implementati il distacco, il trasferimento di autorità,
+la topologia operativa o la replica fra installazioni.
+
+Le guardie ORM condividono il rifiuto delle mutazioni collettive non
+autorizzate; eventi, contatore, gara, risorse e partecipazioni mantengono le
+rispettive eccezioni per registrazione, reset, inizializzazione e cascata. La
+cancellazione diretta di squadre, problemi e partecipazioni è rifiutata. Le
+assegnazioni degli inseritori passano da un'unica funzione transazionale che
+verifica l'autorità. Le modifiche dei parametri di una risorsa non possono
+spostarla a un'altra gara né sostituirne l'identità. La scrivibilità negata è
+convertita dal livello API in HTTP 409 tramite il gestore comune delle
+eccezioni. Queste garanzie valgono per i percorsi applicativi ORM; SQL diretto
+e manipolazioni deliberate fuori da tali ingressi non sono una barriera di
+sicurezza del database.
+Le esecuzioni e le linee di autorità sono create soltanto nei percorsi
+transazionali di inizializzazione e reset; le mutazioni collettive e le
+cancellazioni individuali non autorizzate sono rifiutate.
+
 Nel dominio mersenne è presente il replay ordinato dei contatori e dei
 contributi della classifica (`backend/src/mersenne_backend/dominio/punteggio.py`):
 i contatori globali contano le risposte delle squadre ufficiali, mentre i

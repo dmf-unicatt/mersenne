@@ -51,7 +51,7 @@ class Consegna(mersenne_backend.persistenza.identita.Evento):
         """Vincoli della cronologia persistita."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
     @property
     def tempo_gara(self) -> dt.timedelta:
@@ -107,7 +107,7 @@ class RevisioneConsegna(
         """Vincoli della cronologia persistita."""
 
         abstract = False
-        manager = mersenne_backend.persistenza.identita._GestoreEventi()
+        manager = mersenne_backend.persistenza.identita.gestore_eventi()
 
 
 async def proietta_consegne(

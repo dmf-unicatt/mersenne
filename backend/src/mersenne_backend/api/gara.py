@@ -19,6 +19,7 @@ import mersenne_backend.config.impostazioni
 import mersenne_backend.dominio.gara
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.tempo
+import mersenne_backend.persistenza.assegnazione_inseritori
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -747,18 +748,28 @@ async def assegna_inseritore(
 ) -> None:
     """Assegna un inseritore a una gara in modo idempotente."""
     del amministratore
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
-        nome_utente=nome_utente,
-        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-    )
-    if inseritore is None:
-        raise fastapi.HTTPException(
-            status_code=404, detail="Inseritore non trovato"
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(
+            id=gara_id, using_db=connessione
         )
-    await gara.inseritori.add(inseritore)
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        inseritore = await (
+            mersenne_backend.persistenza.utente.Utente.get_or_none
+        )(
+            nome_utente=nome_utente,
+            ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+            using_db=connessione,
+        )
+        if inseritore is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Inseritore non trovato"
+            )
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(gara, inseritore, "aggiungi", connessione)
 
 
 @router.delete("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
@@ -772,15 +783,25 @@ async def rimuovi_inseritore(
 ) -> None:
     """Rimuove un inseritore da una gara in modo idempotente."""
     del amministratore
-    gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(id=gara_id)
-    if gara is None:
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get_or_none(
-        nome_utente=nome_utente,
-        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-    )
-    if inseritore is not None:
-        await gara.inseritori.remove(inseritore)
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(
+            id=gara_id, using_db=connessione
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        inseritore = await (
+            mersenne_backend.persistenza.utente.Utente.get_or_none
+        )(
+            nome_utente=nome_utente,
+            ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+            using_db=connessione,
+        )
+        if inseritore is not None:
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(gara, inseritore, "rimuovi", connessione)
 
 
 @router.delete("/api/gare/{gara_id}", status_code=204)

@@ -8,6 +8,7 @@
 import contextvars
 import dataclasses
 import datetime as dt
+import enum
 import typing
 import uuid
 
@@ -15,11 +16,11 @@ import tortoise
 import tortoise.backends.base.client
 import tortoise.expressions
 import tortoise.fields
-import tortoise.manager
 import tortoise.models
 import tortoise.queryset
 import tortoise.transactions
 
+import mersenne_backend.persistenza.scritture_protette
 import mersenne_backend.persistenza.sequenza_gara
 
 
@@ -43,29 +44,20 @@ class _AutorizzazioneReset:
     connessione: tortoise.backends.base.client.BaseDBAsyncClient
 
 
-class _QuerySetEvento(tortoise.queryset.QuerySet):
+class _QuerySetEvento(
+    mersenne_backend.persistenza.scritture_protette.QuerySetScrittureProtette
+):
     """Blocca scritture collettive che aggirano i percorsi evento."""
 
-    def update(self, **kwargs: typing.Any) -> typing.NoReturn:  # noqa: ANN401
-        """Le famiglie evento non consentono aggiornamenti via QuerySet."""
-        del kwargs
-        raise RuntimeError(
-            "Gli eventi si modificano solo con percorsi autorizzati"
-        )
-
-    def bulk_create(self, *args: object, **kwargs: object) -> typing.NoReturn:
-        """Le famiglie evento non consentono creazioni collettive."""
-        del args, kwargs
-        raise RuntimeError(
-            "Gli eventi si persistono esclusivamente con registra"
-        )
-
-    def bulk_update(self, *args: object, **kwargs: object) -> typing.NoReturn:
-        """Le famiglie evento non consentono aggiornamenti collettivi."""
-        del args, kwargs
-        raise RuntimeError(
-            "Gli eventi si modificano solo con percorsi autorizzati"
-        )
+    errore_aggiornamento = (
+        "Gli eventi si modificano solo con percorsi autorizzati"
+    )
+    errore_creazione_collettiva = (
+        "Gli eventi si persistono esclusivamente con registra"
+    )
+    errore_aggiornamento_collettivo = (
+        "Gli eventi si modificano solo con percorsi autorizzati"
+    )
 
     def delete(self) -> tortoise.queryset.DeleteQuery:
         """Consente eliminazioni collettive soltanto nel reset."""
@@ -77,16 +69,48 @@ class _QuerySetEvento(tortoise.queryset.QuerySet):
             raise RuntimeError(
                 "Gli eventi si eliminano esclusivamente mediante reset"
             )
-        return super().delete()
+        return tortoise.queryset.QuerySet.delete(self)
 
 
-class _GestoreEventi(tortoise.manager.Manager):
-    """Fornisce alle famiglie evento il QuerySet con scritture protette."""
+class _QuerySetPartecipazione(
+    mersenne_backend.persistenza.scritture_protette.QuerySetScrittureProtette
+):
+    """Protegge ruolo e coordinate da modifiche ORM generiche."""
 
-    def get_queryset(self) -> _QuerySetEvento:
-        return _QuerySetEvento(
-            typing.cast("type[tortoise.models.Model]", self._model)
-        )
+    errore_aggiornamento = "La partecipazione non si aggiorna via QuerySet"
+    errore_creazione_collettiva = "La partecipazione si crea con la gara"
+    errore_aggiornamento_collettivo = (
+        "La partecipazione non si aggiorna via QuerySet"
+    )
+    errore_eliminazione = "La partecipazione si elimina insieme alla gara"
+
+
+class _QuerySetCoordinatePersistenti(
+    mersenne_backend.persistenza.scritture_protette.QuerySetScrittureProtette
+):
+    """Blocca mutazioni dirette delle coordinate autoritative persistenti."""
+
+    errore_aggiornamento = (
+        "Le coordinate autoritative non si aggiornano via QuerySet"
+    )
+    errore_creazione_collettiva = (
+        "Le coordinate autoritative si creano nei percorsi autorizzati"
+    )
+    errore_aggiornamento_collettivo = (
+        "Le coordinate autoritative non si aggiornano via QuerySet"
+    )
+    errore_eliminazione = (
+        "Le coordinate autoritative non si eliminano via QuerySet"
+    )
+
+
+def gestore_eventi() -> (
+    mersenne_backend.persistenza.scritture_protette.GestoreScrittureProtette
+):
+    """Crea il gestore ORM comune per ogni famiglia di eventi."""
+    return mersenne_backend.persistenza.scritture_protette.gestore(
+        _QuerySetEvento
+    )
 
 
 class Installazione(tortoise.models.Model):
@@ -95,6 +119,28 @@ class Installazione(tortoise.models.Model):
     id = tortoise.fields.IntField(primary_key=True, default=1)
     identita = tortoise.fields.UUIDField(unique=True, default=uuid.uuid4)
     creata_il = tortoise.fields.DatetimeField(auto_now_add=True)
+
+
+class RuoloPartecipazione(enum.StrEnum):
+    """Ruolo dell'installazione nella singola gara."""
+
+    AUTORITA = "autorita"
+    DISCENDENTE = "discendente"
+
+
+class ScritturaLocaleNegata(PermissionError):  # noqa: N818 - nome italiano
+    """L'installazione locale non può originare mutazioni per la gara."""
+
+
+@dataclasses.dataclass(frozen=True)
+class ContestoScritturaLocale:
+    """Coordinate verificate nella transazione che autorizza la scrittura."""
+
+    gara: tortoise.models.Model
+    partecipazione: PartecipazioneLocale
+    esecuzione: Esecuzione
+    linea_autorita: LineaAutorita
+    connessione: tortoise.backends.base.client.BaseDBAsyncClient
 
 
 class Esecuzione(tortoise.models.Model):
@@ -145,6 +191,10 @@ class Esecuzione(tortoise.models.Model):
                 or precedente.generazione != self.generazione - 1
             ):
                 raise ValueError("Il predecessore appartiene a un'altra gara")
+        if _scrittura_esecuzione_autorizzata.get() is None:
+            raise RuntimeError(
+                "L'esecuzione si crea soltanto durante inizializzazione o reset"
+            )
         await super().save(
             using_db=connessione,
             update_fields=update_fields,
@@ -156,6 +206,17 @@ class Esecuzione(tortoise.models.Model):
         """Una sola esecuzione per generazione della gara."""
 
         unique_together = (("gara", "generazione"),)
+        manager = mersenne_backend.persistenza.scritture_protette.gestore(
+            _QuerySetCoordinatePersistenti
+        )
+
+    async def delete(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    ) -> None:
+        """Conserva la storia delle esecuzioni fino alla cascata della gara."""
+        del self, using_db
+        raise RuntimeError("L'esecuzione si elimina insieme alla gara")
 
 
 class LineaAutorita(tortoise.models.Model):
@@ -206,6 +267,11 @@ class LineaAutorita(tortoise.models.Model):
                 or precedente.generazione != self.generazione - 1
             ):
                 raise ValueError("Il predecessore appartiene a un'altra gara")
+        if not _scrittura_linea_autorizzata.get():
+            raise RuntimeError(
+                "La linea si crea soltanto durante "
+                "l'inizializzazione della gara"
+            )
         await super().save(
             using_db=connessione,
             update_fields=update_fields,
@@ -217,6 +283,17 @@ class LineaAutorita(tortoise.models.Model):
         """Una sola linea per generazione della gara."""
 
         unique_together = (("gara", "generazione"),)
+        manager = mersenne_backend.persistenza.scritture_protette.gestore(
+            _QuerySetCoordinatePersistenti
+        )
+
+    async def delete(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    ) -> None:
+        """Conserva la storia delle linee fino alla cascata della gara."""
+        del self, using_db
+        raise RuntimeError("La linea si elimina insieme alla gara")
 
 
 class Evento(tortoise.models.Model):
@@ -537,13 +614,7 @@ async def _crea_evento[TipoEvento: Evento](
             gara_id = getattr(gara, "id", None)
         if not isinstance(gara_id, int):
             raise ValueError("L'evento deve riferirsi a una gara")
-        gara_persistita = await (
-            mersenne_backend.persistenza.gara.Gara.select_for_update()
-            .using_db(transazione)
-            .get_or_none(id=gara_id)
-        )
-        if gara_persistita is None:
-            raise ValueError("La gara dell'evento non esiste")
+        contesto = await verifica_scrivibilita_locale(gara_id, transazione)
         if modalita == "importazione":
             avvenuto_il = _normalizza_avvenuto_il_importato(
                 campi["avvenuto_il"]
@@ -581,30 +652,14 @@ async def _crea_evento[TipoEvento: Evento](
             raise ValueError(
                 "La sequenza richiesta non coincide con quella allocata"
             )
-        esecuzione = (
-            await Esecuzione.filter(gara_id=gara_id)
-            .using_db(transazione)
-            .order_by("-generazione")
-            .first()
-        )
-        linea = (
-            await LineaAutorita.filter(gara_id=gara_id)
-            .using_db(transazione)
-            .order_by("-generazione")
-            .first()
-        )
-        if esecuzione is None or linea is None:
-            raise RuntimeError(
-                "La gara non ha un'esecuzione e una linea iniziali"
-            )
         campi["gara_id"] = gara_id
-        campi["esecuzione_id"] = esecuzione.identita
-        campi["linea_autorita_id"] = linea.identita
+        campi["esecuzione_id"] = contesto.esecuzione.identita
+        campi["linea_autorita_id"] = contesto.linea_autorita.identita
         campi["sequenza"] = sequenza_allocata
         istanza = cls(**campi)
         token = _creazione_evento_autorizzata.set(True)
         try:
-            await istanza.save(using_db=transazione, force_create=True)
+            await istanza.save(using_db=contesto.connessione, force_create=True)
         finally:
             _creazione_evento_autorizzata.reset(token)
         return istanza
@@ -699,18 +754,24 @@ _creazione_evento_autorizzata: contextvars.ContextVar[bool] = (
 _autorizzazione_reset: contextvars.ContextVar[_AutorizzazioneReset | None] = (
     contextvars.ContextVar("autorizzazione_reset", default=None)
 )
+_inizializzazione_partecipazione: contextvars.ContextVar[bool] = (
+    contextvars.ContextVar("inizializzazione_partecipazione", default=False)
+)
+_scrittura_esecuzione_autorizzata: contextvars.ContextVar[
+    typing.Literal["inizializzazione", "reset"] | None
+] = contextvars.ContextVar("scrittura_esecuzione_autorizzata", default=None)
+_scrittura_linea_autorizzata: contextvars.ContextVar[bool] = (
+    contextvars.ContextVar("scrittura_linea_autorizzata", default=False)
+)
 
 
 async def resetta_gara(gara_id: int) -> bool:
     """Esegue atomicamente il reset sportivo e riordina le revisioni."""
+    import mersenne_backend.persistenza.problema
+    import mersenne_backend.persistenza.squadra
+
     modelli = tortoise.Tortoise.apps["modelli"]
     modello_gara = typing.cast("type[tortoise.models.Model]", modelli["Gara"])
-    modello_squadra = typing.cast(
-        "type[tortoise.models.Model]", modelli["Squadra"]
-    )
-    modello_problema = typing.cast(
-        "type[tortoise.models.Model]", modelli["Problema"]
-    )
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             modello_gara.select_for_update()
@@ -719,33 +780,39 @@ async def resetta_gara(gara_id: int) -> bool:
         )
         if gara is None:
             return False
-        esecuzione_precedente = await (
-            Esecuzione.filter(gara_id=gara_id)
-            .using_db(connessione)
-            .order_by("-generazione")
-            .first()
-        )
-        if esecuzione_precedente is None:
-            raise RuntimeError("La gara non ha un'esecuzione persistita")
-        esecuzione_nuova = await Esecuzione.create(
-            gara_id=gara_id,
-            generazione=esecuzione_precedente.generazione + 1,
-            precedente_id=esecuzione_precedente.identita,
-            using_db=connessione,
-        )
+        contesto = await verifica_scrivibilita_locale(gara_id, connessione)
+        esecuzione_precedente = contesto.esecuzione
+        token_esecuzione = _scrittura_esecuzione_autorizzata.set("reset")
+        try:
+            esecuzione_nuova = await Esecuzione.create(
+                gara_id=gara_id,
+                generazione=esecuzione_precedente.generazione + 1,
+                precedente_id=esecuzione_precedente.identita,
+                using_db=connessione,
+            )
+        finally:
+            _scrittura_esecuzione_autorizzata.reset(token_esecuzione)
         await _resetta_eventi_gara(
             gara_id, esecuzione_precedente, esecuzione_nuova, connessione
         )
-        await (
-            modello_squadra.filter(gara_id=gara_id)
-            .using_db(connessione)
-            .update(sequenza_creazione=0, tempo_creazione_millisecondi=None)
-        )
-        await (
-            modello_problema.filter(gara_id=gara_id)
-            .using_db(connessione)
-            .update(sequenza_creazione=0, tempo_creazione_millisecondi=None)
-        )
+        for elementi in (
+            await mersenne_backend.persistenza.squadra.Squadra.filter(
+                gara_id=gara_id
+            ).using_db(connessione),
+            await mersenne_backend.persistenza.problema.Problema.filter(
+                gara_id=gara_id
+            ).using_db(connessione),
+        ):
+            for elemento in elementi:
+                elemento.sequenza_creazione = 0
+                elemento.tempo_creazione_millisecondi = None
+                await elemento.save(
+                    using_db=connessione,
+                    update_fields=[
+                        "sequenza_creazione",
+                        "tempo_creazione_millisecondi",
+                    ],
+                )
     return True
 
 
@@ -846,21 +913,101 @@ async def inizializza_gara(
 ) -> None:
     """Crea la prima esecuzione, linea e partecipazione nella transazione."""
     await inizializza_installazione(connessione)
-    await Esecuzione.create(gara=gara, generazione=1, using_db=connessione)
-    await LineaAutorita.create(gara=gara, generazione=1, using_db=connessione)
+    gara_id = typing.cast("int", object.__getattribute__(gara, "id"))
+    token_esecuzione = _scrittura_esecuzione_autorizzata.set("inizializzazione")
+    try:
+        await Esecuzione.create(gara=gara, generazione=1, using_db=connessione)
+    finally:
+        _scrittura_esecuzione_autorizzata.reset(token_esecuzione)
+    token_linea = _scrittura_linea_autorizzata.set(True)
+    try:
+        await LineaAutorita.create(
+            gara=gara, generazione=1, using_db=connessione
+        )
+    finally:
+        _scrittura_linea_autorizzata.reset(token_linea)
     token = (
         mersenne_backend.persistenza.sequenza_gara._scrittura_contatore_autorizzata
     ).set("inizializzazione")
     try:
-        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create(
+        await (mersenne_backend.persistenza.sequenza_gara.SequenzaGara.create)(
             gara=gara, using_db=connessione
         )
     finally:
         mersenne_backend.persistenza.sequenza_gara._scrittura_contatore_autorizzata.reset(
             token
         )
-    await PartecipazioneLocale.create(
-        installazione_id=1, gara=gara, using_db=connessione
+    linea = await LineaAutorita.get(
+        gara_id=gara_id, generazione=1, using_db=connessione
+    )
+    token_partecipazione = _inizializzazione_partecipazione.set(True)
+    try:
+        await PartecipazioneLocale.create(
+            installazione_id=1,
+            gara=gara,
+            linea_autorita=linea,
+            ruolo=RuoloPartecipazione.AUTORITA,
+            using_db=connessione,
+        )
+    finally:
+        _inizializzazione_partecipazione.reset(token_partecipazione)
+
+
+async def verifica_scrivibilita_locale(
+    gara_id: int, connessione: tortoise.backends.base.client.BaseDBAsyncClient
+) -> ContestoScritturaLocale:
+    """Verifica autorità e coordinate nella transazione attiva."""
+    import mersenne_backend.persistenza.gara
+
+    gara = await (
+        mersenne_backend.persistenza.gara.Gara.select_for_update()
+        .using_db(connessione)
+        .get_or_none(id=gara_id)
+    )
+    if gara is None:
+        raise ScritturaLocaleNegata(
+            "La gara non è disponibile per la scrittura locale"
+        )
+    partecipazione = await PartecipazioneLocale.get_or_none(
+        gara_id=gara_id, installazione_id=1, using_db=connessione
+    )
+    if (
+        partecipazione is None
+        or partecipazione.ruolo != RuoloPartecipazione.AUTORITA
+    ):
+        raise ScritturaLocaleNegata(
+            "L'installazione locale non ha autorità di scrittura per la gara"
+        )
+    linea_autorita_id = typing.cast(
+        "uuid.UUID",
+        object.__getattribute__(partecipazione, "linea_autorita_id"),
+    )
+    linea = await LineaAutorita.get_or_none(
+        identita=linea_autorita_id, gara_id=gara_id, using_db=connessione
+    )
+    esecuzione_corrente = await (
+        Esecuzione.filter(gara_id=gara_id)
+        .using_db(connessione)
+        .order_by("-generazione")
+        .first()
+    )
+    linea_corrente = await (
+        LineaAutorita.filter(gara_id=gara_id)
+        .using_db(connessione)
+        .order_by("-generazione")
+        .first()
+    )
+    if (
+        linea is None
+        or linea_corrente is None
+        or esecuzione_corrente is None
+        or linea.identita != linea_corrente.identita
+    ):
+        raise ScritturaLocaleNegata(
+            "La partecipazione locale non coincide con l'autorità corrente"
+        )
+    return ContestoScritturaLocale(
+        gara, partecipazione, esecuzione_corrente, linea_corrente, connessione
     )
 
 
@@ -878,3 +1025,69 @@ class PartecipazioneLocale(tortoise.models.Model):
         related_name="partecipazioni_locali",
         on_delete=tortoise.fields.OnDelete.CASCADE,
     )
+    linea_autorita = tortoise.fields.ForeignKeyField(
+        "modelli.LineaAutorita",
+        related_name="partecipazioni",
+        on_delete=tortoise.fields.OnDelete.RESTRICT,
+    )
+    ruolo = tortoise.fields.CharEnumField(RuoloPartecipazione)
+
+    async def save(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+        update_fields: typing.Iterable[str] | None = None,
+        force_create: bool = False,
+        force_update: bool = False,
+    ) -> None:
+        """Crea il ruolo solo nel bootstrap atomico della gara."""
+        if self._saved_in_db or not _inizializzazione_partecipazione.get():
+            raise RuntimeError(
+                "La partecipazione si crea con l'inizializzazione della gara"
+            )
+        connessione = using_db or self._choose_db(True)
+        gara_id = typing.cast("int", object.__getattribute__(self, "gara_id"))
+        linea_autorita_id = typing.cast(
+            "uuid.UUID", object.__getattribute__(self, "linea_autorita_id")
+        )
+        linea = await LineaAutorita.get_or_none(
+            identita=linea_autorita_id, gara_id=gara_id, using_db=connessione
+        )
+        if linea is None:
+            raise ValueError(
+                "La partecipazione deve riferirsi alla linea della gara"
+            )
+        await super().save(
+            using_db=connessione,
+            update_fields=update_fields,
+            force_create=force_create,
+            force_update=force_update,
+        )
+
+    @classmethod
+    async def create(
+        cls: type[typing.Self],
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+        **campi: typing.Any,  # noqa: ANN401 - campi ORM dinamici
+    ) -> typing.Self:
+        """Rifiuta partecipazioni non inizializzate con la gara."""
+        if not _inizializzazione_partecipazione.get():
+            raise RuntimeError(
+                "La partecipazione si crea con l'inizializzazione della gara"
+            )
+        return await super().create(using_db=using_db, **campi)
+
+    async def delete(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+    ) -> None:
+        """Conserva la partecipazione fino alla cascata della gara."""
+        del self, using_db
+        raise RuntimeError("La partecipazione si elimina insieme alla gara")
+
+    class Meta(tortoise.models.Model.Meta):
+        """Una relazione locale per installazione e gara."""
+
+        unique_together = (("gara", "installazione"),)
+        manager = mersenne_backend.persistenza.scritture_protette.gestore(
+            _QuerySetPartecipazione
+        )

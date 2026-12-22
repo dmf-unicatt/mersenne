@@ -15,6 +15,7 @@ import typing
 import unittest.mock
 
 import pytest
+import tortoise
 import tortoise.timezone
 import tortoise.transactions
 
@@ -336,9 +337,11 @@ async def test_esporta_json_rifiuta_coordinate_correnti_assenti(
         "/api/gare", json={"nome": "Export"}
     )
     gara_id = typing.cast("int", risposta.json()["id"])
-    await mersenne_backend.persistenza.identita.Esecuzione.filter(
-        gara_id=gara_id
-    ).delete()
+    connessione = tortoise.Tortoise.get_connection("default")
+    tabella = mersenne_backend.persistenza.identita.Esecuzione._meta.db_table
+    await connessione.execute_query(
+        f'DELETE FROM "{tabella}" WHERE "gara_id" = {gara_id}'
+    )
     with pytest.raises(
         RuntimeError, match="non ha coordinate correnti persistite"
     ):

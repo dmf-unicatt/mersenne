@@ -13,6 +13,7 @@ import fastapi
 
 import mersenne_backend.api.bonus_manuale
 import mersenne_backend.api.consegna
+import mersenne_backend.api.eccezioni
 import mersenne_backend.api.gara
 import mersenne_backend.api.jolly
 import mersenne_backend.api.problema
@@ -48,6 +49,11 @@ app = fastapi.FastAPI(
     version=metadata["Version"],
     lifespan=ciclo_di_vita,
 )
+
+
+mersenne_backend.api.eccezioni.registra_gestori_eccezioni(app)
+
+
 app.include_router(mersenne_backend.api.utente.router)
 app.include_router(mersenne_backend.api.gara.router)
 app.include_router(mersenne_backend.api.problema.router)
