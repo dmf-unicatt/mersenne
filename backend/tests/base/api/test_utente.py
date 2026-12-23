@@ -7,7 +7,9 @@
 
 import asyncio
 import threading
+import time
 import typing
+import uuid
 
 import fastapi
 import pydantic
@@ -28,15 +30,371 @@ import mersenne_backend.sicurezza.password
 import mersenne_backend.sicurezza.token
 
 
+def _token_decodificato(
+    token: str,
+) -> mersenne_backend.sicurezza.token.DatiToken:
+    """Decodifica un token sintetico verificato nelle attese del test."""
+    dati = mersenne_backend.sicurezza.token.verifica_token(
+        token,
+        mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
+    )
+    assert dati is not None
+    return dati
+
+
+def _password_amministratore() -> str:
+    return (
+        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
+    ).get_secret_value()
+
+
+@pytest.mark.anyio
+async def test_login_emette_sessioni_distinte_per_lo_stesso_utente(
+    client_pubblico: httpx.AsyncClient, amministratore_preparato: None
+) -> None:
+    """Login simultanei generano identità persistenti indipendenti."""
+    del amministratore_preparato
+    risposte = await asyncio.gather(
+        *(
+            client_pubblico.post(
+                "/api/autenticazione/login",
+                json={
+                    "nome_utente": "admin",
+                    "password": _password_amministratore(),
+                },
+            )
+            for _ in range(2)
+        )
+    )
+
+    assert all(risposta.status_code == 200 for risposta in risposte)
+    dati_token = [
+        _token_decodificato(risposta.json()["access_token"])
+        for risposta in risposte
+    ]
+    assert dati_token[0].id_sessione != dati_token[1].id_sessione
+    assert (
+        await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente_id=dati_token[0].id_utente
+        ).count()
+        == 2
+    )
+    elenco = await client_pubblico.get(
+        "/api/autenticazione/sessioni",
+        headers={
+            "Authorization": f"Bearer {risposte[0].json()['access_token']}"
+        },
+    )
+    assert elenco.status_code == 200
+    assert {voce["id"] for voce in elenco.json()} == {
+        str(dato.id_sessione) for dato in dati_token
+    }
+    assert all("access_token" not in voce for voce in elenco.json())
+
+
+@pytest.mark.anyio
+async def test_logout_revoca_la_sessione_corrente(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Il logout rende inutilizzabile subito il token della sessione."""
+    risposta_logout = await client_amministratore.post(
+        "/api/autenticazione/logout"
+    )
+    richiesta_successiva = await client_amministratore.get(
+        "/api/autenticazione/sessioni"
+    )
+
+    assert risposta_logout.status_code == 204
+    assert richiesta_successiva.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_revoca_selettiva_non_invalida_le_altre_sessioni(
+    client_pubblico: httpx.AsyncClient, amministratore_preparato: None
+) -> None:
+    """La revoca di una sessione conserva le altre sessioni dell'utente."""
+    del amministratore_preparato
+    risposte = await asyncio.gather(
+        *(
+            client_pubblico.post(
+                "/api/autenticazione/login",
+                json={
+                    "nome_utente": "admin",
+                    "password": _password_amministratore(),
+                },
+            )
+            for _ in range(2)
+        )
+    )
+    token_primo = risposte[0].json()["access_token"]
+    token_secondo = risposte[1].json()["access_token"]
+    id_secondo = _token_decodificato(token_secondo).id_sessione
+
+    revoca = await client_pubblico.delete(
+        f"/api/autenticazione/sessioni/{id_secondo}",
+        headers={"Authorization": f"Bearer {token_primo}"},
+    )
+    sessione_revocata = await client_pubblico.get(
+        "/api/autenticazione/sessioni",
+        headers={"Authorization": f"Bearer {token_secondo}"},
+    )
+    sessione_conservata = await client_pubblico.get(
+        "/api/autenticazione/sessioni",
+        headers={"Authorization": f"Bearer {token_primo}"},
+    )
+
+    assert revoca.status_code == 204
+    assert sessione_revocata.status_code == 401
+    assert sessione_conservata.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_revoca_selettiva_rifiuta_una_sessione_inesistente(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """La revoca non conferma sessioni assenti o altrui."""
+    id_assente = uuid.uuid4()
+
+    risposta = await client_amministratore.delete(
+        f"/api/autenticazione/sessioni/{id_assente}"
+    )
+
+    assert risposta.status_code == 404
+    assert risposta.json()["detail"] == "Sessione non trovata"
+
+
+@pytest.mark.anyio
+async def test_sessione_scaduta_rifiuta_il_token_ancora_firmato(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """La scadenza persistente prevale sulla sola firma valida."""
+    token = client_amministratore.headers["Authorization"].removeprefix(
+        "Bearer "
+    )
+    dati = _token_decodificato(token)
+    await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+        id=dati.id_sessione
+    ).update(scade_il=1)
+
+    risposta = await client_amministratore.get("/api/autenticazione/sessioni")
+
+    assert risposta.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_rotazione_segreto_rifiuta_token_vecchi_con_sessione_persistente(
+    client_amministratore: httpx.AsyncClient,
+    client_pubblico: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La rotazione invalida la firma; le righe sessione restano persistenti."""
+    utente = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    sessione = await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+        utente_id=utente.id
+    ).first()
+    assert sessione is not None
+    token_precedente = client_amministratore.headers[
+        "Authorization"
+    ].removeprefix("Bearer ")
+    segreto_ruotato = (
+        "segreto-token-ruotato-sintetico-000000000000000000000000000000000"
+    )
+    monkeypatch.setattr(
+        mersenne_backend.config.impostazioni.impostazioni,
+        "TOKEN_SECRET",
+        pydantic.SecretStr(segreto_ruotato),
+    )
+    token_nuovo = mersenne_backend.sicurezza.token.crea_token(
+        utente.id, sessione.id, segreto_ruotato, sessione.scade_il
+    )
+
+    risposta_precedente = await client_pubblico.get(
+        "/api/autenticazione/sessioni",
+        headers={"Authorization": f"Bearer {token_precedente}"},
+    )
+    risposta_ruotata = await client_pubblico.get(
+        "/api/autenticazione/sessioni",
+        headers={"Authorization": f"Bearer {token_nuovo}"},
+    )
+
+    assert risposta_precedente.status_code == 401
+    assert risposta_ruotata.status_code == 200
+    assert sessione.id in {
+        uuid.UUID(elemento["id"]) for elemento in risposta_ruotata.json()
+    }
+    await sessione.refresh_from_db()
+    assert sessione.revocata_il is None
+
+
+@pytest.mark.anyio
+async def test_autenticazione_rifiuta_account_umano_persistente_incoerente(
+    client_amministratore: httpx.AsyncClient,
+    client_pubblico: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Login e sessioni attive rifiutano un account privo di ruolo."""
+    utente = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await mersenne_backend.persistenza.utente.Utente.filter(
+        id=utente.id
+    ).update(ruolo=None)
+
+    async def verifica_sintetica(
+        hash_password: str,
+        password: str,
+        *,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        del hash_password, password
+        if prima_elaborazione is not None:
+            await prima_elaborazione()
+        return True
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        verifica_sintetica,
+    )
+    risposta_login = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={"nome_utente": "admin", "password": _password_amministratore()},
+    )
+    risposta_sessione = await client_amministratore.get(
+        "/api/autenticazione/sessioni"
+    )
+
+    assert risposta_login.status_code == 401
+    assert risposta_sessione.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_cambio_password_revoca_tutte_le_sessioni_dell_account(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Il percorso persistente comune revoca le sessioni dell'utente mutato."""
+    token = client_amministratore.headers["Authorization"].removeprefix(
+        "Bearer "
+    )
+    dati = _token_decodificato(token)
+    utente = await mersenne_backend.persistenza.utente.Utente.get(
+        id=dati.id_utente
+    )
+    assert utente.hash_password is not None
+    hash_nuovo = "hash-amministrativo-ruotato-sintetico"
+
+    aggiornata = await (
+        mersenne_backend.persistenza.utente.aggiorna_password_e_revoca_sessioni
+    )(utente.id, utente.hash_password, hash_nuovo)
+    risposta = await client_amministratore.get("/api/autenticazione/sessioni")
+
+    assert aggiornata
+    assert risposta.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_ricreazione_stesso_nome_non_riattiva_la_sessione_precedente(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """La cancellazione dell'account elimina le sue sessioni persistenti."""
+    utente = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    await utente.delete()
+    await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin",
+        hash_password=utente.hash_password,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+
+    risposta = await client_amministratore.get("/api/autenticazione/sessioni")
+
+    assert risposta.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_account_tecnico_non_puo_autenticarsi_come_utente_umano(
+    client_pubblico: httpx.AsyncClient, database: None
+) -> None:
+    """L'identità tecnica locale è esclusa dal login umano ordinario."""
+    del database
+    await mersenne_backend.persistenza.utente.crea_account_tecnico()
+
+    risposta = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={
+            "nome_utente": "sincronizzatore",
+            "password": "password-sintetica-per-login",
+        },
+    )
+
+    assert risposta.status_code == 401
+    assert (
+        await mersenne_backend.persistenza.utente.SessioneUtente.all().count()
+        == 0
+    )
+
+
+@pytest.mark.anyio
+async def test_login_non_emette_sessione_se_password_cambia_durante_pbkdf2(
+    client_pubblico: httpx.AsyncClient,
+    amministratore_preparato: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un login concorrente non usa credenziali divenute obsolete."""
+    del amministratore_preparato
+    utente = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+
+    async def verifica_e_ruota_password(
+        hash_password: str,
+        password: str,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        if prima_elaborazione is not None:
+            await prima_elaborazione()
+        risultato = await asyncio.to_thread(
+            mersenne_backend.sicurezza.password.verifica_password,
+            hash_password,
+            password,
+        )
+        await mersenne_backend.persistenza.utente.Utente.filter(
+            id=utente.id
+        ).update(hash_password="hash-obsoleto-dopo-verifica-sintetica")
+        return risultato
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        verifica_e_ruota_password,
+    )
+    risposta = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={"nome_utente": "admin", "password": _password_amministratore()},
+    )
+
+    assert risposta.status_code == 401
+    assert (
+        await mersenne_backend.persistenza.utente.SessioneUtente.all().count()
+        == 0
+    )
+
+
 @pytest.mark.anyio
 async def test_token_valido_di_utente_inesistente_restituisce_401(
     client_pubblico: httpx.AsyncClient,
 ) -> None:
     """Un token firmato per un utente assente non autentica la richiesta."""
     token = mersenne_backend.sicurezza.token.crea_token(
-        "utente-inesistente",
+        9_999_999,
+        uuid.uuid4(),
         mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
-        3600,
+        int(time.time()) + 3600,
     )
     risposta = await client_pubblico.post(
         "/api/utenti",
@@ -48,7 +406,7 @@ async def test_token_valido_di_utente_inesistente_restituisce_401(
     )
 
     assert risposta.status_code == 401
-    assert risposta.json()["detail"] == "Utente non trovato"
+    assert risposta.json()["detail"] == "Sessione non valida o revocata"
     assert risposta.headers["WWW-Authenticate"] == "Bearer"
 
 
@@ -118,7 +476,7 @@ async def test_login_falliti_usa_la_stessa_verifica_crittografica(
     hash_verificati: list[str] = []
 
     async def verifica(
-        hash_password: str,
+        hash_password: str | None,
         password: str,
         *,
         prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
@@ -127,7 +485,12 @@ async def test_login_falliti_usa_la_stessa_verifica_crittografica(
         if prima_elaborazione is not None:
             await prima_elaborazione()
         del password
-        hash_verificati.append(hash_password)
+        if hash_password is None:
+            hash_verificati.append(
+                mersenne_backend.sicurezza.password.HASH_PASSWORD_UTENTE_ASSENTE
+            )
+        else:
+            hash_verificati.append(hash_password)
         return False
 
     monkeypatch.setattr(
@@ -265,6 +628,12 @@ async def test_origine_condivisa_limitata_rifiuta_prima_di_pbkdf2(
     client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """L'origine oltre soglia è rifiutata prima della verifica password."""
+    istante = int(time.time())
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.limite_tentativi.time,
+        "time",
+        lambda: istante,
+    )
     segreto = (
         mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET
     ).get_secret_value()
@@ -899,7 +1268,7 @@ async def test_creazione_utente_hasha_la_password(database: None) -> None:
     """Un utente creato conserva il ruolo e non la password in chiaro."""
     del database
     amministratore = await (
-        mersenne_backend.persistenza.utente.crea_amministratore_se_mancante(
+        mersenne_backend.persistenza.utente.sincronizza_account_amministratore(
             "password-amministratore"
         )
     )

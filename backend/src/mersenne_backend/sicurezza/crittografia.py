@@ -117,7 +117,7 @@ async def crea_hash_password_non_bloccante(password: str) -> str:
 
 
 async def verifica_password_non_bloccante(
-    hash_password: str,
+    hash_password: str | None,
     password: str,
     *,
     prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
@@ -126,7 +126,9 @@ async def verifica_password_non_bloccante(
     """Verifica una password senza bloccare il ciclo della richiesta."""
     return await _esegui_operazione_crittografica(
         mersenne_backend.sicurezza.password.verifica_password,
-        hash_password,
+        hash_password
+        if hash_password is not None
+        else mersenne_backend.sicurezza.password.HASH_PASSWORD_UTENTE_ASSENTE,
         password,
         prima_elaborazione=prima_elaborazione,
     )

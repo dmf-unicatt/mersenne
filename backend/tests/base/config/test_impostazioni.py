@@ -35,8 +35,10 @@ def variabili_impostazioni_valide() -> dict[str, str]:
         "POSTGRES_DB": "gara-config",
         "REDIS_URL": "redis://redis:6379/0",
         "REDIS_PASSWORD": "password-redis-config",
-        "ADMIN_PASSWORD": "password-admin-config",
         "TOKEN_SECRET": "segreto-token-config-00000000000000000000000000000000",
+        "ADMIN_PASSWORD": "password-admin-config",
+        "GIURIA_NUMERO_UTENTI": "0",
+        "GIURIA_PASSWORD": "password-giuria-sintetica-lunga",
     }
 
 
@@ -55,20 +57,47 @@ def test_impostazioni_produzione_rifiutano_credenziali_dimostrative() -> None:
     assert "demo-only" not in str(errore.value)
 
 
-def test_impostazioni_rifiutano_password_amministrativa_e_token_identici() -> (
-    None
-):
-    """Password amministrativa e chiave dei token devono essere distinte."""
+@pytest.mark.parametrize("numero_utenti", (0, 1, 12))
+def test_numero_account_giuria_richiesto_e_non_negativo(
+    numero_utenti: int,
+) -> None:
+    """La quantità della giuria proviene sempre dalla configurazione."""
     valori = variabili_impostazioni_valide()
-    valori["ADMIN_PASSWORD"] = (
+    valori["GIURIA_NUMERO_UTENTI"] = str(numero_utenti)
+
+    impostazioni = (
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
+    )
+
+    assert impostazioni.GIURIA_NUMERO_UTENTI == numero_utenti
+
+
+def test_numero_account_giuria_negativo_non_valido() -> None:
+    """Un numero negativo non produce una sequenza ambigua di account."""
+    valori = variabili_impostazioni_valide()
+    valori["GIURIA_NUMERO_UTENTI"] = "-1"
+
+    with pytest.raises(pydantic.ValidationError):
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
+
+
+@pytest.mark.parametrize(
+    "campo_password", ("ADMIN_PASSWORD", "GIURIA_PASSWORD")
+)
+def test_impostazioni_rifiutano_password_e_token_identici(
+    campo_password: str,
+) -> None:
+    """Il segreto dell'installazione differisce da entrambe le password."""
+    valori = variabili_impostazioni_valide()
+    valori[campo_password] = (
         "segreto-condiviso-sintetico-lungo-000000000000000000000000"
     )
-    valori["TOKEN_SECRET"] = valori["ADMIN_PASSWORD"]
+    valori["TOKEN_SECRET"] = valori[campo_password]
 
     with pytest.raises(pydantic.ValidationError) as errore:
         mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
 
-    assert valori["ADMIN_PASSWORD"] not in str(errore.value)
+    assert valori[campo_password] not in str(errore.value)
 
 
 def test_password_secretstr_e_tipo_non_valido() -> None:
@@ -84,7 +113,18 @@ def test_password_secretstr_e_tipo_non_valido() -> None:
         == "password-amministrativa-sintetica"
     )
 
+    valori["ADMIN_PASSWORD"] = "password-admin-sintetica-validissima"
+    valori["GIURIA_PASSWORD"] = pydantic.SecretStr(
+        "password-giuria-sintetica-con-secretstr"
+    )
+    assert (
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(
+            valori
+        ).GIURIA_PASSWORD.get_secret_value()
+        == "password-giuria-sintetica-con-secretstr"
+    )
     valori["ADMIN_PASSWORD"] = 42
+    valori["GIURIA_PASSWORD"] = 42
     with pytest.raises(pydantic.ValidationError):
         mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
 
@@ -188,8 +228,10 @@ def test_env_file_esplicito_non_fa_fallback(
         "POSTGRES_DB",
         "REDIS_URL",
         "REDIS_PASSWORD",
-        "ADMIN_PASSWORD",
         "TOKEN_SECRET",
+        "ADMIN_PASSWORD",
+        "GIURIA_NUMERO_UTENTI",
+        "GIURIA_PASSWORD",
     } <= campi_mancanti
 
 
@@ -599,6 +641,9 @@ def test_impostazioni_variabili_ambiente(
             corretto[campo] = (
                 "segreto-token-corretto-00000000000000000000000000000000"
             )
+        elif campo == "GIURIA_PASSWORD":
+            errato[campo] = "password-giuria-errata-lunga"
+            corretto[campo] = "password-giuria-corretta-lunga"
         elif attributi.annotation in (str, pydantic.SecretStr):
             errato[campo] = "errato"
             corretto[campo] = "corretto"

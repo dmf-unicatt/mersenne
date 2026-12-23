@@ -64,8 +64,13 @@ async def inizializza_connessione_database(url: str) -> None:
     mersenne_backend.persistenza.identita.verifica_famiglie_evento()
 
 
-async def inizializza_database_applicazione(url: str, password: str) -> None:
-    """Inizializza schema e amministratore in modo concorrente-safe."""
+async def inizializza_database_applicazione(
+    url: str,
+    password_amministratore: str,
+    numero_utenti_giuria: int,
+    password_giuria: str,
+) -> None:
+    """Inizializza lo schema e sincronizza gli account configurati."""
     try:
         await inizializza_connessione_database(url)
         if url.startswith(("postgres://", "postgresql://")):
@@ -77,17 +82,18 @@ async def inizializza_database_applicazione(url: str, password: str) -> None:
                 await (
                     mersenne_backend.persistenza.identita.inizializza_installazione
                 )(connessione)
-                await (
-                    mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
-                )(password)
         else:
             await tortoise.Tortoise.generate_schemas(safe=True)
             await (
                 mersenne_backend.persistenza.identita.inizializza_installazione
             )()
-            await (
-                mersenne_backend.persistenza.utente.crea_amministratore_se_mancante
-            )(password)
+        await (
+            mersenne_backend.persistenza.utente.sincronizza_account_amministratore
+        )(password_amministratore)
+        await (mersenne_backend.persistenza.utente.sincronizza_account_giuria)(
+            numero_utenti_giuria, password_giuria
+        )
+        await mersenne_backend.persistenza.utente.crea_account_tecnico()
     except BaseException:
         await chiudi_database()
         raise

@@ -5,6 +5,9 @@
 # SPDX-License-Identifier: MIT
 """Verifica creazione, rotazione e validazione dei token."""
 
+import time
+import uuid
+
 import pydantic
 import pytest
 
@@ -20,12 +23,14 @@ def test_verifica_token_rifiuta_token_non_validi(
     monkeypatch.setattr(
         mersenne_backend.sicurezza.token.time, "time", lambda: 1_000
     )
-    token = mersenne_backend.sicurezza.token.crea_token("admin", "chiave", 60)
-
-    assert (
-        mersenne_backend.sicurezza.token.verifica_token(token, "chiave")
-        == "admin"
+    id_sessione = uuid.uuid4()
+    token = mersenne_backend.sicurezza.token.crea_token(
+        7, id_sessione, "chiave", 1_060
     )
+
+    assert mersenne_backend.sicurezza.token.verifica_token(
+        token, "chiave"
+    ) == mersenne_backend.sicurezza.token.DatiToken(7, id_sessione, 1_060)
     assert (
         mersenne_backend.sicurezza.token.verifica_token(token, "altra-chiave")
         is None
@@ -36,9 +41,13 @@ def test_verifica_token_rifiuta_token_non_validi(
         )
         is None
     )
+    assert (
+        mersenne_backend.sicurezza.token.verifica_token("x" * 1025, "chiave")
+        is None
+    )
 
     token_scaduto = mersenne_backend.sicurezza.token.crea_token(
-        "admin", "chiave", 0
+        7, id_sessione, "chiave", 1_000
     )
     assert (
         mersenne_backend.sicurezza.token.verifica_token(token_scaduto, "chiave")
@@ -61,11 +70,11 @@ def test_verifica_password_e_token() -> None:
     )
 
     token = mersenne_backend.sicurezza.token.crea_token(
-        "admin", "chiave-segreta", 3600
+        7, uuid.uuid4(), "chiave-segreta", int(time.time()) + 3600
     )
     assert (
         mersenne_backend.sicurezza.token.verifica_token(token, "chiave-segreta")
-        == "admin"
+        is not None
     )
     assert (
         mersenne_backend.sicurezza.token.verifica_token(token, "chiave-errata")
@@ -106,7 +115,10 @@ def test_rotazione_password_amministratore_non_ruota_token() -> None:
         )
     )
     token = mersenne_backend.sicurezza.token.crea_token(
-        "admin", impostazioni_iniziali.TOKEN_SECRET.get_secret_value(), 3600
+        7,
+        uuid.uuid4(),
+        impostazioni_iniziali.TOKEN_SECRET.get_secret_value(),
+        int(time.time()) + 3600,
     )
 
     assert (
@@ -117,7 +129,7 @@ def test_rotazione_password_amministratore_non_ruota_token() -> None:
         mersenne_backend.sicurezza.token.verifica_token(
             token, impostazioni_password_ruotata.TOKEN_SECRET.get_secret_value()
         )
-        == "admin"
+        is not None
     )
     assert (
         mersenne_backend.sicurezza.token.verifica_token(

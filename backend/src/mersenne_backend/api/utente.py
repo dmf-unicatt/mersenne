@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MIT
 """Autenticazione, utenti e dipendenze FastAPI correlate."""
 
+import time
 import typing
 
 import fastapi
@@ -34,33 +35,52 @@ async def utente_autenticato(
         fastapi.Depends(sicurezza_bearer),
     ],
 ) -> mersenne_backend.persistenza.utente.Utente:
-    """Restituisce l'utente autenticato dal token bearer."""
+    """Restituisce l'utente della sessione bearer persistente."""
+    sessione = await sessione_autenticata(credenziali)
+    return sessione.utente
+
+
+async def sessione_autenticata(
+    credenziali: typing.Annotated[
+        fastapi.security.HTTPAuthorizationCredentials | None,
+        fastapi.Depends(sicurezza_bearer),
+    ],
+) -> mersenne_backend.persistenza.utente.SessioneUtente:
+    """Verifica il token e lo stato server-side della relativa sessione."""
     if credenziali is None or credenziali.scheme.lower() != "bearer":
         raise fastapi.HTTPException(
             status_code=401,
             detail="Autenticazione richiesta",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    nome_utente = mersenne_backend.sicurezza.token.verifica_token(
+    dati_token = mersenne_backend.sicurezza.token.verifica_token(
         credenziali.credentials,
         mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
     )
-    if nome_utente is None:
+    if dati_token is None:
         raise fastapi.HTTPException(
             status_code=401,
             detail="Token non valido o scaduto",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    utente = await mersenne_backend.persistenza.utente.Utente.get_or_none(
-        nome_utente=nome_utente
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            id=dati_token.id_sessione,
+            utente_id=dati_token.id_utente,
+            scade_il=dati_token.scade_il,
+            scade_il__gt=int(time.time()),
+            revocata_il__isnull=True,
+        )
+        .select_related("utente")
+        .get_or_none()
     )
-    if utente is None:
+    if sessione is None or not sessione.utente.autenticabile:
         raise fastapi.HTTPException(
             status_code=401,
-            detail="Utente non trovato",
+            detail="Sessione non valida o revocata",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return utente
+    return sessione
 
 
 async def utente_autenticato_se_presente(
@@ -128,6 +148,16 @@ class TokenRisposta(pydantic.BaseModel):
     token_type: str = "bearer"
 
 
+class SessioneRisposta(pydantic.BaseModel):
+    """Metadati pubblici di una sessione, senza credenziali bearer."""
+
+    id: pydantic.UUID4
+    creata_il: int
+    scade_il: int
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+
 class UtenteCreazione(pydantic.BaseModel):
     """Dati necessari per creare un utente."""
 
@@ -159,11 +189,6 @@ async def login(dati: LoginDati, richiesta: fastapi.Request) -> TokenRisposta:
         nome_utente=dati.nome_utente
     )
     origine = richiesta.client.host if richiesta.client is not None else None
-    hash_password = (
-        mersenne_backend.sicurezza.password.HASH_PASSWORD_UTENTE_ASSENTE
-        if utente is None
-        else utente.hash_password
-    )
 
     async def verifica_soglie() -> None:
         risultato = await (
@@ -183,25 +208,95 @@ async def login(dati: LoginDati, richiesta: fastapi.Request) -> TokenRisposta:
     try:
         password_valida = await (
             mersenne_backend.sicurezza.crittografia.verifica_password_non_bloccante
-        )(hash_password, dati.password, prima_elaborazione=verifica_soglie)
+        )(
+            utente.hash_password
+            if utente is not None and utente.autenticabile
+            else None,
+            dati.password,
+            prima_elaborazione=verifica_soglie,
+        )
     except mersenne_backend.sicurezza.crittografia.CodaCrittograficaEsaurita:
         raise fastapi.HTTPException(
             status_code=503,
             detail="Autenticazione temporaneamente sovraccarica",
             headers={"Retry-After": "1"},
         ) from None
-    if not password_valida or utente is None:
+    if (
+        not password_valida
+        or utente is None
+        or not utente.autenticabile
+        or utente.hash_password is None
+    ):
+        raise fastapi.HTTPException(
+            status_code=401,
+            detail="Credenziali non valide",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    sessione = await (
+        mersenne_backend.persistenza.utente.crea_sessione_dopo_login
+    )(utente.id, utente.hash_password)
+    if sessione is None:
         raise fastapi.HTTPException(
             status_code=401,
             detail="Credenziali non valide",
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = mersenne_backend.sicurezza.token.crea_token(
-        utente.nome_utente,
+        utente.id,
+        sessione.id,
         mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
-        durata_secondi=3600,
+        sessione.scade_il,
     )
     return TokenRisposta(access_token=token)
+
+
+@router.post("/api/autenticazione/logout", status_code=204)
+async def logout(
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(sessione_autenticata),
+    ],
+) -> None:
+    """Revoca la sessione bearer corrente sul server."""
+    await mersenne_backend.persistenza.utente.revoca_sessione(
+        sessione.utente.id, sessione.id
+    )
+
+
+@router.get(
+    "/api/autenticazione/sessioni", response_model=list[SessioneRisposta]
+)
+async def sessioni_attive(
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(utente_autenticato),
+    ],
+) -> list[SessioneRisposta]:
+    """Elenca i metadati delle sessioni attive dell'utente corrente."""
+    sessioni = await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+        utente_id=utente.id,
+        revocata_il__isnull=True,
+        scade_il__gt=int(time.time()),
+    ).order_by("creata_il")
+    return [SessioneRisposta.model_validate(sessione) for sessione in sessioni]
+
+
+@router.delete("/api/autenticazione/sessioni/{id_sessione}", status_code=204)
+async def revoca_sessione(
+    id_sessione: pydantic.UUID4,
+    utente: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(utente_autenticato),
+    ],
+) -> None:
+    """Revoca selettivamente una sessione dell'utente corrente."""
+    revocata = await mersenne_backend.persistenza.utente.revoca_sessione(
+        utente.id, id_sessione
+    )
+    if not revocata:
+        raise fastapi.HTTPException(
+            status_code=404, detail="Sessione non trovata"
+        )
 
 
 @router.post("/api/utenti", response_model=UtenteRisposta, status_code=201)

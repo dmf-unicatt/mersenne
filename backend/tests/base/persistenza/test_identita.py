@@ -485,6 +485,7 @@ async def test_assegnazioni_inseritori_usano_un_percorso_autorizzato(
         nome_utente="inseritore sintetico",
         hash_password="hash sintetico di prova",
     )
+    tecnico = await mersenne_backend.persistenza.utente.crea_account_tecnico()
     with pytest.raises(TypeError, match="transazione attiva"):
         await (
             mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
@@ -495,6 +496,15 @@ async def test_assegnazioni_inseritori_usano_un_percorso_autorizzato(
             tortoise.Tortoise.get_connection("default"),
         )
     async with tortoise.transactions.in_transaction() as connessione:
+        with pytest.raises(ValueError, match="account non è un inseritore"):
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(gara, tecnico, "aggiungi", connessione)
+        assert (
+            not await gara.inseritori.filter(id=tecnico.id)
+            .using_db(connessione)
+            .exists()
+        )
         await (
             mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
         )(gara, inseritore, "aggiungi", connessione)

@@ -125,19 +125,27 @@ class Impostazioni(pydantic_settings.BaseSettings):
         pydantic.Field(description="URL di Redis per funzionalità future."),
     ] = pydantic.Field(default=...)
     REDIS_PASSWORD: str = pydantic.Field(default=..., min_length=1)
+    TOKEN_SECRET: pydantic.SecretStr = pydantic.Field(
+        default=..., min_length=43, max_length=256
+    )
     ADMIN_PASSWORD: pydantic.SecretStr = pydantic.Field(
         default=...,
         min_length=mersenne_backend.sicurezza.password.LUNGHEZZA_MINIMA_PASSWORD,
         max_length=mersenne_backend.sicurezza.password.LUNGHEZZA_MASSIMA_PASSWORD,
     )
-    TOKEN_SECRET: pydantic.SecretStr = pydantic.Field(
-        default=..., min_length=43, max_length=256
+    GIURIA_NUMERO_UTENTI: int = pydantic.Field(default=..., ge=0)
+    GIURIA_PASSWORD: pydantic.SecretStr = pydantic.Field(
+        default=...,
+        min_length=mersenne_backend.sicurezza.password.LUNGHEZZA_MINIMA_PASSWORD,
+        max_length=mersenne_backend.sicurezza.password.LUNGHEZZA_MASSIMA_PASSWORD,
     )
 
-    @pydantic.field_validator("ADMIN_PASSWORD", mode="before")
+    @pydantic.field_validator(
+        "ADMIN_PASSWORD", "GIURIA_PASSWORD", mode="before"
+    )
     @classmethod
-    def normalizza_password_amministratore(cls, valore: object) -> object:
-        """Valida la password amministrativa nella forma Unicode canonica."""
+    def normalizza_password_configurata(cls, valore: object) -> object:
+        """Normalizza le password configurate nella forma Unicode canonica."""
         if isinstance(valore, pydantic.SecretStr):
             testo = valore.get_secret_value()
         elif isinstance(valore, str):
@@ -158,18 +166,18 @@ class Impostazioni(pydantic_settings.BaseSettings):
                 self.REDIS_PASSWORD,
                 self.ADMIN_PASSWORD.get_secret_value(),
                 self.TOKEN_SECRET.get_secret_value(),
+                self.GIURIA_PASSWORD.get_secret_value(),
             )
             if any(valore.startswith("demo-only-") for valore in credenziali):
                 raise ValueError(
                     "Le credenziali dimostrative non sono ammesse in produzione"
                 )
-        if (
-            self.ADMIN_PASSWORD.get_secret_value()
-            == self.TOKEN_SECRET.get_secret_value()
+        if self.TOKEN_SECRET.get_secret_value() in (
+            self.ADMIN_PASSWORD.get_secret_value(),
+            self.GIURIA_PASSWORD.get_secret_value(),
         ):
             raise ValueError(
-                "La password amministrativa e il segreto dei token "
-                "devono differire"
+                "Il segreto dei token deve differire dalle password configurate"
             )
         if (
             self.MERSENNE_MACHINE_CONFIG is not None

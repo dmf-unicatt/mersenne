@@ -6,9 +6,16 @@
 """Modello persistente e operazioni di bootstrap degli utenti."""
 
 import enum
+import re
+import time
+import typing
+import uuid
 
+import tortoise.backends.base.client
+import tortoise.exceptions
 import tortoise.fields
 import tortoise.models
+import tortoise.transactions
 
 import mersenne_backend.sicurezza.crittografia
 
@@ -20,26 +27,295 @@ class RuoloUtente(enum.StrEnum):
     AMMINISTRATORE = "amministratore"
 
 
+class GestioneAccount(enum.StrEnum):
+    """Origine autorevole della gestione delle credenziali dell'account."""
+
+    ORDINARIA = "ordinaria"
+    CONFIGURAZIONE = "configurazione"
+    TECNICA = "tecnica"
+
+
 class Utente(tortoise.models.Model):
     """Utente autenticabile dell'applicazione."""
 
     id = tortoise.fields.IntField(primary_key=True)
     nome_utente = tortoise.fields.CharField(max_length=150, unique=True)
-    hash_password = tortoise.fields.CharField(max_length=256)
+    hash_password = tortoise.fields.CharField(max_length=256, null=True)
     ruolo = tortoise.fields.CharEnumField(
-        RuoloUtente, default=RuoloUtente.INSERITORE
+        RuoloUtente, default=RuoloUtente.INSERITORE, null=True
+    )
+    gestione = tortoise.fields.CharEnumField(
+        GestioneAccount, default=GestioneAccount.ORDINARIA
+    )
+
+    @property
+    def autenticabile(self) -> bool:
+        """Indica se l'account umano possiede credenziali e ruolo coerenti."""
+        return (
+            self.gestione != GestioneAccount.TECNICA
+            and self.hash_password is not None
+            and self.ruolo is not None
+        )
+
+    @property
+    def account_tecnico_coerente(self) -> bool:
+        """Indica se l'identità tecnica è priva di credenziali umane."""
+        return (
+            self.gestione == GestioneAccount.TECNICA
+            and self.hash_password is None
+            and self.ruolo is None
+        )
+
+    def verifica_invarianti(self) -> None:
+        """Rifiuta stati persistenti incompatibili con il tipo di account."""
+        coerente = (
+            self.account_tecnico_coerente
+            if self.gestione == GestioneAccount.TECNICA
+            else self.autenticabile
+        )
+        if not coerente:
+            raise ValueError(
+                "Credenziali o ruolo incoerenti per il tipo di account"
+            )
+
+    async def save(
+        self,
+        using_db: tortoise.backends.base.client.BaseDBAsyncClient | None = None,
+        update_fields: typing.Iterable[str] | None = None,
+        force_create: bool = False,
+        force_update: bool = False,
+    ) -> None:
+        """Verifica le invarianti prima di ogni salvataggio ORM ordinario."""
+        self.verifica_invarianti()
+        await super().save(
+            using_db=using_db,
+            update_fields=update_fields,
+            force_create=force_create,
+            force_update=force_update,
+        )
+
+
+class SessioneUtente(tortoise.models.Model):
+    """Sessione bearer senza memorizzare il token completo."""
+
+    id = tortoise.fields.UUIDField(primary_key=True, default=uuid.uuid4)
+    utente = tortoise.fields.ForeignKeyField(
+        "modelli.Utente",
+        related_name="sessioni",
+        on_delete=tortoise.fields.CASCADE,
+    )
+    creata_il = tortoise.fields.BigIntField()
+    scade_il = tortoise.fields.BigIntField()
+    revocata_il = tortoise.fields.BigIntField(null=True)
+
+    class Meta(tortoise.models.Model.Meta):
+        """Tabella delle sessioni e indici per pulizia e revoca."""
+
+        table = "sessione_utente"
+        indexes = (("utente", "scade_il"),)
+
+
+DURATA_SESSIONE_SECONDI = 3600
+
+
+async def crea_sessione_dopo_login(
+    id_utente: int, hash_password_verificato: str
+) -> SessioneUtente | None:
+    """Crea una sessione se la password verificata è ancora corrente."""
+    istante = int(time.time())
+    scadenza = istante + DURATA_SESSIONE_SECONDI
+    async with tortoise.transactions.in_transaction() as connessione:
+        utente = (
+            await Utente.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=id_utente)
+        )
+        if (
+            utente is None
+            or utente.hash_password != hash_password_verificato
+            or not utente.autenticabile
+        ):
+            return None
+        await (
+            SessioneUtente.filter(scade_il__lte=istante)
+            .using_db(connessione)
+            .delete()
+        )
+        return await SessioneUtente.create(
+            utente=utente,
+            creata_il=istante,
+            scade_il=scadenza,
+            using_db=connessione,
+        )
+
+
+async def revoca_sessione(id_utente: int, id_sessione: uuid.UUID) -> bool:
+    """Revoca una sessione appartenente all'utente autenticato."""
+    istante = int(time.time())
+    righe = await SessioneUtente.filter(
+        id=id_sessione,
+        utente_id=id_utente,
+        revocata_il__isnull=True,
+        scade_il__gt=istante,
+    ).update(revocata_il=istante)
+    return righe == 1
+
+
+async def aggiorna_password_e_revoca_sessioni(
+    id_utente: int, hash_password_atteso: str, nuovo_hash_password: str
+) -> bool:
+    """Aggiorna la password attesa e revoca le sessioni atomicamente."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        utente = (
+            await Utente.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=id_utente)
+        )
+        if utente is None:
+            return False
+        if (
+            utente.hash_password != hash_password_atteso
+            or utente.hash_password == nuovo_hash_password
+        ):
+            return False
+        await _aggiorna_password_con_sessioni(
+            utente, nuovo_hash_password, connessione
+        )
+        return True
+
+
+async def _aggiorna_password_con_sessioni(
+    utente: Utente,
+    nuovo_hash_password: str,
+    connessione: tortoise.backends.base.client.TransactionalDBClient,
+) -> None:
+    """Aggiorna l'hash e revoca le sessioni nella transazione del chiamante."""
+    utente.hash_password = nuovo_hash_password
+    await utente.save(using_db=connessione, update_fields=["hash_password"])
+    await (
+        SessioneUtente.filter(utente_id=utente.id, revocata_il__isnull=True)
+        .using_db(connessione)
+        .update(revocata_il=int(time.time()))
     )
 
 
-async def crea_amministratore_se_mancante(password: str) -> Utente:
-    """Crea l'amministratore iniziale se non esiste ancora."""
-    amministratore, _ = await Utente.get_or_create(
-        nome_utente="admin",
-        defaults={
-            "hash_password": await (
+async def sincronizza_account_amministratore(
+    password_amministratore: str,
+) -> Utente:
+    """Sincronizza l'amministratore dalla configurazione locale."""
+    return await sincronizza_account_configurato(
+        "admin", password_amministratore, RuoloUtente.AMMINISTRATORE
+    )
+
+
+async def sincronizza_account_configurato(
+    nome_utente: str, password_configurata: str, ruolo: RuoloUtente
+) -> Utente:
+    """Crea o aggiorna un account gestito senza risaltare password invariate."""
+    while True:
+        utente = await Utente.get_or_none(nome_utente=nome_utente)
+        if utente is None:
+            hash_nuovo = await (
                 mersenne_backend.sicurezza.crittografia
-            ).crea_hash_password_non_bloccante(password),
-            "ruolo": RuoloUtente.AMMINISTRATORE,
-        },
+            ).crea_hash_password_non_bloccante(password_configurata)
+            try:
+                return await Utente.create(
+                    nome_utente=nome_utente,
+                    hash_password=hash_nuovo,
+                    ruolo=ruolo,
+                    gestione=GestioneAccount.CONFIGURAZIONE,
+                )
+            except tortoise.exceptions.IntegrityError:
+                continue
+        if utente.gestione != GestioneAccount.CONFIGURAZIONE:
+            raise RuntimeError(
+                "Il nome richiesto dalla configurazione "
+                "appartiene a un account ordinario"
+            )
+        if utente.hash_password is None or utente.ruolo is None:
+            raise RuntimeError(
+                "L'account gestito presenta uno stato incoerente"
+            )
+        hash_atteso = utente.hash_password
+        password_invariata = await (
+            mersenne_backend.sicurezza.crittografia
+        ).verifica_password_non_bloccante(hash_atteso, password_configurata)
+        hash_nuovo = (
+            hash_atteso
+            if password_invariata
+            else await (
+                mersenne_backend.sicurezza.crittografia
+            ).crea_hash_password_non_bloccante(password_configurata)
+        )
+        async with tortoise.transactions.in_transaction() as connessione:
+            corrente = await (
+                Utente.select_for_update()
+                .using_db(connessione)
+                .get_or_none(id=utente.id)
+            )
+            if corrente is None or corrente.hash_password != hash_atteso:
+                continue
+            password_modificata = corrente.hash_password != hash_nuovo
+            if password_modificata:
+                await _aggiorna_password_con_sessioni(
+                    corrente, hash_nuovo, connessione
+                )
+            if corrente.ruolo != ruolo:
+                corrente.ruolo = ruolo
+                await corrente.save(
+                    using_db=connessione, update_fields=["ruolo"]
+                )
+            return corrente
+
+
+async def crea_account_tecnico() -> Utente:
+    """Crea l'identità tecnica locale senza credenziali umane."""
+    while True:
+        tecnico = await Utente.get_or_none(nome_utente="sincronizzatore")
+        if tecnico is not None:
+            if tecnico.gestione != GestioneAccount.TECNICA:
+                raise RuntimeError(
+                    "Il nome riservato al sincronizzatore "
+                    "appartiene a un account umano"
+                )
+            if not tecnico.account_tecnico_coerente:
+                raise RuntimeError(
+                    "L'account tecnico presenta uno stato incoerente"
+                )
+            return tecnico
+        try:
+            return await Utente.create(
+                nome_utente="sincronizzatore",
+                hash_password=None,
+                ruolo=None,
+                gestione=GestioneAccount.TECNICA,
+            )
+        except tortoise.exceptions.IntegrityError:
+            continue
+
+
+async def sincronizza_account_giuria(
+    numero_utenti: int, password_giuria: str
+) -> list[Utente]:
+    """Sincronizza gli account richiesti e conserva quelli non più richiesti."""
+    utenti_giuria = typing.cast(
+        "list[str]",
+        await Utente.filter(
+            gestione=GestioneAccount.CONFIGURAZIONE,
+            nome_utente__startswith="giuria",
+        ).values_list("nome_utente", flat=True),
     )
-    return amministratore
+    numeri = set(range(1, numero_utenti + 1))
+    for nome_utente in utenti_giuria:
+        corrispondenza = re.fullmatch(r"giuria([1-9][0-9]*)", nome_utente)
+        if corrispondenza is None:
+            raise RuntimeError(
+                "Nome persistente di un account giuria non valido"
+            )
+        numeri.add(int(corrispondenza.group(1)))
+    return [
+        await sincronizza_account_configurato(
+            f"giuria{numero}", password_giuria, RuoloUtente.INSERITORE
+        )
+        for numero in sorted(numeri)
+    ]

@@ -77,8 +77,13 @@ def test_lifespan_inizializza_e_chiude_il_database(
     """Il client con context manager esegue davvero il lifespan."""
     chiamate: list[str] = []
 
-    async def inizializza(url: str, password: str) -> None:
-        del url, password
+    async def inizializza(
+        url: str,
+        password_amministratore: str,
+        numero_utenti_giuria: int,
+        password_giuria: str,
+    ) -> None:
+        del url, password_amministratore, numero_utenti_giuria, password_giuria
         chiamate.append("inizializzazione")
 
     async def chiudi() -> None:

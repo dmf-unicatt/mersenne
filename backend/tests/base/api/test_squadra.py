@@ -7,6 +7,7 @@
 
 import importlib.util
 import pathlib
+import time
 import typing
 
 import pydantic
@@ -423,10 +424,18 @@ async def test_inseritore_non_legge_la_cronologia_dei_parametri_della_squadra(
             "password": "password-sintetica-lunga",
         },
     )
+    utente_persistito = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="lettore-inseritore"
+    )
+    istante = int(time.time())
+    sessione = await mersenne_backend.persistenza.utente.SessioneUtente.create(
+        utente=utente_persistito, creata_il=istante, scade_il=istante + 3600
+    )
     token = mersenne_backend.sicurezza.token.crea_token(
-        "lettore-inseritore",
+        utente_persistito.id,
+        sessione.id,
         mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
-        3600,
+        sessione.scade_il,
     )
 
     cronologia = await client_amministratore.get(

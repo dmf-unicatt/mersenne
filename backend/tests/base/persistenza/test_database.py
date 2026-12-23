@@ -61,9 +61,19 @@ async def test_inizializzazione_applicazione_protegge_schema_e_amministratore(
         assert safe
         chiamate.append("schema")
 
-    async def crea_amministratore(password: str) -> None:
-        del password
+    async def sincronizza_amministratore(password_amministratore: str) -> None:
+        del password_amministratore
         chiamate.append("amministratore")
+
+    async def sincronizza_giuria(
+        numero_utenti: int, password_giuria: str
+    ) -> None:
+        assert numero_utenti == 0
+        del password_giuria
+        chiamate.append("giuria")
+
+    async def crea_tecnico() -> None:
+        chiamate.append("tecnico")
 
     async def inizializza_installazione(
         connessione: object | None = None,
@@ -93,13 +103,28 @@ async def test_inizializzazione_applicazione_protegge_schema_e_amministratore(
     )
     monkeypatch.setattr(
         mersenne_backend.persistenza.utente,
-        "crea_amministratore_se_mancante",
-        crea_amministratore,
+        "sincronizza_account_amministratore",
+        sincronizza_amministratore,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "sincronizza_account_giuria",
+        sincronizza_giuria,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "crea_account_tecnico",
+        crea_tecnico,
     )
 
     await (
         mersenne_backend.persistenza.database.inizializza_database_applicazione
-    )("postgres://database", "password")
+    )(
+        "postgres://database",
+        password_amministratore="password-amministrativa-sintetica",
+        numero_utenti_giuria=0,
+        password_giuria="password-giuria-sintetica",
+    )
 
     assert chiamate == [
         "connessione",
@@ -110,8 +135,10 @@ async def test_inizializzazione_applicazione_protegge_schema_e_amministratore(
         ),
         "schema",
         "installazione",
-        "amministratore",
         "rilascio",
+        "amministratore",
+        "giuria",
+        "tecnico",
     ]
 
 
@@ -161,7 +188,12 @@ async def test_inizializzazione_applicazione_chiude_dopo_un_errore(
     with pytest.raises(RuntimeError, match="errore di prova"):
         await (
             mersenne_backend.persistenza.database.inizializza_database_applicazione
-        )("postgres://database", "password")
+        )(
+            "postgres://database",
+            password_amministratore="password-amministrativa-sintetica",
+            numero_utenti_giuria=0,
+            password_giuria="password-giuria-sintetica",
+        )
 
     assert chiamate == [
         "connessione",
@@ -196,9 +228,19 @@ async def test_inizializzazione_applicazione_sqlite_non_usa_il_lock(
         assert safe
         chiamate.append("schema")
 
-    async def crea_amministratore(password: str) -> None:
-        del password
+    async def sincronizza_amministratore(password_amministratore: str) -> None:
+        del password_amministratore
         chiamate.append("amministratore")
+
+    async def sincronizza_giuria(
+        numero_utenti: int, password_giuria: str
+    ) -> None:
+        assert numero_utenti == 0
+        del password_giuria
+        chiamate.append("giuria")
+
+    async def crea_tecnico() -> None:
+        chiamate.append("tecnico")
 
     async def inizializza_installazione(
         connessione: object | None = None,
@@ -223,19 +265,36 @@ async def test_inizializzazione_applicazione_sqlite_non_usa_il_lock(
     )
     monkeypatch.setattr(
         mersenne_backend.persistenza.utente,
-        "crea_amministratore_se_mancante",
-        crea_amministratore,
+        "sincronizza_account_amministratore",
+        sincronizza_amministratore,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "sincronizza_account_giuria",
+        sincronizza_giuria,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "crea_account_tecnico",
+        crea_tecnico,
     )
 
     await (
         mersenne_backend.persistenza.database.inizializza_database_applicazione
-    )("sqlite://:memory:", "password")
+    )(
+        "sqlite://:memory:",
+        password_amministratore="password-amministrativa-sintetica",
+        numero_utenti_giuria=0,
+        password_giuria="password-giuria-sintetica",
+    )
 
     assert chiamate == [
         "connessione",
         "schema",
         "installazione",
         "amministratore",
+        "giuria",
+        "tecnico",
     ]
 
 

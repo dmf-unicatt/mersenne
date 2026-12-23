@@ -9,6 +9,7 @@ import asyncio
 import datetime as dt
 import importlib.util
 import pathlib
+import time
 import typing
 
 import pydantic
@@ -1420,10 +1421,18 @@ async def test_gare_assegnate_separate_per_ruolo(
         json={"moltiplicatore_jolly": 4},
     )
     assert revisione.status_code == 201
+    utente_inseritore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="inseritore-assegnato"
+    )
+    istante = int(time.time())
+    sessione = await mersenne_backend.persistenza.utente.SessioneUtente.create(
+        utente=utente_inseritore, creata_il=istante, scade_il=istante + 3600
+    )
     token = mersenne_backend.sicurezza.token.crea_token(
-        "inseritore-assegnato",
+        utente_inseritore.id,
+        sessione.id,
         mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
-        3600,
+        sessione.scade_il,
     )
     risposta = await client_amministratore.get(
         "/api/gare/assegnate", headers={"Authorization": f"Bearer {token}"}

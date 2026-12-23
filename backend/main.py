@@ -35,8 +35,14 @@ async def ciclo_di_vita(app: fastapi.FastAPI) -> typing.AsyncGenerator[None]:
         mersenne_backend.persistenza.database
     ).inizializza_database_applicazione(
         mersenne_backend.config.impostazioni.impostazioni.url_database,
-        (
+        password_amministratore=(
             mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
+        ).get_secret_value(),
+        numero_utenti_giuria=(
+            mersenne_backend.config.impostazioni.impostazioni.GIURIA_NUMERO_UTENTI
+        ),
+        password_giuria=(
+            mersenne_backend.config.impostazioni.impostazioni.GIURIA_PASSWORD
         ).get_secret_value(),
     )
     try:

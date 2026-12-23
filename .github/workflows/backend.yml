@@ -30,8 +30,10 @@ env:
   POSTGRES_PORT: "5432"
   REDIS_URL: redis://localhost:6379
   REDIS_PASSWORD: redis-ci
-  ADMIN_PASSWORD: password-amministratore-ci-sintetica
   TOKEN_SECRET: segreto-token-sintetico-00000000000000000000
+  ADMIN_PASSWORD: password-amministratore-ci-sintetica
+  GIURIA_NUMERO_UTENTI: "0"
+  GIURIA_PASSWORD: password-giuria-ci-sintetica
 
 jobs:
   test-sqlite:

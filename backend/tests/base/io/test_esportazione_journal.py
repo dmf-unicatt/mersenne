@@ -11,6 +11,7 @@ import importlib.util
 import json
 import pathlib
 import re
+import time
 import types
 import typing
 import unittest.mock
@@ -79,10 +80,18 @@ async def client_amministratore_journal(
 ) -> typing.AsyncGenerator[httpx.AsyncClient]:
     """Client amministratore locale per i test del journal."""
     del amministratore_preparato
+    utente = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    istante = int(time.time())
+    sessione = await mersenne_backend.persistenza.utente.SessioneUtente.create(
+        utente=utente, creata_il=istante, scade_il=istante + 3600
+    )
     token = mersenne_backend.sicurezza.token.crea_token(
-        "admin",
+        utente.id,
+        sessione.id,
         mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
-        3600,
+        sessione.scade_il,
     )
     transport = httpx.ASGITransport(app=main.app)
     async with httpx.AsyncClient(

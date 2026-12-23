@@ -67,5 +67,7 @@ services:
       - >-
         REDIS_URL=redis://:${REDIS_PASSWORD:?Variabile non definita}@redis:6379/0
       # yamllint enable rule:line-length
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Variabile non definita}
       - TOKEN_SECRET=${TOKEN_SECRET:?Variabile non definita}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Variabile non definita}
+      - GIURIA_NUMERO_UTENTI=${GIURIA_NUMERO_UTENTI:?Variabile non definita}
+      - GIURIA_PASSWORD=${GIURIA_PASSWORD:?Variabile non definita}

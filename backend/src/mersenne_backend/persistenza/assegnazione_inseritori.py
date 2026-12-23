@@ -59,7 +59,21 @@ async def modifica_assegnazione_inseritore(
     if operazione == "aggiungi":
         if inseritore is None:
             raise ValueError("L'assegnazione richiede un inseritore")
-        await risorsa.inseritori.add(inseritore, using_db=connessione)
+        inseritore_persistito = await (
+            mersenne_backend.persistenza.utente.Utente.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=inseritore.id)
+        )
+        if (
+            inseritore_persistito is None
+            or inseritore_persistito.ruolo
+            != mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE
+            or not inseritore_persistito.autenticabile
+        ):
+            raise ValueError("L'account non è un inseritore ordinario")
+        await risorsa.inseritori.add(
+            inseritore_persistito, using_db=connessione
+        )
     elif operazione == "rimuovi":
         if inseritore is None:
             raise ValueError("La rimozione richiede un inseritore")
