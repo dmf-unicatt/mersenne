@@ -706,13 +706,15 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-jolly-visibile", password="password"
+            nome_utente="inseritore-jolly-visibile",
+            password="password-sintetica-lunga",
         ),
         amministratore,
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-jolly-nascosto", password="password"
+            nome_utente="inseritore-jolly-nascosto",
+            password="password-sintetica-lunga",
         ),
         amministratore,
     )

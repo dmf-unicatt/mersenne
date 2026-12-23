@@ -38,6 +38,7 @@ import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+import mersenne_backend.sicurezza.token
 
 percorso_main = pathlib.Path(__file__).parents[3] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
@@ -257,7 +258,7 @@ async def test_squadra_puo_avere_piu_inseritori(
     for nome_utente in ("inseritore-a", "inseritore-b"):
         await mersenne_backend.api.utente.crea_utente(
             mersenne_backend.api.utente.UtenteCreazione(
-                nome_utente=nome_utente, password="password"
+                nome_utente=nome_utente, password="password-sintetica-lunga"
             ),
             amministratore,
         )
@@ -417,11 +418,14 @@ async def test_inseritore_non_legge_la_cronologia_dei_parametri_della_squadra(
     )
     utente = await client_amministratore.post(
         "/api/utenti",
-        json={"nome_utente": "lettore-inseritore", "password": "segreta"},
+        json={
+            "nome_utente": "lettore-inseritore",
+            "password": "password-sintetica-lunga",
+        },
     )
-    token = mersenne_backend.persistenza.utente.crea_token(
+    token = mersenne_backend.sicurezza.token.crea_token(
         "lettore-inseritore",
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
+        mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
         3600,
     )
 

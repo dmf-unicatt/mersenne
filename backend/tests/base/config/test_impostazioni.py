@@ -27,6 +27,7 @@ def scrivi_dotenv(percorso: pathlib.Path, valori: dict[str, str]) -> None:
 def variabili_impostazioni_valide() -> dict[str, str]:
     """Restituisce una configurazione interamente sintetica."""
     return {
+        "MERSENNE_ENVIRONMENT": "test",
         "POSTGRES_HOST": "base-db",
         "POSTGRES_PORT": "5432",
         "POSTGRES_USER": "utente-config",
@@ -35,7 +36,84 @@ def variabili_impostazioni_valide() -> dict[str, str]:
         "REDIS_URL": "redis://redis:6379/0",
         "REDIS_PASSWORD": "password-redis-config",
         "ADMIN_PASSWORD": "password-admin-config",
+        "TOKEN_SECRET": "segreto-token-config-00000000000000000000000000000000",
     }
+
+
+def test_impostazioni_produzione_rifiutano_credenziali_dimostrative() -> None:
+    """Credenziali dimostrative non possono avviare un profilo produttivo."""
+    valori = variabili_impostazioni_valide()
+    valori["MERSENNE_ENVIRONMENT"] = "production"
+    valori["ADMIN_PASSWORD"] = "demo-only-admin-sintetico-000"
+    valori["TOKEN_SECRET"] = (
+        "demo-only-token-sintetico-00000000000000000000000000000000"
+    )
+
+    with pytest.raises(pydantic.ValidationError) as errore:
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
+
+    assert "demo-only" not in str(errore.value)
+
+
+def test_impostazioni_rifiutano_password_amministrativa_e_token_identici() -> (
+    None
+):
+    """Password amministrativa e chiave dei token devono essere distinte."""
+    valori = variabili_impostazioni_valide()
+    valori["ADMIN_PASSWORD"] = (
+        "segreto-condiviso-sintetico-lungo-000000000000000000000000"
+    )
+    valori["TOKEN_SECRET"] = valori["ADMIN_PASSWORD"]
+
+    with pytest.raises(pydantic.ValidationError) as errore:
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
+
+    assert valori["ADMIN_PASSWORD"] not in str(errore.value)
+
+
+def test_password_secretstr_e_tipo_non_valido() -> None:
+    """Il validatore gestisce i tipi di password non testuali."""
+    valori: dict[str, object] = dict(variabili_impostazioni_valide())
+    valori["ADMIN_PASSWORD"] = pydantic.SecretStr(
+        "password-amministrativa-sintetica"
+    )
+    assert (
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(
+            valori
+        ).ADMIN_PASSWORD.get_secret_value()
+        == "password-amministrativa-sintetica"
+    )
+
+    valori["ADMIN_PASSWORD"] = 42
+    with pytest.raises(pydantic.ValidationError):
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
+
+
+def test_produzione_accetta_credenziali_sintetiche_valide() -> None:
+    """Una configurazione produttiva con valori distinti viene accettata."""
+    valori = variabili_impostazioni_valide()
+    valori["MERSENNE_ENVIRONMENT"] = "production"
+    valori["ADMIN_PASSWORD"] = "password-amministrativa-produttiva-sintetica"
+    valori["TOKEN_SECRET"] = (
+        "segreto-token-produttivo-sintetico-00000000000000000000"
+    )
+
+    assert (
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(
+            valori
+        ).MERSENNE_ENVIRONMENT
+        == "production"
+    )
+
+
+def test_configurazione_specifica_non_accetta_il_profilo_sviluppo() -> None:
+    """Una configurazione marcata specifica deve dichiarare production."""
+    valori = variabili_impostazioni_valide()
+    valori["MERSENNE_MACHINE_CONFIG"] = "node-test"
+    valori["MERSENNE_ENVIRONMENT"] = "development"
+
+    with pytest.raises(pydantic.ValidationError):
+        mersenne_backend.config.impostazioni.Impostazioni.model_validate(valori)
 
 
 def pulisci_variabili_impostazioni(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -104,12 +182,14 @@ def test_env_file_esplicito_non_fa_fallback(
         errore_campo["loc"][0] for errore_campo in errore.value.errors()
     }
     assert {
+        "MERSENNE_ENVIRONMENT",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
         "POSTGRES_DB",
         "REDIS_URL",
         "REDIS_PASSWORD",
         "ADMIN_PASSWORD",
+        "TOKEN_SECRET",
     } <= campi_mancanti
 
 
@@ -340,6 +420,7 @@ def test_hostname_non_valido_non_seleziona_un_file(
 ) -> None:
     """Rifiuta host malformati prima di costruire percorsi dotenv."""
     monkeypatch.delenv("IN_DOCKER", raising=False)
+    monkeypatch.delenv("ENV_FILE", raising=False)
     monkeypatch.setattr(socket, "gethostname", lambda: nome_host)
 
     with pytest.raises(ValueError, match="Hostname non valido"):
@@ -505,7 +586,20 @@ def test_impostazioni_variabili_ambiente(
     ) in mersenne_backend.config.impostazioni.Impostazioni.model_fields.items():
         if campo == "MERSENNE_MACHINE_CONFIG":
             continue
-        if attributi.annotation is str:
+        if campo == "MERSENNE_ENVIRONMENT":
+            errato[campo] = "development"
+            corretto[campo] = "test"
+        elif campo == "ADMIN_PASSWORD":
+            errato[campo] = "password-errata-lunga"
+            corretto[campo] = "password-corretta-lunga"
+        elif campo == "TOKEN_SECRET":
+            errato[campo] = (
+                "segreto-token-errato-00000000000000000000000000000000"
+            )
+            corretto[campo] = (
+                "segreto-token-corretto-00000000000000000000000000000000"
+            )
+        elif attributi.annotation in (str, pydantic.SecretStr):
             errato[campo] = "errato"
             corretto[campo] = "corretto"
         elif attributi.annotation is int:
@@ -529,7 +623,10 @@ def test_impostazioni_variabili_ambiente(
 
     impostazioni = crea_impostazioni()
     for campo, valore in corretto.items():
-        assert getattr(impostazioni, campo) == valore
+        ricevuto = getattr(impostazioni, campo)
+        if isinstance(ricevuto, pydantic.SecretStr):
+            ricevuto = ricevuto.get_secret_value()
+        assert ricevuto == valore
 
 
 @pytest.mark.parametrize(

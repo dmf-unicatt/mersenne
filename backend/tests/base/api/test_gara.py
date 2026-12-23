@@ -46,6 +46,7 @@ import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+import mersenne_backend.sicurezza.token
 
 percorso_main = pathlib.Path(__file__).parents[3] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
@@ -1354,7 +1355,7 @@ async def test_gara_puo_avere_piu_inseritori(
     for nome_utente in ("inseritore1", "inseritore2"):
         await mersenne_backend.api.utente.crea_utente(
             mersenne_backend.api.utente.UtenteCreazione(
-                nome_utente=nome_utente, password="password"
+                nome_utente=nome_utente, password="password-sintetica-lunga"
             ),
             amministratore,
         )
@@ -1406,7 +1407,8 @@ async def test_gare_assegnate_separate_per_ruolo(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-assegnato", password="password"
+            nome_utente="inseritore-assegnato",
+            password="password-sintetica-lunga",
         ),
         amministratore,
     )
@@ -1418,9 +1420,9 @@ async def test_gare_assegnate_separate_per_ruolo(
         json={"moltiplicatore_jolly": 4},
     )
     assert revisione.status_code == 201
-    token = mersenne_backend.persistenza.utente.crea_token(
+    token = mersenne_backend.sicurezza.token.crea_token(
         "inseritore-assegnato",
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
+        mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
         3600,
     )
     risposta = await client_amministratore.get(
@@ -2435,7 +2437,8 @@ async def test_inseritore_non_revisiona_parametri_gara(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-parametri", password="password"
+            nome_utente="inseritore-parametri",
+            password="password-sintetica-lunga",
         ),
         amministratore,
     )
@@ -2934,7 +2937,8 @@ async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-gara-chiusa", password="password"
+            nome_utente="inseritore-gara-chiusa",
+            password="password-sintetica-lunga",
         ),
         amministratore,
     )
@@ -3072,7 +3076,8 @@ async def test_inseritore_registra_una_revisione_separata(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-revisioni", password="password"
+            nome_utente="inseritore-revisioni",
+            password="password-sintetica-lunga",
         ),
         amministratore,
     )

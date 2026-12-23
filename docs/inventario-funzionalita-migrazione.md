@@ -56,6 +56,34 @@ possono essere fornite anche dall'ambiente del processo. I file `.env.*` sono
 esclusi da Git e dal contesto Docker tramite `.gitignore` e il symlink
 `.dockerignore` verso `.gitignore`.
 
+La configurazione richiede `MERSENNE_ENVIRONMENT` (`development`, `test` o
+`production`), `ADMIN_PASSWORD` fra 15 e 256 caratteri e `TOKEN_SECRET` fra 43
+e 256 caratteri. Il `.env` tracciato contiene soltanto valori dimostrativi per
+lo sviluppo; le credenziali con prefisso riservato `demo-only-` sono rifiutate
+in modalità `production`. Ogni dotenv specifico per macchina deve dichiarare
+`MERSENNE_ENVIRONMENT=production`. La selezione di un file specifico non
+verifica da sola che il suo profilo sia produttivo: la configurazione che lo
+utilizza deve controllare esplicitamente il valore. In produzione sostituire
+ogni valore dimostrativo di password o chiave, inclusi quelli di PostgreSQL,
+Redis, amministratore e token, con valori propri dell'ambiente e custoditi
+fuori dal repository. Generare `TOKEN_SECRET` con
+`python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` e conservare il
+risultato soltanto nel dotenv specifico, con permessi riservati.
+
+La firma dei token usa `TOKEN_SECRET`; il limitatore deriva da esso una chiave
+separata mediante HMAC con domini distinti, senza riutilizzare direttamente la
+chiave di firma. Ruotare `TOKEN_SECRET` invalida i token precedenti e genera
+nuove coordinate pseudonime del limitatore: i contatori attivi ripartono sotto
+le nuove chiavi e le vecchie righe scadono entro la finestra attiva di 30
+secondi. Cambiare `ADMIN_PASSWORD` non cambia né la firma né le chiavi del
+limitatore.
+
+I dotenv specifici destinati a macchine produttive devono dichiarare
+esplicitamente `MERSENNE_ENVIRONMENT=production`; il marcatore
+`MERSENNE_MACHINE_CONFIG` non determina il profilo. Le configurazioni
+sintetiche di test e CI dichiarano `test` esplicitamente, senza fallback al
+profilo di sviluppo.
+
 ### Autorità locale per gara
 
 Ogni gara locale viene inizializzata atomicamente con un'identità stabile
@@ -105,8 +133,8 @@ migrate.
 | Elenco delle gare | `backend/main.py`, funzione `elenca_gare`, endpoint `GET /api/gare` | Migrata per la lettura del backend; il confronto con tutte le colonne e viste Django resta nella verifica storica finale | `GET /api/gare` |
 | Creazione di una gara | `backend/main.py`, funzione `crea_gara`, endpoint `POST /api/gare`; persistenza in `persistenza.gara.Gara` | Parzialmente migrata: sono presenti nome, durata, finestra di crescita validata e principali parametri di punteggio; avvio, sospensioni e termine sono registrati separatamente in `persistenza.tempo.StatoGara`, la cui proiezione corrente è leggibile dall'API | `POST /api/gare`, `GET /api/gare/{id}/stato` |
 | Persistenza asincrona SQLite/PostgreSQL delle gare | `persistenza.database`, configurazione Tortoise e variabili `POSTGRES_*`; SQLite in memoria è usato direttamente dai test e Compose configura PostgreSQL | Migrata per il modello e il flusso attuali: PostgreSQL è il database applicativo previsto, SQLite in memoria è ammesso soltanto nei test; non è una migrazione dello schema Django storico | Nessun endpoint aggiuntivo |
-| Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | Migrata nel nuovo modello: all'avvio viene creato `admin` usando `ADMIN_PASSWORD`; il sistema dei permessi non pretende di replicare quello Django | Nessuno |
-| Login e token bearer | `persistenza.utente`, funzioni `verifica_password`, `crea_token`, `verifica_token`; funzione `login` in `backend/main.py` | Migrata nel flusso API: il login è disponibile per amministratore e inseritori; logout e gestione password lato interfaccia non fanno parte del backend attuale | `POST /api/autenticazione/login` |
+| Creazione dell'amministratore iniziale | `persistenza.utente`, funzione `crea_amministratore_se_mancante`, ciclo di vita in `backend/main.py` | L'avvio crea `admin` usando `ADMIN_PASSWORD`, indipendente da `TOKEN_SECRET`; le password umane configurate devono avere da 15 a 256 caratteri. La configurazione locale deve fornire entrambi i valori e il segreto token non ha un valore predefinito | Nessuno |
+| Login e token bearer | `sicurezza`, modelli persistenti in `persistenza.utente`, route in `api/utente.py` | PBKDF2-HMAC-SHA256 versionato usa 600.000 iterazioni, sale casuale e normalizzazione Unicode NFC condivisa da configurazione, validazione, creazione e verifica. La firma usa `TOKEN_SECRET`, distinto dalla password amministrativa e dalla chiave derivata per il limitatore. Finestre fisse persistenti da 30 secondi ammettono al massimo 5 verifiche per account e 60 per origine; l'origine assente usa una coordinata condivisa. La soglia account limita il lavoro costoso e quella d'origine consente tentativi su più account ma contrasta raffiche distribuite; una rete condivisa può comunque esaurirla e impedire temporaneamente accessi legittimi. Il conteggio fisso può ammettere richieste su entrambi i lati del confine della finestra. La richiesta oltre soglia riceve 429 prima di PBKDF2, anche con password corretta, e non emette token. Il tentativo viene conteggiato atomicamente quando, dopo aver acquisito capacità crittografica, è ammesso alla verifica; resta conteggiato anche se la verifica poi fallisce o viene annullata. Un'origine già limitata non crea righe per nuovi nomi utente. Gli accessi ammessi per utente assente o password errata percorrono la stessa verifica PBKDF2. Le richieste dietro proxy condiviso condividono la soglia d'origine; gli header inoltrati non sono attendibili. Le operazioni crittografiche sono eseguite fuori dal ciclo asincrono con al massimo quattro lavori attivi e dodici richieste in attesa per ciclo; oltre capacità rispondono 503. Le nuove password hanno da 15 a 256 caratteri; login accetta fino a 256 caratteri e nomi utente fino a 150. Gli errori di validazione omettono input e contesto riservati. Non è integrata una lista esterna o completa di password comuni. Logout e gestione completa delle sessioni non fanno parte del backend attuale | `POST /api/autenticazione/login` |
 | Protezione degli endpoint delle gare | Dipendenze `utente_autenticato`, `utente_autenticato_se_presente`, `amministratore_autenticato` e `inseritore_operativo` in `backend/main.py` | Migrata nel modello applicativo concordato: lettura pubblica, operazioni dell'inseritore sulle risorse assegnate e pieni poteri dell'amministratore; il confronto con i nomi e i permessi Django resta soltanto storico | Endpoint pubblici e operativi delle gare |
 | Ruoli utente e lettura pubblica delle gare | `persistenza.utente.RuoloUtente`, campo `Utente.ruolo`, dipendenze di autorizzazione | Migrata secondo il modello concordato: utente pubblico, inseritore e amministratore; non esiste un ruolo separato di consegnatore | `GET /api/gare`, endpoint operativi autenticati |
 | Creazione amministrativa degli utenti | Modello `Utente`, schema `UtenteCreazione`, funzione `crea_utente` in `backend/main.py` | Migrata nel nuovo modello applicativo: l'amministratore crea utenti inseritori o amministratori; non viene replicata la gestione HTML di Turing | `POST /api/utenti` |

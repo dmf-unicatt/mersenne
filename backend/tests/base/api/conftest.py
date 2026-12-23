@@ -17,6 +17,8 @@ if typing.TYPE_CHECKING:
 
 import mersenne_backend.config.impostazioni
 import mersenne_backend.persistenza.utente
+import mersenne_backend.sicurezza.crittografia
+import mersenne_backend.sicurezza.token
 
 percorso_main = pathlib.Path(__file__).parents[3] / "main.py"
 spec = importlib.util.spec_from_file_location("main", percorso_main)
@@ -33,9 +35,9 @@ async def client_amministratore(
     """Restituisce un client HTTP autenticato come amministratore."""
     del amministratore_preparato
     transport = httpx.ASGITransport(app=main.app)
-    token = mersenne_backend.persistenza.utente.crea_token(
+    token = mersenne_backend.sicurezza.token.crea_token(
         "admin",
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
+        mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
         3600,
     )
     async with httpx.AsyncClient(
@@ -70,11 +72,12 @@ async def crea_inseritore(
     async def crea(
         nome_utente: str,
     ) -> mersenne_backend.persistenza.utente.Utente:
+        hash_password = await (
+            mersenne_backend.sicurezza.crittografia
+        ).crea_hash_password_non_bloccante("password-inseritore-sintetica")
         return await mersenne_backend.persistenza.utente.Utente.create(
             nome_utente=nome_utente,
-            hash_password=mersenne_backend.persistenza.utente.crea_hash_password(
-                "password-inseritore"
-            ),
+            hash_password=hash_password,
             ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
         )
 
@@ -102,9 +105,9 @@ async def crea_client_inseritore(
             != mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE
         ):
             raise ValueError("L'utente deve essere un inseritore")
-        token = mersenne_backend.persistenza.utente.crea_token(
+        token = mersenne_backend.sicurezza.token.crea_token(
             inseritore.nome_utente,
-            mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
+            mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
             3600,
         )
         client = httpx.AsyncClient(

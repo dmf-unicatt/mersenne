@@ -14,6 +14,8 @@ import urllib.parse
 import pydantic
 import pydantic_settings
 
+import mersenne_backend.sicurezza.password
+
 
 def _hostname_valido(nome_host: str) -> bool:
     """Controlla un hostname senza risolverlo tramite DNS."""
@@ -106,6 +108,9 @@ class Impostazioni(pydantic_settings.BaseSettings):
         extra="forbid",
     )
 
+    MERSENNE_ENVIRONMENT: typing.Literal[
+        "development", "test", "production"
+    ] = pydantic.Field(default=...)
     MERSENNE_MACHINE_CONFIG: typing.Annotated[
         str | None, pydantic.StringConstraints(min_length=1)
     ] = None
@@ -120,7 +125,60 @@ class Impostazioni(pydantic_settings.BaseSettings):
         pydantic.Field(description="URL di Redis per funzionalità future."),
     ] = pydantic.Field(default=...)
     REDIS_PASSWORD: str = pydantic.Field(default=..., min_length=1)
-    ADMIN_PASSWORD: str = pydantic.Field(default=..., min_length=1)
+    ADMIN_PASSWORD: pydantic.SecretStr = pydantic.Field(
+        default=...,
+        min_length=mersenne_backend.sicurezza.password.LUNGHEZZA_MINIMA_PASSWORD,
+        max_length=mersenne_backend.sicurezza.password.LUNGHEZZA_MASSIMA_PASSWORD,
+    )
+    TOKEN_SECRET: pydantic.SecretStr = pydantic.Field(
+        default=..., min_length=43, max_length=256
+    )
+
+    @pydantic.field_validator("ADMIN_PASSWORD", mode="before")
+    @classmethod
+    def normalizza_password_amministratore(cls, valore: object) -> object:
+        """Valida la password amministrativa nella forma Unicode canonica."""
+        if isinstance(valore, pydantic.SecretStr):
+            testo = valore.get_secret_value()
+        elif isinstance(valore, str):
+            testo = valore
+        else:
+            return valore
+        password_normalizzata = (
+            mersenne_backend.sicurezza.password.normalizza_password(testo)
+        )
+        return pydantic.SecretStr(password_normalizzata)
+
+    @pydantic.model_validator(mode="after")
+    def valida_segreti_e_profilo(self) -> typing.Self:
+        """Rifiuta credenziali dimostrative o riutilizzate in produzione."""
+        if self.MERSENNE_ENVIRONMENT == "production":
+            credenziali = (
+                self.POSTGRES_PASSWORD,
+                self.REDIS_PASSWORD,
+                self.ADMIN_PASSWORD.get_secret_value(),
+                self.TOKEN_SECRET.get_secret_value(),
+            )
+            if any(valore.startswith("demo-only-") for valore in credenziali):
+                raise ValueError(
+                    "Le credenziali dimostrative non sono ammesse in produzione"
+                )
+        if (
+            self.ADMIN_PASSWORD.get_secret_value()
+            == self.TOKEN_SECRET.get_secret_value()
+        ):
+            raise ValueError(
+                "La password amministrativa e il segreto dei token "
+                "devono differire"
+            )
+        if (
+            self.MERSENNE_MACHINE_CONFIG is not None
+            and self.MERSENNE_ENVIRONMENT not in ("test", "production")
+        ):
+            raise ValueError(
+                "Una configurazione specifica deve dichiarare production"
+            )
+        return self
 
     @property
     def url_database(self) -> str:

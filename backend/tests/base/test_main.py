@@ -58,6 +58,19 @@ def test_health() -> None:
     assert risposta.json() == {"stato": "ok"}
 
 
+def test_errore_validazione_api_non_autenticazione_conserva_il_campo() -> None:
+    """Gli errori API non relativi alle credenziali conservano il campo."""
+    client = fastapi.testclient.TestClient(main.app)
+
+    risposta = client.get("/api/gare/identificatore-non-numerico")
+
+    assert risposta.status_code == 422
+    dettagli = risposta.json()["detail"]
+    assert dettagli[0]["loc"] == ["path", "gara_id"]
+    assert "input" not in dettagli[0]
+    assert "identificatore-non-numerico" not in risposta.text
+
+
 def test_lifespan_inizializza_e_chiude_il_database(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

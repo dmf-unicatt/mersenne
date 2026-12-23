@@ -22,6 +22,7 @@ import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.identita
 import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.utente
+import mersenne_backend.sicurezza.password
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -57,8 +58,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 @pytest.fixture(scope="session")
 def hash_password_amministratore() -> str:
     """Calcola una volta l'hash autentico usato dai client amministratore."""
-    return mersenne_backend.persistenza.utente.crea_hash_password(
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
+    return mersenne_backend.sicurezza.password.crea_hash_password(
+        (
+            mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
+        ).get_secret_value()
     )
 
 

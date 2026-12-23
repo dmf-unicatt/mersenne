@@ -196,7 +196,7 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-bonus", password="password"
+            nome_utente="inseritore-bonus", password="password-sintetica-lunga"
         ),
         amministratore,
     )

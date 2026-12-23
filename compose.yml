@@ -56,6 +56,7 @@ services:
         restart: true
     environment:
       - IN_DOCKER=true
+      - MERSENNE_ENVIRONMENT=${MERSENNE_ENVIRONMENT:?Variabile non definita}
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
       - POSTGRES_USER=${POSTGRES_USER:?Variabile non definita}
@@ -67,3 +68,4 @@ services:
         REDIS_URL=redis://:${REDIS_PASSWORD:?Variabile non definita}@redis:6379/0
       # yamllint enable rule:line-length
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Variabile non definita}
+      - TOKEN_SECRET=${TOKEN_SECRET:?Variabile non definita}

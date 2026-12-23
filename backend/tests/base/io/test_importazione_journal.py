@@ -40,6 +40,7 @@ import mersenne_backend.persistenza.sequenza_gara
 import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.tempo
 import mersenne_backend.persistenza.utente
+import mersenne_backend.sicurezza.token
 
 _PERCORSO_MAIN = pathlib.Path(__file__).parents[3] / "main.py"
 _SPEC_MAIN = importlib.util.spec_from_file_location(
@@ -219,9 +220,9 @@ async def client_amministratore_import_journal(
 ) -> typing.AsyncGenerator[httpx.AsyncClient]:
     """Client amministratore per i test del journal."""
     del amministratore_preparato
-    token = mersenne_backend.persistenza.utente.crea_token(
+    token = mersenne_backend.sicurezza.token.crea_token(
         "admin",
-        mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
+        mersenne_backend.config.impostazioni.impostazioni.TOKEN_SECRET.get_secret_value(),
         3600,
     )
     transport = httpx.ASGITransport(app=_MAIN.app)

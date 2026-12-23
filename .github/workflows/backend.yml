@@ -22,6 +22,7 @@ permissions:
   contents: read
 
 env:
+  MERSENNE_ENVIRONMENT: test
   POSTGRES_USER: postgres
   POSTGRES_PASSWORD: postgres-ci
   POSTGRES_DB: mersenne
@@ -29,7 +30,8 @@ env:
   POSTGRES_PORT: "5432"
   REDIS_URL: redis://localhost:6379
   REDIS_PASSWORD: redis-ci
-  ADMIN_PASSWORD: admin-ci
+  ADMIN_PASSWORD: password-amministratore-ci-sintetica
+  TOKEN_SECRET: segreto-token-sintetico-00000000000000000000
 
 jobs:
   test-sqlite:

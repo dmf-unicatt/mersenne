@@ -1049,7 +1049,7 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         await mersenne_backend.api.utente.crea_utente(
             mersenne_backend.api.utente.UtenteCreazione(
                 nome_utente="inseritore-jolly-non-assegnato",
-                password="password",
+                password="password-sintetica-lunga",
             ),
             amministratore,
         )
@@ -1851,7 +1851,7 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
     )
     await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-durata", password="password"
+            nome_utente="inseritore-durata", password="password-sintetica-lunga"
         ),
         amministratore,
     )

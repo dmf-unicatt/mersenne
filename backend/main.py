@@ -32,10 +32,12 @@ async def ciclo_di_vita(app: fastapi.FastAPI) -> typing.AsyncGenerator[None]:
     """Gestisce l'apertura e la chiusura del database."""
     del app
     await (
-        mersenne_backend.persistenza.database.inizializza_database_applicazione(
-            mersenne_backend.config.impostazioni.impostazioni.url_database,
-            mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD,
-        )
+        mersenne_backend.persistenza.database
+    ).inizializza_database_applicazione(
+        mersenne_backend.config.impostazioni.impostazioni.url_database,
+        (
+            mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
+        ).get_secret_value(),
     )
     try:
         yield
