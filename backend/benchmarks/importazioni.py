@@ -147,62 +147,26 @@ def _riferimento_temporale_deterministico() -> typing.Generator[None]:
 
 
 def _punto_finale_sorgente(
-    testo: str, tipo: str
+    testo: str,
 ) -> mersenne_backend.dominio.punto_gara.PuntoGara:
-    if tipo == "legacy":
-        analisi = (
-            mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-        )(
-            testo,
-            "Benchmark journal legacy",
-            riferimento_temporale=RIFERIMENTO_IMPORTAZIONE,
-        )
-        punto = analisi.documento.documento.punto_finale
-    else:
-        documento = (
-            mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-                testo,
-                "Benchmark journal esteso",
-                riferimento_temporale=RIFERIMENTO_IMPORTAZIONE,
-            )
-        )
-        if not isinstance(
-            documento, mersenne_backend.io.json.DocumentoJsonSorgente
-        ):
-            raise ValueError("Il benchmark richiede un journal completo")
-        punto = documento.documento.punto_finale
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal(
+        testo,
+        "Benchmark journal",
+        riferimento_temporale=RIFERIMENTO_IMPORTAZIONE,
+    )
+    punto = analisi.documento.documento.punto_finale
     return mersenne_backend.dominio.punto_gara.PuntoGara(
         sequenza=punto.sequenza, tempo=punto.tempo
     )
 
 
-async def _importa(
-    testo: str, tipo: str, strumentazione: object | None
-) -> mersenne_backend.persistenza.gara.Gara:
-    del strumentazione
-    if tipo == "legacy":
-        return typing.cast(
-            "mersenne_backend.persistenza.gara.Gara",
-            await (
-                mersenne_backend.io.importazione_journal.importa_journal_legacy_completo
-            )(testo, 1, "Benchmark journal legacy"),
-        )
-    return typing.cast(
-        "mersenne_backend.persistenza.gara.Gara",
-        await (
-            mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
-        )(testo, 1, "Benchmark journal esteso"),
-    )
-
-
 async def _esegui(
     testo: str,
-    tipo: str,
     strumentata: bool,
     esporta: bool = True,
     strumentazione_durante_export: bool = False,
 ) -> Misurazione:
-    punto_finale = _punto_finale_sorgente(testo, tipo)
+    punto_finale = _punto_finale_sorgente(testo)
     await mersenne_backend.persistenza.database.inizializza_database(
         "sqlite://:memory:"
     )
@@ -222,15 +186,11 @@ async def _esegui(
                 "esporta_json_completo",
                 "documento_arricchito",
             )
-            if hasattr(
+            strumentazione.wrap_async(
                 mersenne_backend.io.esportazione_json,
                 "_esporta_json_sorgente_completo",
-            ):
-                strumentazione.wrap_async(
-                    mersenne_backend.io.esportazione_json,
-                    "_esporta_json_sorgente_completo",
-                    "documento_sorgente",
-                )
+                "documento_sorgente",
+            )
             strumentazione.wrap_async(
                 mersenne_backend.io.esportazione_json,
                 "_costruisci_documento",
@@ -239,42 +199,21 @@ async def _esegui(
             strumentazione.wrap_async(
                 mersenne_backend.io.esportazione_json, "_viste", "_viste"
             )
-            if hasattr(
+            strumentazione.wrap_async(
                 mersenne_backend.io.esportazione_journal,
-                "_esporta_journal_legacy_da_documento",
-            ):
-                strumentazione.wrap_async(
-                    mersenne_backend.io.esportazione_journal,
-                    "_esporta_journal_legacy_da_documento",
-                    "journal_legacy",
-                )
-            else:
-                strumentazione.wrap_async(
-                    mersenne_backend.io.esportazione_journal,
-                    "esporta_journal_legacy_completo",
-                    "journal_legacy_pubblico",
-                )
-            if hasattr(
-                mersenne_backend.io.esportazione_journal,
-                "_esporta_journal_esteso_da_documento",
-            ):
-                strumentazione.wrap_sync(
-                    mersenne_backend.io.esportazione_journal,
-                    "_esporta_journal_esteso_da_documento",
-                    "journal_esteso",
-                )
-            else:
-                strumentazione.wrap_async(
-                    mersenne_backend.io.esportazione_journal,
-                    "esporta_journal_esteso_completo",
-                    "journal_esteso_pubblico",
-                )
+                "_esporta_journal_da_documento",
+                "journal",
+            )
             strumentazione.__enter__()
         try:
             inizio_reale = time.perf_counter()
             inizio_cpu = time.process_time()
             with _riferimento_temporale_deterministico():
-                gara = await _importa(testo, tipo, None)
+                gara = await (
+                    mersenne_backend.io.importazione_journal.importa_journal(
+                        testo, 1, "Benchmark journal"
+                    )
+                )
             tempo_reale = time.perf_counter() - inizio_reale
             tempo_cpu = time.process_time() - inizio_cpu
             if strumentazione is not None and not strumentazione_durante_export:
@@ -308,14 +247,11 @@ async def _esegui(
             documento_dati = documento.model_dump(mode="json")
             digest = _digest(documento_dati)
             digest_completo = _digest_completo(documento_dati)
-            if tipo == "legacy":
-                journal = await (
-                    mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-                )(gara.id, punto_finale)
-            else:
-                journal = await (
-                    mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
-                )(gara.id, punto_finale)
+            journal = (
+                await mersenne_backend.io.esportazione_journal.esporta_journal(
+                    gara.id, punto_finale
+                )
+            )
             journal_digest = hashlib.sha256(journal.encode("utf-8")).hexdigest()
             dati_conteggio = None
             if strumentata:
@@ -368,7 +304,6 @@ def _statistiche(misure: list[Misurazione]) -> dict[str, object]:
 
 async def _esegui_workload(
     percorso: pathlib.Path,
-    tipo: str,
     ripetizioni: int,
     warmup: int,
     modalita_campagna: str,
@@ -376,23 +311,22 @@ async def _esegui_workload(
     testo = percorso.read_text(encoding="utf-8")
     if modalita_campagna == "separata":
         for _ in range(warmup):
-            await _esegui(testo, tipo, False, esporta=False)
+            await _esegui(testo, False, esporta=False)
         misure = [
-            await _esegui(testo, tipo, False, esporta=False)
+            await _esegui(testo, False, esporta=False)
             for _ in range(ripetizioni)
         ]
         verifica_funzionale = await _esegui(
-            testo, tipo, True, strumentazione_durante_export=True
+            testo, True, strumentazione_durante_export=True
         )
-        strumentata = await _esegui(testo, tipo, True, esporta=False)
+        strumentata = await _esegui(testo, True, esporta=False)
     else:
         for _ in range(warmup):
-            await _esegui(testo, tipo, False)
-        misure = [await _esegui(testo, tipo, False) for _ in range(ripetizioni)]
+            await _esegui(testo, False)
+        misure = [await _esegui(testo, False) for _ in range(ripetizioni)]
         verifica_funzionale = None
-        strumentata = await _esegui(testo, tipo, True)
+        strumentata = await _esegui(testo, True)
     return {
-        "tipo": tipo,
         "sorgente": str(percorso),
         "digest_sorgente": _digest(testo),
         "ripetizioni": ripetizioni,
@@ -432,7 +366,6 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=pathlib.Path, required=True)
     parser.add_argument("--source", type=pathlib.Path, required=True)
-    parser.add_argument("--tipo", choices=("legacy", "esteso"), required=True)
     parser.add_argument("--ripetizioni", type=int, default=3)
     parser.add_argument("--riscaldamento", type=int, default=1)
     parser.add_argument(
@@ -452,7 +385,6 @@ def main() -> None:
         "workload": asyncio.run(
             _esegui_workload(
                 argomenti.source,
-                argomenti.tipo,
                 argomenti.ripetizioni,
                 argomenti.riscaldamento,
                 argomenti.modalita_campagna,

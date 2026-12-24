@@ -871,12 +871,6 @@ async def importa_json_completo(
                 documento
             )
         )
-    elif not isinstance(
-        documento, mersenne_backend.io.json.DocumentoJsonNativo
-    ):
-        raise ValueError(
-            "L'importatore completo richiede un documento completo"
-        )
     else:
         documento_validato = (
             mersenne_backend.io.json.DocumentoJsonNativo.model_validate(

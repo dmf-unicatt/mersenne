@@ -376,23 +376,23 @@ async def test_jolly_revisioni_roundtrip_e_proiezioni_storiche(
         (6, {squadre[0]["id"]}),
         (8, {squadre[0]["id"], squadre[1]["id"], squadre[2]["id"]}),
     ):
-        legacy = await (
-            mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-        )(
-            gara["id"],
-            mersenne_backend.dominio.punto_gara.PuntoGara(
-                sequenza=sequenza, tempo=None
-            ),
+        journal = (
+            await mersenne_backend.io.esportazione_journal.esporta_journal(
+                gara["id"],
+                mersenne_backend.dominio.punto_gara.PuntoGara(
+                    sequenza=sequenza, tempo=None
+                ),
+            )
         )
-        analizzato = (
-            mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-        )(legacy)
-        jolly_legacy = [
+        analizzato = mersenne_backend.io.importazione_journal.analizza_journal(
+            journal
+        )
+        jolly_journal = [
             evento.evento
             for evento in analizzato.documento.documento.cronologia
             if evento.evento.tipo == "jolly"
         ]
-        assert {evento.squadra for evento in jolly_legacy} == {
+        assert {evento.squadra for evento in jolly_journal} == {
             f"squadra:origine:{indice + 1}"
             for indice, squadra in enumerate(squadre)
             if squadra["id"] in squadre_attese
@@ -401,19 +401,6 @@ async def test_jolly_revisioni_roundtrip_e_proiezioni_storiche(
     admin = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
-    esteso = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
-    )(gara["id"])
-    analisi_estesa = (
-        mersenne_backend.io.importazione_journal.analizza_journal_esteso(esteso)
-    )
-    assert isinstance(
-        analisi_estesa, mersenne_backend.io.json.DocumentoJsonSorgente
-    )
-    await (
-        mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
-    )(esteso, admin.id, "Jolly esteso importato")
-
     arricchito = (
         await mersenne_backend.io.esportazione_json.esporta_json_completo(
             gara["id"]

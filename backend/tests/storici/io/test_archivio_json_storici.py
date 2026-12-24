@@ -125,8 +125,12 @@ def test_archivio_confronta_configurazioni_e_definizioni_indipendenti() -> None:
             tuple(configurazione.bonus_punti_per_soluzione_completa),
             documento.problemi[0].valore_iniziale,
             configurazione.punti_iniziali_squadra,
-            configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
-            configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema,
+            (
+                configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette
+            ),
+            (
+                configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+            ),
             configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,
         )
         assert firma == atteso, nome
@@ -262,23 +266,25 @@ _EVENTI_AMMINISTRATIVI_ATTESI = {
 }
 
 
-def _normalizza_valore_legacy(valore: object) -> object:
+def _normalizza_valore_journal(valore: object) -> object:
     """Rende confrontabili i valori annidati della configurazione."""
     if isinstance(valore, dict):
         return tuple(
             sorted(
-                (chiave, _normalizza_valore_legacy(elemento))
+                (chiave, _normalizza_valore_journal(elemento))
                 for chiave, elemento in valore.items()
             )
         )
 
     if isinstance(valore, (list, tuple)):
-        return tuple(_normalizza_valore_legacy(elemento) for elemento in valore)
+        return tuple(
+            _normalizza_valore_journal(elemento) for elemento in valore
+        )
 
     return valore
 
 
-def _firma_journal_legacy(
+def _firma_journal(
     testo: str,
 ) -> tuple[
     tuple[tuple[object, ...], ...],
@@ -300,9 +306,7 @@ def _firma_journal_legacy(
     modo diverso.
 
     """
-    analisi = (
-        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(testo)
+    analisi = mersenne_backend.io.importazione_journal.analizza_journal(testo)
 
     documento = analisi.documento.documento
 
@@ -328,7 +332,7 @@ def _firma_journal_legacy(
 
     firma_configurazione = tuple(
         sorted(
-            (chiave, _normalizza_valore_legacy(valore))
+            (chiave, _normalizza_valore_journal(valore))
             for chiave, valore in configurazione.items()
         )
     )
@@ -386,7 +390,7 @@ def _firma_journal_legacy(
             )
 
         else:
-            raise AssertionError(f"Evento legacy inatteso: {evento.tipo}")
+            raise AssertionError(f"Evento journal inatteso: {evento.tipo}")
 
     return (
         squadre,
@@ -444,21 +448,21 @@ def _eventi_amministrativi(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
-    "base, persistenti_gold, persistenti_legacy, "
-    "revisioni_modificative, eliminazioni, virtuali_legacy_attesi",
-    oracoli_gare_storiche.GARE_JSON_LEGACY_ATTESE,
+    "base, persistenti_gold, persistenti_journal, "
+    "revisioni_modificative, eliminazioni, virtuali_journal_attesi",
+    oracoli_gare_storiche.GARE_JSON_JOURNAL_ATTESE,
 )
-async def test_json_storici_importati_conservano_oracoli_legacy(
+async def test_json_storici_importati_conservano_oracoli_journal(
     database: None,
     amministratore_preparato: None,
     base: str,
     persistenti_gold: int,
-    persistenti_legacy: int,
+    persistenti_journal: int,
     revisioni_modificative: int,
     eliminazioni: int,
-    virtuali_legacy_attesi: int,
+    virtuali_journal_attesi: int,
 ) -> None:
-    """Conserva digest e proprietà legacy indipendenti dal JSON sorgente."""
+    """Conserva digest e proprietà journal indipendenti dal JSON sorgente."""
     del database, amministratore_preparato
 
     documento_gold = mersenne_backend.io.json.valida_documento_json(
@@ -519,76 +523,80 @@ async def test_json_storici_importati_conservano_oracoli_legacy(
         documento_gold.punto_finale
     )
 
-    riesportato = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_legacy_completo
-    )(gara.id, punto_finale)
+    riesportato = (
+        await mersenne_backend.io.esportazione_journal.esporta_journal(
+            gara.id, punto_finale
+        )
+    )
 
-    firma_riesportata = _firma_journal_legacy(riesportato)
+    firma_riesportata = _firma_journal(riesportato)
 
-    assert len(firma_riesportata[3]) == persistenti_legacy, base
+    assert len(firma_riesportata[3]) == persistenti_journal, base
 
-    assert len(firma_riesportata[4]) == virtuali_legacy_attesi, base
+    assert len(firma_riesportata[4]) == virtuali_journal_attesi, base
 
     quantita_attesa, digest_atteso = oracoli_gare_storiche.OPERAZIONI_ATTESE[
         base
     ]
 
-    analisi_legacy = (
-        mersenne_backend.io.importazione_journal.analizza_journal_legacy_completo
-    )(riesportato)
+    analisi_journal = mersenne_backend.io.importazione_journal.analizza_journal(
+        riesportato
+    )
 
-    documento_legacy = analisi_legacy.documento.documento
+    documento_journal = analisi_journal.documento.documento
 
-    configurazione_legacy = documento_legacy.gara.configurazione_iniziale
+    configurazione = documento_journal.gara.configurazione_iniziale
 
     setup_atteso = oracoli_gare_storiche.SETUP_ATTESO[base]
 
     firma_setup = (
-        configurazione_legacy.durata_secondi,
-        configurazione_legacy.durata_crescita_secondi,
-        len(documento_legacy.squadre),
-        sum(squadra.ospite for squadra in documento_legacy.squadre),
-        len(documento_legacy.problemi),
-        tuple(configurazione_legacy.bonus_punti_per_ordine_risposte_corrette),
-        tuple(configurazione_legacy.bonus_punti_per_soluzione_completa),
-        documento_legacy.problemi[0].valore_iniziale,
-        configurazione_legacy.punti_iniziali_squadra,
-        configurazione_legacy.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
-        configurazione_legacy.max_risposte_errate_per_squadra_per_incremento_punti_problema,
-        configurazione_legacy.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,
+        configurazione.durata_secondi,
+        configurazione.durata_crescita_secondi,
+        len(documento_journal.squadre),
+        sum(squadra.ospite for squadra in documento_journal.squadre),
+        len(documento_journal.problemi),
+        tuple(configurazione.bonus_punti_per_ordine_risposte_corrette),
+        tuple(configurazione.bonus_punti_per_soluzione_completa),
+        documento_journal.problemi[0].valore_iniziale,
+        configurazione.punti_iniziali_squadra,
+        configurazione.blocco_incremento_punti_problema_dopo_soluzioni_corrette,
+        (
+            configurazione.max_risposte_errate_per_squadra_per_incremento_punti_problema
+        ),
+        configurazione.blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette,
     )
 
     assert firma_setup == setup_atteso, base
 
     assert (
-        _eventi_amministrativi(documento_legacy)
+        _eventi_amministrativi(documento_journal)
         == (_EVENTI_AMMINISTRATIVI_ATTESI[base])
     ), base
 
-    assert tuple(squadra.num for squadra in documento_legacy.squadre) == tuple(
+    assert tuple(squadra.num for squadra in documento_journal.squadre) == tuple(
         range(1, setup_atteso[2] + 1)
     ), base
 
     assert tuple(
         (squadra.num, squadra.nome, squadra.ospite)
-        for squadra in documento_legacy.squadre
+        for squadra in documento_journal.squadre
     ) == tuple(
         (squadra.num, squadra.nome, squadra.ospite)
         for squadra in documento_gold.squadre
     ), base
 
     assert tuple(
-        problema.num for problema in documento_legacy.problemi
+        problema.num for problema in documento_journal.problemi
     ) == tuple(range(1, setup_atteso[4] + 1)), base
 
     assert (
         tuple(
-            problema.valore_iniziale for problema in documento_legacy.problemi
+            problema.valore_iniziale for problema in documento_journal.problemi
         )
         == (setup_atteso[7],) * setup_atteso[4]
     ), base
 
-    assert oracoli_gare_storiche._digest_operazioni(documento_legacy) == (
+    assert oracoli_gare_storiche._digest_operazioni(documento_journal) == (
         quantita_attesa,
         digest_atteso,
     ), base

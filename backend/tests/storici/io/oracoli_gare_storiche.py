@@ -210,7 +210,7 @@ SETUP_ATTESO = {
     ),
 }
 
-GARE_JSON_LEGACY_ATTESE = (
+GARE_JSON_JOURNAL_ATTESE = (
     ("2023/disfida", 707, 707, 0, 0, 100),
     ("2024/DMFsfida", 138, 137, 1, 0, 70),
     ("2024/disfida", 701, 701, 0, 0, 100),
@@ -225,7 +225,7 @@ GARE_JSON_LEGACY_ATTESE = (
 
 GARE_STORICHE = tuple(
     (base, base.rsplit("/", maxsplit=1)[-1])
-    for base, *_ in GARE_JSON_LEGACY_ATTESE
+    for base, *_ in GARE_JSON_JOURNAL_ATTESE
 )
 
 

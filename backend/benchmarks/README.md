@@ -16,7 +16,6 @@ Per campagne di journal costose è disponibile la modalità separata:
 ```text
 PYTHONPATH=src ../.venv/bin/python benchmarks/importazioni.py \
   --source /percorso/journal \
-  --tipo legacy \
   --modalita-campagna separata \
   --output /tmp/importazione.json
 ```
@@ -26,8 +25,7 @@ Una singola esecuzione strumentata esegue l'importazione, verifica integralmente
 il documento JSON e il journal riesportato e raccoglie le invocazioni delle
 esportazioni; una seconda esecuzione strumentata raccoglie soltanto query e
 scritture dell'importazione, senza riesportare. Le esportazioni supplementari
-non entrano nelle mediane temporali. Il parser legacy utilizza una sola
-grammatica temporale e conserva i timestamp nel formato `HH:MM:SS.mmm`.
+non entrano nelle mediane temporali. Il parser conserva i timestamp nel formato `HH:MM:SS.mmm`.
 
 Misura temporale ordinaria (con risultati in una directory temporanea unica):
 
@@ -178,32 +176,26 @@ jq '.scenari[] | {identificatore, cardinalita, workload}' \
 
 ## Importazione dei journal
 
-Il runner separato `benchmarks/importazioni.py` misura importazioni complete su
-un database SQLite in memoria nuovo per ogni ripetizione. Le misure temporali
+Il runner separato `benchmarks/importazioni.py` misura l'importazione completa
+su un database SQLite in memoria nuovo per ogni ripetizione. Le misure temporali
 non usano wrapper; una ripetizione distinta raccoglie query per famiglia,
 invocazioni di `esporta_json_completo`, `_viste` e del generatore journal.
-Sono supportate le modalità `legacy` ed `esteso`; il formato legacy utilizza
-la stessa semantica temporale con precisione al millisecondo.
-
-> **Esempio obsoleto:** il comando seguente fa riferimento alla fixture
-> `february_9_short_run.journal`, rimossa dall'archivio corrente. Non eseguirlo
-> come esempio operativo; l'aggiornamento del runner e dei suoi esempi è rinviato
-> alla revisione dei benchmark.
+Il runner misura l’importazione completa del journal, con la semantica
+temporale prevista dal formato.
 
 ```text
 RISULTATI=$(mktemp -d /tmp/mersenne-benchmark-importazioni-XXXXXX)
 PYTHONPATH=src ../.venv/bin/python -m benchmarks.importazioni \
-  --tipo legacy \
-  --source tests/data/2024/february_9_short_run.journal \
-  --modalita-temporale storica \
+  --source /percorso/journal \
+  --modalita-campagna separata \
   --output "$RISULTATI/importazione.json"
 ```
 
-Il risultato contiene le ripetizioni individuali, statistiche reali e CPU,
-digest del risultato JSON, digest del journal riesportato, numero di righe del
-journal, digest della sorgente, conteggi delle query e delle scritture
-intercettate e identificazione del runner e del sorgente applicativo. Nella
-strumentazione delle invocazioni distingue `ricostruzione_autorevole`,
+Il risultato contiene ripetizioni individuali, statistiche reali e CPU,
+digest del risultato JSON e del journal riesportato, righe del journal,
+digest della sorgente, conteggi di query e scritture intercettate e identità
+del runner e del sorgente applicativo. La strumentazione distingue
+`ricostruzione_autorevole`,
 `documento_sorgente`, `documento_arricchito`, `_viste` e i generatori dei
 journal. La ricostruzione autorevole è il costruttore comune e non va sommata
 alle chiamate dei singoli profili come se fosse un'operazione indipendente. I risultati grezzi e le

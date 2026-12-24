@@ -218,9 +218,9 @@ Il JSON nativo versione 1 richiede gli UUID della gara, delle risorse,
 dell'esecuzione corrente e della linea corrente, oltre alle coordinate
 canoniche di ogni evento persistente. Le identità di squadra e problema sono
 conservate durante l'importazione indipendente, mentre ogni importazione crea
-una nuova gara, esecuzione e linea. Il journal esteso passa dallo stesso
-validatore; il journal tradizionale conserva il formato e riceve identità
-deterministiche delle risorse nello spazio di nomi della nuova gara.
+una nuova gara, esecuzione e linea. Il journal conserva il
+formato tradizionale e riceve identità deterministiche delle risorse nello
+spazio di nomi della nuova gara.
 
 Il reset conserva l'identità della gara, la linea di autorità, la
 partecipazione e le PK delle revisioni strutturali; crea atomicamente una
@@ -389,7 +389,7 @@ la creazione.
 | Regole sulle consegne dopo il termine | `Evento.maybe_save`, ruolo del creatore e del consegnatore | Migrata: la durata nominale serve al cronometro ma non blocca gli inserimenti; fino all'evento `TERMINE` gli inseritori possono ancora creare o modificare consegne, mentre dopo la chiusura solo l'amministratore può intervenire; nessuno può creare eventi prima dell'inizio. Il comportamento differisce intenzionalmente dal flusso storico | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/consegne/{consegna_id}/revisioni` |
 | Scelta del jolly | modello `Jolly`, `InserimentoForm`, `Jolly.maybe_save` | Migrata: mersenne rappresenta e persiste l'attivazione con squadra, problema, tempo e sequenza; la scelta volontaria è ammessa anche dopo una risposta corretta, ma non attribuisce benefici alla soluzione precedente né ai suoi incrementi dinamici. Le revisioni possono cambiare squadra, problema e tempo senza sovrascrivere l'evento originario, mentre il replay applica i valori effettivi agli eventi successivi. `ha_jolly` indica la scelta visibile secondo le autorizzazioni; `jolly_utilizzato` indica che esiste almeno una consegna effettiva della stessa squadra e problema successiva alla selezione, indipendentemente da correttezza o variazione del punteggio. Lo stato è derivato e può tornare falso se la consegna pertinente viene eliminata. Le scelte e il loro utilizzo restano riservati fino alla chiusura secondo le regole di visibilità; il moltiplicatore entra nella classifica alla chiusura | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `GET /api/gare/{id}/jolly`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni`, `GET /api/gare/{id}/jolly/{jolly_id}/revisioni` |
 | Finestra dei primi dieci minuti per il jolly | `Jolly.maybe_save` | Differenza intenzionale: in mersenne il tempo non chiude automaticamente gli inserimenti; la disponibilità dell'effetto dipende dal comando esplicito di fine inserimento | `POST /api/gare/{id}/fine-inserimenti-jolly` |
-| Un solo jolly per squadra | `Jolly.maybe_save` | Migrata: in ogni stato valido della cronologia una squadra può avere al massimo un jolly effettivo non eliminato. Un trasferimento libera la squadra effettiva precedente e richiede che la destinazione non abbia un altro jolly; un'eliminazione amministrativa libera la squadra effettiva precedente senza riserve storiche. Una squadra può quindi ricevere un nuovo jolly dopo un trasferimento o un'eliminazione, purché restino validi autorizzazioni, tempi e chiusura degli inserimenti. La storia originaria e tutte le revisioni restano immutate. Journal legacy, journal esteso, JSON sorgente e JSON arricchito applicano la stessa invariante senza eccezioni. | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `DELETE /api/gare/{id}/jolly/{jolly_id}`, `GET /api/gare/{id}/classifica-squadre` |
+| Un solo jolly per squadra | `Jolly.maybe_save` | Migrata: in ogni stato valido della cronologia una squadra può avere al massimo un jolly effettivo non eliminato. Un trasferimento libera la squadra effettiva precedente e richiede che la destinazione non abbia un altro jolly; un'eliminazione amministrativa libera la squadra effettiva precedente senza riserve storiche. Una squadra può quindi ricevere un nuovo jolly dopo un trasferimento o un'eliminazione, purché restino validi autorizzazioni, tempi e chiusura degli inserimenti. La storia originaria e tutte le revisioni restano immutate. Journal, JSON sorgente e JSON arricchito applicano la stessa invariante senza eccezioni. | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `DELETE /api/gare/{id}/jolly/{jolly_id}`, `GET /api/gare/{id}/classifica-squadre` |
 | Vincolo del jolly dopo una risposta già corretta | `Jolly.maybe_save` | Non applicabile: una scelta volontaria successiva alla soluzione è consentita a tutti i ruoli già autorizzati; la scelta non rivaluta la soluzione né i relativi incrementi dinamici. Le restanti precondizioni di ruolo, gara, chiusura, esistenza e unicità restano in vigore | `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/jolly/{jolly_id}/revisioni` |
 | Bonus manuale | modello `Bonus`, `ModificaBonusForm`, `Bonus.maybe_save` | Migrata: mersenne consente soltanto all'amministratore di inserire, leggere, modificare ed eliminare bonus manuali; le modifiche e le eliminazioni sono revisioni separate, consultabili nella cronologia, e una modifica può cambiare squadra, punti e tempo senza alterare l'evento originario. Il valore effettivo entra nella classifica e la proiezione è separata nel dominio e nella persistenza tramite `proietta_bonus_manuali`, come per gli altri eventi | `POST /api/gare/{id}/squadre/{squadra_id}/bonus-manuali`, `GET /api/gare/{id}/bonus-manuali`, `GET /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni`, `POST /api/gare/{id}/bonus-manuali/{bonus_id}/revisioni`, `DELETE /api/gare/{id}/bonus-manuali/{bonus_id}`, `GET /api/gare/{id}/classifica-squadre` |
 | Validazione della squadra per ogni evento | `Evento.clean`, `Bonus.clean` | Migrata per gli eventi presenti in mersenne: gli endpoint di consegna, jolly e bonus manuale verificano che la squadra appartenga alla gara indicata; eventuali nuovi tipi di evento dovranno riutilizzare lo stesso controllo | `POST /api/gare/{id}/squadre/{squadra_id}/consegne`, `POST /api/gare/{id}/squadre/{squadra_id}/jolly`, `POST /api/gare/{id}/squadre/{squadra_id}/bonus-manuali` |
@@ -1047,7 +1047,7 @@ esportata perché è una composizione di classifica squadre, stato problemi,
 contatori problemi e punteggi problemi e può essere ricostruita senza
 duplicare dati.
 
-Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persistenti e virtuali, e rappresentazione delle viste mediante variazioni delle quattro viste. Il primo elemento contiene lo snapshot completo; gli elementi successivi contengono variazioni. I dati delle viste sono calcolati dalle funzioni pure del dominio; l’import usa i dati sorgente e verifica progressivamente le viste ricalcolandole. Lo stesso scenario è serializzato nel journal mersenne esteso più avanti.
+Esempio canonico completo: definizioni iniziali, cronologia unica, eventi persistenti e virtuali, e rappresentazione delle viste mediante variazioni delle quattro viste. Il primo elemento contiene lo snapshot completo; gli elementi successivi contengono variazioni. I dati delle viste sono calcolati dalle funzioni pure del dominio; l’import usa i dati sorgente e verifica progressivamente le viste ricalcolandole. Lo stesso scenario è serializzato anche nel JSON nativo.
 
 ```json
 
@@ -3525,32 +3525,18 @@ per arrivare al risultato corretto; `punto_finale` delimita l'ultimo evento
 esportato.
 
 Se nella gara esiste un'aggiunta diretta di una squadra o di un problema non
-rappresentata da un evento della cronologia, il JSON incrementale e il journal
-mersenne esteso devono restituire un errore esplicito: il modello non consente
-di ricostruire l'aggiunta come evento nell'intervallo. Il journal legacy deve
-anch'esso rifiutare il delta quando l'aggiunta non è rappresentabile nella sua
-grammatica. Per l'export completo storico di scambio, se una definizione
-originaria ha un punto di creazione successivo al punto finale richiesto o non
-è compatibile con la cronologia esportata, l'export viene rifiutato
-esplicitamente senza retrodatare né cancellare il metadato. Il comportamento
-delle proiezioni storiche applicative resta invariato e il limite non implica
-la ricostruzione delle definizioni realmente esistenti al punto finale. Le
-revisioni di una risorsa nata nell'intervallo restano eventi distinti nel JSON
-e nel journal esteso; soltanto il legacy completo può assorbirle nella
-definizione finale.
+rappresentata da un evento della cronologia, il JSON incrementale restituisce
+un errore esplicito: il modello non consente di ricostruire l'aggiunta come
+evento nell'intervallo. Nell'esportazione journal completa, una definizione
+originaria non compatibile con il punto richiesto viene rifiutata senza
+retrodatare o cancellare il metadato. Le revisioni di una risorsa nata
+nell'intervallo restano eventi distinti nel JSON; il journal assorbe
+soltanto le modifiche rappresentabili nella sua grammatica.
 
-In un export incrementale, la `chiave_sorteggio` della gara e quelle delle
-squadre appartengono ai dati sorgente immutabili della gara di destinazione.
-La chiave della gara è trasmessa nell'intestazione del journal esteso e deve
-essere verificata esplicitamente rispetto alla gara di destinazione. Il journal
-esteso incrementale non trasmette necessariamente le chiavi delle squadre:
-esse appartengono alla base compatibile e non possono quindi essere verificate
-direttamente quando non sono presenti nel delta. La verifica della
-compatibilità della base e delle relative chiavi delle squadre è verificata
-nei controlli locali disponibili, senza ricostruire artificialmente la gara di
-destinazione. Non si creano eventi fittizi e le chiavi non
-si ripetono nelle revisioni. Il journal legacy non le contiene e non può quindi
-garantire la riproducibilità del sorteggio nativo.
+In un export incrementale JSON, le chiavi di sorteggio appartengono ai dati
+sorgente immutabili della gara di destinazione e sono verificate rispetto al
+JSON completo. Il journal non le contiene e non garantisce quindi la
+riproducibilità del sorteggio nativo.
 
 Il modello persistente conserva per `Problema` e `Squadra` il punto di
 creazione mediante `sequenza_creazione` e `tempo_creazione`; il metadato non
@@ -3961,15 +3947,6 @@ Esempio concreto di export incrementale, estratto dallo stesso scenario canonico
 
 ```
 
-Il journal esteso incrementale descrive lo stesso intervallo del JSON. La forma generale dell’intestazione è `--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:<chiave-gara> X=<sequenza>@<tempo> Y=<sequenza>@<tempo>`; `<tempo>` usa `HH:MM:SS.mmm`, mentre `sequenza` e `tempo` identificano i punti risolti. La specifica generale della sintassi del journal resta distinta dagli esempi concreti.
-
-```text
---- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:101 X=10@00:01:55.000 Y=11@00:02:10.000
-00:02:00.000 101 aggiorna punteggio esercizi
-00:02:10.000 110 1 2 2345 PROT:11
---- 999 fine simulatore
-```
-
 L'endpoint deve restituire le viste complete dopo ogni evento dell'intervallo,
 anche quando l'intervallo contiene una revisione retroattiva. La revisione non
 è quindi una condizione speciale che modifica il formato della risposta: il
@@ -4138,8 +4115,8 @@ un insieme di lettori, scrittori, filtri e convertitori di giornali di gara.
 |---|---|---|---|
 | Individuazione della versione del giornale | `determine_journal_version.determine_journal_version` | Non migrata: mersenne userà direttamente l'ultima revisione supportata, `r25013`, senza mantenere la logica per riconoscere tutte le revisioni storiche | Nessuno |
 | Elenco delle versioni supportate | `list_journal_versions.list_journal_versions` | Non migrata: non sarà mantenuto un elenco di revisioni storiche; il formato previsto sarà `r25013` | Nessuno |
-| Lettura del journal | `journal_reader.journal_reader`, ultima revisione `JournalReaderR25013` | Implementata nel backend per la grammatica `r25013`, con estensioni mersenne separate per i journal estesi; le altre revisioni storiche non sono migrate | Nessuno |
-| Scrittura del journal | `journal_writer.journal_writer`, ultima revisione `JournalWriterR25013` | Implementata nel backend per l'emissione `r25013` e per il journal esteso mersenne; non conserva la grammatica JSON storica di Turing né le altre revisioni | Nessuno |
+| Lettura del journal | `journal_reader.journal_reader`, ultima revisione `JournalReaderR25013` | Implementata nel backend per la grammatica `r25013` compatibile con MathRace; le altre revisioni storiche non sono migrate | Nessuno |
+| Scrittura del journal | `journal_writer.journal_writer`, ultima revisione `JournalWriterR25013` | Implementata nel backend per l'emissione journal completa `r25013`; non conserva la grammatica JSON storica di Turing né le altre revisioni | Nessuno |
 | Conversione tra versioni del journal | `journal_version_converter` | Non prevista: non verrà mantenuta una catena di conversione tra revisioni storiche | Nessuno |
 | Conversione journal live verso formato Turing live | `live_journal_to_live_turing.live_journal_to_live_turing` | Non prevista: non interessa mantenere il formato JSON o live storico di turing | Nessuno |
 | Conversione formato Turing live verso journal | `live_turing_to_live_journal.live_turing_to_live_journal` | Non prevista: non interessa mantenere il formato JSON o live storico di turing | Nessuno |
@@ -4155,644 +4132,27 @@ di definizione, negli eventi e nei bonus. La decisione documentata è limitarsi
 alla compatibilità con l'ultima revisione supportata, senza mantenere tutte le
 revisioni storiche.
 
-### Specifica tecnica del journal mersenne
+### Journal
 
-mersenne supporta due formati journal (`r25013` legacy e mersenne esteso) e
-due modalità (completa e incrementale). Ogni evento occupa una sola riga
-fisica. `modalita` vale `completo` oppure `incrementale`. `punto_finale`
-identifica `Y`; nella modalità incrementale è richiesto anche
-`punto_iniziale`, che identifica `X`, e l'intervallo è `(X,Y]` secondo le
-convenzioni di `PuntoGara`. Nel JSON nativo i punti risolti sono oggetti con
-`sequenza` e `tempo`; nel journal esteso sono metadati posizionali della riga
-`001`, mentre il legacy non contiene metadati di punto aggiuntivi.
-Un export completo senza `Y` usa il punto corrente risolto; un export
-incrementale contiene entrambi i punti risolti `X` e `Y`.
-Un documento completo risolto contiene sempre la sequenza del punto finale;
-una cronologia vuota usa `(0, null)`. I delimitatori parziali senza sequenza
-restano ammessi nei documenti incrementali e nelle richieste di delimitazione;
-non vengono normalizzati silenziosamente nel documento completo risolto.
+Il backend mantiene l’importazione e l’esportazione del journal
+`r25013`, necessario per l’interoperabilità con MathRace. L’esportazione
+produce lo stato proiettato al punto finale e assorbe le revisioni che il
+formato journal può rappresentare. Il reader journal conserva la grammatica
+storica: `004` usa il placeholder `0000`, `110` conserva l’esito `0/1` e non
+rappresenta revisioni o eliminazioni come eventi separati. L’importazione
+crea identità e sequenze persistenti locali; non ricostruisce le risposte
+numeriche originarie né garantisce la riproducibilità delle chiavi di
+sorteggio native.
 
-Il journal legacy `r25013` conserva la grammatica emessa da mersenne compatibile
-con `r25013`: `004` usa il placeholder `0000`, `110` conserva l'esito `0/1`
-e non esistono revisioni o
-eliminazioni rappresentate come nuovi eventi. Il completo legacy esporta lo
-stato proiettato a `Y`, assorbendo le revisioni; il relativo incrementale
-esporta soltanto una transizione rappresentabile e fallisce se dovrebbe
-modificare retroattivamente dati già rappresentati a `X`. Prima di costruire
-il delta, l'exporter verifica inoltre che `Y` non preceda `X`, riutilizza il
-controllo F.4.C delle coordinate di creazione per una base `X` esplicita e
-richiede che ogni elemento nuovo abbia tempo effettivo successivo a `X` (o,
-quando coincide, un ordinamento successivo rappresentabile). L'assenza di `X`
-resta invece la modalità distinta di export dall'inizio della cronologia.
+Il journal supporta l’importazione e l’esportazione complete. Le
+funzionalità incrementali restano disponibili nel JSON nativo e nelle API delle
+proiezioni. Il JSON
+nativo è il formato di scambio completo che conserva identificativi logici,
+cronologia e viste derivate; le richieste incrementali delimitano l’intervallo
+con i punti `X` e `Y` e mantengono la semantica `X < q <= Y`.
 
-Nel journal esteso una revisione operativa può riferirsi a un evento originario
-precedente a `X`: il predecessore e lo snapshot della revisione sono sufficienti
-per la riga del delta e non si richiede che l'evento originario sia ripetuto
-nell'intervallo. Il legacy assorbe invece le revisioni soltanto quando il
-risultato può essere rappresentato come una nuova riga compatibile con la base.
-
-Il formato è identificato dalla riga `001`: il legacy usa
-`--- 001 inizializzazione simulatore`, mentre l'esteso usa la riga `001` con
-modalità e punti risolti. Nel JSON nativo i punti sono oggetti strutturati;
-nel journal esteso sono metadati posizionali della riga `001`; il journal
-legacy non contiene metadati di punto fuori dalla propria grammatica storica.
-Il reader deve determinare la grammatica dalla riga `001` prima di
-interpretare `004`, `005`, `110` e `121`.
-Il journal esteso conserva definizioni originarie, eventi persistenti,
-revisioni, eliminazioni e predecessori. Il completo contiene la cronologia
-fino a `Y`; l'incrementale contiene gli eventi in `(X,Y]` e si applica soltanto
-a una gara già coerente al punto `X`. Anche quando il tempo avanza senza nuovi
-eventi persistenti, l'incrementale può contenere aggiornamenti virtuali. Il
-journal non contiene le quattro viste derivate: esse sono presenti nel JSON e
-vengono ricalcolate dopo l'import del journal.
-
-Completo e incrementale condividono la validazione dello stato legacy: la
-configurazione compatta, i parametri nullable, le liste bonus, le numerazioni
-contigue e i nomi devono essere rappresentabili sia al punto di proiezione
-richiesto sia, per un delta, alla base e al punto finale. Le configurazioni
-effettive rappresentate dal legacy determinano anche il calendario degli
-aggiornamenti virtuali: il calendario viene generato nuovamente con le funzioni
-temporali autorevoli per l'intervallo, la durata di crescita, il punto finale,
-l'avvio e l'eventuale `TERMINE` rappresentati; non viene ottenuto filtrando il
-calendario amministrativo nativo e non contiene aggiornamenti successivi a
-`TERMINE`.
-
-Il legacy non emette timestamp nulli per gli eventi: una gara pre-avvio
-costituita soltanto da configurazione e definizioni può essere esportata come
-setup, ma un singolo evento con tempo nullo non rappresentabile viene rifiutato,
-anziché trasformato silenziosamente in zero o nella stringa `NULL`. La
-compatibilità con il reader storico va distinta in modo esplicito: la modalità
-rigorosa può rifiutare consegne o chiusure anteriori al primo `101`, mentre la
-modalità non rigorosa può accettare le consegne anteriori al primo `101` e altre
-famiglie compatibili, con offset nullo prima dell'inizializzazione e con perdita
-o arrotondamento temporale. Il primo `101`, quando presente, deve essere
-coerente con il calendario storico rappresentato, normalmente a 60 secondi;
-l'assenza di `101` non è da sola un errore. Questi sono limiti verificabili del
-reader disponibile e non costituiscono una garanzia di riproduzione integrale
-delle classifiche native, che il legacy non può offrire anche per l'assenza delle
-chiavi di sorteggio.
-
-Le definizioni originarie del journal mersenne esteso devono inoltre
-identificare senza ambiguità la `chiave_sorteggio` persistente della gara e di
-ogni squadra. Le chiavi sono dati funzionali immutabili, non ID ORM, numeri di
-squadra o riferimenti logici; restano uguali dopo revisioni, eliminazioni,
-reset e importazione. Il journal legacy conserva invece soltanto la propria
-grammatica storica e non garantisce la riproducibilità del sorteggio nativo
-mersenne. Nel journal esteso la chiave della gara è nell'intestazione `001`,
-mentre le chiavi delle squadre sono nelle definizioni `005`; non sono aggiunte
-a `002`, `031`, `035` o `036`. La compatibilità applicativa è limitata a
-`r25013`; il reader originale disponibile richiede ancora `quesito` nelle
-definizioni `004`, mentre mersenne ne omette intenzionalmente il delimitatore
-nella propria emissione. Il JSON storico di Turing e le altre revisioni non
-sono migrati.
-
-Il journal esteso conserva inoltre i metadati di creazione delle definizioni
-originarie mediante un campo posizionale prima del nome:
-`CREAZIONE:<sequenza>@<tempo>`. Il tempo nullo è rappresentato da `NULL` e
-resta distinto da `00:00:00.000`; per esempio `CREAZIONE:0@NULL` identifica
-una definizione presente nella base pre-avvio. Il campo compare soltanto nelle
-definizioni estese `004` e `005`, non nelle revisioni strutturali e non nel
-journal legacy.
-
-Nel formato esteso `NULL` resta distinto da `00:00:00.000` anche nei punti e
-nei timestamp degli eventi: prima dell'avvio il tempo di gara e il tempo di
-registrazione possono essere nulli; dopo l'avvio un evento che richiede un
-tempo definito non può tornare a `NULL`. Le coordinate `X` e `Y` omesse nelle
-richieste sono risolte dal backend e non equivalgono a coordinate esplicite
-`0@NULL`.
-
-Tutti i journal usano il tempo di gara come timestamp della riga e `PROT` per
-l'ordine globale del formato esteso. Non vengono esportati ID ORM né autori
-originali: l'importatore diventa autore di tutti gli eventi.
-
-I punti risolti `X` e `Y` sono metadati del JSON nativo e dell'API di
-import/export, non campi della grammatica legacy. Il legacy conserva soltanto
-la grammatica storica e non riceve una riga di metadati aggiuntiva. Nel journal
-esteso sono rappresentati posizionalmente sulla riga `001`, mantenendo il
-marcatore concordato:
-
-```text
---- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:101 Y=29@00:04:00.000
---- 002 2+1:NULL 2:20 2.1;1 300-60 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL
---- 011 3 20 15 10
---- 012 2 50 40
---- 004 1 20 1234 CREAZIONE:0@NULL Problema 1
---- 004 2 20 2345 CREAZIONE:0@NULL Problema 2
---- 005 1 1 0 CREAZIONE:0@NULL Squadra Alfa (--)
---- 005 2 2 0 CREAZIONE:0@NULL Squadra Beta (--)
---- 005 3 3 1 CREAZIONE:0@NULL Squadra Ospite (--)
-00:00:00.000 200 inizio gara PROT:1
-00:00:20.000 201 sospensione gara PROT:2
-00:00:20.000 202 ripresa gara PROT:3
-00:01:10.000 110 1 1 9999 PROT:4
-00:01:20.000 110 2 1 1234 PROT:5
-00:01:30.000 110 3 2 2345 PROT:6
-00:01:50.000 120 1 2 PROT:7
-00:01:55.000 120 2 1 PROT:8
-00:01:55.000 120 3 1 PROT:9
-00:01:55.000 121 fine inserimenti jolly PROT:10
-00:02:00.000 101 aggiorna punteggio esercizi
-00:02:10.000 110 1 2 2345 PROT:11
-00:02:15.000 130 1 5 PROT:12
-00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:13
-00:02:40.000 111 PROT:13 00:02:30.000 1 1 1234 PROT:14
-00:02:45.000 112 PROT:14 PROT:15
-00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16
-00:02:55.000 123 PROT:16 PROT:17
-00:03:00.000 131 PROT:12 00:02:15.000 1 7 PROT:18
-00:03:05.000 132 PROT:18 PROT:19
-00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:20
-00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:21
-00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 2 50 40 PROT:22
-00:03:25.000 041 3 25 15 5 PROT:23
-00:03:30.000 042 2 60 45 PROT:24
-00:03:35.000 033 2 | PROT:20 1 2 20 1234 Problema 1 revisionato | DEF:2 2 1 20 2345 Problema 2 | PROT:25
-00:03:40.000 034 PROT:25 1 PROT:26
-00:03:45.000 036 2 | PROT:21 1 2 0 Squadra Alfa revisionata (--) | DEF:2 2 1 0 Squadra Beta (--) | PROT:27
-00:03:50.000 037 PROT:27 1 PROT:28
-00:04:00.000 210 fine gara PROT:29
---- 999 fine simulatore
-```
-
-La grammatica permette di distinguere modalità, punti con la stessa sequenza e
-un punto finale successivo all'ultimo evento persistente, senza introdurre JSON
-nel journal. Il timestamp usa `HH:MM:SS.mmm`.
-Nel JSON la serializzazione di `tempo` deve rimanere quella usata da
-`api.punto_gara.PuntoCorrenteRisposta` e dai punti risolti degli endpoint
-incrementali.
-
-I codici di `r25013` già esistenti sono questi, nell'ordine tipico dei file.
-`002` è la definizione corrente, introdotta da `r17548`, più permissiva perché
-rappresenta in una sola riga anche gare con squadre ospiti e le soglie
-compatte degli incrementi.
-`003` è la definizione legacy e viene mantenuta soltanto per documentare i
-file storici: mersenne non la deve emettere. Nella grammatica legacy di `002`
-e in `003`, le durate e le soglie temporali sono espresse in minuti; nella
-grammatica estesa di `002` sono espresse in secondi.
-
-| Codice | Significato in mersenne | Dati e sintassi del journal | Campi JSON non mappati nel journal | Dati del journal non mappati nel JSON |
-|---|---|---|---|---|
-| `001` | Inizio file e identificazione del formato | Legacy: `--- 001 inizializzazione simulatore`; esteso completo: `--- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:<chiave-gara> Y=<sequenza>@<tempo>`; esteso incrementale: `--- 001 inizializzazione simulatore, formato mersenne esteso incrementale CHIAVE:<chiave-gara> X=<sequenza>@<tempo> Y=<sequenza>@<tempo>`. `<tempo>` usa `HH:MM:SS.mmm`; `X` e `Y` sono i punti risolti. La grammatica legacy resta invariata. | — | — |
-| `002` | Configurazione compatta della gara | Legacy: `numero_squadre[+numero_squadre_ospiti][:punti_iniziali_squadra] numero_problemi[:valore_iniziale_predefinito] n[.limite_errori][;k] durata_in_minuti[-riduzione_soglia_in_minuti]`. Esteso: gli stessi campi e posizioni, ma `durata_secondi[-riduzione_soglia_secondi]`, seguiti in ordine da `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `incremento_punti_problema_per_risposta_errata`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi`. `n` è il blocco delle soluzioni corrette per la crescita; `.limite_errori` è il limite degli errori incrementanti per squadra; `;k` è il blocco degli incrementi per errore. Il prefisso rappresenta squadre ospiti, punti iniziali, valore iniziale predefinito, durata e riduzione della soglia. `031` usa esattamente la forma estesa completa, seguita dalle liste bonus e superbonus. Nel legacy i campi aggiuntivi non sono rappresentabili. | Nel legacy: oscuramento, intervallo e valori degli incrementi, penalità, moltiplicatore jolly, spareggi e premi. Nell'esteso questi campi sono nel blocco aggiuntivo. | Cardinalità e forma compatta storica. |
-| `003` | Configurazione legacy della gara, esclusa dall'export | Dopo i dati di squadre e problemi: `punti_iniziali_squadra`, cardinalità storiche delle liste bonus e superbonus, `blocco_incremento_punti_problema_dopo_soluzioni_corrette`, `max_risposte_errate_per_squadra_per_incremento_punti_problema`, `blocco_incremento_punti_problema_per_risposta_errata_dopo_soluzioni_corrette`, tipo di gara storico, `durata_in_minuti` e soglia temporale in minuti. Il codice è in blacklist. | `durata_oscuramento_secondi`, `intervallo_incremento_punti_problema_secondi`, `incremento_punti_problema_per_intervallo`, `penalita_punti_squadra_per_risposta_errata`, `moltiplicatore_jolly`, `criteri_spareggio`, `criterio_assegnazione_premi` e i valori completi delle liste bonus/superbonus. | Il tipo di gara storico, le cardinalità duplicate e i tempi espressi in minuti. |
-| `004` | Definizione di un problema | Legacy: `--- 004 numero valore 0000 nome`; esteso: `--- 004 numero valore risposta CREAZIONE:<sequenza>@<tempo> nome`. Nel legacy `0000` è il placeholder della risposta ufficiale; nel formato esteso il campo di creazione precede il nome effettivo del problema. `NULL` indica un tempo nullo. | Metadati JSON ulteriori del problema non previsti da questa riga. | La forma numerica compatta legacy, il placeholder `0000` e il metadato di creazione esteso. |
-| `005` | Definizione di una squadra | Legacy: `--- 005 numero ospite nome`; esteso: `--- 005 numero chiave_sorteggio ospite CREAZIONE:<sequenza>@<tempo> nome`. `ospite` vale `0` o `1`; la chiave e il metadato di creazione appartengono esclusivamente alla definizione originaria estesa. | Metadati JSON ulteriori della squadra non previsti da questa riga. | La codifica numerica legacy di `ospite`, la chiave e il metadato di creazione estesi. |
-| `011` | Lista dei bonus dopo le risposte corrette | `--- 011 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
-| `012` | Lista del superbonus dopo la soluzione completa | `--- 012 cardinalità valore_1 ... valore_n`; valori in ordine decrescente. | Nessuno se la lista JSON viene esportata integralmente. | La cardinalità duplicata e la convenzione testuale della riga. |
-| `031` | Revisione generale configurazione gara | `<tempo> 031 <configurazione-estesa-002> <N> <bonus-1> ... <bonus-N> <M> <superbonus-1> ... <superbonus-M> PROT:<sequenza>`. La riga rappresenta una sola revisione persistente e contiene entrambe le liste complete. Non contiene un predecessore esplicito: la catena è determinata dall'ordine delle revisioni. I campi relativi a squadre e problemi della configurazione descrivono cardinalità e parametri, non creano né eliminano risorse. | Viste derivate. | — |
-| `032` | Revisione unaria problema | `<tempo> 032 <predecessore> <numero-originale> <numero-effettivo> <valore> <risposta> <nome-problema> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`. Il payload segue la forma estesa di `004`, senza chiave di sorteggio né delimitatore aggiuntivo; il primo numero identifica la risorsa originaria e il secondo quello effettivo risultante. | Viste derivate. | — |
-| `033` | Revisione multiaria problemi | Una sola riga con cardinalità `N` e `N` coppie predecessore/snapshot separate da `\|`, incluso il delimitatore iniziale e quello prima del `PROT` finale. | Viste derivate. | — |
-| `034` | Eliminazione problema | `<tempo> 034 <predecessore> <numero-originale> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`; non produce uno snapshot né riattiva la risorsa. | Viste derivate. | — |
-| `035` | Revisione unaria squadra | `<tempo> 035 <predecessore> <numero-originale> <numero-effettivo> <ospite> <nome-squadra> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`. Il payload contiene soltanto i dati revisionabili della squadra e non ripete la chiave di sorteggio immutabile di `005`; il primo numero identifica la risorsa originaria e il secondo quello effettivo risultante. | Viste derivate. | — |
-| `036` | Revisione multiaria squadre | Una sola riga con cardinalità `N` e `N` coppie predecessore/snapshot separate da `\|`, incluso il delimitatore iniziale e quello prima del `PROT` finale. Ogni snapshot contiene soltanto i dati revisionabili e non la chiave di sorteggio immutabile. | Viste derivate. | — |
-| `037` | Eliminazione squadra | `<tempo> 037 <predecessore> <numero-originale> PROT:<sequenza>`, con predecessore `DEF:n` o `PROT:n`; non produce uno snapshot né riattiva la risorsa. | Viste derivate. | — |
-| `041` | Revisione esclusiva bonus ordine | `<tempo> 041 <N> <bonus-1> ... <bonus-N> PROT:<sequenza>`. È una rappresentazione specializzata della stessa catena `RevisioneGara` e modifica esclusivamente la lista dei bonus d'ordine. | Viste derivate. | — |
-| `042` | Revisione esclusiva superbonus | `<tempo> 042 <M> <superbonus-1> ... <superbonus-M> PROT:<sequenza>`. È una rappresentazione specializzata della stessa catena `RevisioneGara` e modifica esclusivamente la lista dei superbonus. | Viste derivate. | — |
-| `200` | Avvio gara | Timestamp relativo e testo `inizio gara`, con `PROT` nell’esteso. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `101` | Avanzamento temporale virtuale | Timestamp relativo e testo dell'aggiornamento. | Dati derivati delle viste. | Testo del timer storico. |
-| `901` | Aggiornamento del secondo timer | Timestamp relativo e dati del secondo timer; viene ignorato dal reader principale. | Non esiste un secondo timer nel JSON nativo. | Il secondo timer storico. |
-| `110` | Consegna | Legacy: timestamp, squadra, problema, esito `0`/`1`, `PROT`. Esteso: timestamp, squadra, problema, risposta numerica, `PROT`; la correttezza viene ricalcolata. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `111` | Revisione consegna | `<tempo-revisione> 111 <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>`. Il tempo effettivo è sempre presente, anche quando invariato. | Dati derivati delle viste. | — |
-| `112` | Eliminazione consegna | Timestamp, `PROT` del predecessore e `PROT` della revisione eliminativa. | Dati derivati delle viste. | — |
-| `120` | Selezione del jolly | Timestamp, squadra, problema, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `121` | Fine inserimento jolly | Timestamp e `PROT`; nel formato legacy conserva la semantica storica di chiusura/timeout degli inserimenti. | Dati derivati delle viste. | — |
-| `122` | Revisione jolly | `<tempo-revisione> 122 <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>`. Il payload segue l'ordine di `120`. | Dati derivati delle viste. | — |
-| `123` | Eliminazione jolly | Timestamp, `PROT` del predecessore e `PROT` della revisione eliminativa. | Dati derivati delle viste. | — |
-| `130` | Bonus manuale | Timestamp, squadra, punti, `PROT` e testo descrittivo. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `131` | Revisione bonus manuale | `<tempo-revisione> 131 <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>`. Il payload segue l'ordine di `130`. | Dati derivati delle viste. | — |
-| `132` | Eliminazione bonus manuale | Timestamp, `PROT` del predecessore e `PROT` della revisione eliminativa. | Dati derivati delle viste. | — |
-| `201` | Sospensione gara | Timestamp relativo, `PROT` nell’esteso e testo di sospensione. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `202` | Ripresa gara | Timestamp relativo, `PROT` nell’esteso e testo di ripresa. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `210` | Fine gara | Timestamp relativo, `PROT` nell’esteso e testo storico `fine gara`. | Dati derivati delle viste. | Testo descrittivo storico. |
-| `999` | Fine file | Riga esatta `--- 999 fine simulatore`; nessun dato di gara. | Tutti i dati JSON della gara. | Testo fisso di chiusura. |
-
-Il confronto con la configurazione JSON di mersenne non è uno a uno. I tre
-valori compatti di `002` corrispondono a:
-
-- `n`: blocco dell'incremento temporale dopo le soluzioni corrette;
-- il valore dopo il punto: limite individuale degli errori incrementanti;
-- il valore dopo il punto e virgola: blocco degli incrementi per errore.
-
-Nel prefisso compatto un componente omesso mantiene il default previsto dal
-reader e non equivale a zero; `0` è invece un valore esplicito quando ammesso
-dal modello. Il formato esteso usa `NULL` soltanto per i parametri nullable
-che risultano effettivamente nulli; non usa `NULL` per sostituire un campo
-omesso dalla grammatica legacy. `criteri_spareggio` vuota è rappresentata con
-il token riservato `[]`; le liste bonus vuote sono rappresentate con
-cardinalità `0` nelle righe `011`, `012`, `041` e `042`, senza campi
-posizionali aggiuntivi. Le liste non nullable devono rispettare i vincoli del
-modello `Gara`.
-
-Poiché `002` contiene un solo valore iniziale ausiliario mentre il JSON può
-conservare valori diversi per i singoli problemi, il journal esteso usa `0`
-quando non esistono problemi e il valore del problema col numero più basso
-negli altri casi. I valori effettivi restano nelle definizioni `004`, `032` e
-`033`; il valore compatto non costituisce un nuovo vincolo di uniformità.
-
-Le liste complete dei bonus e dei superbonus della configurazione originaria
-sono rappresentate esclusivamente da `011` e `012`; non sono duplicate in
-`002`. Restano realmente mancanti in `002` il moltiplicatore jolly, la
-penalità per risposta errata, gli incrementi numerici completi, l'intervallo
-di incremento, l'oscuramento, i criteri di spareggio e il criterio premi.
-L'estensione `002` condivide il prefisso storico con `002` legacy e aggiunge
-in coda le posizioni necessarie per i parametri mancanti. `031` usa esattamente
-lo stesso blocco completo, preceduto dal tempo di gara della revisione e
-seguito da `PROT`. L'ordine aggiuntivo è:
-
-```text
-durata_oscuramento_secondi
-intervallo_incremento_punti_problema_secondi
-incremento_punti_problema_per_intervallo
-incremento_punti_problema_per_risposta_errata
-penalita_punti_squadra_per_risposta_errata
-moltiplicatore_jolly
-criteri_spareggio
-criterio_assegnazione_premi
-```
-
-Nel blocco esteso i valori interi sono decimali senza arrotondamento; `NULL`
-è il valore posizionale per un parametro nullable. `criteri_spareggio` è una
-lista ordinata separata da `|`, oppure `[]` quando vuota, mentre
-`criterio_assegnazione_premi` è una
-stringa singola o `NULL`; i valori devono appartenere all'insieme accettato
-dal modello `Gara`. I valori omessi dalla grammatica legacy restano distinti
-da `NULL`: nell'esteso devono essere serializzati esplicitamente quando fanno
-parte della configurazione risultante.
-
-I valori `bonus_punti_per_ordine_risposte_corrette` e
-`bonus_punti_per_soluzione_completa` restano nelle righe `011` e `012` nella
-definizione originaria. Nelle revisioni `031` la configurazione risultante
-contiene entrambe le liste, precedute dalle rispettive cardinalità, mentre non
-si creano eventi separati se una sola revisione persistente modifica più parti
-della configurazione. Le durate del prefisso legacy sono
-in minuti; nel formato esteso le stesse posizioni sono in secondi e conservano
-anche valori non divisibili per 60. La posizione `riduzione_soglia` vale
-`durata_totale - durata_crescita`. Il formato legacy continua invece a
-rifiutare una durata non rappresentabile esattamente in minuti.
-
-Il legacy rifiuta inoltre configurazioni con parametri aggiuntivi diversi dai
-default storici, un blocco per risposta errata diverso da `1` o numerazioni
-attive non contigue. Nel completo, gli eventi operativi riferiti a risorse
-assenti al punto esportato sono esclusi dalla proiezione legacy, senza
-rifiutare necessariamente l'intero export; nell'incrementale, invece, la
-rappresentazione effettiva alla base e quella finale devono avere le stesse
-definizioni e la base deve essere un prefisso invariato della rappresentazione
-finale. Una transizione che modifichi una definizione, una configurazione o un
-evento già rappresentato viene rifiutata, mentre il delta è il solo suffisso
-nuovo rappresentabile. I tempi delle righe operative legacy sono i tempi
-effettivi risultanti dalla proiezione, non i timestamp amministrativi delle
-revisioni; gli eventi con tempo effettivo uguale sono ordinati con la
-sequenza persistente, anteponendo gli aggiornamenti virtuali privi di
-sequenza. Le operazioni effettive che resterebbero dopo `TERMINE`, e quindi
-verrebbero ignorate dal reader storico, rendono l'export non rappresentabile;
-le revisioni amministrative assorbibili nello stato precedente e gli
-aggiornamenti virtuali successivi a `TERMINE` non vengono emessi.
-
-Il numero dopo il codice dell'evento non è un ID database: quando compare
-`PROT:<sequenza>` è il numero di protocollo, cioè la stessa `sequenza` globale
-assegnata dall'istanza mersenne. Le revisioni devono riferirsi a questo numero
-di protocollo e non a un identificativo locale nuovo. Se un codice storico non
-contiene già un numero di protocollo, l'estensione mersenne deve aggiungerlo
-senza cambiare il significato dei campi storici.
-
-Una riga di revisione contiene il `PROT` del predecessore, lo snapshot
-completo risultante e il nuovo `PROT`. Per `111`, `122` e `131` il timestamp
-iniziale è il tempo di gara di registrazione della revisione e il campo subito
-dopo il predecessore è il tempo effettivo risultante dell'evento; entrambi
-usano `HH:MM:SS.mmm`. Le eliminazioni `112`, `123` e `132` non contengono il
-secondo tempo perché non producono uno snapshot effettivo dell'evento.
-Una definizione `004` o `005` non ha
-sequenza globale: per la prima revisione il predecessore è quindi `DEF:<numero>`.
-
-La grammatica operativa completa è:
-
-```text
-<tempo-revisione> <codice> <PROT-predecessore> <tempo-effettivo> <altri-campi-evento-originario> PROT:<sequenza>
-```
-
-Il `<tempo-revisione>` iniziale è il tempo di gara in cui viene registrata la
-revisione; `<tempo-effettivo>` è il tempo risultante dell'evento revisionato.
-Entrambi sono obbligatori e usano `HH:MM:SS.mmm`. Per `112`, `123` e `132`
-resta invece la forma breve con solo predecessore e nuovo `PROT`, perché
-l'eliminazione non produce uno snapshot effettivo.
-`DEF:n` identifica il numero originario immutabile della definizione e resta
-invariato dopo revisioni, scambi di numerazione ed eliminazioni. `PROT:n`
-identifica invece un evento persistente o una revisione. Le revisioni successive
-usano il `PROT` dell'ultima revisione. Una revisione multiaria ha grammatica `<tempo> <codice> <N> | <predecessore-1> <snapshot-1> | ... | <predecessore-N> <snapshot-N> | PROT:<sequenza>`, con `N >= 2` e un solo evento atomico. I delimitatori `|` sono obbligatori anche prima del primo elemento e prima del `PROT` finale. Ogni coppia identifica una risorsa distinta; i predecessori possono essere misti fra `DEF` e `PROT`. Nei nomi testuali un `|` letterale si rappresenta come `\|`, e una barra inversa letterale come `\\`; il parser deve riconoscere soltanto i separatori non sottoposti a escaping. Una riga
-di eliminazione contiene il `PROT` del predecessore e
-il nuovo `PROT`, senza riattivare l'evento.
-
-Per revisioni ed eliminazioni non esiste ancora un codice in `r25013`. La
-specifica mersenne usa i codici aggiuntivi seguenti esclusivamente nel journal
-esteso; il journal legacy non li emette:
-
-| Evento originale | Modifica | Eliminazione | Significato |
-|---|---|---|---|
-| `110` consegna | `111` | `112` | revisione o eliminazione di una consegna |
-| `120` jolly | `122` | `123` | revisione o eliminazione di un jolly; `121` chiude gli inserimenti |
-| `130` bonus manuale | `131` | `132` | revisione o eliminazione di un bonus manuale |
-| `002` configurazione gara | `031` | — | revisione completa della configurazione |
-| `011` bonus configurabili | `041` | — | revisione completa dei bonus |
-| `012` superbonus configurabili | `042` | — | revisione completa dei superbonus |
-| `004` problema | `032`/`033` | `034` | revisione unaria/multiaria o eliminazione |
-| `005` squadra | `035`/`036` | `037` | revisione unaria/multiaria o eliminazione |
-
-Per le revisioni di gara, problema e squadra il codice identifica già il tipo
-concreto dell'oggetto e la riga contiene tutti i suoi campi effettivi; non si
-introduce un codice generico che perda questa distinzione. La configurazione
-gara è quindi riscritta integralmente da `031`, senza un riferimento separato
-alla configurazione originale.
-
-Per consegna, jolly e bonus manuale la revisione indica il predecessore tramite
-`PROT`; per problemi e squadre il predecessore è tipizzato e distingue la
-revisione unaria da quella multiaria. Le revisioni `031`, `041` e `042` della
-gara appartengono alla stessa catena lineare e non contengono un predecessore
-esplicito. Le revisioni sono snapshot completi e
-le revisioni multiarie sono atomiche. `041` e `042` appartengono alla stessa
-catena lineare di `031` e sono ammesse soltanto quando modificano esclusivamente
-la rispettiva lista; se una revisione modifica entrambe le liste o qualsiasi
-altro parametro, usa `031`. Una singola revisione persistente non viene mai
-suddivisa in più righe journal. L'eliminazione chiude la catena.
-
-Le revisioni valide restano proiettabili ai punti storici precedenti agli eventi
-successivi. Le letture autonome di consegne, jolly e bonus manuali escludono gli
-eventi collegati a problemi o squadre eliminate al punto richiesto, senza
-creare eliminazioni a cascata; le cronologie amministrative restano consultabili.
-Il reset conserva le revisioni strutturali e le rinumera globalmente in modo
-consecutivo, invalidando semanticamente i vecchi punti storici basati sulle
-sequenze precedenti.
-
-Nel JSON nativo, le revisioni compaiono esclusivamente nella cronologia e
-conservano sia `campi_modificati`, cioè la modifica amministrativa registrata,
-sia lo snapshot risultante, che deve essere ottenuto applicando la modifica e
-verificato dal replay. Le definizioni originarie restano nelle sezioni
-`gara`, `squadre` e `problemi`; gli autori originali sono omessi e l'importatore
-diventa autore degli eventi. Le quattro viste derivate, comprese le strutture
-annidate `per_squadra`, sono rappresentate con lo snapshot iniziale e le
-variazioni successive, ma non sono fonti autoritative.
-
-Il journal non è una codifica completa del JSON nativo: restano intenzionalmente
-fuori dal journal, salvo i campi esplicitamente previsti dalle sue righe, il
-nome della gara, i timestamp assoluti, gli autori, i riferimenti logici opachi,
-la distinzione fra `campi_modificati` e snapshot completi e tutte le viste
-derivate. Queste differenze non autorizzano a ricostruire tali dati con testo
-descrittivo o con ID ORM; il JSON resta il formato di scambio completo.
-
-I codici `031`, `041` e `042`, come gli altri codici di revisione ed
-eliminazione aggiunti da mersenne, appartengono esclusivamente al journal
-esteso: il legacy non li emette. Una variazione effettiva della configurazione
-fra la base e il punto finale rende il delta legacy non rappresentabile e deve
-essere rifiutata. Questi codici estesi non modificano retroattivamente i
-codici `r25013`. Il controllo automatico delle collisioni deve essere eseguito
-prima di congelare la tabella. Il tempo di gara usa millisecondi nel testo
-(`HH:MM:SS.mmm`); non si esportano timestamp assoluti, ID del database o
-autori originali.
-
-Gli esempi completi JSON e journal presenti in questa versione sono generati
-dallo stesso scenario documentale costruito con le funzionalità esistenti del
-backend. Il parser del journal esteso completo valida la grammatica e
-l'importazione F.6.1--F.6.2 riutilizza la persistenza JSON transazionale,
-ricalcola le proiezioni e verifica il round-trip delle righe effettivamente
-rappresentate. Gli aggiornamenti virtuali sono dati derivati: quelli presenti
-nel documento vengono verificati, mentre quelli illustrativamente omessi
-possono essere rigenerati al riesportare. L'importazione del journal esteso
-incrementale è riconosciuta ma resta rifiutata dall'importatore completo fino
-all'applicazione dei delta. F.6.3 implementa il parsing e l'importazione
-transazionale del journal legacy completo. Nel legacy l'esito `1` significa
-corretta e `0` errata; l'importazione lo converte rispettivamente nelle
-risposte sintetiche native `0` e `1`, senza ricostruire risposte numeriche
-originarie. Le definizioni 004 usano il placeholder `0000`, i protocolli non
-diventano sequenze native e le nuove sequenze persistenti sono consecutive
-nell'ordine rappresentato; le chiavi di sorteggio sono nuove e i metadati di
- creazione iniziali sono `(0,null)`. I timestamp dei journal sono espressi
- esclusivamente nel formato `HH:MM:SS.mmm` e vengono conservati integralmente,
- senza offset artificiali. Gli eventi simultanei
- mantengono lo stesso tempo effettivo: il loro ordine è determinato dalla
- successione del journal e dalle sequenze persistenti, senza aggiungere
- millisecondi artificiali. Il tempo è conservato coerentemente in
- `tempo_gara`, `tempo_registrazione`, timestamp assoluto, cronologia e punto
-finale. Una cronologia che non può essere rappresentata coerentemente dal
-modello nativo viene rifiutata. Il parser legacy accetta le varianti r25013 verificate nelle
-tre fixture reali disponibili: commenti, il commento finale di `002`, il
-placeholder testuale `quesito` nelle definizioni `004`, le descrizioni storiche
-di `110`, `120` e `130`, il testo `timeout jolly` di `121`, il testo `termine
-gara` di `210` e il suffisso `orologio` degli aggiornamenti `101`. Accetta
-inoltre `901` come annotazione del secondo timer, che il reader r25013 ignora e
-che non ha una rappresentazione persistente nativa; la riga originale resta
-comunque conservata nel contenitore sorgente. Queste varianti riguardano la
-grammatica legacy; l'emissione mersenne non reintroduce `quesito`.
-
-Il reader r25013 disponibile al momento del controllo è quello del repository
-esterno alla revisione `fa170a5b7d6514af39bc6f2a5e47fc0db14897b4`. Esso
-richiede ancora il token `quesito` in `004`, mentre il journal emesso da
-mersenne lo omette per decisione approvata. I tre journal storici reali vengono
-letti direttamente dal reader, ma un journal emesso da mersenne non può quindi
-essere dichiarato compatibile end-to-end con questa copia non aggiornata; non è
-stata trovata una versione aggiornata senza tale requisito. Il parser mersenne
-è perciò verificato separatamente dalla compatibilità
-diretta di emissione.
-
-Gli aggiornamenti `101` entro la durata di crescita possono essere rappresentati
-come virtuali nativi. Gli
-aggiornamenti successivi alla crescita sono invece marcatori dell'orologio
-storico: vengono verificati nell'ordine temporale, ma non diventano eventi
-virtuali di scoring e non alterano il calendario nativo. Il codice `901` segue
-la stessa regola di perdita intenzionale e non determina il punto finale nativo;
-la sua riga resta soltanto nel contenitore sorgente storico. La verifica della
-perdita del punto finale confronta comunque integralmente configurazione,
-definizioni ed eventi persistenti: una consegna successiva alla crescita resta
-obbligatoriamente rappresentata e non rende il round-trip non valido. Quando
-il punto storico eccede quello riesportabile, il callback usa il documento JSON
-autorevole già costruito dal core e richiede che il journal legacy termini
-esattamente all'ultimo evento persistente o virtuale nativo rappresentabile.
-Non sono quindi ammesse riduzioni arbitrarie del punto finale: la sola coda
-temporale storica non rappresentabile oltre la crescita può essere perduta.
-Due o più marker `101` identici oltre la crescita sono ammessi come annotazioni storiche
-ridondanti, senza virtuali nativi duplicati. Più chiusure storiche `121` non
-vengono cancellate o sostituite automaticamente: sono conservate come eventi
-amministrativi rappresentabili, mentre il reader storico espone soltanto
-l'ultima chiusura nel proprio campo ausiliario.
-
-La Disfida 2024 è stata importata transazionalmente con entrambe le righe
-`121`. Le proiezioni prima della prima chiusura, fra le due chiusure e dopo la
-seconda sono state confrontate nella stessa gara: la prima chiusura attiva i
-jolly, la seconda non produce una nuova attivazione e le API native successive
-mantengono una sola transizione di stato. La riesportazione legacy ed estesa
-conserva entrambe le registrazioni. Il reader storico continua invece a
-esporre soltanto l'ultimo timestamp ausiliario; questa è una differenza
-intenzionale di rappresentazione, non una seconda operazione nativa.
-
-L'archivio storico permanente dei test contiene dieci JSON arricchiti nelle
-directory annuali di `backend/tests/storici/data/`. Le viste gold sono state
-generate da una pipeline matematica esterna, indipendente dal motore
-applicativo di mersenne. La regressione permanente estrae e importa
-esclusivamente la componente sorgente di ciascun documento, ricalcola le viste
-mediante i normali percorsi applicativi e confronta esattamente tutte e
-quattro le viste ottenute con quelle gold in ciascun punto persistente e
-virtuale; i valori delle viste gold non entrano nel ricalcolo. La fixture
-`february_9_short_run` è stata rimossa dopo l'audit della sua distintività e
-delle proprietà coperte altrove; la certificazione precedente degli undici
-documenti e dei 5.700 punti rimane valida per quell'insieme storico, mentre
-l'archivio corrente comprende dieci gare e 5.682 punti, di cui 4.782 eventi
-persistenti e 900 virtuali. Gli extended journal storici usati in precedenza
-come fixture sono stati rimossi dopo il confronto dei dati sorgente fra i due
-formati. Il round-trip persistente JSON→database→JSON sorgente verifica la
-conservazione dei dati non derivati, escludendo soltanto `esportato_il`. Le
-aspettative indipendenti relative a configurazione, operazioni, sequenze e
-tempi restano conservate. La certificazione dei dati sorgente non certifica i
-punteggi; la certificazione delle viste confronta le viste gold esterne con
-quelle ricalcolate dal backend senza usare il gold come input.
-
-Il supporto applicativo ai journal legacy `r25013` e al formato extended resta
-disponibile. I test sintetici continuano a verificare parsing, validazione,
-importazione ed esportazione di entrambi i formati: la rimozione delle fixture
-storiche non elimina le implementazioni né i relativi contratti.
-
-Nel precedente archivio permanente erano presenti le tre fixture r25013
-originali di `mathrace_interaction` in
-`backend/tests/data/2023/disfida.journal`,
-`backend/tests/data/2024/disfida.journal` e
-`backend/tests/data/2024/february_9_short_run.journal`, copiate senza
-modifiche salvo la conversione manuale autorizzata dei terminatori CRLF in LF
-dello short run. L'archivio precedente comprendeva inoltre nove snapshot
-numerici r25013 individuati in `turing-live-logs`:
-
-- `DMFsfida` 2024: `548`;
-- `DreaMsfida` 2025: `593`;
-- `DreaMsfida` 2026: `585`;
-- `disfida` 2025: `712`;
-- `disfida` 2026: `676`;
-- `disfida-femminile` 2025: `653`;
-- `smartematica` 2025: `574`;
-- `smartematica` 2026: `707`;
-- `disfida` 2024: `686`, identico alla fixture originale e quindi non
-  duplicato.
-
-Il numero nove conta gli snapshot, non nove manifestazioni distinte. Questi
-identificativi e i relativi controlli descrivono l'archivio precedente, non
-file gold ancora presenti nel repository.
-
-La scansione precedente aveva classificato tutti i nove snapshot di
-`turing-live-logs` come `r25013` e aveva verificato la compatibilità delle
-undici fixture allora archiviate. Dopo l'acquisizione, in `DMFsfida` 2024 il
-timestamp di `TERMINE` era stato autorizzato da `01:30:00.000` a
-`01:30:25.487`; nei terminatori di `february_9_short_run.journal` CRLF era
-stato convertito in LF. Sono dati della storia di acquisizione, non istruzioni
-a modificare i JSON correnti. Il parser continua a rifiutare le inversioni
-temporali.
-
-Il confronto storico indipendente con il reader r25013 disponibile alla revisione
-`fa170a5b7d6514af39bc6f2a5e47fc0db14897b4` coincide per famiglia, squadra,
-problema, esito, punti, tempo normalizzato e ordine in tutte le 11 fixture:
-704, 134, 698, 7, 165, 740, 352, 678, 84, 800 e 372 operazioni,
-rispettivamente secondo l'ordine dell'archivio. I digest congelati nel test
-di regressione sono aspettative indipendenti dal parser di mersenne; le
-differenze intenzionali dei nomi e delle annotazioni restano documentate.
-
-I test storici correnti confrontano invece direttamente i JSON gold con
-aspettative fissate indipendentemente per durata, crescita, cardinalità,
-numerazioni, liste bonus e superbonus e valori iniziali. I digest attesi delle
-operazioni restano quelli verificati indipendentemente nella precedente
-transizione; non vengono rigenerati dall'esportatore sotto test.
-
-Nei journal privi di eventi `121`, il reader può comunque restituire scelte
-jolly, ma il journal non consente di stabilire se e quando il motore storico
-abbia attivato i jolly. L'equivalenza delle operazioni lette non implica quindi
-equivalenza dei punteggi storici; non vengono inventate chiusure `121`.
-
-La compatibilità semantica in emissione è stata verificata su una gara
-sintetica reale del backend: l'output dell'exporter mersenne è stato letto dal
-reader r25013 `fa170a5b7d6514af39bc6f2a5e47fc0db14897b4` dopo avere aggiunto,
-soltanto in una copia temporanea, il token `quesito` richiesto dalle sue
-definizioni `004`. Configurazione, durata, crescita, squadre ufficiali e
-ospiti, valori iniziali, liste bonus e superbonus, consegne corrette ed errate,
-jolly, bonus manuale, tempi normalizzati e ordine sono coincidenti. I
-protocolli sono stati verificati nel journal emesso e composto dal parser; il
-reader disponibile non li espone come dato semantico confrontabile. Lo stesso
-scenario verifica inoltre il consumo di un journal completo ricostruito da un
-incrementale legacy, con uguaglianza della firma persistente. Questo è un
-confronto semantico con adattamento della fixture, non una compatibilità
-end-to-end diretta dell'emissione, perché il reader disponibile continua a
-richiedere `quesito`.
-
-In una precedente campagna, le importazioni transazionali diagnostiche delle
-11 fixture journal sono terminate
-con commit riuscito. I tempi osservati in SQLite isolato sono: short run
-`2.0 s`, DreaMsfida 2026 `18.7 s`, DreaMsfida 2025 `32.8 s`, DMFsfida 2024
-`22.6 s`, Disfida femminile 2025 `96.8 s`, Smartematica 2026 `114.1 s`,
-Disfida 2023 `351.5 s`, Smartematica 2025 `348.6 s`, Disfida 2025
-`402.3 s`, Disfida 2024 `532.5 s` e Disfida 2026 `578.9 s`. Ogni
-importazione completa ha eseguito due esportazioni JSON, ha completato tutte
-le chiamate `_viste()` osservate e ha raggiunto il callback legacy e il
-commit. La diagnosi mostra quindi un costo generale e progressivo delle
-proiezioni ripetute, non un blocco specifico della Disfida 2024; caching,
-riduzione dei ricalcoli e ottimizzazione delle query restano rinviati ad A10.
-
-Una verifica separata ha cancellato un'importazione durante la costruzione
-delle viste dopo `0.520 s`: i record preesistenti di tutte le 16 tabelle sono
-rimasti identici e non è rimasta alcuna gara parziale. Questa verifica del
-rollback per cancellazione è distinta dalle verifiche dei rifiuti applicativi.
-
-Sono rappresentabili anche sospensioni aperte e TERMINE durante una
-sospensione; gli aggiornamenti virtuali presenti sono verificati come
-sottosequenza ordinata del calendario autorevole e quelli legittimamente
-mancanti possono essere rigenerati al riesportare. Il round-trip garantisce
-l'equivalenza semantica dei dati rappresentabili, non l'identità testuale,
-delle risposte numeriche originarie, delle chiavi di sorteggio o dei campi
-storici che il reader non propaga.
-
-Esempio completo, corrispondente alla gara dell'esempio JSON nativo:
-
-```text
---- 001 inizializzazione simulatore, formato mersenne esteso completo CHIAVE:101 Y=29@00:04:00.000
---- 002 2+1:NULL 2:20 2.1;1 300-60 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL
---- 011 3 20 15 10
---- 012 2 50 40
---- 004 1 20 1234 CREAZIONE:0@NULL Problema 1
---- 004 2 20 2345 CREAZIONE:0@NULL Problema 2
---- 005 1 1 0 CREAZIONE:0@NULL Squadra Alfa (--)
---- 005 2 2 0 CREAZIONE:0@NULL Squadra Beta (--)
---- 005 3 3 1 CREAZIONE:0@NULL Squadra Ospite (--)
-00:00:00.000 200 inizio gara PROT:1
-00:00:20.000 201 sospensione gara PROT:2
-00:00:20.000 202 ripresa gara PROT:3
-00:01:10.000 110 1 1 9999 PROT:4
-00:01:20.000 110 2 1 1234 PROT:5
-00:01:30.000 110 3 2 2345 PROT:6
-00:01:50.000 120 1 2 PROT:7
-00:01:55.000 120 2 1 PROT:8
-00:01:55.000 120 3 1 PROT:9
-00:01:55.000 121 fine inserimenti jolly PROT:10
-00:02:00.000 101 aggiorna punteggio esercizi
-00:02:10.000 110 1 2 2345 PROT:11
-00:02:15.000 130 1 5 PROT:12
-00:02:30.000 111 PROT:4 00:01:10.000 1 1 1234 PROT:13
-00:02:40.000 111 PROT:13 00:02:30.000 1 1 1234 PROT:14
-00:02:45.000 112 PROT:14 PROT:15
-00:02:50.000 122 PROT:7 00:01:50.000 1 1 PROT:16
-00:02:55.000 123 PROT:16 PROT:17
-00:03:00.000 131 PROT:12 00:02:15.000 1 7 PROT:18
-00:03:05.000 132 PROT:18 PROT:19
-00:03:10.000 032 DEF:1 1 1 20 1234 Problema 1 revisionato PROT:20
-00:03:15.000 035 DEF:1 1 1 0 Squadra Alfa revisionata (--) PROT:21
-00:03:20.000 031 2+1:NULL 2:20 2.1;1 300-70 0 30 2 3 10 2 punteggio_jolly|punteggi_problemi|numero_squadra NULL 3 30 20 10 2 50 40 PROT:22
-00:03:25.000 041 3 25 15 5 PROT:23
-00:03:30.000 042 2 60 45 PROT:24
-00:03:35.000 033 2 | PROT:20 1 2 20 1234 Problema 1 revisionato | DEF:2 2 1 20 2345 Problema 2 | PROT:25
-00:03:40.000 034 PROT:25 1 PROT:26
-00:03:45.000 036 2 | PROT:21 1 2 0 Squadra Alfa revisionata (--) | DEF:2 2 1 0 Squadra Beta (--) | PROT:27
-00:03:50.000 037 PROT:27 1 PROT:28
-00:04:00.000 210 fine gara PROT:29
---- 999 fine simulatore
-```
-
-Il journal rappresenta **gli stessi 29 eventi persistenti** del JSON (con `PROT:1`–`PROT:29`) e un aggiornamento virtuale `101` privo di protocollo. Lo scenario contiene tre squadre, di cui una ospite, e due problemi. Le definizioni originarie `004`/`005` precedono la cronologia e non consumano sequenze. Le revisioni `111`, `122` e `131` usano il protocollo del predecessore; `033` e `036` rappresentano una singola revisione multiaria con `N = 2` e con `|` obbligatorio prima di ciascuna coppia e prima del protocollo finale. Le eliminazioni sono terminali. Nel JSON, diversamente dal journal, rimangono anche timestamp assoluti, riferimenti leggibili, dettagli delle revisioni e la rappresentazione delle viste mediante variazioni delle viste, con snapshot iniziale e variazioni successive. Il journal non include tali viste e il reimport deve ricalcolarle.
-
-L'esempio documentale conserva tutti i 29 eventi persistenti ma mostra, per
-brevità, un solo aggiornamento virtuale rappresentativo. Un export reale deve
-generare gli aggiornamenti virtuali a ogni periodo di incremento previsto dalla
-configurazione effettiva, anche negli intervalli che non contengono nuovi
-eventi persistenti.
+MathRace usa il journal. Il JSON nativo mantiene le proprie
+strutture complete e incrementali, con contratti distinti dal journal.
 
 ## 10. Logica di dominio attualmente nel frontend Turing
 

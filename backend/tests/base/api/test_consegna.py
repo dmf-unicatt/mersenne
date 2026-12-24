@@ -206,47 +206,6 @@ async def test_revisioni_operative_possono_cambiare_risorse_effettive(
     assert revisione_jolly.snapshot.squadra.endswith(":2")
     assert revisione_jolly.snapshot.problema.endswith(":2")
     assert revisione_bonus.snapshot.squadra.endswith(":2")
-    journal = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
-    )(gara_id)
-    analisi_journal = (
-        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-            journal,
-            riferimento_temporale=dt.datetime(2030, 1, 1, tzinfo=dt.UTC),
-        )
-    )
-    assert isinstance(
-        analisi_journal, mersenne_backend.io.json.DocumentoJsonSorgente
-    )
-    revisioni_journal = [
-        elemento.evento
-        for elemento in analisi_journal.documento.cronologia
-        if isinstance(
-            elemento.evento,
-            (
-                mersenne_backend.io.json.EventoRevisioneConsegna,
-                mersenne_backend.io.json.EventoRevisioneJolly,
-                mersenne_backend.io.json.EventoRevisioneBonusManuale,
-            ),
-        )
-    ]
-    assert any(
-        isinstance(evento, mersenne_backend.io.json.EventoRevisioneConsegna)
-        and evento.snapshot.squadra.endswith(":2")
-        and evento.snapshot.problema.endswith(":2")
-        for evento in revisioni_journal
-    )
-    assert any(
-        isinstance(evento, mersenne_backend.io.json.EventoRevisioneJolly)
-        and evento.snapshot.squadra.endswith(":2")
-        and evento.snapshot.problema.endswith(":2")
-        for evento in revisioni_journal
-    )
-    assert any(
-        isinstance(evento, mersenne_backend.io.json.EventoRevisioneBonusManuale)
-        and evento.snapshot.squadra.endswith(":2")
-        for evento in revisioni_journal
-    )
     await mersenne_backend.io.importazione_json.importa_json_completo(
         documento, utente_id=1, verifica_viste=True
     )
@@ -580,20 +539,6 @@ async def test_revisioni_operative_integrate_conservano_catene_e_proiezioni(
     )
     assert all(riga["valore_problema"] >= 0 for riga in punteggi_finali)
 
-    journal = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
-    )(gara["id"])
-    importata_journal = typing.cast(
-        "mersenne_backend.persistenza.gara.Gara",
-        await (
-            mersenne_backend.io.importazione_journal.importa_journal_esteso_completo
-        )(journal, 1, "Catene operative integrate"),
-    )
-    journal_riesportato = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_esteso_completo
-    )(importata_journal.id)
-    assert journal_riesportato.splitlines()[1:] == journal.splitlines()[1:]
-
     importate_json = []
     for verifica_viste in (False, True):
         importata_json = await (
@@ -666,21 +611,6 @@ async def test_revisioni_operative_integrate_conservano_catene_e_proiezioni(
         evento.riferimento_revisione_precedente in riferimenti
         for evento in revisioni_incrementali
     )
-    journal_incrementale = await (
-        mersenne_backend.io.esportazione_journal.esporta_journal_esteso_incrementale
-    )(gara["id"], punto_iniziale, punto_finale)
-    analisi_incrementale = (
-        mersenne_backend.io.importazione_journal.analizza_journal_esteso(
-            journal_incrementale
-        )
-    )
-    assert isinstance(
-        analisi_incrementale,
-        mersenne_backend.io.importazione_journal.AnalisiJournalIncrementale,
-    )
-    assert any(evento.codice == "112" for evento in analisi_incrementale.eventi)
-    assert any(evento.codice == "132" for evento in analisi_incrementale.eventi)
-    assert any(evento.codice == "122" for evento in analisi_incrementale.eventi)
 
 
 @pytest.mark.anyio
