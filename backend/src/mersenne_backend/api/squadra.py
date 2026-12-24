@@ -234,13 +234,16 @@ async def elenca_squadre_incrementale(
 async def crea_squadra(
     gara_id: int,
     dati: SquadraCreazione,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> SquadraRisposta:
     """Crea una squadra in una gara, solo per amministratori."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -251,6 +254,16 @@ async def crea_squadra(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        id_inseritori = typing.cast(
+            "list[int]",
+            await gara.inseritori.all()
+            .using_db(connessione)
+            .order_by("id")
+            .values_list("id", flat=True),
+        )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione, id_utenti_aggiuntivi_da_bloccare=id_inseritori)
         numero_successivo = (
             await mersenne_backend.persistenza.squadra.Squadra.filter(
                 gara_id=gara_id
@@ -292,6 +305,9 @@ async def crea_squadra(
                 else tempo_creazione // dt.timedelta(milliseconds=1)
             ),
         )
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.inizializza_assegnazioni_inseritori
+        )(gara, squadra, connessione)
     return SquadraRisposta.model_validate(squadra)
 
 
@@ -308,9 +324,23 @@ async def revisiona_parametri_squadra(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> RevisioneSquadraRisposta:
     """Registra una modifica amministrativa di una squadra."""
     async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(404, "Gara non trovata")
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         squadre = await (
             mersenne_backend.persistenza.squadra.Squadra.filter(gara_id=gara_id)
             .using_db(connessione)
@@ -497,6 +527,10 @@ async def elimina_squadra(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> RevisioneUnariaSquadraRisposta:
     """Registra l'eliminazione storica di una squadra."""
     async with tortoise.transactions.in_transaction() as connessione:
@@ -507,6 +541,9 @@ async def elimina_squadra(
         )
         if gara is None:
             raise fastapi.HTTPException(404, "Gara non trovata")
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         squadra = await (
             mersenne_backend.persistenza.squadra.Squadra.filter(
                 gara_id=gara_id, id=squadra_id
@@ -642,13 +679,16 @@ async def assegna_inseritore_squadra(
     gara_id: int,
     squadra_id: int,
     nome_utente: str,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Assegna un inseritore a una squadra in modo idempotente."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -680,8 +720,22 @@ async def assegna_inseritore_squadra(
         )
         if not any(elemento.id == squadra_id for elemento in squadre_effettive):
             raise fastapi.HTTPException(404, "Squadra non trovata")
+        inseritore_individuato = await (
+            mersenne_backend.persistenza.utente.Utente.filter(
+                nome_utente=nome_utente
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if inseritore_individuato is None:
+            raise fastapi.HTTPException(404, "Inseritore non trovato")
+        id_inseritore = inseritore_individuato.id
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione, id_inseritore)
         inseritore = await (
             mersenne_backend.persistenza.utente.Utente.filter(
+                id=id_inseritore,
                 nome_utente=nome_utente,
                 ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
             )
@@ -695,6 +749,36 @@ async def assegna_inseritore_squadra(
         )(squadra, inseritore, "aggiungi", connessione)
 
 
+@router.get(
+    "/api/gare/{gara_id}/squadre/{squadra_id}/inseritori",
+    response_model=list[mersenne_backend.api.utente.UtenteRisposta],
+)
+async def elenca_inseritori_squadra(
+    gara_id: int,
+    squadra_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
+    ],
+) -> list[mersenne_backend.api.utente.UtenteRisposta]:
+    """Elenca le assegnazioni alla squadra, incluse quelle non attive."""
+    del amministratore
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        id=squadra_id, gara_id=gara_id
+    ).get_or_none()
+    if squadra is None:
+        raise fastapi.HTTPException(
+            status_code=404, detail="Squadra non trovata"
+        )
+    inseritori = await squadra.inseritori.all().order_by("nome_utente")
+    return [
+        mersenne_backend.api.utente.rappresenta_utente(
+            inseritore, amministratore=True
+        )
+        for inseritore in inseritori
+    ]
+
+
 @router.delete(
     "/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/{nome_utente}",
     status_code=204,
@@ -703,13 +787,16 @@ async def rimuovi_inseritore_squadra(
     gara_id: int,
     squadra_id: int,
     nome_utente: str,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Rimuove un inseritore da una squadra in modo idempotente."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -741,14 +828,36 @@ async def rimuovi_inseritore_squadra(
         )
         if not any(elemento.id == squadra_id for elemento in squadre_effettive):
             raise fastapi.HTTPException(404, "Squadra non trovata")
-        inseritore = await (
+        inseritore_individuato = await (
             mersenne_backend.persistenza.utente.Utente.filter(
-                nome_utente=nome_utente,
-                ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+                nome_utente=nome_utente
             )
             .using_db(connessione)
             .get_or_none()
         )
+        id_inseritore = (
+            None
+            if inseritore_individuato is None
+            else inseritore_individuato.id
+        )
+        if id_inseritore is not None:
+            await (
+                mersenne_backend.api.utente.verifica_amministratore_in_transazione
+            )(sessione, connessione, id_inseritore)
+            inseritore = await (
+                mersenne_backend.persistenza.utente.Utente.filter(
+                    id=id_inseritore,
+                    nome_utente=nome_utente,
+                    ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+                )
+                .using_db(connessione)
+                .get_or_none()
+            )
+        else:
+            await (
+                mersenne_backend.api.utente.verifica_amministratore_in_transazione
+            )(sessione, connessione)
+            inseritore = None
         if inseritore is not None:
             await (
                 mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore

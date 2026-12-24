@@ -191,15 +191,14 @@ async def test_solo_amministratore_inserisce_bonus_manuale(
     )
     assert classifica.json()["dati"][0]["bonus_manuali"] == 0
 
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
+    creazione_inseritore = await client_amministratore.post(
+        "/api/utenti",
+        json={
+            "nome_utente": "inseritore-bonus",
+            "password": "password-sintetica-lunga",
+        },
     )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-bonus", password="password-sintetica-lunga"
-        ),
-        amministratore,
-    )
+    assert creazione_inseritore.status_code == 201
     inseritore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="inseritore-bonus"
     )

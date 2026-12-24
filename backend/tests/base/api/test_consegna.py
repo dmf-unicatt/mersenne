@@ -686,7 +686,9 @@ async def test_revisioni_operative_integrate_conservano_catene_e_proiezioni(
 @pytest.mark.anyio
 async def test_revisione_consegna_verifica_squadra_precedente_e_destinazione(
     client_amministratore: httpx.AsyncClient,
-    crea_inseritore: typing.Callable[..., typing.Awaitable[object]],
+    crea_inseritore: typing.Callable[
+        [str], typing.Awaitable[mersenne_backend.persistenza.utente.Utente]
+    ],
     crea_client_inseritore: typing.Callable[
         ..., typing.Awaitable[httpx.AsyncClient]
     ],
@@ -718,6 +720,12 @@ async def test_revisione_consegna_verifica_squadra_precedente_e_destinazione(
     inseritore = await crea_inseritore("inseritore-revisione-consegna")
     inseritore_client = await crea_client_inseritore(inseritore)
     try:
+        assert (
+            await client_amministratore.put(
+                f"/api/gare/{gara['id']}/inseritori/"
+                "inseritore-revisione-consegna"
+            )
+        ).status_code == 204
         assert (
             await client_amministratore.put(
                 f"/api/gare/{gara['id']}/squadre/"
@@ -983,6 +991,7 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
     ],
 ) -> None:
     """Registra una consegna e rifiuta un inseritore non assegnato."""
+    inseritore = await crea_inseritore("inseritore-consegne")
     creazione_gara = await client_amministratore.post(
         "/api/gare", json={"nome": "Gara con consegne"}
     )
@@ -999,11 +1008,6 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         json={"nome": "Problema 1", "risposta_corretta": 42},
     )
     problema_id = problema.json()["id"]
-    inseritore = await crea_inseritore("inseritore-consegne")
-    await client_amministratore.put(
-        f"/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/"
-        "inseritore-consegne"
-    )
     inseritore_client = await crea_client_inseritore(inseritore)
     try:
         inseritore_non_assegnato = await crea_inseritore(
@@ -1043,16 +1047,37 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
             json={"problema_id": problema_id},
         )
         assert jolly.status_code == 201
-        amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-            nome_utente="admin"
+        sequenza_prima_rimozione = (
+            await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+                gara_id=gara_id
+            )
+        ).ultima
+        await client_amministratore.delete(
+            f"/api/gare/{gara_id}/inseritori/inseritore-consegne"
         )
-        await mersenne_backend.api.utente.crea_utente(
-            mersenne_backend.api.utente.UtenteCreazione(
-                nome_utente="inseritore-jolly-non-assegnato",
-                password="password-sintetica-lunga",
-            ),
-            amministratore,
+        consegna_dopo_rimozione_gara = await inseritore_client.post(
+            f"/api/gare/{gara_id}/squadre/{squadra_id}/consegne",
+            json={"problema_id": problema_id, "risposta_consegnata": 42},
         )
+        assert consegna_dopo_rimozione_gara.status_code == 403
+        assert (
+            await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+                gara_id=gara_id
+            )
+        ).ultima == sequenza_prima_rimozione
+        assert (
+            await client_amministratore.put(
+                f"/api/gare/{gara_id}/inseritori/inseritore-consegne"
+            )
+        ).status_code == 204
+        creazione_inseritore_non_assegnato = await client_amministratore.post(
+            "/api/utenti",
+            json={
+                "nome_utente": "inseritore-jolly-non-assegnato",
+                "password": "password-sintetica-lunga",
+            },
+        )
+        assert creazione_inseritore_non_assegnato.status_code == 201
         inseritore_non_assegnato = (
             await mersenne_backend.persistenza.utente.Utente.get(
                 nome_utente="inseritore-jolly-non-assegnato"
@@ -1123,6 +1148,88 @@ async def test_inseritore_registra_consegna_solo_per_squadra_assegnata(
         assert revisione_jolly_amministratore.status_code == 201
     finally:
         await inseritore_client.aclose()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "condizione",
+    ("sessione-revocata", "sessione-scaduta", "account-disattivato"),
+)
+async def test_sessione_o_account_non_utilizzabile_non_consuma_sequenza(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable[
+        [str], typing.Awaitable[mersenne_backend.persistenza.utente.Utente]
+    ],
+    crea_client_inseritore: typing.Callable[
+        ..., typing.Awaitable[httpx.AsyncClient]
+    ],
+    condizione: str,
+) -> None:
+    """Lo stato corrente di sessione e account protegge la scrittura."""
+    inseritore = await crea_inseritore("inseritore-sessione-revocata")
+    await crea_client_inseritore(inseritore)
+    gara_risposta = await client_amministratore.post(
+        "/api/gare", json={"nome": "Sessione revocata prima della scrittura"}
+    )
+    gara_id = gara_risposta.json()["id"]
+    squadra_risposta = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
+    )
+    problema_risposta = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente=inseritore
+        )
+        .select_related("utente")
+        .order_by("-creata_il")
+        .first()
+    )
+    assert sessione is not None
+    if condizione == "sessione-revocata":
+        await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            id=sessione.id
+        ).update(revocata_il=1)
+    elif condizione == "sessione-scaduta":
+        await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            id=sessione.id
+        ).update(scade_il=1)
+    else:
+        disattivazione = await client_amministratore.put(
+            f"/api/utenti/{inseritore.id}/attivazione", json={"attivo": False}
+        )
+        assert disattivazione.status_code == 204
+    sequenza_iniziale = await (
+        mersenne_backend.persistenza.sequenza_gara.SequenzaGara.filter(
+            gara_id=gara_id
+        ).first()
+    )
+    assert sequenza_iniziale is not None
+    ultima_sequenza = sequenza_iniziale.ultima
+    with pytest.raises(
+        mersenne_backend.api.consegna.fastapi.HTTPException
+    ) as errore:
+        await mersenne_backend.api.consegna.crea_consegna(
+            gara_id,
+            squadra_risposta.json()["id"],
+            mersenne_backend.api.consegna.ConsegnaCreazione(
+                problema_id=problema_risposta.json()["id"],
+                risposta_consegnata=42,
+            ),
+            sessione,
+        )
+
+    assert errore.value.status_code == 401
+    await sequenza_iniziale.refresh_from_db()
+    assert sequenza_iniziale.ultima == ultima_sequenza
+    assert not await mersenne_backend.persistenza.consegna.Consegna.filter(
+        gara_id=gara_id
+    ).exists()
 
 
 @pytest.mark.anyio
@@ -1208,6 +1315,7 @@ async def test_inseritore_non_amministratore_non_revisiona_consegna_sospesa(
     ],
 ) -> None:
     """Una revisione dell'inseritore è rifiutata durante una sospensione."""
+    inseritore = await crea_inseritore("inseritore-consegna-sospesa")
     gara = (
         await client_amministratore.post(
             "/api/gare", json={"nome": "Consegna sospesa"}
@@ -1225,11 +1333,6 @@ async def test_inseritore_non_amministratore_non_revisiona_consegna_sospesa(
             json={"nome": "Problema", "risposta_corretta": 42},
         )
     ).json()
-    inseritore = await crea_inseritore("inseritore-consegna-sospesa")
-    await client_amministratore.put(
-        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/inseritori/"
-        "inseritore-consegna-sospesa"
-    )
     client_inseritore = await crea_client_inseritore(inseritore)
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
@@ -1285,6 +1388,135 @@ async def test_consegna_rifiutata_prima_dell_avvio_della_gara(
 
     assert risposta.status_code == 409
     assert risposta.json()["detail"] == "La gara non è ancora iniziata"
+
+
+@pytest.mark.anyio
+async def test_elenco_consegne_rispetta_assegnazioni_alla_gara_e_squadra(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+) -> None:
+    """L'inseritore vede solo le consegne delle squadre autorizzate."""
+    assegnato = await crea_inseritore("inseritore-lettura-consegne")
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara lettura consegne"}
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra autorizzata"},
+        )
+    ).json()
+    altra_squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 2, "nome": "Squadra non autorizzata"},
+        )
+    ).json()
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara['id']}/squadre/{altra_squadra['id']}/"
+            f"inseritori/{assegnato.nome_utente}"
+        )
+    ).status_code == 204
+    non_assegnato = await crea_inseritore("inseritore-lettura-assente")
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema lettura", "risposta_corretta": 42},
+        )
+    ).json()
+    await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    for id_squadra, risposta in (
+        (squadra["id"], 42),
+        (altra_squadra["id"], 41),
+    ):
+        creazione = await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre/{id_squadra}/consegne",
+            json={
+                "problema_id": problema["id"],
+                "risposta_consegnata": risposta,
+            },
+        )
+        assert creazione.status_code == 201
+    client_assegnato = await crea_client_inseritore(assegnato)
+    client_non_assegnato = await crea_client_inseritore(non_assegnato)
+
+    lettura_assegnata = await client_assegnato.get(
+        f"/api/gare/{gara['id']}/consegne"
+    )
+    lettura_non_assegnata = await client_non_assegnato.get(
+        f"/api/gare/{gara['id']}/consegne"
+    )
+    lettura_amministrativa = await client_amministratore.get(
+        f"/api/gare/{gara['id']}/consegne"
+    )
+
+    dati_assegnati = lettura_assegnata.json()["dati"]
+    dati_non_assegnati = lettura_non_assegnata.json()["dati"]
+    dati_amministrativi = lettura_amministrativa.json()["dati"]
+    assert len(dati_assegnati) == 2
+    assert dati_assegnati[0]["risposta_consegnata"] == 42
+    assert dati_assegnati[1]["risposta_consegnata"] is None
+    assert len(dati_non_assegnati) == 2
+    assert all(
+        elemento["risposta_consegnata"] is None
+        for elemento in dati_non_assegnati
+    )
+    assert all(
+        elemento["risposta_consegnata"] is not None
+        for elemento in dati_amministrativi
+    )
+
+
+@pytest.mark.anyio
+async def test_inseritore_assegnato_non_modifica_evento_altrui(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+) -> None:
+    """Un inseritore non può revisionare o eliminare consegne altrui."""
+    primo = await crea_inseritore("inseritore-autore-consegna")
+    secondo = await crea_inseritore("inseritore-secondo-consegna")
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara autori consegna"}
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra autori"},
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema autori", "risposta_corretta": 42},
+        )
+    ).json()
+    await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    client_primo = await crea_client_inseritore(primo)
+    client_secondo = await crea_client_inseritore(secondo)
+    consegna = await client_primo.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/consegne",
+        json={"problema_id": problema["id"], "risposta_consegnata": 42},
+    )
+    assert consegna.status_code == 201
+
+    revisione = await client_secondo.post(
+        f"/api/gare/{gara['id']}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "modifica", "risposta_consegnata": 41},
+    )
+    eliminazione = await client_secondo.post(
+        f"/api/gare/{gara['id']}/consegne/{consegna.json()['id']}/revisioni",
+        json={"tipo": "eliminazione"},
+    )
+
+    assert revisione.status_code == 403
+    assert eliminazione.status_code == 403
 
 
 @pytest.mark.anyio
@@ -1814,12 +2046,14 @@ async def test_revisione_tempo_oltre_crescita_conserva_penalita_e_storico(
 @pytest.mark.anyio
 async def test_consegna_consentita_dopo_la_durata_della_gara(
     client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable[..., typing.Awaitable[object]],
     crea_evento_sintetico: typing.Callable[..., typing.Awaitable[object]],
     crea_client_inseritore: typing.Callable[
         ..., typing.Awaitable[httpx.AsyncClient]
     ],
 ) -> None:
     """Una consegna oltre la durata configurata viene registrata."""
+    inseritore = await crea_inseritore("inseritore-durata")
     gara = await client_amministratore.post(
         "/api/gare", json={"nome": "Gara terminata"}
     )
@@ -1846,22 +2080,6 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
         f"/api/gare/{gara_id}/problemi",
         json={"nome": "Problema 2", "risposta_corretta": 43},
     )
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
-    )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-durata", password="password-sintetica-lunga"
-        ),
-        amministratore,
-    )
-    await client_amministratore.put(
-        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/inseritori/"
-        "inseritore-durata"
-    )
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="inseritore-durata"
-    )
     inseritore_client = await crea_client_inseritore(inseritore)
     risposta = await inseritore_client.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
@@ -1881,10 +2099,6 @@ async def test_consegna_consentita_dopo_la_durata_della_gara(
     )
     seconda_squadra = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre", json={"num": 2, "nome": "Squadra 2"}
-    )
-    await client_amministratore.put(
-        f"/api/gare/{gara_id}/squadre/{seconda_squadra.json()['id']}/inseritori/"
-        "inseritore-durata"
     )
     await client_amministratore.post(
         f"/api/gare/{gara_id}/fine-inserimenti-jolly"

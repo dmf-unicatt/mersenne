@@ -1001,6 +1001,13 @@ async def test_reset_rileva_linea_persistente_mancante(database: None) -> None:
 
 
 @pytest.mark.anyio
+async def test_reset_persistente_rifiuta_gara_assente(database: None) -> None:
+    """Il servizio persistente segnala una gara assente senza effetti."""
+    del database
+    assert not await mersenne_backend.persistenza.identita.resetta_gara(999999)
+
+
+@pytest.mark.anyio
 async def test_sequenza_richiesta_non_puo_essere_riutilizzata(
     database: None,
 ) -> None:

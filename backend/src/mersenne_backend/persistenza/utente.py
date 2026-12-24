@@ -35,6 +35,10 @@ class GestioneAccount(enum.StrEnum):
     TECNICA = "tecnica"
 
 
+class ModificaAccountNonAutorizzata(Exception):  # noqa: N818 - nome italiano
+    """L'autorizzazione dell'account è cambiata prima della scrittura."""
+
+
 class Utente(tortoise.models.Model):
     """Utente autenticabile dell'applicazione."""
 
@@ -47,6 +51,7 @@ class Utente(tortoise.models.Model):
     gestione = tortoise.fields.CharEnumField(
         GestioneAccount, default=GestioneAccount.ORDINARIA
     )
+    attivo = tortoise.fields.BooleanField(default=True)
 
     @property
     def autenticabile(self) -> bool:
@@ -65,6 +70,11 @@ class Utente(tortoise.models.Model):
             and self.hash_password is None
             and self.ruolo is None
         )
+
+    @property
+    def utilizzabile(self) -> bool:
+        """Indica se un account umano coerente è attivo."""
+        return self.autenticabile and self.attivo
 
     def verifica_invarianti(self) -> None:
         """Rifiuta stati persistenti incompatibili con il tipo di account."""
@@ -133,7 +143,7 @@ async def crea_sessione_dopo_login(
         if (
             utente is None
             or utente.hash_password != hash_password_verificato
-            or not utente.autenticabile
+            or not utente.utilizzabile
         ):
             return None
         await (
@@ -184,6 +194,152 @@ async def aggiorna_password_e_revoca_sessioni(
         return True
 
 
+async def verifica_sessione_in_transazione(
+    id_utente: int,
+    id_sessione: uuid.UUID,
+    connessione: tortoise.backends.base.client.TransactionalDBClient,
+    id_utente_da_bloccare: int | None = None,
+    id_utenti_aggiuntivi_da_bloccare: list[int] | None = None,
+) -> Utente:
+    """Rilegge sessione e account, acquisendo prima i lock utenti in ordine."""
+    id_utenti = {id_utente}
+    if id_utente_da_bloccare is not None:
+        id_utenti.add(id_utente_da_bloccare)
+    if id_utenti_aggiuntivi_da_bloccare is not None:
+        id_utenti.update(id_utenti_aggiuntivi_da_bloccare)
+    utenti = await (
+        Utente.filter(id__in=sorted(id_utenti))
+        .using_db(connessione)
+        .select_for_update()
+        .order_by("id")
+    )
+    utente = next(
+        (elemento for elemento in utenti if elemento.id == id_utente), None
+    )
+    sessione = await (
+        SessioneUtente.filter(
+            id=id_sessione,
+            utente_id=id_utente,
+            revocata_il__isnull=True,
+            scade_il__gt=int(time.time()),
+        )
+        .using_db(connessione)
+        .select_for_update()
+        .get_or_none()
+    )
+    if utente is None or sessione is None or not utente.utilizzabile:
+        raise ModificaAccountNonAutorizzata(
+            "La sessione non è più utilizzabile"
+        )
+    return utente
+
+
+async def _verifica_amministratore_in_transazione(
+    id_utente: int,
+    id_sessione: uuid.UUID,
+    connessione: tortoise.backends.base.client.TransactionalDBClient,
+    id_utente_da_bloccare: int | None = None,
+    id_utenti_aggiuntivi_da_bloccare: list[int] | None = None,
+) -> Utente:
+    """Verifica sessione e ruolo amministrativo correnti sotto lock."""
+    amministratore = await verifica_sessione_in_transazione(
+        id_utente,
+        id_sessione,
+        connessione,
+        id_utente_da_bloccare,
+        id_utenti_aggiuntivi_da_bloccare,
+    )
+    if amministratore.ruolo is not RuoloUtente.AMMINISTRATORE:
+        raise ModificaAccountNonAutorizzata(
+            "I privilegi amministrativi non sono più attivi"
+        )
+    return amministratore
+
+
+async def aggiorna_password_propria_e_revoca_sessioni(
+    id_utente: int,
+    id_sessione: uuid.UUID,
+    hash_password_atteso: str | None,
+    nuovo_hash_password: str,
+) -> bool:
+    """Aggiorna la password propria solo con sessione e hash ancora correnti."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        utente = await verifica_sessione_in_transazione(
+            id_utente, id_sessione, connessione
+        )
+        if (
+            utente.gestione is not GestioneAccount.ORDINARIA
+            or utente.hash_password != hash_password_atteso
+            or utente.hash_password == nuovo_hash_password
+        ):
+            return False
+        await _aggiorna_password_con_sessioni(
+            utente, nuovo_hash_password, connessione
+        )
+        return True
+
+
+async def aggiorna_password_ordinaria_da_amministratore(
+    id_amministratore: int,
+    id_sessione_amministratore: uuid.UUID,
+    id_utente: int,
+    hash_password_atteso: str | None,
+    nuovo_hash_password: str,
+) -> bool:
+    """Aggiorna una password ordinaria dopo aver ricontrollato l'amministratore.
+
+    Il controllo avviene nella stessa transazione dell'aggiornamento.
+    """
+    async with tortoise.transactions.in_transaction() as connessione:
+        await _verifica_amministratore_in_transazione(
+            id_amministratore,
+            id_sessione_amministratore,
+            connessione,
+            id_utente_da_bloccare=id_utente,
+        )
+        utente = await (
+            Utente.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=id_utente)
+        )
+        if utente is None:
+            return False
+        if (
+            utente.gestione is not GestioneAccount.ORDINARIA
+            or not utente.autenticabile
+            or utente.hash_password != hash_password_atteso
+            or utente.hash_password == nuovo_hash_password
+        ):
+            return False
+        await _aggiorna_password_con_sessioni(
+            utente, nuovo_hash_password, connessione
+        )
+        return True
+
+
+async def crea_utente_ordinario_da_amministratore(
+    id_amministratore: int,
+    id_sessione_amministratore: uuid.UUID,
+    nome_utente: str,
+    hash_password: str,
+    ruolo: RuoloUtente,
+) -> Utente:
+    """Crea un account ordinario dopo aver ricontrollato l'amministratore.
+
+    Il controllo avviene nella stessa transazione della creazione.
+    """
+    async with tortoise.transactions.in_transaction() as connessione:
+        await _verifica_amministratore_in_transazione(
+            id_amministratore, id_sessione_amministratore, connessione
+        )
+        return await Utente.create(
+            nome_utente=nome_utente,
+            hash_password=hash_password,
+            ruolo=ruolo,
+            using_db=connessione,
+        )
+
+
 async def _aggiorna_password_con_sessioni(
     utente: Utente,
     nuovo_hash_password: str,
@@ -199,6 +355,89 @@ async def _aggiorna_password_con_sessioni(
     )
 
 
+async def _imposta_attivazione_utente(
+    utente: Utente,
+    attivo: bool,
+    connessione: tortoise.backends.base.client.TransactionalDBClient,
+) -> None:
+    """Cambia lo stato e revoca le sessioni quando l'account si disattiva."""
+    if utente.attivo == attivo:
+        return
+    if not attivo:
+        await (
+            SessioneUtente.filter(utente_id=utente.id, revocata_il__isnull=True)
+            .using_db(connessione)
+            .update(revocata_il=int(time.time()))
+        )
+    utente.attivo = attivo
+    await utente.save(using_db=connessione, update_fields=["attivo"])
+
+
+async def modifica_attivazione_account_ordinario(
+    id_amministratore: int,
+    id_sessione_amministratore: uuid.UUID,
+    id_utente: int,
+    attivo: bool,
+) -> Utente | None:
+    """Attiva o disattiva un account ordinario senza cancellarne i legami."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        await _verifica_amministratore_in_transazione(
+            id_amministratore,
+            id_sessione_amministratore,
+            connessione,
+            id_utente_da_bloccare=id_utente,
+        )
+        utente = await (
+            Utente.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=id_utente)
+        )
+        if utente is None:
+            return None
+        if utente.gestione != GestioneAccount.ORDINARIA:
+            raise ValueError("L'account gestito non è modificabile via API")
+        await _imposta_attivazione_utente(utente, attivo, connessione)
+        return utente
+
+
+async def modifica_dati_account_ordinario(
+    id_amministratore: int,
+    id_sessione_amministratore: uuid.UUID,
+    id_utente: int,
+    nome_utente: str | None,
+    ruolo: RuoloUtente | None,
+) -> Utente | None:
+    """Modifica nome o ruolo senza trasformare account gestiti."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        await _verifica_amministratore_in_transazione(
+            id_amministratore,
+            id_sessione_amministratore,
+            connessione,
+            id_utente_da_bloccare=id_utente,
+        )
+        utente = await (
+            Utente.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=id_utente)
+        )
+        if utente is None:
+            return None
+        if utente.gestione != GestioneAccount.ORDINARIA:
+            raise ValueError("L'account gestito non è modificabile via API")
+        campi_modificati: list[str] = []
+        if nome_utente is not None and nome_utente != utente.nome_utente:
+            utente.nome_utente = nome_utente
+            campi_modificati.append("nome_utente")
+        if ruolo is not None and ruolo != utente.ruolo:
+            utente.ruolo = ruolo
+            campi_modificati.append("ruolo")
+        if campi_modificati:
+            await utente.save(
+                using_db=connessione, update_fields=campi_modificati
+            )
+        return utente
+
+
 async def sincronizza_account_amministratore(
     password_amministratore: str,
 ) -> Utente:
@@ -209,7 +448,10 @@ async def sincronizza_account_amministratore(
 
 
 async def sincronizza_account_configurato(
-    nome_utente: str, password_configurata: str, ruolo: RuoloUtente
+    nome_utente: str,
+    password_configurata: str,
+    ruolo: RuoloUtente,
+    attivo: bool = True,
 ) -> Utente:
     """Crea o aggiorna un account gestito senza risaltare password invariate."""
     while True:
@@ -224,6 +466,7 @@ async def sincronizza_account_configurato(
                     hash_password=hash_nuovo,
                     ruolo=ruolo,
                     gestione=GestioneAccount.CONFIGURAZIONE,
+                    attivo=attivo,
                 )
             except tortoise.exceptions.IntegrityError:
                 continue
@@ -265,6 +508,7 @@ async def sincronizza_account_configurato(
                 await corrente.save(
                     using_db=connessione, update_fields=["ruolo"]
                 )
+            await _imposta_attivazione_utente(corrente, attivo, connessione)
             return corrente
 
 
@@ -315,7 +559,10 @@ async def sincronizza_account_giuria(
         numeri.add(int(corrispondenza.group(1)))
     return [
         await sincronizza_account_configurato(
-            f"giuria{numero}", password_giuria, RuoloUtente.INSERITORE
+            f"giuria{numero}",
+            password_giuria,
+            RuoloUtente.INSERITORE,
+            attivo=numero <= numero_utenti,
         )
         for numero in sorted(numeri)
     ]

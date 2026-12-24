@@ -17,6 +17,7 @@ if typing.TYPE_CHECKING:
     import collections.abc
 
     import httpx
+    import tortoise.backends.base.client
 
 import mersenne_backend.api.consegna
 import mersenne_backend.api.punteggio
@@ -28,6 +29,7 @@ import mersenne_backend.dominio.punteggio
 import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
+import mersenne_backend.persistenza.assegnazione_inseritori
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -175,6 +177,61 @@ def test_revisione_squadra_rifiuta_campi_modificati_nulli() -> None:
 
 
 @pytest.mark.anyio
+async def test_creazione_squadra_annulla_assegnazioni_parziali(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un errore dopo l'assegnazione annulla squadra e legami."""
+    inseritore = await crea_inseritore("inseritore-rollback-squadra")
+    gara_risposta = await client_amministratore.post(
+        "/api/gare", json={"nome": "Rollback assegnazioni squadra"}
+    )
+    assert gara_risposta.status_code == 201
+    gara_id = gara_risposta.json()["id"]
+    gara = await mersenne_backend.persistenza.gara.Gara.get(id=gara_id)
+    sequenza_iniziale = (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima
+
+    async def fallisci_dopo_assegnazione(
+        gara_ricevuta: mersenne_backend.persistenza.gara.Gara,
+        risorsa: mersenne_backend.persistenza.gara.Gara
+        | mersenne_backend.persistenza.squadra.Squadra,
+        connessione: tortoise.backends.base.client.TransactionalDBClient,
+    ) -> None:
+        del gara_ricevuta
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(risorsa, inseritore, "aggiungi", connessione)
+        raise ValueError("errore dopo l'assegnazione")
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.assegnazione_inseritori,
+        "inizializza_assegnazioni_inseritori",
+        fallisci_dopo_assegnazione,
+    )
+    with pytest.raises(ValueError, match="errore dopo l'assegnazione"):
+        await client_amministratore.post(
+            f"/api/gare/{gara_id}/squadre",
+            json={"num": 1, "nome": "Squadra annullata"},
+        )
+
+    assert not await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara_id
+    ).exists()
+    assert await gara.inseritori.filter(id=inseritore.id).exists()
+    assert await inseritore.squadre_inserite.all().count() == 0
+    assert (
+        await mersenne_backend.persistenza.sequenza_gara.SequenzaGara.get(
+            gara_id=gara_id
+        )
+    ).ultima == sequenza_iniziale
+
+
+@pytest.mark.anyio
 async def test_differenziale_classifica_squadre_segnala_solo_squadra_modificata(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
@@ -253,16 +310,15 @@ async def test_squadra_puo_avere_piu_inseritori(
         f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra 1"}
     )
     squadra_id = creazione_squadra.json()["id"]
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
-    )
     for nome_utente in ("inseritore-a", "inseritore-b"):
-        await mersenne_backend.api.utente.crea_utente(
-            mersenne_backend.api.utente.UtenteCreazione(
-                nome_utente=nome_utente, password="password-sintetica-lunga"
-            ),
-            amministratore,
+        risposta_creazione = await client_amministratore.post(
+            "/api/utenti",
+            json={
+                "nome_utente": nome_utente,
+                "password": "password-sintetica-lunga",
+            },
         )
+        assert risposta_creazione.status_code == 201
         risposta = await client_amministratore.put(
             f"/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/{nome_utente}"
         )
@@ -517,6 +573,14 @@ async def test_endpoint_squadre_rifiuta_risorse_inesistenti(
     assert cronologia.status_code == 404
     assert assegnazione.status_code == 404
     assert rimozione.status_code == 404
+    gara_valida = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara squadra assente"}
+    )
+    revisione_assente = await client_amministratore.post(
+        f"/api/gare/{gara_valida.json()['id']}/squadre/999/revisioni-parametri",
+        json={"nome": "Squadra inesistente"},
+    )
+    assert revisione_assente.status_code == 404
 
 
 @pytest.mark.anyio
@@ -733,6 +797,71 @@ async def test_assegnazione_e_rimozione_rifiutano_inseritore_inesistente(
         mersenne_backend.persistenza.squadra.Squadra.get(id=squadra["id"])
     ).prefetch_related("inseritori")
     assert inseritore not in squadra_persistita.inseritori
+
+
+@pytest.mark.anyio
+async def test_elenco_inseritori_squadra_restituisce_assegnazioni_e_404(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: collections.abc.Callable,
+) -> None:
+    """L'elenco squadra mostra gli assegnati e segnala squadre assenti."""
+    inseritore = await crea_inseritore("inseritore-elenco-squadra")
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara elenco squadra"}
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra elenco"},
+        )
+    ).json()
+
+    risposta = await client_amministratore.get(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/inseritori"
+    )
+    assente = await client_amministratore.get(
+        f"/api/gare/{gara['id']}/squadre/999/inseritori"
+    )
+
+    assert risposta.status_code == 200
+    assert [utente["id"] for utente in risposta.json()] == [inseritore.id]
+    assert assente.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_assegnazione_squadra_rifiuta_un_account_non_inseritore(
+    client_amministratore: httpx.AsyncClient, crea_inseritore: typing.Callable
+) -> None:
+    """Un account promosso non è assegnabile a una squadra."""
+    inseritore = await crea_inseritore("inseritore-ruolo-squadra")
+    gara_risposta = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara ruolo squadra"}
+    )
+    gara_id = gara_risposta.json()["id"]
+    squadra_risposta = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra ruolo"}
+    )
+    squadra_id = squadra_risposta.json()["id"]
+    rimozione_iniziale = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/"
+        f"{inseritore.nome_utente}"
+    )
+    assert rimozione_iniziale.status_code == 204
+    cambio = await client_amministratore.patch(
+        f"/api/utenti/{inseritore.id}", json={"ruolo": "amministratore"}
+    )
+    assert cambio.status_code == 200
+    risposta = await client_amministratore.put(
+        f"/api/gare/{gara_id}/squadre/{squadra_id}/inseritori/"
+        f"{inseritore.nome_utente}"
+    )
+
+    assert risposta.status_code == 404
+    assert not await mersenne_backend.persistenza.squadra.Squadra.filter(
+        id=squadra_id, inseritori__id=inseritore.id
+    ).exists()
 
 
 @pytest.mark.anyio

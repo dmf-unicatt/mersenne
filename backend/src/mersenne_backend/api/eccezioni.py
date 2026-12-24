@@ -39,8 +39,24 @@ async def richiesta_non_valida(
         "bool_parsing": "Valore booleano non valido",
     }
     posizioni_struttura = {"body", "query", "path", "header", "cookie"}
-    percorsi_con_credenziali = {"/api/autenticazione/login", "/api/utenti"}
-    oscura_percorso = richiesta.url.path in percorsi_con_credenziali
+    rotta = richiesta.scope.get("route")
+    percorsi_con_credenziali = {
+        "/api/autenticazione/login",
+        "/api/utenti",
+        "/api/utenti/me/password",
+        "/api/utenti/{id_utente}/password",
+    }
+    oscura_percorso = (
+        isinstance(rotta, fastapi.routing.APIRoute)
+        and rotta.path in percorsi_con_credenziali
+    )
+    if rotta is None:
+        segmenti_percorso = richiesta.url.path.strip("/").split("/")
+        oscura_percorso = richiesta.url.path in percorsi_con_credenziali or (
+            len(segmenti_percorso) == 4
+            and segmenti_percorso[:2] == ["api", "utenti"]
+            and segmenti_percorso[3] == "password"
+        )
     for errore_pydantic in errore.errors():
         posizione: list[str | int] = []
         for indice, parte in enumerate(errore_pydantic["loc"]):

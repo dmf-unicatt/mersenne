@@ -110,6 +110,10 @@ async def crea_bonus_manuale(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> BonusManualeRisposta:
     """Assegna un bonus manuale alla squadra come amministratore."""
     async with tortoise.transactions.in_transaction() as connessione:
@@ -122,6 +126,9 @@ async def crea_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         if not await (
             mersenne_backend.persistenza.squadra.Squadra.filter(
                 id=squadra_id, gara_id=gara_id
@@ -326,6 +333,10 @@ async def revisiona_bonus_manuale(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> RevisioneBonusManualeRisposta:
     """Modifica un bonus manuale con una nuova revisione amministrativa."""
     async with tortoise.transactions.in_transaction() as connessione:
@@ -338,6 +349,9 @@ async def revisiona_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         bonus = await (
             mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
                 id=bonus_id, gara_id=gara_id
@@ -528,6 +542,10 @@ async def elimina_bonus_manuale(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Registra l'eliminazione amministrativa di un bonus manuale."""
     async with tortoise.transactions.in_transaction() as connessione:
@@ -540,6 +558,9 @@ async def elimina_bonus_manuale(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         bonus = await (
             mersenne_backend.persistenza.bonus_manuale.BonusManuale.filter(
                 id=bonus_id, gara_id=gara_id

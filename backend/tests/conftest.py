@@ -75,6 +75,7 @@ async def amministratore_preparato(
         nome_utente="admin",
         hash_password=hash_password_amministratore,
         ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+        gestione=mersenne_backend.persistenza.utente.GestioneAccount.CONFIGURAZIONE,
     )
 
 

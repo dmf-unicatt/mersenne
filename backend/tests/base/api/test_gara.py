@@ -35,6 +35,7 @@ import mersenne_backend.dominio.squadra
 import mersenne_backend.dominio.tempo
 import mersenne_backend.io.esportazione_json
 import mersenne_backend.io.json
+import mersenne_backend.persistenza.assegnazione_inseritori
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -95,6 +96,241 @@ async def test_crea_e_elenca_gara(
         ).count()
         == 1
     )
+
+
+@pytest.mark.anyio
+async def test_creazione_gara_e_squadra_assegna_inseritori_attivi(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    hash_password_amministratore: str,
+) -> None:
+    """La gara e le squadre iniziano con gli inseritori attivi pertinenti."""
+    inseritore = await crea_inseritore("inseritore-preassegnato")
+    del hash_password_amministratore
+    giuria = (
+        await mersenne_backend.persistenza.utente.sincronizza_account_giuria(
+            1, "password-giuria-sintetica"
+        )
+    )[0]
+    tecnico = await mersenne_backend.persistenza.utente.crea_account_tecnico()
+    inattivo = await crea_inseritore("inseritore-inattivo")
+    await mersenne_backend.persistenza.utente.Utente.filter(
+        id=inattivo.id
+    ).update(attivo=False)
+
+    creazione = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara con assegnazioni iniziali"}
+    )
+    assert creazione.status_code == 201
+    gara_id = creazione.json()["id"]
+    gara = await mersenne_backend.persistenza.gara.Gara.get(
+        id=gara_id
+    ).prefetch_related("inseritori")
+    assert {utente.id for utente in gara.inseritori} == {
+        inseritore.id,
+        giuria.id,
+    }
+    assert tecnico.id not in {utente.id for utente in gara.inseritori}
+    assert all(utente.nome_utente != "admin" for utente in gara.inseritori)
+
+    squadra_risposta = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 1, "nome": "Squadra iniziale"},
+    )
+    assert squadra_risposta.status_code == 201
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.get(
+        id=squadra_risposta.json()["id"]
+    ).prefetch_related("inseritori")
+    assert {utente.id for utente in squadra.inseritori} == {
+        inseritore.id,
+        giuria.id,
+    }
+    assert tecnico.id not in {utente.id for utente in squadra.inseritori}
+
+    successivo = await crea_inseritore("inseritore-creato-dopo")
+    assert not await gara.inseritori.filter(id=successivo.id).exists()
+    assert not await squadra.inseritori.filter(id=successivo.id).exists()
+
+    client_inseritore = await crea_client_inseritore(inseritore)
+    rimozione = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/inseritori/{inseritore.nome_utente}"
+    )
+    assert rimozione.status_code == 204
+    gare_assegnate = await client_inseritore.get("/api/gare/assegnate")
+    assert gara_id not in {elemento["id"] for elemento in gare_assegnate.json()}
+    assert await squadra.inseritori.filter(id=inseritore.id).exists()
+
+    seconda_squadra = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre",
+        json={"num": 2, "nome": "Squadra dopo la rimozione"},
+    )
+    assert seconda_squadra.status_code == 201
+    squadra_nuova = await mersenne_backend.persistenza.squadra.Squadra.get(
+        id=seconda_squadra.json()["id"]
+    ).prefetch_related("inseritori")
+    assert {utente.id for utente in squadra_nuova.inseritori} == {giuria.id}
+
+
+@pytest.mark.anyio
+async def test_avvio_rilegge_il_ruolo_corrente_prima_della_transizione(
+    client_amministratore: httpx.AsyncClient, crea_inseritore: typing.Callable
+) -> None:
+    """Il ruolo corrente prevale sui dati amministrativi iniziali."""
+    account = await crea_inseritore("amministratore-declassato-per-avvio")
+    promozione = await client_amministratore.patch(
+        f"/api/utenti/{account.id}", json={"ruolo": "amministratore"}
+    )
+    assert promozione.status_code == 200
+    gara = await client_amministratore.post(
+        "/api/gare", json={"nome": "Avvio dopo declassamento"}
+    )
+    assert gara.status_code == 201
+    istante = int(time.time())
+    sessione_creata = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.create(
+            utente=account, creata_il=istante, scade_il=istante + 3600
+        )
+    )
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            id=sessione_creata.id
+        )
+        .select_related("utente")
+        .get()
+    )
+    declassamento = await client_amministratore.patch(
+        f"/api/utenti/{account.id}", json={"ruolo": "inseritore"}
+    )
+    assert declassamento.status_code == 200
+
+    with pytest.raises(
+        mersenne_backend.api.gara.fastapi.HTTPException
+    ) as errore:
+        await mersenne_backend.api.gara.inizia_gara(
+            gara.json()["id"], account, sessione
+        )
+
+    assert errore.value.status_code == 403
+    assert not await mersenne_backend.persistenza.tempo.StatoGara.filter(
+        gara_id=gara.json()["id"]
+    ).exists()
+
+
+@pytest.mark.anyio
+async def test_assegnazione_gara_rifiuta_un_account_non_inseritore(
+    client_amministratore: httpx.AsyncClient, crea_inseritore: typing.Callable
+) -> None:
+    """Un account promosso non è assegnabile come inseritore."""
+    inseritore = await crea_inseritore("inseritore-ruolo-assegnazione-gara")
+    gara_risposta = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara ruolo assegnazione"}
+    )
+    gara_id = gara_risposta.json()["id"]
+    rimozione_iniziale = await client_amministratore.delete(
+        f"/api/gare/{gara_id}/inseritori/{inseritore.nome_utente}"
+    )
+    assert rimozione_iniziale.status_code == 204
+    cambio = await client_amministratore.patch(
+        f"/api/utenti/{inseritore.id}", json={"ruolo": "amministratore"}
+    )
+    assert cambio.status_code == 200
+    risposta = await client_amministratore.put(
+        f"/api/gare/{gara_id}/inseritori/{inseritore.nome_utente}"
+    )
+
+    assert risposta.status_code == 404
+    assert not await mersenne_backend.persistenza.gara.Gara.filter(
+        id=gara_id, inseritori__id=inseritore.id
+    ).exists()
+
+
+@pytest.mark.anyio
+async def test_creazione_gara_annulla_se_fallisce_assegnazione_iniziale(
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """La gara non resta persistita se l'assegnazione iniziale fallisce."""
+
+    async def errore_assegnazione(
+        gara: mersenne_backend.persistenza.gara.Gara,
+        risorsa: mersenne_backend.persistenza.gara.Gara
+        | mersenne_backend.persistenza.squadra.Squadra,
+        connessione: tortoise.backends.base.client.TransactionalDBClient,
+        id_inseritori_candidati: list[int] | None = None,
+    ) -> None:
+        del gara, risorsa, connessione, id_inseritori_candidati
+        raise RuntimeError("Errore sintetico di assegnazione")
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.assegnazione_inseritori,
+        "inizializza_assegnazioni_inseritori",
+        errore_assegnazione,
+    )
+    with pytest.raises(RuntimeError, match="Errore sintetico"):
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara con rollback"}
+        )
+    assert not await mersenne_backend.persistenza.gara.Gara.filter(
+        nome="Gara con rollback"
+    ).exists()
+
+
+@pytest.mark.anyio
+async def test_creazione_gara_non_espande_gli_inseritori_selezionati(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La creazione usa i candidati iniziali anche se il ruolo cambia."""
+    account_promosso = await crea_inseritore("admin-promosso-dopo-selezione")
+    promozione = await client_amministratore.patch(
+        f"/api/utenti/{account_promosso.id}", json={"ruolo": "amministratore"}
+    )
+    assert promozione.status_code == 200
+    inseritore_iniziale = await crea_inseritore(
+        "inseritore-presente-alla-selezione"
+    )
+    assert account_promosso.id < inseritore_iniziale.id
+    async with tortoise.transactions.in_transaction() as connessione:
+        id_candidati_iniziali = await (
+            mersenne_backend.persistenza.assegnazione_inseritori.id_inseritori_attivi
+        )(connessione)
+    assert inseritore_iniziale.id in id_candidati_iniziali
+    assert account_promosso.id not in id_candidati_iniziali
+    promozione_successiva = await client_amministratore.patch(
+        f"/api/utenti/{account_promosso.id}", json={"ruolo": "inseritore"}
+    )
+    assert promozione_successiva.status_code == 200
+    chiamate_selettore = 0
+
+    async def restituisci_snapshot(
+        _connessione: tortoise.backends.base.client.TransactionalDBClient,
+    ) -> list[int]:
+        nonlocal chiamate_selettore
+        del _connessione
+        chiamate_selettore += 1
+        return id_candidati_iniziali
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.assegnazione_inseritori,
+        "id_inseritori_attivi",
+        restituisci_snapshot,
+    )
+    creazione = await client_amministratore.post(
+        "/api/gare", json={"nome": "Candidati iniziali invariati"}
+    )
+
+    assert creazione.status_code == 201
+    assert chiamate_selettore == 1
+    await account_promosso.refresh_from_db()
+    assert account_promosso.ruolo is (
+        mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE
+    )
+    gara = await mersenne_backend.persistenza.gara.Gara.get(
+        id=creazione.json()["id"]
+    )
+    assert await gara.inseritori.filter(id=inseritore_iniziale.id).exists()
+    assert not await gara.inseritori.filter(id=account_promosso.id).exists()
 
 
 @pytest.mark.anyio
@@ -386,8 +622,19 @@ async def test_reset_ripristina_la_transazione_se_creazione_esecuzione_fallisce(
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente_id=amministratore.id, revocata_il__isnull=True
+        )
+        .select_related("utente")
+        .order_by("-creata_il")
+        .first()
+    )
+    assert sessione is not None
     with pytest.raises(RuntimeError, match="Errore simulato"):
-        await mersenne_backend.api.gara.reset_gara(gara["id"], amministratore)
+        await mersenne_backend.api.gara.reset_gara(
+            gara["id"], amministratore, sessione
+        )
 
     esecuzioni = await mersenne_backend.persistenza.identita.Esecuzione.filter(
         gara_id=gara["id"]
@@ -525,8 +772,22 @@ async def test_reset_ripristina_tutti_i_dati_dopo_una_riassociazione_parziale(
     monkeypatch.setattr(
         mersenne_backend.persistenza.identita.Evento, "save", salva_e_fallisce
     )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente_id=amministratore.id, revocata_il__isnull=True
+        )
+        .select_related("utente")
+        .order_by("-creata_il")
+        .first()
+    )
+    assert sessione is not None
     with pytest.raises(RuntimeError, match="durante il reset"):
-        await mersenne_backend.api.gara.reset_gara(gara_id, amministratore)
+        await mersenne_backend.api.gara.reset_gara(
+            gara_id, amministratore, sessione
+        )
     assert conteggio_aggiornamenti == 2
     assert await fotografia() == fotografia_prima
 
@@ -571,10 +832,21 @@ async def test_reset_annulla_allocazione_non_consecutiva(
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente_id=amministratore.id, revocata_il__isnull=True
+        )
+        .select_related("utente")
+        .order_by("-creata_il")
+        .first()
+    )
+    assert sessione is not None
     with pytest.raises(
         RuntimeError, match="sequenza del reset non è consecutiva"
     ):
-        await mersenne_backend.api.gara.reset_gara(gara["id"], amministratore)
+        await mersenne_backend.api.gara.reset_gara(
+            gara["id"], amministratore, sessione
+        )
     revisione_dopo = await mersenne_backend.persistenza.gara.RevisioneGara.get(
         id=revisione_id
     )
@@ -1350,16 +1622,15 @@ async def test_gara_puo_avere_piu_inseritori(
         "/api/gare", json={"nome": "Gara con inseritori"}
     )
     gara_id = creazione_gara.json()["id"]
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
-    )
     for nome_utente in ("inseritore1", "inseritore2"):
-        await mersenne_backend.api.utente.crea_utente(
-            mersenne_backend.api.utente.UtenteCreazione(
-                nome_utente=nome_utente, password="password-sintetica-lunga"
-            ),
-            amministratore,
+        risposta_creazione = await client_amministratore.post(
+            "/api/utenti",
+            json={
+                "nome_utente": nome_utente,
+                "password": "password-sintetica-lunga",
+            },
         )
+        assert risposta_creazione.status_code == 201
 
     for nome_utente in ("inseritore1", "inseritore2"):
         risposta = await client_amministratore.put(
@@ -1391,6 +1662,28 @@ async def test_gara_puo_avere_piu_inseritori(
 
 
 @pytest.mark.anyio
+async def test_elenco_inseritori_gara_restituisce_assegnazioni_e_404(
+    client_amministratore: httpx.AsyncClient, crea_inseritore: typing.Callable
+) -> None:
+    """L'elenco amministrativo mostra gli assegnati e segnala gare assenti."""
+    inseritore = await crea_inseritore("inseritore-elenco-gara")
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara elenco inseritori"}
+        )
+    ).json()
+
+    risposta = await client_amministratore.get(
+        f"/api/gare/{gara['id']}/inseritori"
+    )
+    assente = await client_amministratore.get("/api/gare/999/inseritori")
+
+    assert risposta.status_code == 200
+    assert [utente["id"] for utente in risposta.json()] == [inseritore.id]
+    assert assente.status_code == 404
+
+
+@pytest.mark.anyio
 async def test_gare_assegnate_separate_per_ruolo(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
@@ -1403,16 +1696,14 @@ async def test_gare_assegnate_separate_per_ruolo(
     )
     id_assegnata = gara_assegnata.json()["id"]
     id_non_assegnata = gara_non_assegnata.json()["id"]
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
+    risposta_creazione = await client_amministratore.post(
+        "/api/utenti",
+        json={
+            "nome_utente": "inseritore-assegnato",
+            "password": "password-sintetica-lunga",
+        },
     )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-assegnato",
-            password="password-sintetica-lunga",
-        ),
-        amministratore,
-    )
+    assert risposta_creazione.status_code == 201
     await client_amministratore.put(
         f"/api/gare/{id_assegnata}/inseritori/inseritore-assegnato"
     )
@@ -2441,16 +2732,14 @@ async def test_inseritore_non_revisiona_parametri_gara(
         "/api/gare", json={"nome": "Gara protetta"}
     )
     gara_id = gara.json()["id"]
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
+    risposta_creazione = await client_amministratore.post(
+        "/api/utenti",
+        json={
+            "nome_utente": "inseritore-parametri",
+            "password": "password-sintetica-lunga",
+        },
     )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-parametri",
-            password="password-sintetica-lunga",
-        ),
-        amministratore,
-    )
+    assert risposta_creazione.status_code == 201
     inseritore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="inseritore-parametri"
     )
@@ -2924,9 +3213,11 @@ async def test_consegne_concorrenti_non_condividono_la_sequenza(
 @pytest.mark.anyio
 async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
     client_amministratore: httpx.AsyncClient,
+    crea_inseritore: collections.abc.Callable,
     crea_client_inseritore: collections.abc.Callable,
 ) -> None:
     """Dopo il termine solo l'amministratore può registrare eventi."""
+    inseritore = await crea_inseritore("inseritore-gara-chiusa")
     gara = await client_amministratore.post(
         "/api/gare", json={"nome": "Gara chiusa"}
     )
@@ -2941,26 +3232,9 @@ async def test_inseritore_non_inserisce_dopo_il_termine_della_gara(
     assert (
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
-    )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-gara-chiusa",
-            password="password-sintetica-lunga",
-        ),
-        amministratore,
-    )
-    await client_amministratore.put(
-        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/inseritori/"
-        "inseritore-gara-chiusa"
-    )
     assert (
         await client_amministratore.post(f"/api/gare/{gara_id}/termina")
     ).status_code == 204
-    inseritore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="inseritore-gara-chiusa"
-    )
     client_inseritore = await crea_client_inseritore(inseritore)
     risposta = await client_inseritore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
@@ -3080,16 +3354,14 @@ async def test_inseritore_registra_una_revisione_separata(
     assert cronologia.status_code == 200
     assert cronologia.json()[0]["id"] == revisione.json()["id"]
 
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
+    risposta_creazione = await client_amministratore.post(
+        "/api/utenti",
+        json={
+            "nome_utente": "inseritore-revisioni",
+            "password": "password-sintetica-lunga",
+        },
     )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-revisioni",
-            password="password-sintetica-lunga",
-        ),
-        amministratore,
-    )
+    assert risposta_creazione.status_code == 201
     inseritore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="inseritore-revisioni"
     )
@@ -3154,6 +3426,15 @@ async def test_reset_rifiuta_gara_senza_generazione_iniziale(
     amministratore = await mersenne_backend.persistenza.utente.Utente.get(
         nome_utente="admin"
     )
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente_id=amministratore.id, revocata_il__isnull=True
+        )
+        .select_related("utente")
+        .order_by("-creata_il")
+        .first()
+    )
+    assert sessione is not None
     nome_tabella_esecuzione = tortoise.Tortoise.apps["modelli"][
         "Esecuzione"
     ]._meta.db_table
@@ -3165,7 +3446,7 @@ async def test_reset_rifiuta_gara_senza_generazione_iniziale(
         mersenne_backend.persistenza.identita.ScritturaLocaleNegata
     ):
         await mersenne_backend.api.gara.reset_gara(
-            gara_esecuzione["id"], amministratore
+            gara_esecuzione["id"], amministratore, sessione
         )
     nome_tabella = tortoise.Tortoise.apps["modelli"][
         "PartecipazioneLocale"
@@ -3184,7 +3465,7 @@ async def test_reset_rifiuta_gara_senza_generazione_iniziale(
         mersenne_backend.persistenza.identita.ScritturaLocaleNegata
     ):
         await mersenne_backend.api.gara.reset_gara(
-            gara_linea["id"], amministratore
+            gara_linea["id"], amministratore, sessione
         )
     assert (
         await mersenne_backend.persistenza.identita.Esecuzione.filter(

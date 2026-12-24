@@ -16,6 +16,7 @@ import mersenne_backend.dominio.punto_gara
 import mersenne_backend.dominio.squadra
 import mersenne_backend.io.esportazione_json
 import mersenne_backend.io.json
+import mersenne_backend.persistenza.assegnazione_inseritori
 import mersenne_backend.persistenza.bonus_manuale
 import mersenne_backend.persistenza.consegna
 import mersenne_backend.persistenza.gara
@@ -933,6 +934,9 @@ async def importa_json_completo(
             moltiplicatore_jolly=configurazione.moltiplicatore_jolly,
             criterio_assegnazione_premi=configurazione.criterio_assegnazione_premi,
         )
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.inizializza_assegnazioni_inseritori
+        )(gara, gara, connessione)
         riferimenti_squadre: dict[
             str, mersenne_backend.persistenza.squadra.Squadra
         ] = {}
@@ -952,6 +956,9 @@ async def importa_json_completo(
                     else _millisecondi(definizione.tempo_creazione)
                 ),
             )
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.inizializza_assegnazioni_inseritori
+            )(gara, squadra, connessione)
             riferimenti_squadre[definizione.riferimento] = squadra
         riferimenti_problemi: dict[
             str, mersenne_backend.persistenza.problema.Problema

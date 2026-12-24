@@ -128,10 +128,10 @@ async def test_bootstrap_giuria_con_zero_account_non_ne_crea(
 
 
 @pytest.mark.anyio
-async def test_bootstrap_giuria_crea_hash_distinti_e_non_elimina_riduzioni(
+async def test_bootstrap_giuria_disattiva_riduzioni_e_riattiva_identita(
     database: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Sale distinti per account; ridurre N conserva gli account esistenti."""
+    """La riduzione disattiva account stabili e l'aumento li riattiva."""
     del database
     account = (
         await mersenne_backend.persistenza.utente.sincronizza_account_giuria(
@@ -140,6 +140,13 @@ async def test_bootstrap_giuria_crea_hash_distinti_e_non_elimina_riduzioni(
     )
     hash_primo = account[0].hash_password
     hash_secondo = account[1].hash_password
+    istante = int(time.time())
+    sessioni = [
+        await mersenne_backend.persistenza.utente.SessioneUtente.create(
+            utente=utente, creata_il=istante, scade_il=istante + 3600
+        )
+        for utente in account
+    ]
 
     numero_hash_generati = 0
 
@@ -199,6 +206,21 @@ async def test_bootstrap_giuria_crea_hash_distinti_e_non_elimina_riduzioni(
         ).count()
         == 2
     )
+    assert all(not utente.attivo for utente in ridotti)
+    for sessione in sessioni:
+        await sessione.refresh_from_db()
+        assert sessione.revocata_il is not None
+
+    riattivati = await (
+        mersenne_backend.persistenza.utente.sincronizza_account_giuria
+    )(2, "password-giuria-sintetica")
+    assert [utente.id for utente in riattivati] == [
+        utente.id for utente in account
+    ]
+    assert all(utente.attivo for utente in riattivati)
+    for sessione in sessioni:
+        await sessione.refresh_from_db()
+        assert sessione.revocata_il is not None
 
 
 @pytest.mark.anyio
@@ -309,6 +331,86 @@ async def test_aggiornamento_password_non_conferma_un_hash_atteso_obsoleto(
     assert not utente_assente
     await utente.refresh_from_db()
     assert utente.hash_password == "hash-iniziale-sintetico"
+
+
+@pytest.mark.anyio
+async def test_ingressi_persistenti_rifiutano_sessione_o_destinatario_assenti(
+    database: None, crittografia_bootstrap_sintetica: None
+) -> None:
+    """Le scritture account verificano sessione e destinatario correnti."""
+    del database
+    del crittografia_bootstrap_sintetica
+    amministratore = await (
+        mersenne_backend.persistenza.utente.sincronizza_account_amministratore
+    )("password-amministrativa-sintetica")
+    istante = int(time.time())
+    sessione = await mersenne_backend.persistenza.utente.SessioneUtente.create(
+        utente=amministratore, creata_il=istante, scade_il=istante + 3600
+    )
+    utente = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="utente-senza-aggiornamenti",
+        hash_password="hash-utente-sintetico",
+    )
+    sessione_utente = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.create(
+            utente=utente, creata_il=istante, scade_il=istante + 3600
+        )
+    )
+
+    with pytest.raises(
+        mersenne_backend.persistenza.utente.ModificaAccountNonAutorizzata
+    ):
+        await (
+            mersenne_backend.persistenza.utente
+        ).aggiorna_password_propria_e_revoca_sessioni(
+            utente.id,
+            sessione.id,
+            "hash-utente-sintetico",
+            "hash-nuovo-sintetico",
+        )
+
+    risultato_proprio = await (
+        mersenne_backend.persistenza.utente
+    ).aggiorna_password_propria_e_revoca_sessioni(
+        utente.id,
+        sessione_utente.id,
+        "hash-obsoleto-sintetico",
+        "hash-nuovo-sintetico",
+    )
+    destinatario_assente = await (
+        mersenne_backend.persistenza.utente
+    ).aggiorna_password_ordinaria_da_amministratore(
+        amministratore.id,
+        sessione.id,
+        999999,
+        "hash-assente",
+        "hash-nuovo-sintetico",
+    )
+    password_invariata = await (
+        mersenne_backend.persistenza.utente
+    ).aggiorna_password_ordinaria_da_amministratore(
+        amministratore.id,
+        sessione.id,
+        utente.id,
+        "hash-utente-sintetico",
+        "hash-utente-sintetico",
+    )
+    attivazione_assente = await (
+        mersenne_backend.persistenza.utente
+    ).modifica_attivazione_account_ordinario(
+        amministratore.id, sessione.id, 999999, False
+    )
+    dati_assenti = await (
+        mersenne_backend.persistenza.utente
+    ).modifica_dati_account_ordinario(
+        amministratore.id, sessione.id, 999999, "inesistente", None
+    )
+
+    assert not risultato_proprio
+    assert not destinatario_assente
+    assert not password_invariata
+    assert attivazione_assente is None
+    assert dati_assenti is None
 
 
 @pytest.mark.anyio

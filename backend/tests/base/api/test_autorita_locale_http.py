@@ -35,6 +35,20 @@ async def _crea_gara_per_operazione(
     ],
 ) -> tuple[int, str, str, dict[str, typing.Any] | None]:
     """Prepara una gara e risorse valide per una singola route mutativa."""
+    casi_operativi = {
+        "crea-consegna",
+        "revisiona-consegna",
+        "crea-jolly",
+        "revisiona-jolly",
+    }
+    if caso in casi_operativi:
+        operatore = await mersenne_backend.persistenza.utente.Utente.create(
+            nome_utente=f"operatore-{caso}-{suffisso}",
+            hash_password="hash sintetico di prova",
+            ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+        )
+        client_operatore = await crea_client_inseritore(operatore)
+
     risposta_gara = await client.post(
         "/api/gare", json={"nome": f"Gara {caso} {suffisso}"}
     )
@@ -68,12 +82,13 @@ async def _crea_gara_per_operazione(
     consegna_id = 0
     jolly_id = 0
     bonus_id = 0
-    operatore = await mersenne_backend.persistenza.utente.Utente.create(
-        nome_utente=f"operatore-{caso}-{suffisso}",
-        hash_password="hash sintetico di prova",
-        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-    )
-    client_operatore = await crea_client_inseritore(operatore)
+    if caso not in casi_operativi:
+        operatore = await mersenne_backend.persistenza.utente.Utente.create(
+            nome_utente=f"operatore-{caso}-{suffisso}",
+            hash_password="hash sintetico di prova",
+            ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+        )
+        client_operatore = await crea_client_inseritore(operatore)
 
     if caso in {
         "crea-consegna",
@@ -99,21 +114,6 @@ async def _crea_gara_per_operazione(
             f"/api/gare/{gara_id}/sospendi"
         )
         assert risposta_sospensione.status_code == 204
-
-    if caso in {
-        "crea-consegna",
-        "revisiona-consegna",
-        "elimina-consegna",
-        "crea-jolly",
-        "revisiona-jolly",
-        "elimina-jolly",
-    }:
-        for id_squadra in squadre[:2]:
-            risposta_assegnazione = await client.put(
-                f"/api/gare/{gara_id}/squadre/{id_squadra}/inseritori/"
-                f"{operatore.nome_utente}"
-            )
-            assert risposta_assegnazione.status_code == 204
 
     if caso in {"revisiona-consegna", "elimina-consegna"}:
         client_creazione_consegna = (

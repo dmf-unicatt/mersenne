@@ -231,13 +231,16 @@ async def elenca_problemi_incrementale(
 async def crea_problema(
     gara_id: int,
     dati: ProblemaCreazione,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> ProblemaRisposta:
     """Crea un problema con risposta corretta, solo per amministratori."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -248,6 +251,9 @@ async def crea_problema(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         numero_successivo = (
             await mersenne_backend.persistenza.problema.Problema.filter(
                 gara_id=gara_id
@@ -292,9 +298,23 @@ async def revisiona_parametri_problema(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> RevisioneProblemaRisposta:
     """Registra parametri nuovi senza sovrascrivere la storia."""
     async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(404, "Gara non trovata")
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         problemi = await (
             mersenne_backend.persistenza.problema.Problema.filter(
                 gara_id=gara_id
@@ -477,6 +497,10 @@ async def elimina_problema(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> RevisioneUnariaProblemaRisposta:
     """Registra l'eliminazione storica di un problema."""
     async with tortoise.transactions.in_transaction() as connessione:
@@ -487,6 +511,9 @@ async def elimina_problema(
         )
         if gara is None:
             raise fastapi.HTTPException(404, "Gara non trovata")
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         problema = await (
             mersenne_backend.persistenza.problema.Problema.filter(
                 gara_id=gara_id, id=problema_id

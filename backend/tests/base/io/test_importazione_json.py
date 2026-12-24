@@ -783,6 +783,68 @@ async def test_importa_snapshot_con_timestamp_equivalente_in_utc(
     )
 
 
+@pytest.mark.anyio
+async def test_importa_gara_assegna_inseritori_attivi_a_gara_e_squadre(
+    database: None,
+) -> None:
+    """L'importazione iniziale assegna inseritori attivi a tutte le risorse."""
+    del database
+    inseritore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-json-iniziale",
+        hash_password="hash sintetico",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    giuria = (
+        await mersenne_backend.persistenza.utente.sincronizza_account_giuria(
+            1, "password-giuria-sintetica"
+        )
+    )[0]
+    tecnico = await mersenne_backend.persistenza.utente.crea_account_tecnico()
+    inattivo = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-json-inattivo",
+        hash_password="hash sintetico inattivo",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+        attivo=False,
+    )
+    amministratore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="admin",
+        hash_password="hash sintetico amministratore",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+        gestione=mersenne_backend.persistenza.utente.GestioneAccount.CONFIGURAZIONE,
+    )
+
+    gara = await mersenne_backend.io.importazione_json.importa_json_completo(
+        documento_canonico(), amministratore.id
+    )
+
+    gara_persistita = await mersenne_backend.persistenza.gara.Gara.get(
+        id=gara.id
+    ).prefetch_related("inseritori")
+    assert {utente.id for utente in gara_persistita.inseritori} == {
+        inseritore.id,
+        giuria.id,
+    }
+    squadre = await mersenne_backend.persistenza.squadra.Squadra.filter(
+        gara_id=gara.id
+    ).prefetch_related("inseritori")
+    assert len(squadre) == 3
+    assert all(
+        {utente.id for utente in squadra.inseritori}
+        == {inseritore.id, giuria.id}
+        for squadra in squadre
+    )
+    assert all(
+        utente.id not in {inattivo.id, amministratore.id}
+        for squadra in squadre
+        for utente in squadra.inseritori
+    )
+    assert all(
+        utente.id != tecnico.id
+        for squadra in squadre
+        for utente in squadra.inseritori
+    )
+
+
 def test_utilita_importazione_normalizza_riferimenti_multiarî_squadre() -> None:
     """Gli elementi multiarî delle squadre hanno una mappa locale."""
     importato = documento_canonico()
@@ -1954,13 +2016,18 @@ async def test_importa_gara_non_avviata_con_revisione_strutturale(
 async def test_importazione_fallita_annulla_i_record_creati(
     database: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Un errore finale annulla anche la gara già creata nella transazione."""
+    """Un errore finale annulla anche le assegnazioni già persistite."""
     del database
     documento = documento_canonico()
     amministratore = await mersenne_backend.persistenza.utente.Utente.create(
         nome_utente="importatore-rollback",
         hash_password="hash",
         ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    inseritore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-importazione-annullata",
+        hash_password="hash sintetico",
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
     )
 
     async def fallisci(*args: object, **kwargs: object) -> typing.NoReturn:
@@ -1978,6 +2045,9 @@ async def test_importazione_fallita_annulla_i_record_creati(
                 documento, amministratore.id
             )
     await verifica_assenza_record_gara("Gara canonica")
+    assert await mersenne_backend.persistenza.utente.Utente.filter(
+        id=inseritore.id
+    ).exists()
 
 
 @pytest.mark.anyio

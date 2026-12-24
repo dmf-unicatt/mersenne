@@ -116,9 +116,9 @@ async def crea_consegna(
     gara_id: int,
     squadra_id: int,
     dati: ConsegnaCreazione,
-    utente: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(mersenne_backend.api.utente.inseritore_operativo),
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
     ],
 ) -> ConsegnaRisposta:
     """Registra una risposta per una squadra autorizzata."""
@@ -136,28 +136,22 @@ async def crea_consegna(
         raise fastapi.HTTPException(
             status_code=404, detail="Problema non trovato"
         )
-    if (
-        utente.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        and not await mersenne_backend.persistenza.squadra.Squadra.filter(
-            id=squadra_id, inseritori=utente
-        ).exists()
-    ):
-        raise fastapi.HTTPException(
-            status_code=403,
-            detail="Inseritore non autorizzato a modificare questa consegna",
-        )
     async with tortoise.transactions.in_transaction() as connessione:
         await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
             .using_db(connessione)
             .get(id=gara_id)
         )
+        utente_corrente = (
+            await mersenne_backend.api.utente.verifica_assegnazione_operativa(
+                gara_id, sessione, (squadra_id,), connessione
+            )
+        )
         if (
             await mersenne_backend.persistenza.tempo.gara_terminata(
                 gara_id, connessione=connessione
             )
-            and utente.ruolo
+            and utente_corrente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
             raise fastapi.HTTPException(
@@ -167,7 +161,7 @@ async def crea_consegna(
             await mersenne_backend.persistenza.tempo.gara_sospesa(
                 gara_id, connessione=connessione
             )
-            and utente.ruolo
+            and utente_corrente.ruolo
             != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
         ):
             raise fastapi.HTTPException(
@@ -212,7 +206,7 @@ async def crea_consegna(
                 gara_id=gara_id,
                 squadra_id=squadra_id,
                 problema_id=problema.id,
-                inseritore_id=utente.id,
+                inseritore_id=utente_corrente.id,
                 risposta_consegnata=dati.risposta_consegnata,
             )
         )
@@ -239,7 +233,7 @@ async def crea_consegna(
         gara_id=gara_id,
         squadra_id=squadra_id,
         problema_id=problema.id,
-        inseritore_id=utente.id,
+        inseritore_id=utente_corrente.id,
         risposta_consegnata=consegna.risposta_consegnata,
         corretta=typing.cast("bool", consegna_effettiva.corretta),
         tempo_gara=dt.timedelta(milliseconds=consegna.tempo_gara_millisecondi),
@@ -291,7 +285,23 @@ async def _elenca_consegne(
         consegna.id: consegna for consegna in consegne_proiettate
     }
     risultato: list[ConsegnaRisposta] = []
-    mostra_dati_riservati = utente is not None
+    mostra_tutti_i_dati = utente is not None and utente.ruolo == (
+        mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+    )
+    squadre_autorizzate: set[int] = set()
+    if utente is not None and not mostra_tutti_i_dati:
+        gara_assegnata = await mersenne_backend.persistenza.gara.Gara.filter(
+            id=gara_id, inseritori=utente
+        ).exists()
+        if gara_assegnata:
+            squadre_autorizzate = set(
+                typing.cast(
+                    "list[int]",
+                    await mersenne_backend.persistenza.squadra.Squadra.filter(
+                        gara_id=gara_id, inseritori=utente
+                    ).values_list("id", flat=True),
+                )
+            )
     for consegna in consegne:
         consegna_effettiva = consegne_effettive.get(consegna.id)
         if (
@@ -299,6 +309,10 @@ async def _elenca_consegne(
             or consegna_effettiva.squadra_id not in squadre_attive
         ):
             continue
+        mostra_dati_riservati = mostra_tutti_i_dati or (
+            utente is not None
+            and consegna_effettiva.squadra_id in squadre_autorizzate
+        )
         risultato.append(
             ConsegnaRisposta(
                 id=consegna.id,
@@ -408,24 +422,12 @@ async def revisiona_consegna(
     gara_id: int,
     consegna_id: int,
     dati: RevisioneConsegnaCreazione,
-    inseritore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(mersenne_backend.api.utente.inseritore_operativo),
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
     ],
 ) -> RevisioneConsegnaRisposta:
     """Registra una revisione senza modificare il dato originario."""
-    if (
-        dati.tipo
-        is (
-            mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.ELIMINAZIONE
-        )
-        and inseritore.ruolo
-        != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-    ):
-        raise fastapi.HTTPException(
-            status_code=403,
-            detail="Solo un amministratore può eliminare una consegna",
-        )
     if dati.tipo is (
         mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.MODIFICA
     ):
@@ -542,9 +544,32 @@ async def revisiona_consegna(
             raise fastapi.HTTPException(
                 status_code=404, detail="Risorsa della revisione non trovata"
             )
-        if (
+        squadra_precedente_id = consegna_effettiva.squadra_id
+        squadre_da_verificare = [squadra_precedente_id]
+        if squadra_effettiva_id != squadra_precedente_id:
+            squadre_da_verificare.append(squadra_effettiva_id)
+        inseritore = await (
+            mersenne_backend.api.utente.verifica_assegnazione_operativa(
+                gara_id, sessione, squadre_da_verificare, connessione
+            )
+        )
+        amministratore_corrente = (
             inseritore.ruolo
-            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+            is mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+        )
+        if (
+            dati.tipo
+            is (
+                mersenne_backend.persistenza.consegna.TipoRevisioneConsegna.ELIMINAZIONE
+            )
+            and not amministratore_corrente
+        ):
+            raise fastapi.HTTPException(
+                status_code=403,
+                detail="Solo un amministratore può eliminare una consegna",
+            )
+        if (
+            not amministratore_corrente
             and consegna.__dict__["inseritore_id"] != inseritore.id
         ):
             raise fastapi.HTTPException(
@@ -554,33 +579,7 @@ async def revisiona_consegna(
                 ),
             )
         if (
-            inseritore.ruolo
-            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
-        ):
-            squadre_da_verificare = [consegna_effettiva.squadra_id]
-            if squadra_effettiva_id != consegna_effettiva.squadra_id:
-                squadre_da_verificare.append(squadra_effettiva_id)
-            squadre_assegnate = await (
-                mersenne_backend.persistenza.squadra.Squadra.filter(
-                    id__in=squadre_da_verificare, inseritori=inseritore
-                )
-                .using_db(connessione)
-                .values_list("id", flat=True)
-            )
-            if any(
-                squadra_id not in squadre_assegnate
-                for squadra_id in squadre_da_verificare
-            ):
-                raise fastapi.HTTPException(
-                    status_code=403,
-                    detail=(
-                        "Inseritore non assegnato alla squadra precedente e "
-                        "alla squadra risultante della consegna"
-                    ),
-                )
-        if (
-            inseritore.ruolo
-            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+            not amministratore_corrente
             and await mersenne_backend.persistenza.tempo.gara_terminata(
                 gara_id, connessione=connessione
             )
@@ -589,8 +588,7 @@ async def revisiona_consegna(
                 status_code=409, detail="La gara è terminata per gli inseritori"
             )
         if (
-            inseritore.ruolo
-            != mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE
+            not amministratore_corrente
             and await mersenne_backend.persistenza.tempo.gara_sospesa(
                 gara_id, connessione=connessione
             )

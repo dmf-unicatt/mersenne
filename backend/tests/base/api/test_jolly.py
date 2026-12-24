@@ -77,6 +77,11 @@ async def test_revisione_jolly_verifica_squadra_precedente_e_destinazione(
     try:
         assert (
             await client_amministratore.put(
+                f"/api/gare/{gara['id']}/inseritori/inseritore-revisione-jolly"
+            )
+        ).status_code == 204
+        assert (
+            await client_amministratore.put(
                 f"/api/gare/{gara['id']}/squadre/{squadre[0]['id']}/"
                 "inseritori/inseritore-revisione-jolly"
             )
@@ -675,9 +680,14 @@ async def test_amministratore_inserisce_e_chiude_i_jolly(
 async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
     client_amministratore: httpx.AsyncClient,
     client_pubblico: httpx.AsyncClient,
+    crea_inseritore: collections.abc.Callable,
     crea_client_inseritore: collections.abc.Callable,
 ) -> None:
     """Le scelte dei jolly sono filtrate prima della chiusura."""
+    inseritore_assegnato = await crea_inseritore("inseritore-jolly-visibile")
+    inseritore_non_assegnato = await crea_inseritore(
+        "inseritore-jolly-nascosto"
+    )
     gara = (
         await client_amministratore.post(
             "/api/gare", json={"nome": "Jolly riservati"}
@@ -701,27 +711,18 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
             json={"num": 2, "nome": "Non assegnata"},
         )
     ).json()
-    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="admin"
-    )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-jolly-visibile",
-            password="password-sintetica-lunga",
-        ),
-        amministratore,
-    )
-    await mersenne_backend.api.utente.crea_utente(
-        mersenne_backend.api.utente.UtenteCreazione(
-            nome_utente="inseritore-jolly-nascosto",
-            password="password-sintetica-lunga",
-        ),
-        amministratore,
-    )
-    await client_amministratore.put(
-        f"/api/gare/{gara['id']}/squadre/{squadra_assegnata['id']}/inseritori/"
-        "inseritore-jolly-visibile"
-    )
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara['id']}/squadre/{squadra_assegnata['id']}/"
+            "inseritori/inseritore-jolly-nascosto"
+        )
+    ).status_code == 204
+    assert (
+        await client_amministratore.delete(
+            f"/api/gare/{gara['id']}/squadre/{squadra_non_assegnata['id']}/"
+            "inseritori/inseritore-jolly-nascosto"
+        )
+    ).status_code == 204
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
     ).status_code == 204
@@ -737,14 +738,6 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
     )
     assert jolly.status_code == 201
     sequenza_jolly = jolly.json()["sequenza"]
-    inseritore_assegnato = await mersenne_backend.persistenza.utente.Utente.get(
-        nome_utente="inseritore-jolly-visibile"
-    )
-    inseritore_non_assegnato = (
-        await mersenne_backend.persistenza.utente.Utente.get(
-            nome_utente="inseritore-jolly-nascosto"
-        )
-    )
     client_assegnato = await crea_client_inseritore(inseritore_assegnato)
     client_non_assegnato = await crea_client_inseritore(
         inseritore_non_assegnato
@@ -1224,6 +1217,91 @@ async def test_visibilita_jolly_rispetta_ruoli_e_punti_storici(
 
 
 @pytest.mark.anyio
+async def test_jolly_aperti_rispettano_assegnazioni_alla_gara_e_squadra(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: collections.abc.Callable,
+    crea_client_inseritore: collections.abc.Callable,
+) -> None:
+    """Prima della chiusura i jolly sono visibili solo agli assegnati."""
+    assegnato = await crea_inseritore("inseritore-jolly-aperti")
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara jolly aperti"}
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra jolly"},
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema jolly", "risposta_corretta": 42},
+        )
+    ).json()
+    non_assegnato = await crea_inseritore("inseritore-jolly-assente")
+    await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    jolly = await client_amministratore.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly.status_code == 201
+    client_assegnato = await crea_client_inseritore(assegnato)
+    client_non_assegnato = await crea_client_inseritore(non_assegnato)
+
+    visibili = await client_assegnato.get(f"/api/gare/{gara['id']}/jolly")
+    nascosti = await client_non_assegnato.get(f"/api/gare/{gara['id']}/jolly")
+
+    assert len(visibili.json()["dati"]) == 1
+    assert nascosti.json()["dati"] == []
+
+
+@pytest.mark.anyio
+async def test_inseritore_assegnato_non_revisiona_jolly_altrui(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: collections.abc.Callable,
+    crea_client_inseritore: collections.abc.Callable,
+) -> None:
+    """Anche l'inseritore assegnato deve essere autore del jolly revisionato."""
+    primo = await crea_inseritore("inseritore-autore-jolly")
+    secondo = await crea_inseritore("inseritore-secondo-jolly")
+    gara = (
+        await client_amministratore.post(
+            "/api/gare", json={"nome": "Gara autori jolly"}
+        )
+    ).json()
+    squadra = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/squadre",
+            json={"num": 1, "nome": "Squadra autori jolly"},
+        )
+    ).json()
+    problema = (
+        await client_amministratore.post(
+            f"/api/gare/{gara['id']}/problemi",
+            json={"nome": "Problema autori jolly", "risposta_corretta": 42},
+        )
+    ).json()
+    await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")
+    client_primo = await crea_client_inseritore(primo)
+    client_secondo = await crea_client_inseritore(secondo)
+    jolly = await client_primo.post(
+        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/jolly",
+        json={"problema_id": problema["id"]},
+    )
+    assert jolly.status_code == 201
+
+    revisione = await client_secondo.post(
+        f"/api/gare/{gara['id']}/jolly/{jolly.json()['id']}/revisioni",
+        json={"problema_id": problema["id"]},
+    )
+
+    assert revisione.status_code == 403
+
+
+@pytest.mark.anyio
 async def test_stato_problemi_applica_il_jolly_dopo_la_chiusura(
     client_amministratore: httpx.AsyncClient,
 ) -> None:
@@ -1440,6 +1518,7 @@ async def test_jolly_dopo_risposta_corretta_non_rivaluta_la_soluzione(
     ],
 ) -> None:
     """La scelta tardiva resta valida ma non rivaluta la soluzione."""
+    inseritore = await crea_inseritore("inseritore-jolly-dopo-corretta")
     gara = await client_amministratore.post(
         "/api/gare", json={"nome": "Gara jolly limite"}
     )
@@ -1454,11 +1533,6 @@ async def test_jolly_dopo_risposta_corretta_non_rivaluta_la_soluzione(
     assert (
         await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
     ).status_code == 204
-    inseritore = await crea_inseritore("inseritore-jolly-dopo-corretta")
-    await client_amministratore.put(
-        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/inseritori/"
-        "inseritore-jolly-dopo-corretta"
-    )
     client_inseritore = await crea_client_inseritore(inseritore)
     consegna = await client_amministratore.post(
         f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/consegne",
@@ -1904,6 +1978,7 @@ async def test_creazione_jolly_rifiuta_risorse_autorizzazioni_e_stati(
     ],
 ) -> None:
     """La creazione del jolly verifica risorse, ruolo e stato della gara."""
+    inseritore = await crea_inseritore("inseritore-jolly-validazioni")
     gara = (
         await client_amministratore.post(
             "/api/gare", json={"nome": "Jolly validazioni"}
@@ -1921,11 +1996,6 @@ async def test_creazione_jolly_rifiuta_risorse_autorizzazioni_e_stati(
             json={"nome": "Problema", "risposta_corretta": 42},
         )
     ).json()
-    inseritore = await crea_inseritore("inseritore-jolly-validazioni")
-    await client_amministratore.put(
-        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/inseritori/"
-        "inseritore-jolly-validazioni"
-    )
     client_inseritore = await crea_client_inseritore(inseritore)
 
     prima_dell_avvio = await client_inseritore.post(
@@ -1994,6 +2064,7 @@ async def test_revisioni_ed_eliminazioni_jolly_validano_vincoli(
     ],
 ) -> None:
     """Revisioni ed eliminazioni del jolly mantengono i vincoli applicativi."""
+    inseritore = await crea_inseritore("inseritore-jolly-revisioni")
     gara = (
         await client_amministratore.post(
             "/api/gare", json={"nome": "Jolly revisioni"}
@@ -2011,11 +2082,6 @@ async def test_revisioni_ed_eliminazioni_jolly_validano_vincoli(
             json={"nome": "Problema", "risposta_corretta": 42},
         )
     ).json()
-    inseritore = await crea_inseritore("inseritore-jolly-revisioni")
-    await client_amministratore.put(
-        f"/api/gare/{gara['id']}/squadre/{squadra['id']}/inseritori/"
-        "inseritore-jolly-revisioni"
-    )
     client_inseritore = await crea_client_inseritore(inseritore)
     assert (
         await client_amministratore.post(f"/api/gare/{gara['id']}/inizia")

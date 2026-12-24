@@ -725,6 +725,14 @@ async def test_endpoint_problemi_rifiuta_risorse_inesistenti(
     assert creazione.status_code == 404
     assert revisione.status_code == 404
     assert cronologia.status_code == 404
+    gara_valida = await client_amministratore.post(
+        "/api/gare", json={"nome": "Gara problema assente"}
+    )
+    revisione_assente = await client_amministratore.post(
+        f"/api/gare/{gara_valida.json()['id']}/problemi/999/revisioni-parametri",
+        json={"nome": "Problema inesistente"},
+    )
+    assert revisione_assente.status_code == 404
 
 
 @pytest.mark.anyio

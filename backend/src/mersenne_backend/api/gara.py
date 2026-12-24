@@ -549,14 +549,23 @@ async def leggi_gara_incrementale(
 @router.post("/api/gare", response_model=GaraRisposta, status_code=201)
 async def crea_gara(
     dati: GaraCreazione,
-    utente: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> GaraRisposta:
     """Crea una gara con i parametri iniziali indicati."""
-    del utente
     async with tortoise.transactions.in_transaction() as connessione:
+        id_inseritori = await (
+            mersenne_backend.persistenza.assegnazione_inseritori.id_inseritori_attivi
+        )(connessione)
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione, id_utenti_aggiuntivi_da_bloccare=id_inseritori)
         gara = await mersenne_backend.persistenza.gara.Gara.create(
             using_db=connessione,
             nome=dati.nome,
@@ -595,6 +604,9 @@ async def crea_gara(
             moltiplicatore_jolly=dati.moltiplicatore_jolly,
             criterio_assegnazione_premi=dati.criterio_assegnazione_premi,
         )
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.inizializza_assegnazioni_inseritori
+        )(gara, gara, connessione, id_inseritori)
     return GaraRisposta.model_validate(gara)
 
 
@@ -609,6 +621,10 @@ async def revisiona_parametri_gara(
     amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
+    ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
     ],
 ) -> RevisioneGaraRisposta:
     """Registra parametri nuovi senza sovrascrivere la storia della gara."""
@@ -628,6 +644,9 @@ async def revisiona_parametri_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         ultima_revisione = await (
             mersenne_backend.persistenza.gara.RevisioneGara.filter(
                 gara_id=gara_id
@@ -741,79 +760,16 @@ async def elenca_revisioni_parametri_gara(
 async def assegna_inseritore(
     gara_id: int,
     nome_utente: str,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
+    ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
     ],
 ) -> None:
     """Assegna un inseritore a una gara in modo idempotente."""
-    del amministratore
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(
-            id=gara_id, using_db=connessione
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        inseritore = await (
-            mersenne_backend.persistenza.utente.Utente.get_or_none
-        )(
-            nome_utente=nome_utente,
-            ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-            using_db=connessione,
-        )
-        if inseritore is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Inseritore non trovato"
-            )
-        await (
-            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
-        )(gara, inseritore, "aggiungi", connessione)
-
-
-@router.delete("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
-async def rimuovi_inseritore(
-    gara_id: int,
-    nome_utente: str,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
-    ],
-) -> None:
-    """Rimuove un inseritore da una gara in modo idempotente."""
-    del amministratore
-    async with tortoise.transactions.in_transaction() as connessione:
-        gara = await mersenne_backend.persistenza.gara.Gara.get_or_none(
-            id=gara_id, using_db=connessione
-        )
-        if gara is None:
-            raise fastapi.HTTPException(
-                status_code=404, detail="Gara non trovata"
-            )
-        inseritore = await (
-            mersenne_backend.persistenza.utente.Utente.get_or_none
-        )(
-            nome_utente=nome_utente,
-            ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
-            using_db=connessione,
-        )
-        if inseritore is not None:
-            await (
-                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
-            )(gara, inseritore, "rimuovi", connessione)
-
-
-@router.delete("/api/gare/{gara_id}", status_code=204)
-async def elimina_gara(
-    gara_id: int,
-    amministratore: typing.Annotated[
-        mersenne_backend.persistenza.utente.Utente,
-        fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
-    ],
-) -> None:
-    """Cancella definitivamente una gara e tutti i dati associati."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -824,6 +780,152 @@ async def elimina_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        inseritore_individuato = await (
+            mersenne_backend.persistenza.utente.Utente.filter(
+                nome_utente=nome_utente
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if inseritore_individuato is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Inseritore non trovato"
+            )
+        id_inseritore = inseritore_individuato.id
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione, id_inseritore)
+        inseritore = await (
+            mersenne_backend.persistenza.utente.Utente.filter(
+                id=id_inseritore,
+                nome_utente=nome_utente,
+                ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        if inseritore is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Inseritore non trovato"
+            )
+        await (
+            mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+        )(gara, inseritore, "aggiungi", connessione)
+
+
+@router.get(
+    "/api/gare/{gara_id}/inseritori",
+    response_model=list[mersenne_backend.api.utente.UtenteRisposta],
+)
+async def elenca_inseritori_gara(
+    gara_id: int,
+    amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
+    ],
+) -> list[mersenne_backend.api.utente.UtenteRisposta]:
+    """Elenca le assegnazioni alla gara, incluse quelle non attive."""
+    del amministratore
+    gara = await mersenne_backend.persistenza.gara.Gara.filter(
+        id=gara_id
+    ).get_or_none()
+    if gara is None:
+        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    inseritori = await gara.inseritori.all().order_by("nome_utente")
+    return [
+        mersenne_backend.api.utente.rappresenta_utente(
+            inseritore, amministratore=True
+        )
+        for inseritore in inseritori
+    ]
+
+
+@router.delete("/api/gare/{gara_id}/inseritori/{nome_utente}", status_code=204)
+async def rimuovi_inseritore(
+    gara_id: int,
+    nome_utente: str,
+    _amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
+    ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
+) -> None:
+    """Rimuove un inseritore da una gara in modo idempotente."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        inseritore_individuato = await (
+            mersenne_backend.persistenza.utente.Utente.filter(
+                nome_utente=nome_utente
+            )
+            .using_db(connessione)
+            .get_or_none()
+        )
+        id_inseritore = (
+            None
+            if inseritore_individuato is None
+            else inseritore_individuato.id
+        )
+        if id_inseritore is not None:
+            await (
+                mersenne_backend.api.utente.verifica_amministratore_in_transazione
+            )(sessione, connessione, id_inseritore)
+            inseritore = await (
+                mersenne_backend.persistenza.utente.Utente.filter(
+                    id=id_inseritore,
+                    nome_utente=nome_utente,
+                    ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+                )
+                .using_db(connessione)
+                .get_or_none()
+            )
+        else:
+            await (
+                mersenne_backend.api.utente.verifica_amministratore_in_transazione
+            )(sessione, connessione)
+            inseritore = None
+        if inseritore is not None:
+            await (
+                mersenne_backend.persistenza.assegnazione_inseritori.modifica_assegnazione_inseritore
+            )(gara, inseritore, "rimuovi", connessione)
+
+
+@router.delete("/api/gare/{gara_id}", status_code=204)
+async def elimina_gara(
+    gara_id: int,
+    _amministratore: typing.Annotated[
+        mersenne_backend.persistenza.utente.Utente,
+        fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
+    ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
+) -> None:
+    """Cancella definitivamente una gara e tutti i dati associati."""
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         await gara.delete(using_db=connessione)
 
 
@@ -873,13 +975,16 @@ async def leggi_stato_gara(
 @router.post("/api/gare/{gara_id}/inizia", status_code=204)
 async def inizia_gara(
     gara_id: int,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Registra l'istante di inizio di una gara non ancora iniziata."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -890,6 +995,9 @@ async def inizia_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         if await mersenne_backend.persistenza.tempo.gara_iniziata(gara_id):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già iniziata"
@@ -904,13 +1012,16 @@ async def inizia_gara(
 @router.post("/api/gare/{gara_id}/sospendi", status_code=204)
 async def sospendi_gara(
     gara_id: int,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Apre una sospensione per una gara in corso."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -921,6 +1032,9 @@ async def sospendi_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         if not (
             await mersenne_backend.persistenza.tempo.gara_iniziata(gara_id)
         ):
@@ -941,13 +1055,16 @@ async def sospendi_gara(
 @router.post("/api/gare/{gara_id}/riprendi", status_code=204)
 async def riprendi_gara(
     gara_id: int,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Chiude la sospensione aperta dell'ultima gara."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -958,6 +1075,9 @@ async def riprendi_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         if not (await mersenne_backend.persistenza.tempo.gara_sospesa(gara_id)):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara non è sospesa"
@@ -976,6 +1096,10 @@ async def termina_inserimenti_jolly(
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Assegna i jolly mancanti e chiude gli inserimenti atomicamente."""
     async with tortoise.transactions.in_transaction() as connessione:
@@ -988,6 +1112,9 @@ async def termina_inserimenti_jolly(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        amministratore = await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         if await mersenne_backend.persistenza.tempo.StatoGara.filter(
             gara_id=gara_id,
             tipo=mersenne_backend.persistenza.tempo.TipoStatoGara.FINE_INSERIMENTO_JOLLY,
@@ -1070,13 +1197,16 @@ async def termina_inserimenti_jolly(
 @router.post("/api/gare/{gara_id}/termina", status_code=204)
 async def termina_gara(
     gara_id: int,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Registra la chiusura definitiva della gara."""
-    del amministratore
     async with tortoise.transactions.in_transaction() as connessione:
         gara = await (
             mersenne_backend.persistenza.gara.Gara.select_for_update()
@@ -1087,6 +1217,9 @@ async def termina_gara(
             raise fastapi.HTTPException(
                 status_code=404, detail="Gara non trovata"
             )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
         if await mersenne_backend.persistenza.tempo.gara_terminata(gara_id):
             raise fastapi.HTTPException(
                 status_code=409, detail="La gara è già terminata"
@@ -1101,15 +1234,30 @@ async def termina_gara(
 @router.post("/api/gare/{gara_id}/reset", status_code=204)
 async def reset_gara(
     gara_id: int,
-    amministratore: typing.Annotated[
+    _amministratore: typing.Annotated[
         mersenne_backend.persistenza.utente.Utente,
         fastapi.Depends(mersenne_backend.api.utente.amministratore_autenticato),
     ],
+    sessione: typing.Annotated[
+        mersenne_backend.persistenza.utente.SessioneUtente,
+        fastapi.Depends(mersenne_backend.api.utente.sessione_autenticata),
+    ],
 ) -> None:
     """Cancella gli eventi e lo stato temporale di una gara."""
-    del amministratore
-    if not await mersenne_backend.persistenza.identita.resetta_gara(gara_id):
-        raise fastapi.HTTPException(status_code=404, detail="Gara non trovata")
+    async with tortoise.transactions.in_transaction() as connessione:
+        gara = await (
+            mersenne_backend.persistenza.gara.Gara.select_for_update()
+            .using_db(connessione)
+            .get_or_none(id=gara_id)
+        )
+        if gara is None:
+            raise fastapi.HTTPException(
+                status_code=404, detail="Gara non trovata"
+            )
+        await (
+            mersenne_backend.api.utente.verifica_amministratore_in_transazione
+        )(sessione, connessione)
+        await mersenne_backend.persistenza.identita.resetta_gara(gara_id)
 
 
 # Modelli e API problemi.

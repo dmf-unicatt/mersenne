@@ -464,13 +464,21 @@ async def test_classifica_unica_conserva_il_punto_risolto_durante_una_scrittura(
                     nome_utente="admin"
                 )
             )
+            istante = int(dt.datetime.now(dt.UTC).timestamp())
+            sessione = (
+                await mersenne_backend.persistenza.utente.SessioneUtente.create(
+                    utente=amministratore,
+                    creata_il=istante,
+                    scade_il=istante + 3600,
+                )
+            )
             await mersenne_backend.api.consegna.crea_consegna(
                 gara["id"],
                 squadra["id"],
                 mersenne_backend.api.consegna.ConsegnaCreazione(
                     problema_id=problema["id"], risposta_consegnata=0
                 ),
-                amministratore,
+                sessione,
             )
         return risultato
 
@@ -1488,6 +1496,45 @@ async def test_contatori_rifiutano_una_gara_inesistente(
     )
 
     assert contatori.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_contatori_nascondono_jolly_senza_assegnazione_alla_gara(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable[..., typing.Awaitable[object]],
+    crea_client_inseritore: typing.Callable[
+        ..., typing.Awaitable[httpx.AsyncClient]
+    ],
+) -> None:
+    """La lettura dei punteggi non rivela jolly senza assegnazione alla gara."""
+    gara = await client_amministratore.post(
+        "/api/gare", json={"nome": "Jolly senza assegnazione gara"}
+    )
+    gara_id = gara.json()["id"]
+    squadra = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre", json={"num": 1, "nome": "Squadra"}
+    )
+    problema = await client_amministratore.post(
+        f"/api/gare/{gara_id}/problemi",
+        json={"nome": "Problema", "risposta_corretta": 42},
+    )
+    assert (
+        await client_amministratore.post(f"/api/gare/{gara_id}/inizia")
+    ).status_code == 204
+    jolly = await client_amministratore.post(
+        f"/api/gare/{gara_id}/squadre/{squadra.json()['id']}/jolly",
+        json={"problema_id": problema.json()["id"]},
+    )
+    assert jolly.status_code == 201
+
+    inseritore = await crea_inseritore("inseritore-jolly-senza-gara")
+    client_inseritore = await crea_client_inseritore(inseritore)
+    contatori = await client_inseritore.get(
+        f"/api/gare/{gara_id}/contatori-problemi"
+    )
+
+    assert contatori.status_code == 200
+    assert contatori.json()["dati"][0]["per_squadra"] == {}
 
 
 @pytest.mark.anyio

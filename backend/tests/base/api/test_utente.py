@@ -15,6 +15,7 @@ import fastapi
 import pydantic
 import pytest
 import starlette.requests
+import tortoise.transactions
 
 if typing.TYPE_CHECKING:
     import httpx
@@ -22,7 +23,9 @@ if typing.TYPE_CHECKING:
 import mersenne_backend.api.eccezioni
 import mersenne_backend.api.utente
 import mersenne_backend.config.impostazioni
+import mersenne_backend.persistenza.gara
 import mersenne_backend.persistenza.limite_tentativi
+import mersenne_backend.persistenza.squadra
 import mersenne_backend.persistenza.utente
 import mersenne_backend.sicurezza.crittografia
 import mersenne_backend.sicurezza.limite_tentativi
@@ -46,6 +49,987 @@ def _password_amministratore() -> str:
     return (
         mersenne_backend.config.impostazioni.impostazioni.ADMIN_PASSWORD
     ).get_secret_value()
+
+
+@pytest.mark.anyio
+async def test_amministratore_ricerca_e_modifica_account_ordinari(
+    client_amministratore: httpx.AsyncClient, crea_inseritore: typing.Callable
+) -> None:
+    """Le API amministrative espongono dati e mutazioni non segreti."""
+    inseritore = await crea_inseritore("inseritore-ricercabile")
+    elenco = await client_amministratore.get(
+        "/api/utenti",
+        params={
+            "cerca": "ricercabile",
+            "ruolo": "inseritore",
+            "gestione": "ordinaria",
+            "attivo": "true",
+        },
+    )
+    assert elenco.status_code == 200
+    assert [utente["id"] for utente in elenco.json()] == [inseritore.id]
+    assert "hash_password" not in elenco.text
+    assert _password_amministratore() not in elenco.text
+    elenco_completo = await client_amministratore.get("/api/utenti")
+    elenco_per_nome = await client_amministratore.get(
+        "/api/utenti", params={"cerca": "ricercabile"}
+    )
+    assert elenco_completo.status_code == 200
+    assert elenco_per_nome.status_code == 200
+    assert [utente["id"] for utente in elenco_per_nome.json()] == [
+        inseritore.id
+    ]
+    profilo = await client_amministratore.get(f"/api/utenti/{inseritore.id}")
+    assert profilo.status_code == 200
+    assert profilo.json()["puo_modificare_attivazione"] is True
+    profilo_assente = await client_amministratore.get("/api/utenti/999999")
+    assert profilo_assente.status_code == 404
+    modifica = await client_amministratore.patch(
+        f"/api/utenti/{inseritore.id}",
+        json={
+            "nome_utente": "inseritore-rinominato",
+            "ruolo": "amministratore",
+        },
+    )
+    assert modifica.status_code == 200
+    assert modifica.json()["nome_utente"] == "inseritore-rinominato"
+    assert modifica.json()["ruolo"] == "amministratore"
+    invariata = await client_amministratore.patch(
+        f"/api/utenti/{inseritore.id}",
+        json={
+            "nome_utente": "inseritore-rinominato",
+            "ruolo": "amministratore",
+        },
+    )
+    assert invariata.status_code == 200
+    secondo = await crea_inseritore("inseritore-destinazione-duplicata")
+    duplicato = await client_amministratore.patch(
+        f"/api/utenti/{secondo.id}",
+        json={"nome_utente": "inseritore-rinominato"},
+    )
+    assert duplicato.status_code == 409
+    nessuna_modifica = await client_amministratore.patch(
+        f"/api/utenti/{secondo.id}", json={}
+    )
+    assert nessuna_modifica.status_code == 422
+    destinatario_assente = await client_amministratore.patch(
+        "/api/utenti/999999", json={"nome_utente": "inesistente"}
+    )
+    attivazione_assente = await client_amministratore.put(
+        "/api/utenti/999999/attivazione", json={"attivo": False}
+    )
+    assert destinatario_assente.status_code == 404
+    assert attivazione_assente.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_disattivazione_revoca_sessioni_e_conserva_assegnazioni(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+) -> None:
+    """La disattivazione revoca sessioni senza cancellare i legami storici."""
+    inseritore = await crea_inseritore("inseritore-da-disattivare")
+    gara = await mersenne_backend.persistenza.gara.Gara.create(nome="Gara")
+    squadra = await mersenne_backend.persistenza.squadra.Squadra.create(
+        gara=gara, num=1, nome="Squadra"
+    )
+    await gara.inseritori.add(inseritore)
+    await squadra.inseritori.add(inseritore)
+    client = await crea_client_inseritore(inseritore)
+    try:
+        risposta = await client_amministratore.put(
+            f"/api/utenti/{inseritore.id}/attivazione", json={"attivo": False}
+        )
+        assert risposta.status_code == 204
+        assert (await client.get("/api/utenti/me")).status_code == 401
+        persistito = await mersenne_backend.persistenza.utente.Utente.get(
+            id=inseritore.id
+        )
+        assert not persistito.attivo
+        assert persistito.hash_password == inseritore.hash_password
+        assert await gara.inseritori.filter(id=inseritore.id).exists()
+        assert await squadra.inseritori.filter(id=inseritore.id).exists()
+        sessione = await (
+            mersenne_backend.persistenza.utente.SessioneUtente.filter(
+                utente_id=inseritore.id
+            ).get()
+        )
+        assert sessione.revocata_il is not None
+        assert (
+            await client_amministratore.put(
+                f"/api/utenti/{inseritore.id}/attivazione",
+                json={"attivo": False},
+            )
+        ).status_code == 204
+        assert (
+            await client_amministratore.put(
+                f"/api/utenti/{inseritore.id}/attivazione",
+                json={"attivo": True},
+            )
+        ).status_code == 204
+        assert (await client.get("/api/utenti/me")).status_code == 401
+        riattivato = await mersenne_backend.persistenza.utente.Utente.get(
+            id=inseritore.id
+        )
+        assert riattivato.attivo
+        assert await gara.inseritori.filter(id=inseritore.id).exists()
+        assert await squadra.inseritori.filter(id=inseritore.id).exists()
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.anyio
+async def test_account_configurati_non_modificabili_dalle_api(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Le API amministrative non possono gestire account configurati."""
+    amministratore_configurato = (
+        await mersenne_backend.persistenza.utente.Utente.get(
+            nome_utente="admin"
+        )
+    )
+    giuria = await (
+        mersenne_backend.persistenza.utente.sincronizza_account_configurato
+    )(
+        "giuria1",
+        "password-giuria-sintetica",
+        mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    tecnico = await mersenne_backend.persistenza.utente.crea_account_tecnico()
+    for account in (giuria, amministratore_configurato, tecnico):
+        attivazione = await client_amministratore.put(
+            f"/api/utenti/{account.id}/attivazione", json={"attivo": False}
+        )
+        password = await client_amministratore.put(
+            f"/api/utenti/{account.id}/password",
+            json={"nuova_password": "password-sintetica-nuova"},
+        )
+        dati = await client_amministratore.patch(
+            f"/api/utenti/{account.id}", json={"nome_utente": "rinominato"}
+        )
+        assert attivazione.status_code == 409
+        assert password.status_code == 409
+        assert dati.status_code == 409
+        await account.refresh_from_db()
+        assert account.attivo
+
+
+@pytest.mark.anyio
+async def test_inseritore_non_consulta_elenco_amministrativo_utenti(
+    crea_inseritore: typing.Callable, crea_client_inseritore: typing.Callable
+) -> None:
+    """La ricerca amministrativa non è disponibile agli inseritori."""
+    inseritore = await crea_inseritore("inseritore-senza-elenco-utenti")
+    client = await crea_client_inseritore(inseritore)
+    risposta = await client.get("/api/utenti")
+    assert risposta.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_account_disattivato_non_riceve_token(
+    client_amministratore: httpx.AsyncClient,
+    client_pubblico: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+) -> None:
+    """Credenziali valide cessano e poi riprendono senza riaprire sessioni."""
+    inseritore = await crea_inseritore("inseritore-disattivato-login")
+    password = _password_amministratore()
+    login_attivo = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={"nome_utente": inseritore.nome_utente, "password": password},
+    )
+    assert login_attivo.status_code == 200
+    token_precedente = login_attivo.json()["access_token"]
+    disattivazione = await client_amministratore.put(
+        f"/api/utenti/{inseritore.id}/attivazione", json={"attivo": False}
+    )
+    assert disattivazione.status_code == 204
+    login_disattivato = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={"nome_utente": inseritore.nome_utente, "password": password},
+    )
+    assert login_disattivato.status_code == 401
+    assert "access_token" not in login_disattivato.text
+    sessione_precedente = await client_pubblico.get(
+        "/api/utenti/me",
+        headers={"Authorization": f"Bearer {token_precedente}"},
+    )
+    assert sessione_precedente.status_code == 401
+    assert (
+        await client_amministratore.put(
+            f"/api/utenti/{inseritore.id}/attivazione", json={"attivo": True}
+        )
+    ).status_code == 204
+    login_riattivato = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={"nome_utente": inseritore.nome_utente, "password": password},
+    )
+    assert login_riattivato.status_code == 200
+    sessione_revocata = await client_pubblico.get(
+        "/api/utenti/me",
+        headers={"Authorization": f"Bearer {token_precedente}"},
+    )
+    assert sessione_revocata.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_proprio_profilo_e_cambio_password_revocano_sessioni(
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Il cambio personale verifica l'attuale e revoca tutte le sessioni."""
+    inseritore = await crea_inseritore("inseritore-cambio-proprio")
+    client = await crea_client_inseritore(inseritore)
+
+    async def verifica_password_sintetica(
+        hash_password: str | None,
+        password: str,
+        *,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        if prima_elaborazione is not None:
+            await prima_elaborazione()
+        return hash_password == inseritore.hash_password and password == (
+            "password-corrente-sintetica"
+        )
+
+    async def crea_hash_sintetico(password: str) -> str:
+        assert password == "password-nuova-sintetica"
+        return "hash-password-nuovo-sintetico"
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        verifica_password_sintetica,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "crea_hash_password_non_bloccante",
+        crea_hash_sintetico,
+    )
+    profilo = await client.get("/api/utenti/me")
+    assert profilo.status_code == 200
+    assert profilo.json()["id"] == inseritore.id
+    assert profilo.json()["puo_cambiare_password"] is True
+    risposta = await client.put(
+        "/api/utenti/me/password",
+        json={
+            "password_corrente": "password-corrente-sintetica",
+            "nuova_password": "password-nuova-sintetica",
+        },
+    )
+    assert risposta.status_code == 204
+    assert (await client.get("/api/utenti/me")).status_code == 401
+    await inseritore.refresh_from_db()
+    assert inseritore.hash_password == "hash-password-nuovo-sintetico"
+
+
+@pytest.mark.anyio
+async def test_cambio_password_proprio_con_pbkdf2_effettivo(
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    client_pubblico: httpx.AsyncClient,
+) -> None:
+    """Il cambio personale sostituisce le credenziali e revoca solo sé."""
+    password_precedente = "password-precedente-propria-sintetica"
+    password_nuova = "password-nuova-propria-sintetica"
+    hash_iniziale = await (
+        mersenne_backend.sicurezza.crittografia.crea_hash_password_non_bloccante
+    )(password_precedente)
+    inseritore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-cambio-reale-proprio",
+        hash_password=hash_iniziale,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    client_inseritore = await crea_client_inseritore(inseritore)
+    altro_inseritore = await crea_inseritore(
+        "inseritore-sessione-non-revocata-proprio"
+    )
+    client_altro_inseritore = await crea_client_inseritore(altro_inseritore)
+
+    modifica = await client_inseritore.put(
+        "/api/utenti/me/password",
+        json={
+            "password_corrente": password_precedente,
+            "nuova_password": password_nuova,
+        },
+    )
+    login_precedente = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={
+            "nome_utente": inseritore.nome_utente,
+            "password": password_precedente,
+        },
+    )
+    login_nuovo = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={
+            "nome_utente": inseritore.nome_utente,
+            "password": password_nuova,
+        },
+    )
+
+    assert modifica.status_code == 204
+    assert login_precedente.status_code == 401
+    assert login_nuovo.status_code == 200
+    assert (await client_inseritore.get("/api/utenti/me")).status_code == 401
+    assert (
+        await client_altro_inseritore.get("/api/utenti/me")
+    ).status_code == 200
+    assert (
+        await client_pubblico.get(
+            "/api/utenti/me",
+            headers={
+                "Authorization": f"Bearer {login_nuovo.json()['access_token']}"
+            },
+        )
+    ).status_code == 200
+
+
+@pytest.mark.anyio
+async def test_cambio_password_amministrativo_con_pbkdf2_effettivo(
+    client_amministratore: httpx.AsyncClient,
+    crea_client_inseritore: typing.Callable,
+    client_pubblico: httpx.AsyncClient,
+) -> None:
+    """Il cambio amministrativo invalida solo le sessioni del destinatario."""
+    password_precedente = "password-precedente-amministrativa-sintetica"
+    password_nuova = "password-nuova-amministrativa-sintetica"
+    hash_iniziale = await (
+        mersenne_backend.sicurezza.crittografia.crea_hash_password_non_bloccante
+    )(password_precedente)
+    inseritore = await mersenne_backend.persistenza.utente.Utente.create(
+        nome_utente="inseritore-cambio-reale-amministrativo",
+        hash_password=hash_iniziale,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.INSERITORE,
+    )
+    client_inseritore = await crea_client_inseritore(inseritore)
+
+    modifica = await client_amministratore.put(
+        f"/api/utenti/{inseritore.id}/password",
+        json={"nuova_password": password_nuova},
+    )
+    login_precedente = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={
+            "nome_utente": inseritore.nome_utente,
+            "password": password_precedente,
+        },
+    )
+    login_nuovo = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={
+            "nome_utente": inseritore.nome_utente,
+            "password": password_nuova,
+        },
+    )
+
+    assert modifica.status_code == 204
+    assert login_precedente.status_code == 401
+    assert login_nuovo.status_code == 200
+    assert (await client_inseritore.get("/api/utenti/me")).status_code == 401
+    assert (
+        await client_amministratore.get("/api/utenti/me")
+    ).status_code == 200
+    assert (
+        await client_pubblico.get(
+            "/api/utenti/me",
+            headers={
+                "Authorization": f"Bearer {login_nuovo.json()['access_token']}"
+            },
+        )
+    ).status_code == 200
+
+
+@pytest.mark.anyio
+async def test_cambio_password_proprio_rifiuta_errore_e_conserva_hash_invariato(
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una verifica errata fallisce e una password invariata non riscrive."""
+    inseritore = await crea_inseritore("inseritore-password-invariata")
+    hash_iniziale = inseritore.hash_password
+    client = await crea_client_inseritore(inseritore)
+    risultato_verifica = False
+
+    async def verifica_password(
+        nome_utente: str,
+        hash_password: str | None,
+        password: str,
+        richiesta: starlette.requests.Request,
+    ) -> bool:
+        del nome_utente, hash_password, password, richiesta
+        return risultato_verifica
+
+    monkeypatch.setattr(
+        mersenne_backend.api.utente,
+        "_verifica_password_con_limite",
+        verifica_password,
+    )
+    dati = {
+        "password_corrente": "password-corrente-di-prova",
+        "nuova_password": "password-corrente-di-prova",
+    }
+    rifiutata = await client.put("/api/utenti/me/password", json=dati)
+    assert rifiutata.status_code == 401
+
+    risultato_verifica = True
+    invariata = await client.put("/api/utenti/me/password", json=dati)
+    assert invariata.status_code == 204
+    await inseritore.refresh_from_db()
+    assert inseritore.hash_password == hash_iniziale
+
+
+@pytest.mark.anyio
+async def test_account_configurato_non_cambia_password_dal_proprio_profilo(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """La password dell'amministratore segue la configurazione installativa."""
+    risposta = await client_amministratore.put(
+        "/api/utenti/me/password",
+        json={
+            "password_corrente": "password-corrente-di-prova",
+            "nuova_password": "password-nuova-di-prova",
+        },
+    )
+
+    assert risposta.status_code == 409
+
+
+@pytest.mark.anyio
+async def test_cambio_password_amministrativo_rifiuta_assente_e_non_admin(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+) -> None:
+    """Il cambio amministrativo richiede ruolo e destinatario esistenti."""
+    assente = await client_amministratore.put(
+        "/api/utenti/999999/password",
+        json={"nuova_password": "nuova-password-amministrativa"},
+    )
+    inseritore = await crea_inseritore("inseritore-no-cambio-admin")
+    client_inseritore = await crea_client_inseritore(inseritore)
+    non_amministrativa = await client_inseritore.put(
+        f"/api/utenti/{inseritore.id}/password",
+        json={"nuova_password": "nuova-password-amministrativa"},
+    )
+
+    assert assente.status_code == 404
+    assert non_amministrativa.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_cambio_password_amministrativo_invariato_non_riscrive_hash(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una password già uguale non genera un nuovo hash persistente."""
+    destinatario = await crea_inseritore("inseritore-password-admin-invariata")
+    hash_iniziale = destinatario.hash_password
+
+    async def verifica_password(
+        hash_password: str | None,
+        password: str,
+        *,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        del hash_password, password, prima_elaborazione
+        return True
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        verifica_password,
+    )
+    risposta = await client_amministratore.put(
+        f"/api/utenti/{destinatario.id}/password",
+        json={"nuova_password": "password-già-configurata"},
+    )
+
+    assert risposta.status_code == 204
+    await destinatario.refresh_from_db()
+    assert destinatario.hash_password == hash_iniziale
+
+
+@pytest.mark.anyio
+async def test_api_utenti_traduce_errori_persistenti_senza_simulare_concorrenza(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Gli errori persistenti diventano risposte HTTP senza dettagli interni."""
+    destinatario = await crea_inseritore("inseritore-mutazione-concorrente")
+
+    async def rifiuta_mutazione_concorrente(*argomenti: object) -> None:
+        del argomenti
+        raise mersenne_backend.persistenza.utente.ModificaAccountNonAutorizzata(
+            "privilegio non più corrente"
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "modifica_dati_account_ordinario",
+        rifiuta_mutazione_concorrente,
+    )
+    modifica = await client_amministratore.patch(
+        f"/api/utenti/{destinatario.id}",
+        json={"nome_utente": "inseritore-mutazione-rifiutata"},
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "modifica_attivazione_account_ordinario",
+        rifiuta_mutazione_concorrente,
+    )
+    attivazione = await client_amministratore.put(
+        f"/api/utenti/{destinatario.id}/attivazione", json={"attivo": False}
+    )
+
+    assert modifica.status_code == 409
+    assert attivazione.status_code == 409
+
+
+@pytest.mark.anyio
+async def test_cambi_password_rifiutano_sessione_o_hash_divenuti_obsoleti(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """I cambi rifiutano sessioni revocate e hash cambiati durante PBKDF2."""
+    proprietario = await crea_inseritore("inseritore-password-concorrente")
+    client_proprietario = await crea_client_inseritore(proprietario)
+
+    async def verifica_corrente(
+        nome_utente: str,
+        hash_password: str | None,
+        password: str,
+        richiesta: starlette.requests.Request,
+    ) -> bool:
+        del nome_utente, hash_password, password, richiesta
+        return True
+
+    async def crea_hash_nuovo(password: str) -> str:
+        del password
+        return "hash-nuovo-di-prova"
+
+    async def sessione_revocata(*argomenti: object) -> bool:
+        del argomenti
+        raise mersenne_backend.persistenza.utente.ModificaAccountNonAutorizzata(
+            "sessione revocata durante la richiesta"
+        )
+
+    monkeypatch.setattr(
+        mersenne_backend.api.utente,
+        "_verifica_password_con_limite",
+        verifica_corrente,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "crea_hash_password_non_bloccante",
+        crea_hash_nuovo,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "aggiorna_password_propria_e_revoca_sessioni",
+        sessione_revocata,
+    )
+    dati_propri = {
+        "password_corrente": "password-corrente-di-prova",
+        "nuova_password": "password-nuova-di-prova",
+    }
+    sessione_obsoleta = await client_proprietario.put(
+        "/api/utenti/me/password", json=dati_propri
+    )
+
+    async def hash_obsoleto(*argomenti: object) -> bool:
+        del argomenti
+        return False
+
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "aggiorna_password_propria_e_revoca_sessioni",
+        hash_obsoleto,
+    )
+    hash_proprio_obsoleto = await client_proprietario.put(
+        "/api/utenti/me/password", json=dati_propri
+    )
+
+    destinatario = await crea_inseritore("inseritore-hash-admin-obsoleto")
+
+    async def password_diversa(
+        hash_password: str | None,
+        password: str,
+        *,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        del hash_password, password, prima_elaborazione
+        return False
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        password_diversa,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.persistenza.utente,
+        "aggiorna_password_ordinaria_da_amministratore",
+        hash_obsoleto,
+    )
+    hash_amministrativo_obsoleto = await client_amministratore.put(
+        f"/api/utenti/{destinatario.id}/password",
+        json={"nuova_password": "password-amministrativa-nuova"},
+    )
+
+    assert sessione_obsoleta.status_code == 401
+    assert hash_proprio_obsoleto.status_code == 409
+    assert hash_amministrativo_obsoleto.status_code == 409
+
+
+@pytest.mark.anyio
+async def test_cambio_password_amministrativo_rifiuta_coda_crittografica_satura(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La coda satura produce 503 sia in verifica sia durante il nuovo hash."""
+    destinatario = await crea_inseritore("inseritore-coda-password")
+
+    async def coda_esaurita(
+        *argomenti: object, **parole_chiave: object
+    ) -> bool:
+        del argomenti, parole_chiave
+        raise mersenne_backend.sicurezza.crittografia.CodaCrittograficaEsaurita
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        coda_esaurita,
+    )
+    rifiuto_verifica = await client_amministratore.put(
+        f"/api/utenti/{destinatario.id}/password",
+        json={"nuova_password": "password-amministrativa-nuova"},
+    )
+
+    async def password_diversa(
+        hash_password: str | None,
+        password: str,
+        *,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        del hash_password, password, prima_elaborazione
+        return False
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        password_diversa,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "crea_hash_password_non_bloccante",
+        coda_esaurita,
+    )
+    rifiuto_hash = await client_amministratore.put(
+        f"/api/utenti/{destinatario.id}/password",
+        json={"nuova_password": "password-amministrativa-nuova"},
+    )
+
+    assert rifiuto_verifica.status_code == 503
+    assert rifiuto_hash.status_code == 503
+
+
+@pytest.mark.anyio
+async def test_cambio_password_amministrativo_solo_account_ordinario(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Il cambio amministrativo aggiorna il solo account ordinario mirato."""
+    inseritore = await crea_inseritore("inseritore-cambio-amministrativo")
+    client_utente = await crea_client_inseritore(inseritore)
+
+    async def verifica_password_sintetica(
+        hash_password: str | None,
+        password: str,
+        *,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        del hash_password, password, prima_elaborazione
+        return False
+
+    async def crea_hash_sintetico(password: str) -> str:
+        assert password == "password-amministrativa-nuova"
+        return "hash-amministrativo-nuovo-sintetico"
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        verifica_password_sintetica,
+    )
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "crea_hash_password_non_bloccante",
+        crea_hash_sintetico,
+    )
+    risposta = await client_amministratore.put(
+        f"/api/utenti/{inseritore.id}/password",
+        json={"nuova_password": "password-amministrativa-nuova"},
+    )
+    assert risposta.status_code == 204
+    assert (await client_utente.get("/api/utenti/me")).status_code == 401
+    await inseritore.refresh_from_db()
+    assert inseritore.hash_password == "hash-amministrativo-nuovo-sintetico"
+
+
+@pytest.mark.anyio
+async def test_cambio_password_amministrativo_rilegge_ruolo_concorrente(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un amministratore ordinario declassato durante PBKDF2 viene rifiutato."""
+    amministratore_ordinario = await crea_inseritore(
+        "amministratore-ordinario-concorrente"
+    )
+    client_amministratore_ordinario = await crea_client_inseritore(
+        amministratore_ordinario
+    )
+    promozione = await client_amministratore.patch(
+        f"/api/utenti/{amministratore_ordinario.id}",
+        json={"ruolo": "amministratore"},
+    )
+    assert promozione.status_code == 200
+    destinatario = await crea_inseritore(
+        "inseritore-amministrazione-concorrente"
+    )
+
+    async def crea_hash_dopo_declassamento(password: str) -> str:
+        del password
+        declassamento = await client_amministratore.patch(
+            f"/api/utenti/{amministratore_ordinario.id}",
+            json={"ruolo": "inseritore"},
+        )
+        assert declassamento.status_code == 200
+        return "hash-sintetico-non-applicato"
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "crea_hash_password_non_bloccante",
+        crea_hash_dopo_declassamento,
+    )
+    risposta = await client_amministratore_ordinario.put(
+        f"/api/utenti/{destinatario.id}/password",
+        json={"nuova_password": "password-amministrativa-nuova"},
+    )
+
+    assert risposta.status_code == 409
+    await destinatario.refresh_from_db()
+    assert destinatario.hash_password != "hash-sintetico-non-applicato"
+
+
+@pytest.mark.anyio
+async def test_creazione_utente_rilegge_ruolo_dopo_hash(
+    client_amministratore: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    crea_client_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La creazione rifiuta l'amministratore declassato durante PBKDF2."""
+    amministratore_ordinario = await crea_inseritore(
+        "amministratore-creazione-concorrente"
+    )
+    client_amministratore_ordinario = await crea_client_inseritore(
+        amministratore_ordinario
+    )
+    promozione = await client_amministratore.patch(
+        f"/api/utenti/{amministratore_ordinario.id}",
+        json={"ruolo": "amministratore"},
+    )
+    assert promozione.status_code == 200
+
+    async def crea_hash_dopo_declassamento(password: str) -> str:
+        del password
+        declassamento = await client_amministratore.patch(
+            f"/api/utenti/{amministratore_ordinario.id}",
+            json={"ruolo": "inseritore"},
+        )
+        assert declassamento.status_code == 200
+        return "hash-sintetico-non-applicato"
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "crea_hash_password_non_bloccante",
+        crea_hash_dopo_declassamento,
+    )
+    risposta = await client_amministratore_ordinario.post(
+        "/api/utenti",
+        json={
+            "nome_utente": "utente-creazione-rifiutata",
+            "password": "password-sintetica-per-creazione",
+        },
+    )
+
+    assert risposta.status_code == 409
+    assert not await mersenne_backend.persistenza.utente.Utente.filter(
+        nome_utente="utente-creazione-rifiutata"
+    ).exists()
+
+
+@pytest.mark.anyio
+async def test_creazione_concorrente_rispetta_unicita_del_nome_persistito(
+    client_amministratore: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Due richieste che superano il precontrollo producono un solo account."""
+    elaborazioni = 0
+    entrambe_in_elaborazione = asyncio.Event()
+
+    async def attendi_seconda_richiesta(password: str) -> str:
+        nonlocal elaborazioni
+        del password
+        elaborazioni += 1
+        if elaborazioni == 2:
+            entrambe_in_elaborazione.set()
+        await entrambe_in_elaborazione.wait()
+        return "hash-di-prova-per-conflitto-concorrente"
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "crea_hash_password_non_bloccante",
+        attendi_seconda_richiesta,
+    )
+    richieste = await asyncio.gather(
+        client_amministratore.post(
+            "/api/utenti",
+            json={
+                "nome_utente": "utente-univoco-concorrente",
+                "password": "password-sintetica-concorrente-a",
+            },
+        ),
+        client_amministratore.post(
+            "/api/utenti",
+            json={
+                "nome_utente": "utente-univoco-concorrente",
+                "password": "password-sintetica-concorrente-b",
+            },
+        ),
+    )
+
+    assert sorted(risposta.status_code for risposta in richieste) == [201, 409]
+    assert elaborazioni == 2
+    assert (
+        await mersenne_backend.persistenza.utente.Utente.filter(
+            nome_utente="utente-univoco-concorrente"
+        ).count()
+        == 1
+    )
+
+
+@pytest.mark.anyio
+async def test_amministratori_ordinari_si_bloccano_in_ordine_stabile(
+    database: None, hash_password_amministratore: str
+) -> None:
+    """Due amministratori possono modificarsi senza deadlock reciproci."""
+    del database
+    amministratore_uno = await (
+        mersenne_backend.persistenza.utente.Utente.create
+    )(
+        nome_utente="amministratore-ordinario-uno",
+        hash_password=hash_password_amministratore,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    amministratore_due = await (
+        mersenne_backend.persistenza.utente.Utente.create
+    )(
+        nome_utente="amministratore-ordinario-due",
+        hash_password=hash_password_amministratore,
+        ruolo=mersenne_backend.persistenza.utente.RuoloUtente.AMMINISTRATORE,
+    )
+    istante = int(time.time())
+    sessione_uno = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.create(
+            utente=amministratore_uno,
+            creata_il=istante,
+            scade_il=istante + 3600,
+        )
+    )
+    sessione_due = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.create(
+            utente=amministratore_due,
+            creata_il=istante,
+            scade_il=istante + 3600,
+        )
+    )
+
+    modifiche = await asyncio.wait_for(
+        asyncio.gather(
+            mersenne_backend.persistenza.utente.modifica_dati_account_ordinario(
+                amministratore_uno.id,
+                sessione_uno.id,
+                amministratore_due.id,
+                "amministratore-secondo-rinominato",
+                None,
+            ),
+            mersenne_backend.persistenza.utente.modifica_dati_account_ordinario(
+                amministratore_due.id,
+                sessione_due.id,
+                amministratore_uno.id,
+                "amministratore-primo-rinominato",
+                None,
+            ),
+        ),
+        timeout=10,
+    )
+
+    assert all(utente is not None for utente in modifiche)
+    await amministratore_uno.refresh_from_db()
+    await amministratore_due.refresh_from_db()
+    assert amministratore_uno.nome_utente == "amministratore-primo-rinominato"
+    assert amministratore_due.nome_utente == "amministratore-secondo-rinominato"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("percorso", "payload"),
+    [
+        (
+            "/api/utenti/me/password",
+            {
+                "password_corrente": "valore-riservato-sintetico",
+                "nuova_password": "x" * 257,
+            },
+        ),
+        (
+            "/api/utenti/123/password",
+            {"nuova_password": "valore-riservato-sintetico" + "x" * 257},
+        ),
+    ],
+    ids=("cambio-proprio", "cambio-amministrativo"),
+)
+async def test_validazione_cambio_password_non_divulga_valori(
+    client_amministratore: httpx.AsyncClient,
+    percorso: str,
+    payload: dict[str, str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Gli errori dei nuovi ingressi password non rivelano il payload."""
+    risposta = await client_amministratore.put(percorso, json=payload)
+    testo_riservato = next(
+        valore for valore in payload.values() if len(valore) > 200
+    )
+    assert risposta.status_code == 422
+    assert testo_riservato not in risposta.text
+    assert testo_riservato not in caplog.text
 
 
 @pytest.mark.anyio
@@ -179,6 +1163,37 @@ async def test_sessione_scaduta_rifiuta_il_token_ancora_firmato(
     risposta = await client_amministratore.get("/api/autenticazione/sessioni")
 
     assert risposta.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_verifica_amministratore_rifiuta_sessione_revocata_nel_database(
+    amministratore_preparato: None, crea_sessione_token: typing.Callable
+) -> None:
+    """Il controllo transazionale intercetta la revoca successiva al login."""
+    del amministratore_preparato
+    amministratore = await mersenne_backend.persistenza.utente.Utente.get(
+        nome_utente="admin"
+    )
+    token = await crea_sessione_token(amministratore)
+    dati_token = _token_decodificato(token)
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            id=dati_token.id_sessione
+        )
+        .select_related("utente")
+        .get()
+    )
+    await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+        id=sessione.id
+    ).update(revocata_il=int(time.time()))
+
+    async with tortoise.transactions.in_transaction() as connessione:
+        with pytest.raises(fastapi.HTTPException) as errore:
+            await (
+                mersenne_backend.api.utente.verifica_amministratore_in_transazione
+            )(sessione, connessione)
+
+    assert errore.value.status_code == 401
 
 
 @pytest.mark.anyio
@@ -381,6 +1396,52 @@ async def test_login_non_emette_sessione_se_password_cambia_durante_pbkdf2(
     assert risposta.status_code == 401
     assert (
         await mersenne_backend.persistenza.utente.SessioneUtente.all().count()
+        == 0
+    )
+
+
+@pytest.mark.anyio
+async def test_login_rifiuta_disattivazione_concorrente(
+    client_pubblico: httpx.AsyncClient,
+    crea_inseritore: typing.Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una disattivazione concorrente prevale sulla verifica già iniziata."""
+    inseritore = await crea_inseritore("inseritore-disattivato-concorrente")
+
+    async def verifica_e_disattiva(
+        hash_password: str | None,
+        password: str,
+        *,
+        prima_elaborazione: typing.Callable[[], typing.Awaitable[None]]
+        | None = None,
+    ) -> bool:
+        del hash_password, password
+        if prima_elaborazione is not None:
+            await prima_elaborazione()
+        await mersenne_backend.persistenza.utente.Utente.filter(
+            id=inseritore.id
+        ).update(attivo=False)
+        return True
+
+    monkeypatch.setattr(
+        mersenne_backend.sicurezza.crittografia,
+        "verifica_password_non_bloccante",
+        verifica_e_disattiva,
+    )
+    risposta = await client_pubblico.post(
+        "/api/autenticazione/login",
+        json={
+            "nome_utente": inseritore.nome_utente,
+            "password": "password-sintetica-corrente",
+        },
+    )
+    assert risposta.status_code == 401
+    assert "access_token" not in risposta.text
+    assert (
+        await mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente_id=inseritore.id
+        ).count()
         == 0
     )
 
@@ -1059,6 +2120,56 @@ async def test_gestore_validazione_rimuove_dati_riservati() -> None:
 
 
 @pytest.mark.anyio
+async def test_gestore_validazione_conserva_campi_delle_altre_api() -> None:
+    """La redazione password non nasconde la struttura delle altre API."""
+    richiesta = starlette.requests.Request(
+        {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/gare/1",
+            "raw_path": b"/api/gare/1",
+            "query_string": b"",
+            "headers": [],
+            "client": ("192.0.2.72", 1234),
+            "server": ("test", 80),
+        }
+    )
+    errore = fastapi.exceptions.RequestValidationError(
+        [
+            {
+                "type": "missing",
+                "loc": ("body", "nome", "descrizione"),
+                "input": None,
+            }
+        ]
+    )
+
+    risposta = await mersenne_backend.api.eccezioni.richiesta_non_valida(
+        richiesta, errore
+    )
+
+    assert b"nome" in risposta.body
+    assert b"descrizione" in risposta.body
+
+
+@pytest.mark.anyio
+async def test_validazione_password_con_id_utente_non_numerico_non_divulga_dati(
+    client_amministratore: httpx.AsyncClient,
+) -> None:
+    """Anche gli identificatori invalidi instradati restano riservati."""
+    password = "password-sintetica-riservata-per-id-invalido"
+    risposta = await client_amministratore.put(
+        "/api/utenti/non-numerico/password", json={"nuova_password": password}
+    )
+
+    assert risposta.status_code == 422
+    assert password not in risposta.text
+
+
+@pytest.mark.anyio
 async def test_nome_utente_login_ha_lo_stesso_limite_della_creazione(
     client_pubblico: httpx.AsyncClient,
 ) -> None:
@@ -1264,7 +2375,9 @@ async def test_login_rifiuta_credenziali_errate(
 
 
 @pytest.mark.anyio
-async def test_creazione_utente_hasha_la_password(database: None) -> None:
+async def test_creazione_utente_hasha_la_password(
+    database: None, crea_sessione_token: typing.Callable
+) -> None:
     """Un utente creato conserva il ruolo e non la password in chiaro."""
     del database
     amministratore = await (
@@ -1272,11 +2385,19 @@ async def test_creazione_utente_hasha_la_password(database: None) -> None:
             "password-amministratore"
         )
     )
+    await crea_sessione_token(amministratore)
+    sessione = await (
+        mersenne_backend.persistenza.utente.SessioneUtente.filter(
+            utente_id=amministratore.id
+        )
+        .select_related("utente")
+        .get()
+    )
     utente = await mersenne_backend.api.utente.crea_utente(
         mersenne_backend.api.utente.UtenteCreazione(
             nome_utente="inseritore", password="password-inseritore-sintetica"
         ),
-        amministratore,
+        sessione,
     )
 
     assert utente.nome_utente == "inseritore"
